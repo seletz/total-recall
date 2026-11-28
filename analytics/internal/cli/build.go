@@ -30,17 +30,23 @@ type BuildJSON struct {
 	Replaced  []string `json:"replaced"`
 	// Unknown are the values of the new events outside the value sets of
 	// the schema (a newer total-recall), loaded as "unknown".
-	Unknown   []star.UnknownValue `json:"unknown_values"`
-	TZ        string              `json:"tz"`
-	BatchID   int64               `json:"batch_id"`
-	Mode      string              `json:"mode"`
-	SeqFrom   int64               `json:"seq_from"`
-	SeqTo     int64               `json:"seq_to"`
-	Events    int                 `json:"events"`
-	Sessions  int                 `json:"sessions"`
-	Models    int                 `json:"models"`
-	Tests     int                 `json:"tests"`
-	ElapsedMS int64               `json:"elapsed_ms"`
+	Unknown  []star.UnknownValue `json:"unknown_values"`
+	TZ       string              `json:"tz"`
+	BatchID  int64               `json:"batch_id"`
+	Mode     string              `json:"mode"`
+	SeqFrom  int64               `json:"seq_from"`
+	SeqTo    int64               `json:"seq_to"`
+	Events   int                 `json:"events"`
+	Sessions int                 `json:"sessions"`
+	// SessionsActed are the sessions among them with a human or agent
+	// event, the sessions usage and total-recall stats count;
+	// ArchiveSessionsWithoutEvents the sessions of the archive without any
+	// event, which are not loaded.
+	SessionsActed                int   `json:"sessions_acted"`
+	ArchiveSessionsWithoutEvents int   `json:"archive_sessions_without_events"`
+	Models                       int   `json:"models"`
+	Tests                        int   `json:"tests"`
+	ElapsedMS                    int64 `json:"elapsed_ms"`
 }
 
 // BuildPoolJSON is the output of `build --pool --json`.
@@ -210,6 +216,7 @@ func (b buildRun) load(ctx context.Context, archive, source, host, archiveID str
 	}
 	out := BuildJSON{AnalyticsDB: b.path, Source: r.Source, Host: host, Archive: archive, Replaced: append([]string{}, r.Replaced...), Unknown: append([]star.UnknownValue{}, r.Unknown...),
 		TZ: o.TZ.String(), BatchID: r.BatchID, Mode: r.Mode, SeqFrom: r.SeqFrom, SeqTo: r.SeqTo, Events: r.Events, Sessions: r.Sessions,
+		SessionsActed: r.SessionsActed, ArchiveSessionsWithoutEvents: r.ArchiveSessionsWithoutEvents,
 		Models: r.Models, Tests: r.Tests, ElapsedMS: r.Elapsed.Milliseconds()}
 	if archiveID != "" {
 		out.ArchiveID = &archiveID
@@ -270,13 +277,18 @@ func writeBuildLine(w io.Writer, out BuildJSON, indent string) error {
 		head = indent
 	}
 	var err error
-	if _, err = fmt.Fprintf(w, "%sbatch %d (%s) from %s (host %s), seq %d..%d: %d events in %d sessions, %d models, %d tests passed, %s\n",
-		head, out.BatchID, out.Mode, out.Source, out.Host, out.SeqFrom, out.SeqTo, out.Events, out.Sessions,
+	if _, err = fmt.Fprintf(w, "%sbatch %d (%s) from %s (host %s), seq %d..%d: %d events in %d sessions (%d without human or agent events), %d models, %d tests passed, %s\n",
+		head, out.BatchID, out.Mode, out.Source, out.Host, out.SeqFrom, out.SeqTo, out.Events, out.Sessions, out.Sessions-out.SessionsActed,
 		out.Models, out.Tests, (time.Duration(out.ElapsedMS) * time.Millisecond).Round(time.Millisecond)); err != nil {
 		return err
 	}
 	for _, s := range out.Replaced {
 		if _, err = fmt.Fprintf(w, "%s  replaced source %s: the same archive under its old name\n", indent, s); err != nil {
+			return err
+		}
+	}
+	if n := out.ArchiveSessionsWithoutEvents; n > 0 {
+		if _, err = fmt.Fprintf(w, "%s  archive: %d sessions without events, not loaded\n", indent, n); err != nil {
 			return err
 		}
 	}

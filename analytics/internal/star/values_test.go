@@ -77,7 +77,7 @@ func TestValueSetsMatchTheSQL(t *testing.T) {
 	}
 }
 
-// sqlList parses "'a', 'b', ''".
+// sqlList parses "'a', 'b', ”".
 func sqlList(s string) []string {
 	var out []string
 	for _, p := range strings.Split(s, ",") {
@@ -109,12 +109,12 @@ func TestUnknownValuesWarn(t *testing.T) {
 		t.Errorf("Unknown %+v, want %+v", r.Unknown, want)
 	}
 	for q, want := range map[string]string{
-		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'system'":       "2",
-		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'meta'":         "1",
-		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'unknown'":      "2",
-		"SELECT count(*) FROM analytics_events_v1 WHERE actor = 'unknown'":     "1",
+		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'system'":        "2",
+		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'meta'":          "1",
+		"SELECT count(*) FROM analytics_events_v1 WHERE kind = 'unknown'":       "2",
+		"SELECT count(*) FROM analytics_events_v1 WHERE actor = 'unknown'":      "1",
 		"SELECT count(*) FROM analytics_events_v1 WHERE input_kind = 'unknown'": "3",
-		"SELECT count(*) FROM analytics_events_v1":                             sqliteScalar(t, archive, "SELECT count(*) FROM events"),
+		"SELECT count(*) FROM analytics_events_v1":                              sqliteScalar(t, archive, "SELECT count(*) FROM events"),
 	} {
 		if got := row(t, db, q); got != want {
 			t.Errorf("%s = %s, want %s", q, got, want)

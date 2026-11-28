@@ -52,7 +52,7 @@ Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions, 39 models, 9 tests passed, 1.557s
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.557s
 ```
 
 Der zweite Lauf findet nichts Neues:
@@ -74,20 +74,48 @@ $ total-recall-analytics build --host host-a --json
   "seq_to": 21942,
   "events": 0,
   "sessions": 0,
+  "sessions_acted": 0,
+  "archive_sessions_without_events": 0,
   "models": 39,
   "tests": 9,
   "elapsed_ms": 954
 }
 ```
 
-JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `models`, `tests`, `elapsed_ms`.
+JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `sessions_acted` (die Sessions darunter mit einem human- oder agent-Event, siehe [Sessions zählen](#sessions-zahlen)), `archive_sessions_without_events` (Sessions des Archivs ganz ohne Event, nicht geladen), `models`, `tests`, `elapsed_ms`.
+#### Sessions zählen { #sessions-zahlen }
+
+`build` und `usage` zählen Sessions verschieden, beide mit Absicht:
+
+- **`build`** nennt alle Sessions, die er lädt: jede mit mindestens einem Event mit Zeitstempel. In Klammern steht, wie viele davon kein human- und kein agent-Event haben, etwa eine Session, in der nur ein geplanter Prompt oder ein Hinweis der Harness steht und niemand geantwortet hat. Diese Sessions stehen mit ihren Events in den Fakten und in `analytics_sessions_v1`.
+- **`usage`** und die TUI zählen wie [`total-recall stats`](10-befehle.md#stats) nur Sessions mit einem human- oder agent-Event. Das sind `sessions` minus die Zahl in der Klammer.
+- Sessions des Archivs **ganz ohne Event** lädt `build` nicht; er nennt sie in einer eigenen Zeile, bei jedem Lauf für das ganze Archiv.
+
+Ausgabe gegen eine Kopie des Demo-Archivs, in der eine Session nur Automation-Events hat und zwei Sessions keine Events:
+
+```console
+$ total-recall-analytics build --host host-a
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21936 events in 934 sessions (1 without human or agent events), 39 models, 9 tests passed, 354ms
+  archive: 2 sessions without events, not loaded
+
+$ total-recall-analytics usage --by host
+TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
+total  host-a       933   3097  10966        7669          0           0
+
+$ total-recall-analytics query "SELECT count(*) AS sessions, count(*) FILTER (WHERE human_events + agent_events = 0) AS without_human_or_agent FROM analytics_sessions_v1"
+sessions  without_human_or_agent
+934       1
+```
+
+`total-recall stats --json` auf derselben Kopie meldet `"sessions": 933`, wie `usage`. In `--json` stehen die Zahlen in `sessions`, `sessions_acted` und `archive_sessions_without_events`.
+
 #### Unbekannte Werte { #unbekannte-werte }
 
 Die Spalten `kind`, `actor` und `input_kind` der Events haben einen festen Wertebereich ([Schema](40-schema.md)). Ein Wert außerhalb davon, etwa aus einer neueren Version von `total-recall`, bricht den Lauf nicht ab: Die Events werden mit dem Wert `unknown` geladen und zählen in allen Summen mit, und `build` warnt je Spalte und Wert, einmal für die neuen Events eines Laufs. Ausgabe gegen eine Kopie des Demo-Archivs, in der drei Events den erfundenen `kind` `checkpoint` tragen:
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions, 39 models, 9 tests passed, 358ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 358ms
   warning: 3 events with kind "checkpoint", loaded as unknown
 ```
 
@@ -109,8 +137,8 @@ Gegen den Demo-Pool (zwei Hosts, siehe [Pool-Verzeichnis einrichten](../how-to/6
 ```console
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions, 39 models, 9 tests passed, 1.399s
-  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions, 39 models, 9 tests passed, 468ms
+  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.399s
+  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions (0 without human or agent events), 39 models, 9 tests passed, 468ms
 ```
 
 Der zweite Lauf mit `--json` (gekürzt auf den ersten Host):
@@ -163,8 +191,8 @@ Liegt dasselbe Backup ein zweites Mal im Pool, hier im Ordner `host-c`, zählt e
 ```console
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 events in 0 sessions, 39 models, 9 tests passed, 955ms
-  batch 6 (incremental) from host-b (host host-b), seq 6884..6884: 0 events in 0 sessions, 39 models, 9 tests passed, 345ms
+  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 events in 0 sessions (0 without human or agent events), 39 models, 9 tests passed, 955ms
+  batch 6 (incremental) from host-b (host host-b), seq 6884..6884: 0 events in 0 sessions (0 without human or agent events), 39 models, 9 tests passed, 345ms
 skipped host-c: another copy of the archive of host-b, an older or equally new one
 ```
 
