@@ -109,6 +109,8 @@ sessions  without_human_or_agent
 
 `total-recall stats --json` auf derselben Kopie meldet `"sessions": 933`, wie `usage`. In `--json` stehen die Zahlen in `sessions`, `sessions_acted` und `archive_sessions_without_events`.
 
+In der [TUI](#tui) zählt `show` → `sessions` wie `usage` (Zeile `all` der Tabelle, für den gezeigten Zeitraum). Die Sessions ohne human- oder agent-Event erscheinen dort nicht; `build` hat in der TUI kein Gegenstück, seine Zahlen stehen nur in seiner Ausgabe und, für die geladenen Sessions, in `analytics_sessions_v1` (Abfrage oben).
+
 #### Unbekannte Werte { #unbekannte-werte }
 
 Die Spalten `kind`, `actor` und `input_kind` der Events haben einen festen Wertebereich ([Schema](40-schema.md)). Ein Wert außerhalb davon, etwa aus einer neueren Version von `total-recall`, bricht den Lauf nicht ab: Die Events werden mit dem Wert `unknown` geladen und zählen in allen Summen mit, und `build` warnt je Spalte und Wert, einmal für die neuen Events eines Laufs. Ausgabe gegen eine Kopie des Demo-Archivs, in der drei Events den erfundenen `kind` `checkpoint` tragen:

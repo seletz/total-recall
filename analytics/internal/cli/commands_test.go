@@ -202,7 +202,7 @@ func TestCommandsBeforeBuild(t *testing.T) {
 	e := newEnv(t)
 	for _, cmd := range []string{"status", "check", "usage", "tokens"} {
 		code, out, _ := e.run(cmd, "--db", e.analytics, "--json")
-		if code != 1 || !strings.Contains(out, `"kind":"db"`) || !strings.Contains(out, "run build first") {
+		if code != 1 || !strings.Contains(out, `"kind":"db"`) || strings.Count(out, "run build first") != 1 {
 			t.Errorf("%s before build: exit %d, %s", cmd, code, out)
 		}
 	}
@@ -223,7 +223,7 @@ func TestCommandsAfterFailedBuild(t *testing.T) {
 	_ = db.Close()
 	for _, cmd := range []string{"usage", "tokens", "worktime", "check"} {
 		code, out, _ := e.run(cmd, "--db", e.analytics, "--json")
-		if code != 1 || !strings.Contains(out, `"kind":"db"`) || !strings.Contains(out, "run build first") {
+		if code != 1 || !strings.Contains(out, `"kind":"db"`) || strings.Count(out, "run build first") != 1 {
 			t.Errorf("%s after a failed build: exit %d, %s", cmd, code, out)
 		}
 	}
