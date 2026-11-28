@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.12.0 (unveröffentlicht)
+## v1.12.0
 
 Feinschliff des Analyse-Tools aus v1.11.0 und `backup --json`. Die Analyse-TUI zeigt auf Wunsch genau eine Kalenderwoche, einen Kalendermonat oder ein Kalenderjahr, trennt bei der Arbeitszeit Rohzeit und gebuchte Zeit, und `build` erklärt, warum er mehr Sessions nennt als `usage` und `total-recall stats`. Kein neues Schema, keine Migration: Archiv und Analyse-Datenbank bleiben, wie sie sind, ein neuer Lauf von `build` ist nicht nötig.
 
