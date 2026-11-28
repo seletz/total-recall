@@ -1156,6 +1156,43 @@ backup written: /home/mara/Documents/total-recall/archive-2026-11-28.db.zst
 |---|---|
 | `--if-older DAUER` | nichts tun, wenn die neueste Kopie jünger ist (Go-Dauer: `24h`, `90m`) |
 | `--detach` | im Hintergrund laufen, sofort mit 0 zurückkehren; Ausgabe und Fehler ins Log |
+| `--json` | Ergebnis als JSON (nicht mit `--detach`, das vor dem Backup zurückkehrt) |
+
+**JSON.** `--json` (oder `--format json`/`jsonl`) gibt ein Objekt mit immer denselben Schlüsseln aus: `db`; `backup`, die neue Kopie oder, bei übersprungenem Backup, die neueste; `written` (`false`, wenn `--if-older` übersprungen hat); `size_bytes` und `age_seconds` dieser Kopie; `pool`, die Kopie im Pool-Verzeichnis (`path`, `copied`: `false`, wenn der Pool sie schon hatte, `removed`: ersetzte ältere Kopien des Hosts), `null` ohne `pool_dir`; `duration_ms`. Fehler kommen als JSON-Fehlerobjekt wie bei den anderen Befehlen. Ausgabe auf einem Rechner mit Pool, das zweite Mal übersprungen:
+
+```text
+$ total-recall backup --json
+{
+  "db": "/home/host-a/.local/share/total-recall/archive.db",
+  "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
+  "written": true,
+  "size_bytes": 1904912,
+  "age_seconds": 0,
+  "pool": {
+    "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
+    "copied": true,
+    "removed": []
+  },
+  "duration_ms": 58
+}
+
+$ total-recall backup --if-older 24h --json
+{
+  "db": "/home/host-a/.local/share/total-recall/archive.db",
+  "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
+  "written": false,
+  "size_bytes": 1904912,
+  "age_seconds": 0,
+  "pool": {
+    "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
+    "copied": false,
+    "removed": []
+  },
+  "duration_ms": 0
+}
+```
+
+In der TUI steht dasselbe ohne JSON: Ansicht Config, Seite actions, Zeile `backup` schreibt die Kopie, die Meldung nennt sie und die Pool-Kopie; die Seite status zeigt in den Zeilen `last backup` und `pool` die neueste Kopie mit Alter ([Pool-Verzeichnis einrichten](../how-to/69-pool-verzeichnis.md#in-der-tui)).
 
 **Pool.** Mit [`[backup] pool_dir`](20-konfiguration.md#pool_dir) legt `backup` die neueste Kopie danach auch unter `<pool_dir>/<host>/` ab. Die Kopie behält Namen und Zeit und entsteht als Temporärdatei, die erst fertig umbenannt wird; eine ältere Kopie des Hosts dort wird entfernt, so liegt je Host genau eine. Ein übersprungenes Backup legt die Kopie nach, wenn sie im Pool fehlt, sonst sagt es `(unchanged)`. Ohne gültigen [`host`](20-konfiguration.md#host) schreibt `backup` die lokale Kopie und endet mit einem Fehler für die Pool-Kopie. Ausgabe auf zwei Rechnern eines Pools:
 

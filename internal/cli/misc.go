@@ -19,7 +19,31 @@ import (
 
 // ---- backup ----
 
+// BackupJSON is the JSON output of backup. Every key is always present.
+type BackupJSON struct {
+	DB string `json:"db"`
+	// Backup is the new copy, or with --if-older the newest one when the
+	// backup was skipped (Written false).
+	Backup     NullString `json:"backup"`
+	Written    bool       `json:"written"`
+	SizeBytes  int64      `json:"size_bytes"`
+	AgeSeconds int64      `json:"age_seconds"`
+	// Pool is the copy in [backup] pool_dir, null without one.
+	Pool       *BackupPoolJSON `json:"pool"`
+	DurationMS int64           `json:"duration_ms"`
+}
+
+// BackupPoolJSON is the pool copy of a backup.
+type BackupPoolJSON struct {
+	Path string `json:"path"`
+	// Copied is false when the pool had this copy already; Removed are the
+	// older copies of the host the new one replaced.
+	Copied  bool     `json:"copied"`
+	Removed []string `json:"removed"`
+}
+
 func (e *env) backupCmd() *cobra.Command {
+	var of outputFlags
 	var ifOlder string
 	var detach bool
 	c := &cobra.Command{
@@ -34,44 +58,78 @@ if the day already has a copy in any format, the name gets the time of day
 Then keep all copies of the newest backup.keep_daily days plus the newest copy
 of each month (backup.keep_monthly months, 0 = all); each deleted copy is logged.
 Copies from older versions (archive-YYYY-MM-DD.db.gz, archive-YYYY-MM-DD.db)
-count alike. Restore a copy with "total-recall restore".`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := e.loadConfig()
-			if err != nil {
-				return err
-			}
-			log := logfile.New(cfg.LogPath(), e.app.Now)
-			if detach {
-				if err := e.app.StartDetached(childArgs(e.app.Args), cfg.LogPath()); err != nil {
-					log.Errorf("backup: detach: %v", err)
-				}
-				return nil
-			}
-			err = e.runBackup(cmd, cfg, ifOlder, log)
-			if err != nil && e.g.detachedChild {
-				log.Errorf("backup: %v", err)
-				return errSilent
-			}
-			return err
-		},
+count alike. Restore a copy with "total-recall restore".
+
+With [backup] pool_dir set, the newest copy is also put into the pool
+directory. --json reports the copy (written or, with --if-older, skipped),
+its size and age, and the pool copy.`,
+		Args: usageArgs(cobra.NoArgs),
 	}
+	c.RunE = e.readRun(&of, func(cmd *cobra.Command, _ []string, o *output) error {
+		cfg, err := e.loadConfig()
+		if err != nil {
+			return err
+		}
+		log := logfile.New(cfg.LogPath(), e.app.Now)
+		if detach {
+			if o.format.IsJSON() {
+				return usagef("--detach returns before the backup is written; it has no --json output")
+			}
+			if err := e.app.StartDetached(childArgs(e.app.Args), cfg.LogPath()); err != nil {
+				log.Errorf("backup: detach: %v", err)
+			}
+			return nil
+		}
+		var text io.Writer
+		if !o.format.IsJSON() {
+			text = e.out(cfg)
+		}
+		res, err := e.runBackup(cmd, cfg, ifOlder, log, text)
+		if err != nil && e.g.detachedChild {
+			log.Errorf("backup: %v", err)
+			return errSilent
+		}
+		if err != nil {
+			return err
+		}
+		if o.format.IsJSON() {
+			return o.object(res)
+		}
+		return nil
+	})
+	of.register(c)
 	c.Flags().StringVar(&ifOlder, "if-older", "", "only back up if the newest copy is older than this duration, e.g. 24h")
 	c.Flags().BoolVar(&detach, "detach", false, "run in a detached background process and return immediately")
 	return c
 }
 
-func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, log *logfile.Logger) error {
-	out := e.out(cfg)
-	now := e.app.Now()
+// runBackup writes a backup (or skips it with ifOlder) and publishes the
+// pool copy; the lines of the text output go to text unless it is nil.
+func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, log *logfile.Logger, text io.Writer) (BackupJSON, error) {
+	if text == nil {
+		text = io.Discard
+	}
+	now, start := e.app.Now(), time.Now()
+	res := BackupJSON{DB: cfg.DB}
+	finish := func(p string, t time.Time) (BackupJSON, error) {
+		res.Backup = NullString(p)
+		res.AgeSeconds = int64(max(now.Sub(t), 0) / time.Second)
+		if fi, err := os.Stat(p); err == nil {
+			res.SizeBytes = fi.Size()
+		}
+		pub, err := publishPool(text, cfg, log)
+		res.Pool = pub
+		res.DurationMS = time.Since(start).Milliseconds()
+		return res, err
+	}
 	if ifOlder != "" {
 		d, err := time.ParseDuration(ifOlder)
 		if err != nil {
-			return fmt.Errorf("invalid --if-older %q: %w", ifOlder, err)
+			return res, usagef("invalid --if-older %q: %v", ifOlder, err)
 		}
 		p, t, err := store.LastBackup(cfg.Backup.Dir, cfg.Location())
 		if err != nil {
-			return err
+			return res, err
 		}
 		if p != "" && now.Sub(t) < d {
 			if err := store.EnsureBackupNote(cfg.DB, p, t); err != nil {
@@ -79,46 +137,49 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 					log.Warnf("backup: status file next to the database not written: %v", err)
 				}
 			}
-			_, _ = fmt.Fprintf(out, "backup skipped: %s is %s old (< %s)\n", p, duration(now.Sub(t)), d)
-			return publishPool(out, cfg, log)
+			_, _ = fmt.Fprintf(text, "backup skipped: %s is %s old (< %s)\n", p, duration(now.Sub(t)), d)
+			return finish(p, t)
 		}
 	}
 	if _, err := os.Stat(cfg.DB); errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("no archive at %s", cfg.DB)
+		return res, fmt.Errorf("no archive at %s", cfg.DB)
 	}
 	// backup is the step before a migration, so it accepts an older schema.
 	st, err := ops.OpenWrite(cfg, log, store.AllowOutdated())
 	if err != nil {
-		return err
+		return res, err
 	}
 	defer func() { _ = st.Close() }()
 	p, err := st.Backup(cmd.Context(), cfg.Backup.Dir, now.In(cfg.Location()), cfg.Backup.KeepDaily, cfg.Backup.KeepMonthly)
 	if err != nil {
-		return err
+		return res, err
 	}
-	_, _ = fmt.Fprintf(out, "backup written: %s\n", p)
-	return publishPool(out, cfg, log)
+	res.Written = true
+	_, _ = fmt.Fprintf(text, "backup written: %s\n", p)
+	return finish(p, now)
 }
 
 // publishPool puts the newest backup into the pool directory when
 // [backup] pool_dir is set (internal/pool): after a new backup, and after
-// a skipped one, so a copy the pool lacks arrives with the next hook.
-func publishPool(out io.Writer, cfg *config.Config, log *logfile.Logger) error {
+// a skipped one, so a copy the pool lacks arrives with the next hook. It
+// returns nil without a pool directory.
+func publishPool(out io.Writer, cfg *config.Config, log *logfile.Logger) (*BackupPoolJSON, error) {
 	r, ok, err := ops.PublishPool(cfg)
 	if !ok || err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range r.Removed {
 		if log != nil {
 			log.Infof("backup: replaced the older pool copy %s", p)
 		}
 	}
+	pub := &BackupPoolJSON{Path: r.Path, Copied: r.Copied, Removed: append([]string{}, r.Removed...)}
 	if !r.Copied {
 		_, _ = fmt.Fprintf(out, "pool copy: %s (unchanged)\n", r.Path)
-		return nil
+		return pub, nil
 	}
 	_, _ = fmt.Fprintf(out, "pool copy: %s\n", r.Path)
-	return nil
+	return pub, nil
 }
 
 // ---- restore ----

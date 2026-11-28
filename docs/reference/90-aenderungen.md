@@ -8,6 +8,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.12.0 (unveröffentlicht)
 
+### Hinzugefügt
+
+- **`backup --json`** ([#398](https://github.com/seletz/total-recall/issues/398)): `backup` kennt jetzt `--json` (und `--format json`/`jsonl`) wie die übrigen Befehle: die Kopie, ob sie geschrieben oder übersprungen wurde, Größe, Alter und die Pool-Kopie ([backup](10-befehle.md#backup)). Fehler kommen als JSON-Fehlerobjekt; ein ungültiges `--if-older` ist jetzt ein Fehler der Art `usage`. `--detach` mit `--json` ist ein Bedienfehler, weil der Aufruf vor dem Backup zurückkehrt.
+
 ### Geändert
 
 - **`build` erklärt die Zahl der Sessions** ([#402](https://github.com/seletz/total-recall/issues/402)): `total-recall-analytics build` lädt jede Session mit einem Event, `usage`, die TUI und `total-recall stats` zählen nur Sessions mit einem human- oder agent-Event. Die Differenz (Sessions, in denen nur Automation steht, etwa ein unbeantworteter geplanter Prompt) nennt `build` jetzt in Klammern: `934 sessions (1 without human or agent events)`. Sessions des Archivs ganz ohne Event, die nicht geladen werden, nennt eine eigene Zeile `archive: N sessions without events, not loaded`. Neu in `build --json`: `sessions_acted` und `archive_sessions_without_events`. Siehe [Sessions zählen](15-analyse.md#sessions-zahlen).
