@@ -72,8 +72,8 @@ total-recall-analytics build --pool
 
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions, 39 models, 9 tests passed, 1.334s
-  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions, 39 models, 9 tests passed, 450ms
+  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.334s
+  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions (0 without human or agent events), 39 models, 9 tests passed, 450ms
 ```
 
 Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; liegt dieselbe Kopie zweimal im Pool, zählt sie einmal ([Pool](../reference/15-analyse.md#pool)). `build --pool` gehört deshalb gut in einen täglichen Lauf auf dem auswertenden Rechner.

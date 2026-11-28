@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.12.0 (unveröffentlicht)
+
+### Geändert
+
+- **`build` erklärt die Zahl der Sessions** ([#402](https://github.com/seletz/total-recall/issues/402)): `total-recall-analytics build` lädt jede Session mit einem Event, `usage`, die TUI und `total-recall stats` zählen nur Sessions mit einem human- oder agent-Event. Die Differenz (Sessions, in denen nur Automation steht, etwa ein unbeantworteter geplanter Prompt) nennt `build` jetzt in Klammern: `934 sessions (1 without human or agent events)`. Sessions des Archivs ganz ohne Event, die nicht geladen werden, nennt eine eigene Zeile `archive: N sessions without events, not loaded`. Neu in `build --json`: `sessions_acted` und `archive_sessions_without_events`. Siehe [Sessions zählen](15-analyse.md#sessions-zahlen).
+
 ## v1.11.1
 
 ### Behoben

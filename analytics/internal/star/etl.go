@@ -80,9 +80,16 @@ type Report struct {
 	SeqTo    int64
 	Events   int // staged: all events of the touched sessions
 	Sessions int
-	Models   int
-	Tests    int
-	Elapsed  time.Duration
+	// SessionsActed are the staged sessions with a human or agent event:
+	// the sessions usage and total-recall stats count. The others have
+	// only automation, peer or tool events.
+	SessionsActed int
+	// ArchiveSessionsWithoutEvents are the sessions of the whole archive
+	// without any event (no timestamped one): they are not loaded.
+	ArchiveSessionsWithoutEvents int
+	Models                       int
+	Tests                        int
+	Elapsed                      time.Duration
 	// Replaced are the sources that had loaded the same archive under
 	// another name; their facts were removed (see Options.ArchiveID).
 	Replaced []string
@@ -247,11 +254,15 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		}
 		r.Models++
 		if m.Name == "stg_event" {
-			if err := tx.QueryRowContext(ctx, "SELECT count(*), count(DISTINCT session_id) FROM stg_event").Scan(&r.Events, &r.Sessions); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT count(*), count(DISTINCT session_id), count(DISTINCT session_id) FILTER (WHERE actor IN ('human', 'agent')) FROM stg_event").Scan(&r.Events, &r.Sessions, &r.SessionsActed); err != nil {
 				return fmt.Errorf("staged: %w", err)
 			}
 			if r.Unknown, err = unknownValues(ctx, tx, r.SeqFrom); err != nil {
 				return err
+			}
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+sourceAlias+`.main.sessions s
+WHERE NOT EXISTS (SELECT 1 FROM `+sourceAlias+`.main.events e WHERE e.session_id = s.id AND TRY_CAST(e.ts AS TIMESTAMPTZ) IS NOT NULL)`).Scan(&r.ArchiveSessionsWithoutEvents); err != nil {
+				return fmt.Errorf("sessions without events: %w", err)
 			}
 		}
 	}

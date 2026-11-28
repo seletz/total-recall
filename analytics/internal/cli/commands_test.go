@@ -260,6 +260,47 @@ func TestBuildWarnsAboutUnknownValues(t *testing.T) {
 	}
 }
 
+// TestBuildSessionCounts: build names the sessions without a human or
+// agent event (usage does not count them) and the archive's sessions
+// without any event.
+func TestBuildSessionCounts(t *testing.T) {
+	e := newEnv(t)
+	const leaf = `SELECT s.id FROM sessions s WHERE NOT EXISTS (SELECT 1 FROM sessions c WHERE c.parent_id = s.id)
+		ORDER BY (SELECT count(*) FROM events e WHERE e.session_id = s.id), s.id`
+	db, _ := sql.Open("sqlite", e.archive)
+	for _, q := range []string{
+		"UPDATE events SET actor = 'automation', kind = 'message', input_kind = NULL WHERE session_id = (" + leaf + " LIMIT 1)",
+		"DELETE FROM events WHERE session_id IN (" + leaf + " LIMIT 2 OFFSET 1)",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	var b BuildJSON
+	e.json(&b, "build", "--db", e.analytics, "--host", "host-a")
+	if b.Sessions-b.SessionsActed != 1 || b.ArchiveSessionsWithoutEvents != 2 {
+		t.Errorf("sessions %d, acted %d, archive without events %d; want 1 without human or agent, 2 empty",
+			b.Sessions, b.SessionsActed, b.ArchiveSessionsWithoutEvents)
+	}
+	var u []struct {
+		Sessions int `json:"sessions"`
+	}
+	e.json(&u, "usage", "--db", e.analytics, "--by", "host")
+	if len(u) != 1 || u[0].Sessions != b.SessionsActed {
+		t.Errorf("usage sessions %+v, build sessions_acted %d", u, b.SessionsActed)
+	}
+	out := e.mustRun("build", "--db", e.analytics, "--host", "host-a", "--full")
+	for _, want := range []string{
+		fmt.Sprintf("%d sessions (1 without human or agent events)", b.Sessions),
+		"  archive: 2 sessions without events, not loaded",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("build text without %q:\n%s", want, out)
+		}
+	}
+}
+
 // TestTUIErrors: tui says what is missing before it takes the terminal.
 func TestTUIErrors(t *testing.T) {
 	e := newEnv(t)
