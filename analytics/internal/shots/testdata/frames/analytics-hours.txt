@@ -6,7 +6,7 @@
  host     [all] host-a host-b
  range    ← 2026-W19 … 2026-W44 →  26 of 26 weeks
 
- hours by category
+ raw hours by category
  22 ┤                    ███ ▆▆▆             ▄▄▄
     │        ▄▄▄         ███ ███         ▅▅▅ ███ ▃▃▃                     ███     ▆▆▆     ▂▂▂
     │▇▇▇     ███ ▂▂▂ ▁▁▁ ███ ███         ███ ███ ███ ▂▂▂                 ███ ▆▆▆ ███ ▇▇▇ ███ ▁▁▁     ▃▃▃
@@ -25,12 +25,12 @@
      W19 W20 W21 W22 W23 W24 W25 W26 W27 W28 W29 W30 W31 W32 W33 W34 W35 W36 W37 W38 W39 W40 W41 W42 W43 W44
  ██ kompass  ██ wetterwarte  ██ fahrtenbuch  ██ ~/notizen  ██ dotfiles
 
-   CATEGORY            HOURS  2026-W19 … 2026-W44
- ■ kompass            192:04
- ■ wetterwarte        125:21
- ■ fahrtenbuch         57:34
- ■ ~/notizen           35:45
- ■ dotfiles            28:58
-   all                439:43
+   CATEGORY        RAW HOURS      BOOKED  2026-W19 … 2026-W44
+ ■ kompass            192:04      206:15
+ ■ wetterwarte        125:21      135:00
+ ■ fahrtenbuch         57:34       62:15
+ ■ ~/notizen           35:45       39:00
+ ■ dotfiles            28:58       31:45
+   all                439:43      474:15
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  m show • b by • p period • h host • ← earlier • → later • r reload • ? help • q quit

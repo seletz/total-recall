@@ -344,6 +344,23 @@ total-recall-analytics usage [--by GRUPPE] [--period day|week|month|total] [--si
 
 Nutzung über die Zeit: Sessions, eigene Prompts (`human`), Agent-Events, Tool-Aufrufe und Tokens, gruppiert nach `--by` (`project` als Standard, `host`, `model`, `family`, `tool`, `account`, `repo`, `harness` oder `none`) und `--period` (lokale Tage, ISO-Wochen `2026-W42`, Monate oder `total`, Standard) in der primären Zone. `sessions` zählt die Sessions mit einem human- oder agent-Event in der Gruppe, wie `stats`. `--since` und `--until` begrenzen auf lokale Tage. Summe gleich Teile: Gesamt und je Tag stimmen mit `total-recall stats --json` überein, und jede Gruppierung summiert sich zum Gesamt (Test).
 
+**Nach Modell, Familie oder Tool** (`--by model`, `family`, `tool`) teilt `usage` nach dem, was benutzt wurde. Eine Session, die zwei Modelle nutzt, zählt in beiden Zeilen: Die Sessions der Zeilen ergeben zusammen mehr als das Gesamt (`--by none`). Events ohne Wert in dieser Spalte stehen in der Zeile `-`, vor allem die Eingaben des Menschen (sie haben weder Modell noch Tool). Die übrigen Spalten summieren sich zum Gesamt. Gegen den Demo-Pool:
+
+```console
+$ total-recall-analytics usage --by model
+TOTAL  MODEL         SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
+total  -                  739   3101      0           0          0           0
+total  demo-large-4       422      0   5933        4136   80746096      971772
+total  demo-large-5       319      0   4445        3136   60944216      727910
+total  demo-small-4       195      0    592         397    2494020       95581
+
+$ total-recall-analytics usage --by none
+TOTAL  SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
+total       936   3101  10970        7669  144184332     1795263
+```
+
+Die Sessions der Zeilen ergeben 1675, insgesamt sind es 936; `HUMAN`, `AGENT`, `TOOL CALLS` und die Tokens ergeben das Gesamt. In der TUI gilt dasselbe für `sessions` nach `model` oder `tool`: Die Zeile `all` der Tabelle ist das Gesamt, nicht die Summe der Zeilen.
+
 `--host HOST` (mehrfach) beschränkt `usage`, `tokens` und `worktime` auf diese Hosts; im Pool zum Beispiel host-b allein:
 
 ```console
@@ -784,7 +801,7 @@ Oben stehen fünf Zeilen, in denen die gewählte Möglichkeit in Klammern auf fa
 
 | Zeile | Möglichkeiten | Taste |
 |---|---|---|
-| `show` | `events` (eigene Prompts und Agent-Events), `human`, `agent`, `sessions`, `tool calls`, `tokens` (Eingabe und Ausgabe), `hours` (Arbeitszeit) | `m`, zurück `M` |
+| `show` | `events` (eigene Prompts und Agent-Events), `human`, `agent`, `sessions`, `tool calls`, `tokens` (Eingabe und Ausgabe), `hours` (Arbeitszeit, roh; die gebuchte Zeit steht daneben, siehe unten) | `m`, zurück `M` |
 | `by` | `project`, `host`, `model`, `tool`, `account`; bei `hours` `category`, `project`, `host` | `b` |
 | `period` | `day`, `week` (ISO), `month` | `p` |
 | `host` | `all` oder ein Host des Pools | `h` |
@@ -810,11 +827,17 @@ Ein Klick auf `host` in der Zeile `by` teilt nach Host:
 
 *Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen*
 
-`hours` zeigt die Arbeitszeit, über alle Hosts zusammen gerechnet wie bei `worktime`:
+`hours` zeigt die Arbeitszeit, über alle Hosts zusammen gerechnet wie bei `worktime`. Diagramm und Spalte `RAW HOURS` sind die **Rohzeit** (`raw_seconds`). Die **gebuchte Zeit** (`rounded_seconds`, je Arbeitstag und Kategorie gerundet, wie `worktime --by category`) steht in der Spalte `BOOKED`, nach `category` und mit `all` in der Zeile `host`:
 
-![Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts](../assets/analytics-screenshots/analytics-hours.png)
+![Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts, roh und gebucht](../assets/analytics-screenshots/analytics-hours.png)
 
-*Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts*
+*Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts, roh und gebucht*
+
+Nach `project` oder `host`, oder mit einem einzelnen Host, gibt es keine gebuchte Zeit, weil die Rundung je Tag und Kategorie über alle Hosts geschieht. Die Kopfzeile der Tabelle sagt dann, wo sie steht (`booked: by category, all hosts`):
+
+![Analyse-TUI: Arbeitszeit je Projekt; die gebuchte Zeit gibt es nur je Kategorie über alle Hosts](../assets/analytics-screenshots/analytics-hours-project.png)
+
+*Analyse-TUI: Arbeitszeit je Projekt; die gebuchte Zeit gibt es nur je Kategorie über alle Hosts*
 
 Mit `day` passt nur ein Teil der Tage ins Fenster (`35 of 181 days`); `←` in der Zeile `range` geht ein halbes Fenster zurück:
 
