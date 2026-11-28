@@ -43,7 +43,7 @@ func (a *App) openAnalytics(ctx context.Context, cfg *config.Config, readOnly bo
 	path := a.analyticsPath(cfg)
 	if readOnly {
 		if _, err := os.Stat(path); err != nil {
-			return nil, path, errKind(ErrKindDB, fmt.Errorf("analytics database %s: %w (run build first)", path, star.ErrNotBuilt))
+			return nil, path, errKind(ErrKindDB, fmt.Errorf("analytics database %s: %w", path, star.ErrNotBuilt))
 		}
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		// A machine that only analyses the pool has no archive, and so no
@@ -58,7 +58,7 @@ func (a *App) openAnalytics(ctx context.Context, cfg *config.Config, readOnly bo
 	if ok, err := star.Built(ctx, db); err != nil || !ok {
 		_ = db.Close()
 		if err == nil {
-			err = fmt.Errorf("analytics database %s: %w (run build first)", path, star.ErrNotBuilt)
+			err = fmt.Errorf("analytics database %s: %w", path, star.ErrNotBuilt)
 		}
 		return nil, path, errKind(ErrKindDB, err)
 	}

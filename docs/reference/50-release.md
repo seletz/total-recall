@@ -191,12 +191,12 @@ Die Werkzeuge, die ein Release bauen, sind auf feste Versionen gepinnt, damit Re
 
 | Werkzeug | Version | Festgelegt in | Prüfung des Downloads |
 |---|---|---|---|
-| goreleaser | 2.19.0 | `mise.toml` (`[tools]`), in den Workflows `version: v2.19.0` | Prüfsumme und Sigstore-Signatur mit cosign |
+| goreleaser | 2.20.3 | `mise.toml` (`[tools]`), in den Workflows `version: v2.20.3` | Prüfsumme und Sigstore-Signatur mit cosign |
 | cosign | Standard von `sigstore/cosign-installer@v4.1.2` (3.0.6) | Workflows | SHA-256 aus der Action selbst |
 | cyclonedx-gomod | 1.12.0 | `mise.toml` (Task `release:snapshot`), in den Workflows `go install …@v1.12.0` | Go-Checksummendatenbank (`go install`) |
 | quill | 0.7.1 | `signed-snapshot.yml` (`go install …@v0.7.1`); goreleaser signiert mit quill als eingebauter Bibliothek | Go-Checksummendatenbank (`go install`) |
 
-Maßgeblich ist `mise.toml`: `goreleaser = "2.19.0"` unter `[tools]` und der cyclonedx-gomod-Pin am Task `release:snapshot`. `mise run tools:check` (Skript `scripts/tool-versions-check.sh`) prüft, dass jeder `goreleaser-action`-Schritt in `.github/workflows/` dieselbe Version pinnt, jedes `go install` von cyclonedx-gomod denselben Tag nennt und jeder Workflow mit goreleaser cosign zuvor installiert; die CI führt den Check bei jedem Pull Request aus. Eine neue goreleaser-Version heißt also: `mise.toml` und die vier `version:`-Zeilen ändern, sonst schlägt der Check fehl. Vorher lokal `goreleaser check` mit der neuen Version laufen lassen und bei Änderungen am Signieren einen [signierten Snapshot](#signatur-ohne-release-testen) bauen.
+Maßgeblich ist `mise.toml`: `goreleaser = "2.20.3"` unter `[tools]` und der cyclonedx-gomod-Pin am Task `release:snapshot`. `mise run tools:check` (Skript `scripts/tool-versions-check.sh`) prüft, dass jeder `goreleaser-action`-Schritt in `.github/workflows/` dieselbe Version pinnt, jedes `go install` von cyclonedx-gomod denselben Tag nennt und jeder Workflow mit goreleaser cosign zuvor installiert; die CI führt den Check bei jedem Pull Request aus. Eine neue goreleaser-Version heißt also: `mise.toml` und die `version:`-Zeilen aller `goreleaser-action`-Schritte (derzeit neun) ändern, sonst schlägt der Check fehl. Vorher lokal `goreleaser check` mit der neuen Version laufen lassen und bei Änderungen am Signieren einen [signierten Snapshot](#signatur-ohne-release-testen) bauen.
 
 ### Signatur des goreleaser-Downloads
 
@@ -206,7 +206,7 @@ Mit cosign ruft die Action (Quelltext `src/goreleaser.ts`, `verifyCosignSignatur
 
 ```sh
 cosign verify-blob \
-  --certificate-identity https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v2.19.0 \
+  --certificate-identity https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v2.20.3 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --bundle checksums.txt.sigstore.json checksums.txt
 ```
@@ -215,12 +215,12 @@ Die Identität bindet die Signatur an den Release-Workflow von goreleaser für g
 
 ```
 Checksum verified for goreleaser_Linux_x86_64.tar.gz
-Verifying checksums.txt signature with cosign (identity: https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v2.19.0)
+Verifying checksums.txt signature with cosign (identity: https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v2.20.3)
 Verified OK
 cosign signature verified
 ```
 
-Lokal installiert mise goreleaser über seine aqua-Registry in derselben Version 2.19.0, sodass `mise run release:snapshot` und `goreleaser check` dasselbe Werkzeug nutzen wie der Release-Lauf.
+Lokal installiert mise goreleaser über seine aqua-Registry in derselben Version 2.20.3, sodass `mise run release:snapshot` und `goreleaser check` dasselbe Werkzeug nutzen wie der Release-Lauf.
 
 ## Release durchführen
 
