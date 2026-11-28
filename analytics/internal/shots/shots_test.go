@@ -127,6 +127,9 @@ func TestKeysAndMouse(t *testing.T) {
 		{"host key", []string{"h"}, []string{"[host-a]"}, nil},
 		{"show key back", []string{"M"}, []string{"[hours]", "hours by project"}, nil},
 		{"show click keeps by", []string{"click:by=host", "click:show=tool calls"}, []string{"[tool calls]", "tool calls by host"}, nil},
+		{"hours raw and booked", []string{"click:show=hours", "click:by=category"}, []string{"raw hours by category", "RAW HOURS", "BOOKED"}, nil},
+		{"hours booked only by category", []string{"click:show=hours", "click:by=project"}, []string{"raw hours by project", "RAW HOURS", "booked: by category, all hosts"}, []string{"BOOKED"}},
+		{"hours booked only for all hosts", []string{"click:show=hours", "click:by=category", "click:host=host-a"}, []string{"booked: by category, all hosts"}, []string{"BOOKED"}},
 		{"hours has no model", []string{"click:by=model", "click:show=hours"}, []string{"by       [category] project host"}, nil},
 		{"window key", []string{"click:period=day", "left"}, []string{"35 of 181 days", "2026-09-10 … 2026-10-14"}, nil},
 		{"window wheel", []string{"click:period=day", "wheel:up", "wheel:up", "wheel:down"}, []string{"2026-09-10 … 2026-10-14"}, nil},
@@ -173,7 +176,9 @@ func TestTotalsEqualReport(t *testing.T) {
 		{nil, report.Filter{By: "project", Period: "total"}, false, func(u report.Usage) int64 { return u.Human + u.Agent }, nil},
 		{[]string{"click:show=sessions", "click:by=host"}, report.Filter{By: "host", Period: "total"}, false, func(u report.Usage) int64 { return u.Sessions }, nil},
 		{[]string{"click:show=hours", "click:host=host-b"}, report.Filter{By: "project", Period: "total", Hosts: []string{"host-b"}}, true, nil,
-			func(w report.Worktime) string { return fmt.Sprintf("%d:%02d", w.RawSeconds/3600, (w.RawSeconds%3600+30)/60) }},
+			func(w report.Worktime) string {
+				return fmt.Sprintf("%d:%02d", w.RawSeconds/3600, (w.RawSeconds%3600+30)/60)
+			}},
 	} {
 		f, err := Render(Shot{Name: "totals", Keys: tc.keys}, dbPath)
 		if err != nil {
@@ -215,6 +220,46 @@ func TestTotalsEqualReport(t *testing.T) {
 			if got[k] != v {
 				t.Errorf("%v: %s = %q in the view, %q in the report\n%s", tc.keys, k, got[k], v, f.Plain())
 			}
+		}
+	}
+}
+
+// TestBookedEqualsReport: the column BOOKED of hours by category is the
+// rounded time of worktime (per working day and category over all hosts),
+// the column RAW HOURS the raw time.
+func TestBookedEqualsReport(t *testing.T) {
+	f, err := Render(Shot{Name: "booked", Keys: []string{"click:show=hours", "click:by=category"}}, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowRe := regexp.MustCompile(`(?m)^ [■ ] (\S+(?: \S+)*?)\s+([0-9:]+)\s+([0-9:]+)$`)
+	got := map[string][2]string{}
+	for _, m := range rowRe.FindAllStringSubmatch(f.Plain(), -1) {
+		got[strings.TrimSpace(m[1])] = [2]string{m[2], m[3]}
+	}
+	hm := func(s int64) string { return fmt.Sprintf("%d:%02d", s/3600, (s%3600+30)/60) }
+	want := map[string][2]string{}
+	err = Loader(dbPath)(context.Background(), func(db report.Querier) error {
+		for _, by := range []string{"category", "none"} {
+			rows, err := report.WorktimeRows(context.Background(), db, report.Filter{By: by, Period: "total"})
+			if err != nil {
+				return err
+			}
+			for _, r := range rows {
+				want[keyOr(r.Key)] = [2]string{hm(r.RawSeconds), hm(r.RoundedSeconds)}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(want) < 2 {
+		t.Fatalf("report has %d rows", len(want))
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %v in the view, %v in the report\n%s", k, got[k], v, f.Plain())
 		}
 	}
 }

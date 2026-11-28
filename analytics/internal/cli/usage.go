@@ -60,7 +60,13 @@ func newUsageCmd(a *App) *cobra.Command {
 		Short: "Agent usage per project, host, model or tool over time",
 		Long: `Sessions, own prompts (human), agent events, tool calls and tokens, grouped by
 --by and --period in the primary time zone. sessions counts the sessions with
-a human or agent event in the group, as stats does.`,
+a human or agent event in the group, as stats does.
+
+--by model, family or tool split sessions and events by what they used: a
+session that uses two models counts in both rows, so the sessions of the
+rows add up to more than the total (--by none). Events without a value
+there, such as the prompts of the human (no model, no tool), are in the row
+"-". The other columns add up.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var out []UsageJSON

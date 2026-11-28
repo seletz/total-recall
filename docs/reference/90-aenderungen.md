@@ -10,6 +10,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ### Geändert
 
+- **Analyse-TUI, `hours` beschriftet** ([#398](https://github.com/seletz/total-recall/issues/398)): Diagramm und Tabelle heißen `raw hours` bzw. `RAW HOURS`, denn sie zeigen die Rohzeit. Nach `category` und für alle Hosts steht die gebuchte, gerundete Zeit in einer neuen Spalte `BOOKED`, mit denselben Zahlen wie `worktime --by category`; sonst sagt die Kopfzeile der Tabelle `booked: by category, all hosts`. Neuer Screenshot `analytics-hours-project`, neu erzeugt: `analytics-hours`.
+- **Analyse-TUI, Kopfzeile:** `1 host` statt `1 hosts`.
+- **`usage --by model` erklärt** ([#398](https://github.com/seletz/total-recall/issues/398)): Hilfe und [Doku](15-analyse.md#usage) sagen jetzt, dass eine Session mit mehreren Modellen (oder Tools) in jeder ihrer Zeilen zählt, die Sessions der Zeilen also mehr ergeben als das Gesamt, und dass die Eingaben des Menschen in der Zeile `-` stehen.
+
 - **`build` erklärt die Zahl der Sessions** ([#402](https://github.com/seletz/total-recall/issues/402)): `total-recall-analytics build` lädt jede Session mit einem Event, `usage`, die TUI und `total-recall stats` zählen nur Sessions mit einem human- oder agent-Event. Die Differenz (Sessions, in denen nur Automation steht, etwa ein unbeantworteter geplanter Prompt) nennt `build` jetzt in Klammern: `934 sessions (1 without human or agent events)`. Sessions des Archivs ganz ohne Event, die nicht geladen werden, nennt eine eigene Zeile `archive: N sessions without events, not loaded`. Neu in `build --json`: `sessions_acted` und `archive_sessions_without_events`. Siehe [Sessions zählen](15-analyse.md#sessions-zahlen).
 
 ## v1.11.1

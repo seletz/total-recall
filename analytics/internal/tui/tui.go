@@ -54,6 +54,9 @@ type Options struct {
 // metric is one choice of the show row.
 type metric struct {
 	name string
+	// title names the metric in the chart and the table when it differs
+	// from name.
+	title string
 	// worktime metrics come from report.WorktimeRows, the rest from
 	// report.UsageRows.
 	worktime bool
@@ -67,7 +70,10 @@ var metrics = []metric{
 	{name: "sessions", usage: func(u report.Usage) float64 { return float64(u.Sessions) }},
 	{name: "tool calls", usage: func(u report.Usage) float64 { return float64(u.ToolCalls) }},
 	{name: "tokens", usage: func(u report.Usage) float64 { return float64(u.TokensIn + u.TokensOut) }},
-	{name: "hours", worktime: true},
+	// hours is the raw work time; the time to book (rounded per working
+	// day and category over all hosts) is a column of the table where it
+	// exists (report.Booked).
+	{name: "hours", title: "raw hours", worktime: true},
 }
 
 // Groupings of the by row: the usage metrics and the work time.
@@ -76,6 +82,9 @@ var (
 	worktimeBy = []string{"category", "project", "host"}
 	periods    = []string{"day", "week", "month"}
 )
+
+// label is the name of mt in the chart and the table.
+func (mt metric) label() string { return cmp.Or(mt.title, mt.name) }
 
 // topKeys is how many keys get a series of their own; the rest is other.
 const topKeys = 6
@@ -122,6 +131,10 @@ type Model struct {
 	// keys (sessions are counted once per window, not per period).
 	totals map[string]float64
 	total  float64
+	// booked are the rounded totals of the window to book, per key and
+	// over all keys; only for hours where report.Booked holds.
+	booked      map[string]float64
+	bookedTotal float64
 
 	colors  *chart.Colors
 	err     error
@@ -176,8 +189,11 @@ type loadedMsg struct {
 type totalsMsg struct {
 	totals map[string]float64
 	total  float64
-	err    error
-	window [2]string
+	// booked is nil unless the window has a time to book.
+	booked      map[string]float64
+	bookedTotal float64
+	err         error
+	window      [2]string
 }
 
 // load reads the series of the current choices (and the hosts and days
@@ -258,6 +274,7 @@ func (m Model) loadTotals() tea.Cmd {
 	f.Period = "total"
 	f.Since, f.Until = m.buckets[lo].start.Format(time.DateOnly), m.buckets[hi-1].end.AddDate(0, 0, -1).Format(time.DateOnly)
 	window := [2]string{f.Since, f.Until}
+	metricBy := f.By
 	load := m.opts.Load
 	return func() tea.Msg {
 		msg := totalsMsg{totals: map[string]float64{}, window: window}
@@ -276,6 +293,28 @@ func (m Model) loadTotals() tea.Cmd {
 				return err
 			}
 			msg.total = all["total"][""]
+			f.By = metricBy
+			if mt.worktime && report.Booked(f) {
+				msg.booked = map[string]float64{}
+				for _, by := range []string{f.By, "none"} {
+					f.By = by
+					rows, err := report.WorktimeRows(ctx, db, f)
+					if err != nil {
+						return err
+					}
+					for _, r := range rows {
+						if by == "none" {
+							msg.bookedTotal = float64(r.RoundedSeconds) / 3600
+							continue
+						}
+						k := ""
+						if r.Key != nil {
+							k = *r.Key
+						}
+						msg.booked[k] = float64(r.RoundedSeconds) / 3600
+					}
+				}
+			}
 			return nil
 		})
 		return msg
@@ -311,6 +350,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case totalsMsg:
 		if m.err = msg.err; m.err == nil {
 			m.totals, m.total = msg.totals, msg.total
+			m.booked, m.bookedTotal = msg.booked, msg.bookedTotal
 		}
 		return m, nil
 	case tea.KeyPressMsg:
@@ -484,7 +524,7 @@ func keyName(k string) string {
 func (m Model) spec() chart.Spec {
 	lo, hi := m.window()
 	mt := metrics[m.metric]
-	sp := chart.Spec{Title: mt.name + " by " + m.byNames()[m.by], Period: storePeriod(periods[m.period])}
+	sp := chart.Spec{Title: mt.label() + " by " + m.byNames()[m.by], Period: storePeriod(periods[m.period])}
 	for _, b := range m.buckets[lo:hi] {
 		sp.Labels = append(sp.Labels, chart.AxisLabel(b.start, sp.Period))
 		if sp.Period == store.PeriodDay {
@@ -551,7 +591,11 @@ func (m Model) header() string {
 			path = "~/" + rel
 		}
 	}
-	info := fmt.Sprintf("%s · %d hosts · %s", path, len(m.hosts), m.opts.TZ)
+	hosts := "hosts"
+	if len(m.hosts) == 1 {
+		hosts = "host"
+	}
+	info := fmt.Sprintf("%s · %d %s · %s", path, len(m.hosts), hosts, m.opts.TZ)
 	if m.loading {
 		info += " · loading…"
 	}
@@ -646,31 +690,50 @@ func (m Model) table(top []string, other bool) []string {
 	}
 	nameW = min(nameW, max(m.width/2, 10))
 	head := strings.ToUpper(m.byNames()[m.by])
-	unit := strings.ToUpper(mt.name)
+	unit := strings.ToUpper(mt.label())
 	lo, hi := m.window()
-	out := []string{m.line(" " + m.th.Label.Render(fmt.Sprintf("  %-*s  %12s", nameW, head, unit)) + m.th.Muted.Render(fmt.Sprintf("  %s … %s", m.buckets[lo].key, m.buckets[hi-1].key)))}
-	row := func(swatch color.Color, name string, v float64) {
+	// hours: the time to book next to the raw time where it exists, else
+	// where to find it.
+	booked := mt.worktime && m.booked != nil
+	cols := fmt.Sprintf("  %-*s  %12s", nameW, head, unit)
+	note := fmt.Sprintf("  %s … %s", m.buckets[lo].key, m.buckets[hi-1].key)
+	switch {
+	case booked:
+		cols += fmt.Sprintf("  %10s", "BOOKED")
+	case mt.worktime:
+		note += " · booked: by category, all hosts"
+	}
+	out := []string{m.line(" " + m.th.Label.Render(cols) + m.th.Muted.Render(note))}
+	cells := func(name string, v, b float64) string {
+		text := fmt.Sprintf("%-*s  %12s", nameW, ansi.Truncate(name, nameW, "…"), format(v))
+		if booked {
+			text += fmt.Sprintf("  %10s", format(b))
+		}
+		return text
+	}
+	row := func(swatch color.Color, name string, v, b float64) {
 		sw := " "
 		if swatch != nil {
 			sw = lipgloss.NewStyle().Foreground(swatch).Render("■")
 		}
-		out = append(out, m.line(" "+sw+" "+fmt.Sprintf("%-*s  %12s", nameW, ansi.Truncate(name, nameW, "…"), format(v))))
+		out = append(out, m.line(" "+sw+" "+cells(name, v, b)))
 	}
 	for _, k := range top {
-		row(colorOf[k], keyName(k), m.totals[k])
+		row(colorOf[k], keyName(k), m.totals[k], m.booked[k])
 	}
 	if other {
 		// Sessions and the like are not additive over keys (a session can
 		// use several models); other is what the keys shown leave of all.
-		sum := 0.0
+		sum, bsum := 0.0, 0.0
 		for k, v := range m.totals {
 			if !slices.Contains(top, k) {
 				sum += v
+				bsum += m.booked[k]
 			}
 		}
-		row(chart.OtherColor, store.OtherKey, sum)
+		row(chart.OtherColor, store.OtherKey, sum, bsum)
 	}
-	out = append(out, m.line(" "+m.th.Strong.Render(fmt.Sprintf("  %-*s  %12s", nameW, "all", format(m.total)))))
+	out = append(out, m.line(" "+m.th.Strong.Render("  "+cells("all", m.total, m.bookedTotal))))
 	return out
 }
 
