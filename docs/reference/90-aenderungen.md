@@ -8,6 +8,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.12.0 (unveröffentlicht)
 
+### Hinzugefügt
+
+- **`backup --json`** ([#398](https://github.com/seletz/total-recall/issues/398)): `backup` kennt jetzt `--json` (und `--format json`/`jsonl`) wie die übrigen Befehle: die Kopie, ob sie geschrieben oder übersprungen wurde, Größe, Alter und die Pool-Kopie ([backup](10-befehle.md#backup)). Fehler kommen als JSON-Fehlerobjekt; ein ungültiges `--if-older` ist jetzt ein Fehler der Art `usage`. `--detach` mit `--json` ist ein Bedienfehler, weil der Aufruf vor dem Backup zurückkehrt.
+
 ### Geändert
 
 - **Analyse-TUI, `hours` beschriftet** ([#398](https://github.com/seletz/total-recall/issues/398)): Diagramm und Tabelle heißen `raw hours` bzw. `RAW HOURS`, denn sie zeigen die Rohzeit. Nach `category` und für alle Hosts steht die gebuchte, gerundete Zeit in einer neuen Spalte `BOOKED`, mit denselben Zahlen wie `worktime --by category`; sonst sagt die Kopfzeile der Tabelle `booked: by category, all hosts`. Neuer Screenshot `analytics-hours-project`, neu erzeugt: `analytics-hours`.
