@@ -310,6 +310,7 @@ func TestTUIErrors(t *testing.T) {
 	}{
 		{[]string{"tui", "--db", e.analytics}, "run build first"},
 		{[]string{"tui", "--db", e.analytics, "--show", "nope"}, "--show nope: want events, human, agent, sessions, tool calls, tokens or hours"},
+		{[]string{"tui", "--db", e.analytics, "--span", "decade"}, "--span decade: want fit, week, month or year"},
 	} {
 		code, out, errOut := e.run(tc.args...)
 		if code == 0 || !strings.Contains(out+errOut, tc.want) {

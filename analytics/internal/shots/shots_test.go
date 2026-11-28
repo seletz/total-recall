@@ -134,6 +134,15 @@ func TestKeysAndMouse(t *testing.T) {
 		{"window key", []string{"click:period=day", "left"}, []string{"35 of 181 days", "2026-09-10 … 2026-10-14"}, nil},
 		{"window wheel", []string{"click:period=day", "wheel:up", "wheel:up", "wheel:down"}, []string{"2026-09-10 … 2026-10-14"}, nil},
 		{"window arrow", []string{"click:period=day", "click:range=←", "click:range=→"}, []string{"2026-09-27 … 2026-10-31"}, nil},
+		{"span key", []string{"s"}, []string{"span     fit [week] month year", "range    ← 2026-10-26 … 2026-11-01 →  2026-W44"}, nil},
+		{"span month", []string{"click:span=month"}, []string{"span     fit week [month] year", "range    ← 2026-10-01 … 2026-10-31 →  2026-10", "W40", "W44", "EVENTS  2026-10-01 … 2026-10-31"}, []string{"of 26 weeks"}},
+		{"span month by day", []string{"click:span=month", "click:period=day"}, []string{"2026-10-01 … 2026-10-31", "events by project"}, nil},
+		{"span month earlier", []string{"click:span=month", "left"}, []string{"range    ← 2026-09-01 … 2026-09-30 →  2026-09"}, nil},
+		{"span month arrow and wheel", []string{"click:span=month", "click:range=←", "wheel:up", "wheel:down"}, []string{"2026-09-01 … 2026-09-30"}, nil},
+		{"span month stops at the data", []string{"click:span=month", "right", "click:range=→"}, []string{"2026-10-01 … 2026-10-31"}, nil},
+		{"span month first", []string{"click:span=month", "home"}, []string{"2026-05-01 … 2026-05-31"}, nil},
+		{"span year coarsens", []string{"click:span=year"}, []string{"range    ← 2026-01-01 … 2026-12-31 →  2026", "by month: weeks do not fit", "period   day week [month]"}, nil},
+		{"span back to fit", []string{"click:span=year", "click:span=fit"}, []string{"26 of 26 weeks", "period   day [week] month"}, nil},
 		{"help from the footer", []string{"click:? help"}, []string{"keys: usage", "esc back • q quit"}, []string{"m show •"}},
 		{"help closes", []string{"?", "esc"}, []string{"m show • b by"}, []string{"keys: usage"}},
 	} {
@@ -175,6 +184,8 @@ func TestTotalsEqualReport(t *testing.T) {
 	}{
 		{nil, report.Filter{By: "project", Period: "total"}, false, func(u report.Usage) int64 { return u.Human + u.Agent }, nil},
 		{[]string{"click:show=sessions", "click:by=host"}, report.Filter{By: "host", Period: "total"}, false, func(u report.Usage) int64 { return u.Sessions }, nil},
+		{[]string{"click:span=month", "left"}, report.Filter{By: "project", Period: "total", Since: "2026-09-01", Until: "2026-09-30"}, false, func(u report.Usage) int64 { return u.Human + u.Agent }, nil},
+		{[]string{"click:span=week", "click:show=sessions"}, report.Filter{By: "project", Period: "total", Since: "2026-10-26", Until: "2026-11-01"}, false, func(u report.Usage) int64 { return u.Sessions }, nil},
 		{[]string{"click:show=hours", "click:host=host-b"}, report.Filter{By: "project", Period: "total", Hosts: []string{"host-b"}}, true, nil,
 			func(w report.Worktime) string {
 				return fmt.Sprintf("%d:%02d", w.RawSeconds/3600, (w.RawSeconds%3600+30)/60)

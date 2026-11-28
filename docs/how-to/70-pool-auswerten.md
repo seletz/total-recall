@@ -104,7 +104,7 @@ total-recall-analytics tui
 
 *Events je Projekt und Woche über alle Rechner*
 
-Oben wählen fünf Zeilen, was gezeigt wird: `show` (Events, eigene Prompts, Agent, Sessions, Tool-Aufrufe, Tokens, Stunden), `by` (Projekt, Host, Modell, Tool, Login), `period`, `host` und `range`, das Fenster der Perioden. Ein Klick auf einen Eintrag wählt ihn, ebenso die Tasten `m`, `b`, `p` und `h`; ++left++ / ++right++, die Pfeile in der Zeile `range` und das Mausrad verschieben das Fenster. Ein Klick auf `host` in der Zeile `by` teilt nach Rechner:
+Oben wählen sechs Zeilen, was gezeigt wird: `show` (Events, eigene Prompts, Agent, Sessions, Tool-Aufrufe, Tokens, Stunden), `by` (Projekt, Host, Modell, Tool, Login), `period`, `host`, `span` (so viele Perioden, wie passen, oder genau eine Kalenderwoche, ein Kalendermonat oder ein Kalenderjahr) und `range`, der gezeigte Zeitraum. Ein Klick auf einen Eintrag wählt ihn, ebenso die Tasten `m`, `b`, `p`, `h` und `s`; ++left++ / ++right++, die Pfeile in der Zeile `range` und das Mausrad verschieben den Zeitraum. Ein Klick auf `host` in der Zeile `by` teilt nach Rechner:
 
 ![Analyse-TUI: Events je Host und Woche, per Klick in der Zeile by](../assets/analytics-screenshots/analytics-by-host.png)
 
