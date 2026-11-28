@@ -14,6 +14,8 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ### Geändert
 
+- **Analyse-TUI, Kalenderzeitraum** ([#398](https://github.com/seletz/total-recall/issues/398)): Die neue Zeile `span` (Taste `s`, Option `tui --span`) wählt zwischen `fit` (wie bisher so viele Perioden, wie passen) und genau einer Kalenderwoche, einem Kalendermonat oder einem Kalenderjahr, etwa „genau November“ Tag für Tag. `←`/`→` und das Mausrad gehen dann eine Einheit weiter; Diagramm und Tabelle zählen nur die Tage der Einheit. Passen die Perioden nicht in die Breite, nimmt die Ansicht die nächst gröbere und sagt es. Neue Screenshots `analytics-month` und `analytics-year`; alle anderen der Analyse-TUI neu erzeugt, weil die Zeile `span` dazukommt.
+
 - **Analyse-TUI, `hours` beschriftet** ([#398](https://github.com/seletz/total-recall/issues/398)): Diagramm und Tabelle heißen `raw hours` bzw. `RAW HOURS`, denn sie zeigen die Rohzeit. Nach `category` und für alle Hosts steht die gebuchte, gerundete Zeit in einer neuen Spalte `BOOKED`, mit denselben Zahlen wie `worktime --by category`; sonst sagt die Kopfzeile der Tabelle `booked: by category, all hosts`. Neuer Screenshot `analytics-hours-project`, neu erzeugt: `analytics-hours`.
 - **Analyse-TUI, Kopfzeile:** `1 host` statt `1 hosts`.
 - **`usage --by model` erklärt** ([#398](https://github.com/seletz/total-recall/issues/398)): Hilfe und [Doku](15-analyse.md#usage) sagen jetzt, dass eine Session mit mehreren Modellen (oder Tools) in jeder ihrer Zeilen zählt, die Sessions der Zeilen also mehr ergeben als das Gesamt, und dass die Eingaben des Menschen in der Zeile `-` stehen.

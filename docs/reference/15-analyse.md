@@ -788,7 +788,7 @@ Arbeitszeit je Arbeitstag × Kategorie × Session (gutgeschriebene Sekunden), mi
 ## TUI { #tui }
 
 ```
-total-recall-analytics tui [--show WAS] [--by GRUPPE] [--period day|week|month] [--host HOST] [--no-mouse]
+total-recall-analytics tui [--show WAS] [--by GRUPPE] [--period day|week|month] [--span fit|week|month|year] [--host HOST] [--no-mouse]
 ```
 
 Die Nutzung des Pools als Diagramm über die Zeit, mit den Summen darunter. Die Zahlen sind die von [`usage`](#usage) und [`worktime`](#worktime), aus denselben Abfragen; ein Test vergleicht die Tabelle der Ansicht mit ihnen. Die Analyse-Datenbank ist nur offen, solange eine Ansicht lädt, so kann daneben ein `build` laufen; `r` lädt neu.
@@ -797,7 +797,7 @@ Die Nutzung des Pools als Diagramm über die Zeit, mit den Summen darunter. Die 
 
 *Analyse-TUI: Events je Projekt und Woche über alle Hosts des Pools*
 
-Oben stehen fünf Zeilen, in denen die gewählte Möglichkeit in Klammern auf farbigem Grund steht. Jede Möglichkeit ist anklickbar und hat eine Taste:
+Oben stehen sechs Zeilen, in denen die gewählte Möglichkeit in Klammern auf farbigem Grund steht. Jede Möglichkeit ist anklickbar und hat eine Taste:
 
 | Zeile | Möglichkeiten | Taste |
 |---|---|---|
@@ -805,7 +805,8 @@ Oben stehen fünf Zeilen, in denen die gewählte Möglichkeit in Klammern auf fa
 | `by` | `project`, `host`, `model`, `tool`, `account`; bei `hours` `category`, `project`, `host` | `b` |
 | `period` | `day`, `week` (ISO), `month` | `p` |
 | `host` | `all` oder ein Host des Pools | `h` |
-| `range` | das Fenster der Perioden: `←` und `→` verschieben es um ein halbes Fenster | ++left++ / ++right++, ++home++ / ++end++, Mausrad |
+| `span` | der Zeitraum: `fit` (so viele Perioden, wie passen) oder genau eine Kalenderwoche (ISO), ein Kalendermonat oder ein Kalenderjahr | `s` |
+| `range` | der gezeigte Zeitraum: `←` und `→` verschieben ihn, bei `fit` um ein halbes Fenster, sonst um eine Woche, einen Monat oder ein Jahr | ++left++ / ++right++, ++home++ / ++end++, Mausrad |
 
 Darunter das gestapelte Balkendiagramm des Fensters: die sechs größten Schlüssel einzeln, der Rest als `other`, die Farben bleiben beim Umschalten gleich. Bei Tagen sind Wochenenden auf der Achse blass. Die Tabelle darunter zeigt die Summen des Fensters je Schlüssel und in der Zeile `all` über alle; Sessions zählen dort einmal je Fenster, nicht je Periode, wie bei `usage --since --until`. Die Fußzeile nennt zuerst die Tasten der Ansicht, dann Hilfe und Beenden; jeder Eintrag ist anklickbar. `?` öffnet die Hilfe mit allen Tasten, ++esc++ oder `?` schließt sie, `q` beendet.
 
@@ -845,6 +846,20 @@ Mit `day` passt nur ein Teil der Tage ins Fenster (`35 of 181 days`); `←` in d
 
 *Analyse-TUI: Tage, mit dem Pfeil in der Zeile range zwei halbe Fenster zurück*
 
+**Kalenderzeitraum.** Mit `week`, `month` oder `year` in der Zeile `span` zeigt die Ansicht genau diese Kalendereinheit, beginnend mit der des letzten Tages der Datenbank. Die Zeile `range` nennt ihre Tage und ihren Namen (`2026-W44`, `2026-09`, `2026`); `←`/`→`, die Pfeile und das Mausrad gehen eine Einheit weiter, ++home++ / ++end++ zur ersten oder letzten Einheit mit Daten. Diagramm und Tabelle zählen nur die Tage der Einheit: Eine Woche, die über den Monatsanfang reicht, zählt im Monat nur mit ihren Tagen darin, wie `usage --since --until`. So zeigt `month` mit `day` genau einen Monat Tag für Tag:
+
+![Analyse-TUI: genau ein Kalendermonat, September nach Tagen, per Klick in der Zeile span](../assets/analytics-screenshots/analytics-month.png)
+
+*Analyse-TUI: genau ein Kalendermonat, September nach Tagen, per Klick in der Zeile span*
+
+Passen die Perioden der Einheit nicht in die Breite (ein Jahr nach Wochen), nimmt die Ansicht die nächst gröbere Periode, markiert sie in der Zeile `period` und sagt es in der Zeile `range` (`by month: weeks do not fit`); mit `fit` gilt wieder die gewählte Periode:
+
+![Analyse-TUI: das Kalenderjahr; Wochen passen nicht, deshalb nach Monaten](../assets/analytics-screenshots/analytics-year.png)
+
+*Analyse-TUI: das Kalenderjahr; Wochen passen nicht, deshalb nach Monaten*
+
+Einen freien Zeitraum (von einem Tag bis zu einem anderen) gibt es in der Kommandozeile mit `usage`, `tokens` und `worktime` und `--since`/`--until`.
+
 ![Analyse-TUI: die Hilfe mit allen Tasten](../assets/analytics-screenshots/analytics-help.png)
 
 *Analyse-TUI: die Hilfe mit allen Tasten*
@@ -854,6 +869,7 @@ Mit `day` passt nur ein Teil der Tage ins Fenster (`35 of 181 days`); `←` in d
 | `--show WAS` | was gezählt wird, wie in der Zeile `show`; Standard `events` |
 | `--by GRUPPE` | Aufteilung; Standard die erste der Zeile `by` |
 | `--period P` | `day`, `week` (Standard) oder `month` |
+| `--span S` | `fit` (Standard), `week`, `month` oder `year`: der Zeitraum, wie in der Zeile `span` |
 | `--host HOST` | nur dieser Host |
 | `--no-mouse` | keine Mausmeldungen vom Terminal anfordern (dann markiert das Terminal Text wie gewohnt) |
 

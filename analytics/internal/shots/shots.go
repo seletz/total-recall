@@ -57,6 +57,10 @@ var Shots = []Shot{
 		Caption: "Analyse-TUI: Arbeitszeit je Projekt; die gebuchte Zeit gibt es nur je Kategorie über alle Hosts"},
 	{Name: "analytics-days", Keys: []string{"click:period=day", "click:range=←", "click:range=←"},
 		Caption: "Analyse-TUI: Tage, mit dem Pfeil in der Zeile range zwei halbe Fenster zurück"},
+	{Name: "analytics-month", Keys: []string{"click:span=month", "click:period=day", "click:range=←"},
+		Caption: "Analyse-TUI: genau ein Kalendermonat, September nach Tagen, per Klick in der Zeile span"},
+	{Name: "analytics-year", Keys: []string{"click:span=year"},
+		Caption: "Analyse-TUI: das Kalenderjahr; Wochen passen nicht, deshalb nach Monaten"},
 	{Name: "analytics-help", Keys: []string{"?"},
 		Caption: "Analyse-TUI: die Hilfe mit allen Tasten"},
 }

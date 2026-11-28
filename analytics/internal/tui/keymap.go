@@ -4,9 +4,9 @@ import "charm.land/bubbles/v2/key"
 
 // keyMap are the keys of the view.
 type keyMap struct {
-	Metric, MetricBack, By, Period, Host key.Binding
-	Earlier, Later, First, Last          key.Binding
-	Reload, Help, Back, Quit             key.Binding
+	Metric, MetricBack, By, Period, Host, Span key.Binding
+	Earlier, Later, First, Last                key.Binding
+	Reload, Help, Back, Quit                   key.Binding
 }
 
 func defaultKeys() keyMap {
@@ -16,6 +16,7 @@ func defaultKeys() keyMap {
 		By:         key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "by")),
 		Period:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "period")),
 		Host:       key.NewBinding(key.WithKeys("h"), key.WithHelp("h", "host")),
+		Span:       key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "span")),
 		Earlier:    key.NewBinding(key.WithKeys("left"), key.WithHelp("←", "earlier")),
 		Later:      key.NewBinding(key.WithKeys("right"), key.WithHelp("→", "later")),
 		First:      key.NewBinding(key.WithKeys("home"), key.WithHelp("home", "first")),
@@ -29,13 +30,13 @@ func defaultKeys() keyMap {
 
 // short is the footer: the actions of the view first, then help and quit.
 func (k keyMap) short() []key.Binding {
-	return []key.Binding{k.Metric, k.By, k.Period, k.Host, k.Earlier, k.Later, k.Reload, k.Help, k.Quit}
+	return []key.Binding{k.Metric, k.By, k.Period, k.Host, k.Span, k.Earlier, k.Later, k.Reload, k.Help, k.Quit}
 }
 
 // full is the help panel.
 func (k keyMap) full() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Metric, k.MetricBack, k.By, k.Period, k.Host},
+		{k.Metric, k.MetricBack, k.By, k.Period, k.Host, k.Span},
 		{k.Earlier, k.Later, k.First, k.Last},
 		{k.Reload, k.Help, k.Back, k.Quit},
 	}

@@ -43,10 +43,10 @@ type Options struct {
 	Path, Home string
 	// TZ is the primary time zone of the database, shown in the header.
 	TZ string
-	// Metric, By, Period and Host are the starting values (names as in
+	// Metric, By, Period, Span and Host are the starting values (names as in
 	// the toggle rows; Host "" is every host). Unknown names fall back to
 	// the first value.
-	Metric, By, Period, Host string
+	Metric, By, Period, Span, Host string
 	// NoMouse leaves the terminal's mouse reports off.
 	NoMouse bool
 }
@@ -76,11 +76,17 @@ var metrics = []metric{
 	{name: "hours", title: "raw hours", worktime: true},
 }
 
+// Spans are the choices of the span row (and of tui --span).
+var Spans = []string{"fit", "week", "month", "year"}
+
 // Groupings of the by row: the usage metrics and the work time.
 var (
 	usageBy    = []string{"project", "host", "model", "tool", "account"}
 	worktimeBy = []string{"category", "project", "host"}
 	periods    = []string{"day", "week", "month"}
+	// spans of the range: fit is a sliding window of as many periods as
+	// fit, the others exactly one calendar week, month or year.
+	spans = Spans
 )
 
 // label is the name of mt in the chart and the table.
@@ -97,6 +103,7 @@ const (
 	rowBy
 	rowPeriod
 	rowHost
+	rowSpan
 	rowRange
 	rowBody // first row of the chart
 )
@@ -115,8 +122,12 @@ type Model struct {
 	width, height int
 
 	metric, by, period, host int
-	hosts                    []string
-	first, last              string // days of the database
+	// span is the index in spans; anchor is the first day of the calendar
+	// unit shown when span is not fit (zero until the days are known).
+	span        int
+	anchor      time.Time
+	hosts       []string
+	first, last string // days of the database
 
 	buckets []bucket
 	// values are the metric per period and key, keys the keys ranked by
@@ -151,6 +162,7 @@ func New(opts Options) Model {
 		m.period = 1 // weeks
 	}
 	m.by = max(slices.Index(m.byNames(), opts.By), 0)
+	m.span = max(slices.Index(spans, opts.Span), 0)
 	return m
 }
 
@@ -166,7 +178,10 @@ func (m Model) hostNames() []string { return append([]string{"all"}, m.hosts...)
 
 // filter is the report filter of the current choices over all days.
 func (m Model) filter() report.Filter {
-	f := report.Filter{By: m.byNames()[m.by], Period: periods[m.period]}
+	f := report.Filter{By: m.byNames()[m.by], Period: m.periodName()}
+	if start, end, ok := m.unit(); ok {
+		f.Since, f.Until = start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly)
+	}
 	if m.host > 0 && m.host <= len(m.hosts) {
 		f.Hosts = []string{m.hosts[m.host-1]}
 	}
@@ -272,7 +287,9 @@ func (m Model) loadTotals() tea.Cmd {
 	lo, hi := m.window()
 	f, mt := m.filter(), metrics[m.metric]
 	f.Period = "total"
-	f.Since, f.Until = m.buckets[lo].start.Format(time.DateOnly), m.buckets[hi-1].end.AddDate(0, 0, -1).Format(time.DateOnly)
+	if _, _, ok := m.unit(); !ok {
+		f.Since, f.Until = m.buckets[lo].start.Format(time.DateOnly), m.buckets[hi-1].end.AddDate(0, 0, -1).Format(time.DateOnly)
+	}
 	window := [2]string{f.Since, f.Until}
 	metricBy := f.By
 	load := m.opts.Load
@@ -344,7 +361,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		m.values, m.keys2 = msg.values, msg.keys
-		m.buckets = buckets(m.first, m.last, periods[m.period])
+		m.setBuckets()
 		m.clampOffset()
 		return m, m.loadTotals()
 	case totalsMsg:
@@ -392,6 +409,8 @@ func (m Model) key(k string) (tea.Model, tea.Cmd) {
 		return m.set(func(m *Model) { m.period = (m.period + 1) % len(periods) })
 	case is(m.keys.Host):
 		return m.set(func(m *Model) { m.host = (m.host + 1) % len(m.hostNames()) })
+	case is(m.keys.Span):
+		return m.setSpan((m.span + 1) % len(spans))
 	case is(m.keys.Earlier):
 		return m.move(-1)
 	case is(m.keys.Later):
@@ -424,8 +443,18 @@ func (m Model) set(change func(*Model)) (tea.Model, tea.Cmd) {
 	return m, m.load(false)
 }
 
-// move shifts the window by pages (a page is half the window).
+// move shifts the window by pages (a page is half the window); with a
+// calendar span by that many units, within the days of the database.
 func (m Model) move(pages int) (tea.Model, tea.Cmd) {
+	if _, _, ok := m.unit(); ok {
+		a := m.clampAnchor(addUnits(m.anchor, spans[m.span], pages))
+		if a.Equal(m.anchor) {
+			return m, nil
+		}
+		m.anchor = a
+		m.loading = true
+		return m, m.load(false)
+	}
 	n := m.visible()
 	step := max(n/2, 1)
 	m.offset += pages * step
@@ -458,10 +487,120 @@ func (m *Model) clampOffset() {
 	m.offset = min(max(m.offset, 0), maxOff)
 }
 
-// window is the range of buckets shown, [lo, hi).
+// window is the range of buckets shown, [lo, hi): all of a calendar span.
 func (m Model) window() (int, int) {
+	if _, _, ok := m.unit(); ok {
+		return 0, len(m.buckets)
+	}
 	lo := m.offset
 	return lo, min(lo+m.visible(), len(m.buckets))
+}
+
+// setSpan changes the span; a calendar span starts at the unit of the
+// last day of the database.
+func (m Model) setSpan(i int) (tea.Model, tea.Cmd) {
+	m.span = i
+	m.anchor = time.Time{}
+	if last, err := time.Parse(time.DateOnly, m.last); err == nil && i > 0 {
+		m.anchor = unitStart(last, spans[i])
+	}
+	m.loading = true
+	return m, m.load(false)
+}
+
+// unit is the calendar unit shown, [start, end), when the span is not fit.
+func (m Model) unit() (start, end time.Time, ok bool) {
+	if m.span == 0 || m.anchor.IsZero() {
+		return start, end, false
+	}
+	return m.anchor, addUnits(m.anchor, spans[m.span], 1), true
+}
+
+// periodName is the period of the chart: the chosen one, or with a
+// calendar span the next coarser one whose bars fit.
+func (m Model) periodName() string {
+	start, end, ok := m.unit()
+	if !ok {
+		return periods[m.period]
+	}
+	p := m.period
+	for p < len(periods)-1 && len(buckets(start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly), periods[p])) > m.visible() {
+		p++
+	}
+	return periods[p]
+}
+
+// setBuckets lays out the axis: every period of the database, or of the
+// calendar unit shown.
+func (m *Model) setBuckets() {
+	if m.span > 0 && m.anchor.IsZero() {
+		if last, err := time.Parse(time.DateOnly, m.last); err == nil {
+			m.anchor = unitStart(last, spans[m.span])
+		}
+	}
+	if start, end, ok := m.unit(); ok {
+		m.buckets = buckets(start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly), m.periodName())
+		return
+	}
+	m.buckets = buckets(m.first, m.last, periods[m.period])
+}
+
+// clampAnchor keeps a calendar unit within the units of the database.
+func (m Model) clampAnchor(a time.Time) time.Time {
+	first, err1 := time.Parse(time.DateOnly, m.first)
+	last, err2 := time.Parse(time.DateOnly, m.last)
+	if err1 != nil || err2 != nil {
+		return a
+	}
+	lo, hi := unitStart(first, spans[m.span]), unitStart(last, spans[m.span])
+	if a.Before(lo) {
+		return lo
+	}
+	if a.After(hi) {
+		return hi
+	}
+	return a
+}
+
+// unitStart is the first day of the calendar week (ISO, Monday), month or
+// year of t.
+func unitStart(t time.Time, span string) time.Time {
+	t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	switch span {
+	case "week":
+		return t.AddDate(0, 0, -((int(t.Weekday()) + 6) % 7))
+	case "month":
+		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	case "year":
+		return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	return t
+}
+
+// addUnits moves a unit start by n weeks, months or years.
+func addUnits(t time.Time, span string, n int) time.Time {
+	switch span {
+	case "week":
+		return t.AddDate(0, 0, 7*n)
+	case "month":
+		return t.AddDate(0, n, 0)
+	case "year":
+		return t.AddDate(n, 0, 0)
+	}
+	return t
+}
+
+// unitName names a calendar unit as report names periods: 2026-W44,
+// 2026-10, 2026.
+func unitName(start time.Time, span string) string {
+	switch span {
+	case "week":
+		y, w := start.ISOWeek()
+		return fmt.Sprintf("%d-W%02d", y, w)
+	case "month":
+		return start.Format("2006-01")
+	}
+	return start.Format("2006")
 }
 
 // buckets lists every period from first to last (YYYY-MM-DD).
@@ -524,7 +663,7 @@ func keyName(k string) string {
 func (m Model) spec() chart.Spec {
 	lo, hi := m.window()
 	mt := metrics[m.metric]
-	sp := chart.Spec{Title: mt.label() + " by " + m.byNames()[m.by], Period: storePeriod(periods[m.period])}
+	sp := chart.Spec{Title: mt.label() + " by " + m.byNames()[m.by], Period: storePeriod(m.periodName())}
 	for _, b := range m.buckets[lo:hi] {
 		sp.Labels = append(sp.Labels, chart.AxisLabel(b.start, sp.Period))
 		if sp.Period == store.PeriodDay {
@@ -624,8 +763,9 @@ func (m Model) controls() []control {
 	out := []control{
 		row("show", names, m.metric),
 		row("by", m.byNames(), m.by),
-		row("period", periods, m.period),
+		row("period", periods, slices.Index(periods, m.periodName())),
 		row("host", m.hostNames(), m.host),
+		row("span", spans, m.span),
 	}
 	// range: ← first … last →, then how many periods of how many.
 	lo, hi := m.window()
@@ -634,8 +774,18 @@ func (m Model) controls() []control {
 		x := 1 + labelWidth
 		left, right := "←", "→"
 		span := fmt.Sprintf(" %s … %s ", m.buckets[lo].key, m.buckets[hi-1].key)
-		text += m.th.AccentText.Render(left) + span + m.th.AccentText.Render(right) +
-			m.th.Muted.Render(fmt.Sprintf("  %d of %d %ss", hi-lo, len(m.buckets), periods[m.period]))
+		text += m.th.AccentText.Render(left) + span + m.th.AccentText.Render(right)
+		if start, end, ok := m.unit(); ok {
+			// the calendar unit, and why the period differs from the chosen one
+			text = " " + m.th.Label.Render(fmt.Sprintf("%-*s", labelWidth, "range"))
+			span = fmt.Sprintf(" %s … %s ", start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly))
+			text += m.th.AccentText.Render(left) + span + m.th.AccentText.Render(right) + "  " + unitName(start, spans[m.span])
+			if p := m.periodName(); p != periods[m.period] {
+				text += m.th.Muted.Render(fmt.Sprintf("  by %s: %ss do not fit", p, periods[m.period]))
+			}
+		} else {
+			text += m.th.Muted.Render(fmt.Sprintf("  %d of %d %ss", hi-lo, len(m.buckets), m.periodName()))
+		}
 		out = append(out, control{text: text, spans: []zone.Span{{Start: x, End: x + 1}, {Start: x + 1 + lipgloss.Width(span), End: x + 2 + lipgloss.Width(span)}}})
 	} else {
 		out = append(out, control{text: text + m.th.Muted.Render("no data")})
@@ -697,6 +847,9 @@ func (m Model) table(top []string, other bool) []string {
 	booked := mt.worktime && m.booked != nil
 	cols := fmt.Sprintf("  %-*s  %12s", nameW, head, unit)
 	note := fmt.Sprintf("  %s … %s", m.buckets[lo].key, m.buckets[hi-1].key)
+	if start, end, ok := m.unit(); ok {
+		note = fmt.Sprintf("  %s … %s", start.Format(time.DateOnly), end.AddDate(0, 0, -1).Format(time.DateOnly))
+	}
 	switch {
 	case booked:
 		cols += fmt.Sprintf("  %10s", "BOOKED")
@@ -821,6 +974,8 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		return m.set(func(m *Model) { m.period = hit })
 	case rowHost:
 		return m.set(func(m *Model) { m.host = hit })
+	case rowSpan:
+		return m.setSpan(hit)
 	case rowRange:
 		if hit == 0 {
 			return m.move(-1)
