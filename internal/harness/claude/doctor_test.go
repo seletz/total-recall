@@ -386,7 +386,7 @@ func TestCheckFormatIsolationLatch(t *testing.T) {
 
 // TestCheckFormatDataFlowAndDerivedFrom: Claude Code 2.1.33x writes
 // data-flow-records (with and without snapshot), data-flow-incomplete and
-// derived-from records (#353). They have no timestamp and no text. They are
+// derived-from records (#353), 2.1.332 agent-setting (#424). They have no timestamp and no text. They are
 // known to doctor and kept as meta records. The fixtures are synthetic.
 func TestCheckFormatDataFlowAndDerivedFrom(t *testing.T) {
 	const sid = "00000000-0000-4000-8000-000000000001"
@@ -399,6 +399,7 @@ func TestCheckFormatDataFlowAndDerivedFrom(t *testing.T) {
 		{"data-flow-records snapshot", "data-flow-records", `{"type":"data-flow-records","v":1,"sessionId":"` + sid + `","records":[],"snapshot":true}`},
 		{"data-flow-incomplete", "data-flow-incomplete", `{"type":"data-flow-incomplete","v":1,"sessionId":"` + sid + `"}`},
 		{"derived-from", "derived-from", `{"type":"derived-from","v":1,"sessionId":"` + sid + `","sessions":[{"type":"session","id":"00000000-0000-4000-8000-000000000003","via":"fork"}]}`},
+		{"agent-setting", "agent-setting", `{"type":"agent-setting","agentSetting":"claude","sessionId":"` + sid + `"}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
