@@ -152,7 +152,7 @@ total-recall reindex --actors --dry-run   # 17 would change (human -> peer: 17)
 total-recall reindex --actors
 ```
 
-Nach dem Update auf v1.13.0 holt derselbe Befehl die Nachrichten über `hc` nach, die vorher als `human` gespeichert wurden. Auf der Kopie eines Archivs mit Nachrichten über `hc` sah das so aus:
+Nach dem Update auf v1.13.0 holt derselbe Befehl die Nachrichten über `hc` nach, die vorher als `human` gespeichert wurden; das Analyse-Tool sieht die neuen Actors erst nach einem vollständigen Lauf (`total-recall-analytics build --full`). Auf der Kopie eines Archivs mit Nachrichten über `hc` sah das so aus:
 
 ```console
 $ total-recall reindex --actors --dry-run
