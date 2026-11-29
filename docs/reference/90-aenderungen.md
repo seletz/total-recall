@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.13.0 (unveröffentlicht)
+
+### Geändert
+
+- **`build` nennt neue Events und neu geladene Sessions getrennt** ([#410](https://github.com/seletz/total-recall/issues/410)): Ein inkrementeller Lauf von `total-recall-analytics build` lädt jede Session ganz neu, die ein neues Event hat, damit nachträglich geänderte Session-Attribute alle ihre Events erreichen. Bisher nannte die Zeile nur die neu geladenen Events (`52970 events in 9 sessions`), sodass sie nach viel mehr aussah, als neu hinzugekommen war. Jetzt heißt sie zum Beispiel `940 new events, 9 sessions reloaded (52970 events, 0 without human or agent events)`. Ein vollständiger Lauf bleibt bei `N events in M sessions`. Neu in `build --json`: `new_events`; `events` und `sessions` bleiben, wie sie sind. Siehe [Neu geladene Sessions](15-analyse.md#neu-geladene-sessions).
+
 ## v1.12.0
 
 Feinschliff des Analyse-Tools aus v1.11.0 und `backup --json`. Die Analyse-TUI zeigt auf Wunsch genau eine Kalenderwoche, einen Kalendermonat oder ein Kalenderjahr, trennt bei der Arbeitszeit Rohzeit und gebuchte Zeit, und `build` erklärt, warum er mehr Sessions nennt als `usage` und `total-recall stats`. Kein neues Schema, keine Migration: Archiv und Analyse-Datenbank bleiben, wie sie sind, ein neuer Lauf von `build` ist nicht nötig.

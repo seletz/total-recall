@@ -49,3 +49,32 @@ func TestSessionCounts(t *testing.T) {
 			again.Sessions, again.SessionsActed, again.ArchiveSessionsWithoutEvents)
 	}
 }
+
+// TestNewEvents: an incremental run reloads every touched session whole;
+// it reports the events above the watermark apart from all events of
+// those sessions.
+func TestNewEvents(t *testing.T) {
+	archive := demoCopy(t)
+	// hold back the last ten events
+	execSQLite(t, archive, "CREATE TABLE held AS SELECT * FROM events WHERE seq > (SELECT max(seq) - 10 FROM events)",
+		"DELETE FROM events WHERE seq IN (SELECT seq FROM held)")
+	db := openDuck(t, filepath.Join(t.TempDir(), "a.duckdb"))
+	first := mustRun(t, db, opts(t, archive))
+	if first.NewEvents != first.Events {
+		t.Errorf("full run: %d new events, %d events; want equal", first.NewEvents, first.Events)
+	}
+	execSQLite(t, archive, "INSERT INTO events SELECT * FROM held", "DROP TABLE held")
+	r := mustRun(t, db, opts(t, archive))
+	wantNew := sqliteScalar(t, archive, "SELECT count(*) FROM events WHERE seq > "+strconv.FormatInt(r.SeqFrom, 10)+" AND ts IS NOT NULL")
+	wantAll := sqliteScalar(t, archive, "SELECT count(*) FROM events WHERE ts IS NOT NULL AND session_id IN (SELECT session_id FROM events WHERE seq > "+strconv.FormatInt(r.SeqFrom, 10)+")")
+	if strconv.Itoa(r.NewEvents) != wantNew || strconv.Itoa(r.Events) != wantAll {
+		t.Errorf("incremental run: %d new events, %d events; want %s, %s", r.NewEvents, r.Events, wantNew, wantAll)
+	}
+	if r.NewEvents == 0 || r.NewEvents >= r.Events {
+		t.Errorf("incremental run: %d new of %d events; want some, fewer than the reloaded", r.NewEvents, r.Events)
+	}
+	again := mustRun(t, db, opts(t, archive))
+	if again.NewEvents != 0 || again.Events != 0 {
+		t.Errorf("run without new events: %d new, %d events; want 0, 0", again.NewEvents, again.Events)
+	}
+}

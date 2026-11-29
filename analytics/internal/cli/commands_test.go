@@ -159,8 +159,8 @@ func TestBuildStatusCheck(t *testing.T) {
 		t.Errorf("first build %+v", b)
 	}
 	keys(t, e.mustRun("build", "--db", e.analytics, "--json"), "analytics_db", "source", "host", "archive", "tz", "batch_id", "mode",
-		"seq_from", "seq_to", "events", "sessions", "models", "tests", "elapsed_ms")
-	if out := e.mustRun("build", "--db", e.analytics); !strings.Contains(out, "(incremental)") || !strings.Contains(out, ": 0 events in 0 sessions") {
+		"seq_from", "seq_to", "events", "sessions", "new_events", "models", "tests", "elapsed_ms")
+	if out := e.mustRun("build", "--db", e.analytics); !strings.Contains(out, "(incremental)") || !strings.Contains(out, ": 0 new events, 0 sessions reloaded (0 events") {
 		t.Errorf("third build: %s", out)
 	}
 
@@ -298,6 +298,50 @@ func TestBuildSessionCounts(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("build text without %q:\n%s", want, out)
 		}
+	}
+}
+
+// TestBuildNewEvents: an incremental build names the new events apart from
+// the touched sessions it reloads whole; a full build names all events.
+func TestBuildNewEvents(t *testing.T) {
+	e := newEnv(t)
+	db, _ := sql.Open("sqlite", e.archive)
+	if _, err := db.Exec("CREATE TABLE held AS SELECT * FROM events WHERE seq > (SELECT max(seq) - 10 FROM events)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DELETE FROM events WHERE seq IN (SELECT seq FROM held)"); err != nil {
+		t.Fatal(err)
+	}
+	var full BuildJSON
+	e.json(&full, "build", "--db", e.analytics, "--host", "host-a")
+	if full.NewEvents != full.Events {
+		t.Errorf("full build: new_events %d, events %d; want equal", full.NewEvents, full.Events)
+	}
+	for _, q := range []string{"INSERT INTO events SELECT * FROM held", "DROP TABLE held"} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	var b BuildJSON
+	e.json(&b, "build", "--db", e.analytics, "--host", "host-a")
+	if b.Mode != "incremental" || b.NewEvents != 10 || b.Events <= b.NewEvents || b.Sessions == 0 {
+		t.Errorf("incremental build: mode %s, new_events %d, events %d, sessions %d; want 10 new of more reloaded",
+			b.Mode, b.NewEvents, b.Events, b.Sessions)
+	}
+	var text strings.Builder
+	if err := writeBuildLine(&text, b, ""); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf(": 10 new events, %d sessions reloaded (%d events, 0 without human or agent events), ", b.Sessions, b.Events); !strings.Contains(text.String(), want) {
+		t.Errorf("incremental text without %q:\n%s", want, text.String())
+	}
+	if out := e.mustRun("build", "--db", e.analytics, "--host", "host-a"); !strings.Contains(out, ": 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), ") {
+		t.Errorf("build without new events: %s", out)
+	}
+	out := e.mustRun("build", "--db", e.analytics, "--host", "host-a", "--full")
+	if !strings.Contains(out, "(full)") || !strings.Contains(out, " sessions (0 without human or agent events), ") || strings.Contains(out, "new events") {
+		t.Errorf("full text: %s", out)
 	}
 }
 

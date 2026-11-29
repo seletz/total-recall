@@ -55,7 +55,7 @@ $ total-recall-analytics build --host host-a
 /home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.557s
 ```
 
-Der zweite Lauf findet nichts Neues:
+Ein vollständiger Lauf (der erste, oder mit `--full`) nennt alle geladenen Events und Sessions. Ein inkrementeller Lauf nennt die neuen Events und die Sessions, die er dafür neu lädt (siehe [Neu geladene Sessions](#neu-geladene-sessions)). Der zweite Lauf findet nichts Neues:
 
 ```console
 $ total-recall-analytics build --host host-a --json
@@ -74,6 +74,7 @@ $ total-recall-analytics build --host host-a --json
   "seq_to": 21942,
   "events": 0,
   "sessions": 0,
+  "new_events": 0,
   "sessions_acted": 0,
   "archive_sessions_without_events": 0,
   "models": 39,
@@ -82,7 +83,27 @@ $ total-recall-analytics build --host host-a --json
 }
 ```
 
-JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `sessions_acted` (die Sessions darunter mit einem human- oder agent-Event, siehe [Sessions zählen](#sessions-zahlen)), `archive_sessions_without_events` (Sessions des Archivs ganz ohne Event, nicht geladen), `models`, `tests`, `elapsed_ms`.
+JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `new_events` (die Events darunter mit `seq` > `seq_from`, bei einem vollständigen Lauf gleich `events`), `sessions_acted` (die Sessions darunter mit einem human- oder agent-Event, siehe [Sessions zählen](#sessions-zahlen)), `archive_sessions_without_events` (Sessions des Archivs ganz ohne Event, nicht geladen), `models`, `tests`, `elapsed_ms`.
+#### Neu geladene Sessions { #neu-geladene-sessions }
+
+Ein inkrementeller Lauf lädt jede *berührte* Session ganz neu, also jede Session mit einem Event über dem Wasserstand, nicht nur ihre neuen Events. Das ist gewollt:
+
+- Session-Attribute (aufgelöster Git-Root und damit das Projekt, ein nachgetragener Login, eine später archivierte Eltern-Session) stehen an jedem Event. Ändern sie sich, müssen sie alle Events der Session erreichen.
+- Jedes Event ersetzt seine Zeile über seinen Schlüssel, auch dasselbe Event von einem zweiten Host. Ein Lauf lässt sich so wiederholen, und nichts zählt doppelt.
+- Kennzahlen je Session (Events je Akteur, Beginn, Ende) entstehen aus allen ihren Events.
+
+Die Arbeit eines Laufs richtet sich deshalb nach der Größe der berührten Sessions, nicht nach der Zahl der neuen Events: Zwölf neue Events in drei langen Sessions laden diese drei Sessions ganz. Ausgabe gegen eine Kopie des Demo-Archivs, deren drei größte Sessions um je vier Events gewachsen sind:
+
+```console
+$ total-recall-analytics build --host host-a
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21930 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 356ms
+
+$ total-recall-analytics build --host host-a
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 2 (incremental) from host-a (host host-a), seq 21942..21954: 12 new events, 3 sessions reloaded (300 events, 0 without human or agent events), 39 models, 9 tests passed, 187ms
+```
+
+In `--json` steht das als `"new_events": 12`, `"sessions": 3` und `"events": 300`. Danach stehen 21 942 Events in `analytics_events_v1`, so viele wie im Archiv. Mehr dazu unter [Analyse-Schema, Laden](../explanation/analyse-schema.md#laden).
+
 #### Sessions zählen { #sessions-zahlen }
 
 `build` und `usage` zählen Sessions verschieden, beide mit Absicht:
@@ -193,8 +214,8 @@ Liegt dasselbe Backup ein zweites Mal im Pool, hier im Ordner `host-c`, zählt e
 ```console
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 events in 0 sessions (0 without human or agent events), 39 models, 9 tests passed, 955ms
-  batch 6 (incremental) from host-b (host host-b), seq 6884..6884: 0 events in 0 sessions (0 without human or agent events), 39 models, 9 tests passed, 345ms
+  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 955ms
+  batch 6 (incremental) from host-b (host host-b), seq 6884..6884: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 345ms
 skipped host-c: another copy of the archive of host-b, an older or equally new one
 ```
 
