@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,9 @@ type runEnv struct {
 	cfg  *config.Config
 	opts Options
 	now  time.Time
+	// progress shows a line only while the action runs (what it is doing
+	// right now); the next one replaces it. Lines of the log stay.
+	progress logf
 }
 
 // logf receives the progress lines of an action.
@@ -57,6 +61,8 @@ type (
 	lineMsg struct {
 		seq  uint64
 		line string
+		// progress marks a line of runEnv.progress.
+		progress bool
 	}
 	doneMsg struct {
 		seq    uint64
@@ -79,9 +85,11 @@ type actionsPage struct {
 	// current is the action that runs or ran last; log its lines.
 	current string
 	log     []string
-	result  string
-	err     error
-	took    time.Duration
+	// progress is the progress line of the running action.
+	progress string
+	result   string
+	err      error
+	took     time.Duration
 }
 
 func newActionsPage() actionsPage { return actionsPage{} }
@@ -192,7 +200,11 @@ func (p actionsPage) update(m *Model, msg tea.Msg) (page, tea.Cmd) {
 		if msg.seq != p.seq {
 			return p, nil
 		}
-		p.log = append(p.log, msg.line)
+		if msg.progress {
+			p.progress = msg.line
+		} else {
+			p.log = append(p.log, msg.line)
+		}
 		return p, p.wait()
 	case doneMsg:
 		if msg.seq != p.seq {
@@ -294,9 +306,11 @@ func (p actionsPage) start(m *Model, a action) (page, tea.Cmd) {
 	seq := p.seq
 	ctx, cancel := context.WithCancel(context.Background())
 	events := make(chan tea.Msg, 256)
-	env := runEnv{cfg: m.opts.Config, opts: m.opts, now: m.opts.Now()}
+	env := runEnv{cfg: m.opts.Config, opts: m.opts, now: m.opts.Now(), progress: func(format string, args ...any) {
+		events <- lineMsg{seq: seq, line: fmt.Sprintf(format, args...), progress: true}
+	}}
 	p.cancel, p.events, p.running, p.current = cancel, events, true, a.name
-	p.log, p.result, p.err = nil, "", nil
+	p.log, p.progress, p.result, p.err = nil, "", "", nil
 	go func() {
 		start := time.Now()
 		log := func(format string, args ...any) {
@@ -327,7 +341,7 @@ func (p actionsPage) wait() tea.Cmd {
 
 // done records the outcome and releases the app.
 func (p actionsPage) done(m *Model, msg doneMsg) (page, tea.Cmd) {
-	p.running = false
+	p.running, p.progress = false, ""
 	if p.cancel != nil {
 		p.cancel()
 		p.cancel = nil
@@ -393,7 +407,11 @@ func (p actionsPage) view(m *Model, width, height int) string {
 	}
 	lines = append(lines, m.line(" "+status, width))
 	avail := height - len(lines)
-	log := trimLog(p.log, avail, p.confirm)
+	shown := p.log
+	if p.progress != "" {
+		shown = append(slices.Clip(shown), p.progress)
+	}
+	log := trimLog(shown, avail, p.confirm)
 
 	for _, l := range log {
 		lines = append(lines, m.line("   "+m.th.Muted.Render(l), width))
@@ -465,7 +483,7 @@ func runBackup(ctx context.Context, env runEnv, log logf) (string, error) {
 	defer func() { _ = st.Close() }()
 	now := env.now.In(env.cfg.Location())
 	if name, err := store.NextBackupName(env.cfg.Backup.Dir, now); err == nil {
-		log("writing %s …", name)
+		env.progress("writing %s …", name)
 	}
 	p, err := st.Backup(ctx, env.cfg.Backup.Dir, now, env.cfg.Backup.KeepDaily, env.cfg.Backup.KeepMonthly)
 	if err != nil {
@@ -497,7 +515,12 @@ func runMigrate(ctx context.Context, env runEnv, log logf) (string, error) {
 			return
 		}
 		last = t
-		log("migration v%d: %d/%d (%d %%)", p.Version, p.Done, p.Total, p.Done*100/p.Total)
+		line := fmt.Sprintf("migration v%d: %d/%d (%d %%)", p.Version, p.Done, p.Total, p.Done*100/p.Total)
+		if p.Done < p.Total {
+			env.progress("%s", line)
+			return
+		}
+		log("%s", line)
 	}
 	res, err := ops.Migrate(ctx, env.cfg, env.opts.Wait, func(f string, a ...any) { log(f, a...) }, progress)
 	if err != nil {
