@@ -81,6 +81,8 @@ func TestFormatIngestMemory(t *testing.T) {
 		{s: ingest.Summary{Scanned: 1, MemoryRead: 3}, not: "memory"},
 		{s: ingest.Summary{Scanned: 1, MemoryVersions: 3, MemoryDeleted: 1}, want: ", memory: 3 new versions, 1 deleted"},
 		{s: ingest.Summary{MemoryVersions: 2}, want: ", memory: 2 new versions, 0 deleted"},
+		{s: ingest.Summary{Scanned: 1}, not: "left out"},
+		{s: ingest.Summary{Scanned: 1, Blobs: 2, BlobBytes: 1 << 20, BlobErrors: 1}, want: ", 2 attachments (1.0 MiB), 1 attachments left out (see log)"},
 	} {
 		got := FormatIngest(c.s, false)
 		if c.want != "" && !strings.Contains(got, c.want) || c.not != "" && strings.Contains(got, c.not) {

@@ -415,3 +415,92 @@ func TestEventsAttachmentsOfTheMessage(t *testing.T) {
 		t.Errorf("EventsAttachments = %+v, %v", got, err)
 	}
 }
+
+// TestEmptyBlobs stores attachments with no data: an empty backup copy of
+// a file, an empty attachment. The blob is stored with 0 bytes, never as
+// NULL (NOT NULL constraint of blobs.data), on every write path.
+func TestEmptyBlobs(t *testing.T) {
+	empty := blobref.Hash(nil)
+	tests := []struct {
+		name      string
+		mediaType string
+		data      []byte
+	}{
+		{"nil, compressed type", "image/png", nil},
+		{"empty, compressed type", "image/png", []byte{}},
+		{"nil, text", "text/plain", nil},
+		{"empty, text", "text/plain", []byte{}},
+		{"empty, binary", "application/octet-stream", []byte{}},
+	}
+	for _, tt := range tests {
+		t.Run("event "+tt.name, func(t *testing.T) {
+			s, _ := openTestStore(t)
+			sess := []model.Session{{ID: "claude:s1", Harness: "claude", NativeID: "s1", Cwd: "/w/app"}}
+			e := ev("claude:e1", "claude:s1", "2026-10-31T22:00:00Z", model.ActorTool, model.KindToolResult, "tool", "x")
+			e.Raw = `{"type":"user","uuid":"e1","x":"` + blobref.Ref{SHA256: empty}.String() + `"}`
+			e.Attachments = []model.Attachment{{SHA256: empty, MediaType: tt.mediaType, Data: tt.data}}
+			res, err := s.WriteBatchOpts(ctx, SourceState{}, sess, []model.Event{e}, WriteOptions{})
+			if err != nil {
+				t.Fatalf("WriteBatchOpts: %v", err)
+			}
+			if res.Inserted != 1 || res.Blobs != 1 || res.BlobBytes != 0 {
+				t.Errorf("result = %+v", res)
+			}
+			info, data, err := s.Blob(ctx, empty)
+			if err != nil || info.Bytes != 0 || len(data) != 0 {
+				t.Errorf("Blob = %+v, %d bytes, %v", info, len(data), err)
+			}
+			if line, err := s.RawLine(ctx, "claude:e1"); err != nil || !strings.Contains(line, `"x":""`) {
+				t.Errorf("RawLine = %q, %v", line, err)
+			}
+		})
+		t.Run("memory "+tt.name, func(t *testing.T) {
+			s, _ := openTestStore(t)
+			tx, err := s.db().BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback() }()
+			isNew, err := insertBlob(ctx, tx, empty, tt.mediaType, tt.data)
+			if err != nil || !isNew {
+				t.Fatalf("insertBlob = %v, %v", isNew, err)
+			}
+			if err := tx.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if _, data, err := s.Blob(ctx, empty); err != nil || len(data) != 0 {
+				t.Errorf("Blob = %d bytes, %v", len(data), err)
+			}
+		})
+	}
+}
+
+// TestBlobFailureKeepsBatch makes the archive refuse one attachment (a
+// trigger stands in for any error of the insert): the events are written
+// all the same, the other attachment is stored, the refused one is
+// reported and not linked.
+func TestBlobFailureKeepsBatch(t *testing.T) {
+	s, _ := openTestStore(t)
+	if _, err := s.db().ExecContext(ctx, `CREATE TRIGGER refuse_pdf BEFORE INSERT ON blobs WHEN new.media_type = 'application/pdf' BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	sess, evs := attachedEvents()
+	res, err := s.WriteBatchOpts(ctx, SourceState{Path: "/t/s1.jsonl", Harness: "claude", Offset: 99}, sess, evs, WriteOptions{})
+	if err != nil {
+		t.Fatalf("WriteBatchOpts: %v", err)
+	}
+	if res.Inserted != 2 || res.Blobs != 1 || len(res.BlobErrors) != 1 || !strings.Contains(res.BlobErrors[0].Error(), blobref.Hash(testPDF)) {
+		t.Errorf("result = %+v", res)
+	}
+	for q, want := range map[string]int{
+		"SELECT count(*) FROM events":      2,
+		"SELECT count(*) FROM blobs":       1,
+		"SELECT count(*) FROM event_blobs": 3,
+		"SELECT count(*) FROM event_blobs WHERE sha256 = '" + blobref.Hash(testPDF) + "'": 0,
+		"SELECT count(*) FROM sources WHERE offset = 99":                                  1,
+	} {
+		if got := countRows(t, s, q); got != want {
+			t.Errorf("%s = %d, want %d", q, got, want)
+		}
+	}
+}

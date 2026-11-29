@@ -220,6 +220,9 @@ type WriteResult struct {
 	// size as delivered.
 	Blobs     int
 	BlobBytes int64
+	// BlobErrors are the attachments that could not be stored; the batch
+	// is written without them (their lines keep the reference).
+	BlobErrors []error
 }
 
 // WriteBatchOpts is WriteBatch with options and counts.

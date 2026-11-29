@@ -118,7 +118,10 @@ type Summary struct {
 	// delivered (an attachment the archive already had does not count).
 	Blobs     int
 	BlobBytes int64
-	Sessions  int // distinct sessions touched by new records
+	// BlobErrors counts attachments that could not be stored; their
+	// events and meta records are written without them (logged).
+	BlobErrors int
+	Sessions   int // distinct sessions touched by new records
 	// MemoryRead counts memory files read because their size or mtime
 	// changed, MemoryVersions the new versions (contents) among them,
 	// MemoryDeleted the files recorded as deleted (Memory).
@@ -309,6 +312,10 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 		r.sum.MetaKept += res.MetaKept
 		r.sum.Blobs += res.Blobs
 		r.sum.BlobBytes += res.BlobBytes
+		for _, e := range res.BlobErrors {
+			r.sum.BlobErrors++
+			r.deps.Logf("ingest %s: attachment left out: %v", path, e)
+		}
 		sessions, events, metas, pending = sessions[:0], events[:0], metas[:0], 0
 		return nil
 	}

@@ -190,6 +190,7 @@ func addSummary(a, b ingest.Summary) ingest.Summary {
 	a.MetaKept += b.MetaKept
 	a.Blobs += b.Blobs
 	a.BlobBytes += b.BlobBytes
+	a.BlobErrors += b.BlobErrors
 	a.Sessions += b.Sessions
 	a.Errors = append(a.Errors, b.Errors...)
 	a.Duration += b.Duration

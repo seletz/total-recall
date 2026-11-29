@@ -1203,3 +1203,58 @@ func TestSessionOwnerLastWins(t *testing.T) {
 		t.Errorf("after the append: want the last login (a)")
 	}
 }
+
+// TestEmptyBlobContent ingests empty content on every path that stores
+// blobs: an empty backup copy of an edited file (file history), an empty
+// attachment of a message, an empty memory file. Each is archived as a
+// blob of 0 bytes or left out; none fails the session.
+func TestEmptyBlobContent(t *testing.T) {
+	s := tf.SmallSession1
+	empty := blobref.Hash(nil)
+	t.Run("empty file-history copy", func(t *testing.T) {
+		e := newEnv(t)
+		hist := filepath.Join(e.dir, "file-history")
+		e.deps.Adapters = []harness.Adapter{claude.New(e.projects, claude.WithFileHistoryDir(hist))}
+		tf.WriteFile(t, hist, s+"/aaaa000000000001@v1", "")
+		p := tf.WriteFile(t, e.projects, "-w-x/"+s+".jsonl", tf.Join(
+			tf.User(s, "u1", "2026-10-01T10:00:00Z", "/w/x", "create the file"),
+			tf.FileHistorySnapshot("u1", "2026-10-01T10:00:00Z", map[string]string{"/w/x/new.go": "aaaa000000000001@v1"}),
+			tf.Assistant(s, "a1", "2026-10-01T10:00:05Z", "/w/x", "done"),
+		))
+		sum := run(t, e, p)
+		if sum.Events != 2 || sum.Meta != 1 || sum.Blobs != 1 || sum.BlobErrors != 0 {
+			t.Errorf("summary = %+v", sum)
+		}
+		if got := e.count(t, "SELECT count(*) FROM blobs WHERE sha256 = '"+empty+"' AND bytes = 0 AND length(data) = 0"); got != 1 {
+			t.Errorf("empty blob rows = %d, want 1", got)
+		}
+		if got := e.count(t, "SELECT count(*) FROM meta_blobs WHERE sha256 = '"+empty+"'"); got != 1 {
+			t.Errorf("meta_blobs = %d, want 1", got)
+		}
+	})
+	t.Run("empty attachment of a message", func(t *testing.T) {
+		e := newEnv(t)
+		p := tf.WriteFile(t, e.projects, "-w-x/"+s+".jsonl", tf.Join(
+			tf.UserWithAttachments(s, "u1", "2026-10-01T10:00:00Z", "/w/x", "see the picture", tf.Attached{Kind: "image", MediaType: "image/png", Data: nil}),
+			tf.Assistant(s, "a1", "2026-10-01T10:00:05Z", "/w/x", "it is empty"),
+		))
+		sum := run(t, e, p)
+		if sum.Events != 3 || sum.BlobErrors != 0 { // text, image block, answer
+			t.Errorf("summary = %+v", sum)
+		}
+		if got := e.count(t, "SELECT count(*) FROM blobs WHERE length(data) IS NULL"); got != 0 {
+			t.Errorf("blobs without data = %d", got)
+		}
+	})
+	t.Run("empty memory file", func(t *testing.T) {
+		e := memEnv(t)
+		e.memFile(t, "-w-beta", "empty.md", "", "2026-10-03T08:00:00Z")
+		sum := memory(t, e)
+		if sum.MemoryVersions != 4 {
+			t.Errorf("memory = %+v, want 4 versions", sum)
+		}
+		if got := e.count(t, "SELECT count(*) FROM blobs WHERE sha256 = '"+empty+"' AND length(data) = 0"); got != 1 {
+			t.Errorf("empty blob rows = %d, want 1", got)
+		}
+	})
+}
