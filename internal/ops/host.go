@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -88,6 +89,10 @@ func PublishPool(ctx context.Context, cfg *config.Config, replace bool) (r pool.
 		return r, true, fmt.Errorf("pool copy: %w", err)
 	}
 	r, err = pool.Publish(ctx, cfg.Backup.Dir, cfg.Backup.PoolDir, cfg.Host, cfg.Location(), g)
+	if fe := (*pool.ForeignCopyError)(nil); errors.As(err, &fe) {
+		// the way out, for the CLI and the backup action of the TUI alike
+		return r, true, fmt.Errorf("pool copy: %w; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with total-recall backup --replace-pool", err)
+	}
 	if err != nil {
 		return r, true, fmt.Errorf("pool copy: %w", err)
 	}

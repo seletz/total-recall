@@ -408,6 +408,14 @@ func (m Model) switches() (string, []zone.Span) {
 }
 
 // tilde abbreviates the home directory in a path.
+// tildeText writes every path below the home directory in text as ~/….
+func (m Model) tildeText(text string) string {
+	if m.opts.Home == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, m.opts.Home+string(filepath.Separator), "~"+string(filepath.Separator))
+}
+
 func (m Model) tilde(p string) string {
 	if m.opts.Home == "" || p == "" {
 		return p

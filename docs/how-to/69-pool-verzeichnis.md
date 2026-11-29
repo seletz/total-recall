@@ -82,6 +82,12 @@ total-recall tui config
 
 *Seite Status: die Zeile pool zeigt die Kopie dieses Hosts im Pool-Verzeichnis*
 
+Hält der Ordner des Hosts die Kopie eines anderen Archivs (zwei Rechner mit demselben Host-Namen), schreibt die Aktion `backup` in Schritt 3 nur die lokale Kopie und zeigt die ganze Meldung in Rot: welche Kopie im Pool liegt, von welchem Archiv sie stammt, welches Archiv dieses ist, und den Ausweg. Den eigenen Host-Namen setzt die Seite settings (Zeile `host`); ersetzen geht nur mit `total-recall backup --replace-pool` ([Fremde Kopie im Pool](../reference/10-befehle.md#fremde-kopie-im-pool)).
+
+![Config, Seite actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält](../assets/screenshots/config-pool-conflict.png)
+
+*Seite actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält*
+
 Die Übersicht über die Kopien im Pool (`total-recall pool`) hat in der TUI keine eigene Ansicht; die Auswertung über alle Hosts zeigt die [TUI des Analyse-Tools](../reference/15-analyse.md#tui).
 
 ## Auswerten
