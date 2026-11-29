@@ -87,6 +87,7 @@ const (
 	ErrKindSQL        = "sql"        // SQLite rejected the query (sql, search --raw)
 	ErrKindNotFound   = "not_found"  // the referenced session does not exist
 	ErrKindAmbiguous  = "ambiguous"  // the reference matches more than one session
+	ErrKindConflict   = "conflict"   // the target belongs to someone else: backup and a pool copy of another archive
 	ErrKindInternal   = "internal"   // everything else
 )
 

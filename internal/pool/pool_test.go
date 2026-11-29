@@ -2,6 +2,7 @@ package pool
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,17 +27,41 @@ var berlin = func() *time.Location {
 // and returns its path.
 func backup(t *testing.T, dir, host string, now time.Time) string {
 	t.Helper()
-	db := filepath.Join(t.TempDir(), "archive.db")
-	st, err := store.Open(db, store.WithHost(host))
+	p, _ := backupOf(t, dir, host, now)
+	return p
+}
+
+// archiveOf opens a new archive of host; backups of it share its ID.
+func archiveOf(t *testing.T, host string) (*store.Store, string) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "archive.db"), store.WithHost(host))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = st.Close() }()
+	t.Cleanup(func() { _ = st.Close() })
+	a, err := st.Archive(ctx)
+	if err != nil || a.ID == "" {
+		t.Fatalf("archive id %q: %v", a.ID, err)
+	}
+	return st, a.ID
+}
+
+// backupAt writes a backup of st into dir at now.
+func backupAt(t *testing.T, st *store.Store, dir string, now time.Time) string {
+	t.Helper()
 	p, err := st.Backup(ctx, dir, now, 7, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// backupOf writes a backup of a new archive of host into dir at now and
+// returns its path and the archive ID.
+func backupOf(t *testing.T, dir, host string, now time.Time) (string, string) {
+	t.Helper()
+	st, id := archiveOf(t, host)
+	return backupAt(t, st, dir, now), id
 }
 
 func names(t *testing.T, dir string) []string {
@@ -59,7 +84,9 @@ func names(t *testing.T, dir string) []string {
 func TestPublish(t *testing.T) {
 	local, pool := t.TempDir(), t.TempDir()
 	day1 := time.Date(2026, 11, 2, 18, 0, 0, 0, berlin)
-	b1 := backup(t, local, "host-a", day1)
+	st, id := archiveOf(t, "host-a")
+	g := Guard{ArchiveID: id}
+	b1 := backupAt(t, st, local, day1)
 	if err := os.MkdirAll(filepath.Join(pool, "host-a"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +94,7 @@ func TestPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, err := Publish(local, pool, "host-a", berlin)
+	r, err := Publish(ctx, local, pool, "host-a", berlin, g)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,19 +105,19 @@ func TestPublish(t *testing.T) {
 	if p, at, _ := store.LastBackup(filepath.Join(pool, "host-a"), berlin); p != want || !at.Equal(lastAt(t, local)) {
 		t.Errorf("pool newest = %s at %s, want %s at the time of the local copy", p, at, want)
 	}
-	if r, err := Publish(local, pool, "host-a", berlin); err != nil || r.Copied || r.Path != want {
+	if r, err := Publish(ctx, local, pool, "host-a", berlin, g); err != nil || r.Copied || r.Path != want {
 		t.Errorf("second publish = %+v (%v), want no copy", r, err)
 	}
 
-	b2 := backup(t, local, "host-a", day1.Add(24*time.Hour))
-	r, err = Publish(local, pool, "host-a", berlin)
+	b2 := backupAt(t, st, local, day1.Add(24*time.Hour))
+	r, err = Publish(ctx, local, pool, "host-a", berlin, g)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.Path != filepath.Join(pool, "host-a", filepath.Base(b2)) || !r.Copied || !slices.Equal(r.Removed, []string{want}) {
 		t.Errorf("newer publish = %+v", r)
 	}
-	if got := names(t, filepath.Join(pool, "host-a")); !slices.Equal(got, []string{"README", filepath.Base(b2)}) {
+	if got := names(t, filepath.Join(pool, "host-a")); !slices.Equal(got, []string{MarkerName, "README", filepath.Base(b2)}) {
 		t.Errorf("pool/host-a = %v", got)
 	}
 }
@@ -121,7 +148,7 @@ func TestPublishErrors(t *testing.T) {
 			if tc.backup {
 				backup(t, dir, "host-a", time.Date(2026, 11, 2, 18, 0, 0, 0, berlin))
 			}
-			if _, err := Publish(dir, pool, tc.host, berlin); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if _, err := Publish(ctx, dir, pool, tc.host, berlin, Guard{}); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err = %v, want one about %q", err, tc.want)
 			}
 		})
@@ -219,4 +246,83 @@ func TestOpen(t *testing.T) {
 	if _, err := os.Stat(a.Path); err == nil {
 		t.Errorf("old cached copy %s left behind", a.Path)
 	}
+}
+
+// TestPublishForeignArchive: a host folder whose copy is of another archive
+// (another archive_id: a second machine or config with the same host name)
+// is not replaced; Guard.Replace replaces it on purpose. The owner of a
+// copy comes from the marker Publish writes, and without one (a copy of an
+// older version) from the copy itself.
+func TestPublishForeignArchive(t *testing.T) {
+	pool := t.TempDir()
+	day := time.Date(2026, 11, 2, 18, 0, 0, 0, berlin)
+	dirA, dirB := t.TempDir(), t.TempDir()
+	a1, idA := backupOf(t, dirA, "host-a", day)
+	_, idB := backupOf(t, dirB, "host-a", day.Add(24*time.Hour))
+	folder := filepath.Join(pool, "host-a")
+	copyA := filepath.Join(folder, filepath.Base(a1))
+
+	if _, err := Publish(ctx, dirA, pool, "host-a", berlin, Guard{ArchiveID: idA}); err != nil {
+		t.Fatal(err)
+	}
+	foreign := func(t *testing.T, err error, copyPath, copyID, own string) {
+		t.Helper()
+		var fe *ForeignCopyError
+		if !errors.As(err, &fe) {
+			t.Fatalf("err = %v, want a ForeignCopyError", err)
+		}
+		if fe.Copy != copyPath || fe.CopyID != copyID || fe.ArchiveID != own || fe.Host != "host-a" {
+			t.Errorf("ForeignCopyError %+v, want copy %s of %s, own %s", fe, copyPath, copyID, own)
+		}
+		for _, w := range []string{copyID, own, "host-a"} {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("message %q lacks %q", err, w)
+			}
+		}
+	}
+
+	// another archive under the same host name: refused, the pool stays
+	_, err := Publish(ctx, dirB, pool, "host-a", berlin, Guard{ArchiveID: idB})
+	foreign(t, err, copyA, idA, idB)
+	if got := backups(t, folder); !slices.Equal(got, []string{filepath.Base(a1)}) {
+		t.Errorf("pool/host-a after the refusal = %v", got)
+	}
+
+	// the same without the marker (a copy published by an older version)
+	if err := os.Remove(filepath.Join(folder, MarkerName)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Publish(ctx, dirB, pool, "host-a", berlin, Guard{ArchiveID: idB})
+	foreign(t, err, copyA, idA, idB)
+	// its own archive is still welcome, and gets the marker back
+	if _, err := Publish(ctx, dirA, pool, "host-a", berlin, Guard{ArchiveID: idA}); err != nil {
+		t.Fatalf("own archive without marker: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(folder, MarkerName)); err != nil || !strings.Contains(string(b), idA) {
+		t.Errorf("marker %q (%v), want archive %s", b, err, idA)
+	}
+
+	// an archive without ID (schema before v11) cannot claim the folder
+	_, err = Publish(ctx, dirB, pool, "host-a", berlin, Guard{})
+	foreign(t, err, copyA, idA, "")
+
+	// on purpose: replaced, and the folder belongs to B now
+	r, err := Publish(ctx, dirB, pool, "host-a", berlin, Guard{ArchiveID: idB, Replace: true})
+	if err != nil || !r.Copied || !slices.Equal(r.Removed, []string{copyA}) {
+		t.Fatalf("replace = %+v (%v)", r, err)
+	}
+	_, err = Publish(ctx, dirA, pool, "host-a", berlin, Guard{ArchiveID: idA})
+	foreign(t, err, r.Path, idB, idA)
+}
+
+// backups lists the backup copies in dir.
+func backups(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	for _, n := range names(t, dir) {
+		if store.IsBackupName(n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

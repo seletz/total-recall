@@ -445,7 +445,7 @@ func runBackup(ctx context.Context, env runEnv, log logf) (string, error) {
 		return "", err
 	}
 	done := "backup written: " + filepath.Base(p)
-	r, ok, err := ops.PublishPool(env.cfg)
+	r, ok, err := ops.PublishPool(ctx, env.cfg, false)
 	if err != nil {
 		return "", fmt.Errorf("%s, but %w", done, err)
 	}

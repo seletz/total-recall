@@ -42,9 +42,9 @@ counts working days with time.`,
 			}
 			t := newTable(a.Stdout, rf, cols...)
 			for _, w := range out {
-				cells := []string{fmt.Sprint(w.Days), clock(w.RawSeconds)}
+				cells := []string{fmt.Sprint(w.Days), report.Clock(w.RawSeconds)}
 				if booked {
-					cells = append(cells, clock(w.RoundedSeconds))
+					cells = append(cells, report.Clock(w.RoundedSeconds))
 				}
 				t.rowText(w.Period, w.Key, cells...)
 			}
@@ -55,8 +55,3 @@ counts working days with time.`,
 	return cmd
 }
 
-// clock renders seconds as H:MM.
-func clock(s int64) string {
-	m := (s + 30) / 60
-	return fmt.Sprintf("%d:%02d", m/60, m%60)
-}

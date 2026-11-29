@@ -205,7 +205,7 @@ total  host-b    3442  45018319  10326    41321787      3686206        0   56313
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:19
+total  host-a   120  299:18
 total  host-b    91  140:24
 ```
 
@@ -489,14 +489,14 @@ JSON: eine Liste mit je `period`, `key`, `events`, `input`, `fresh`, `cache_read
 total-recall-analytics worktime [--by category|project|host|none] [--period …] [--since …] [--until …] [--host HOST]... [--json]
 ```
 
-Arbeitszeit, geschätzt wie bei [`total-recall stats --worktime`](../how-to/40-arbeitszeit.md): aus den Lücken zwischen eigenen Prompts, mit `[worktime]` der Konfiguration (Höchstlücke, Gutschrift, Raster, Rundung, Kategorien) und dem Tagesbeginn `day_start`. Gerechnet wird über alle Hosts der Analyse-Datenbank zusammen: Eine Lücke gehört zur Person, nicht zum Host, und wer auf zwei Rechnern gleichzeitig arbeitet, bekommt die Zeit nur einmal gutgeschrieben. Gruppiert nach Kategorie (Standard), Projekt, Host (der Host der Session) oder gar nicht, je Arbeitstag, ISO-Woche, Monat oder gesamt. `HOURS` ist die gutgeschriebene Zeit, `BOOKED` die zu buchende, gerundet je Arbeitstag und Kategorie wie in `stats`; deshalb gibt es sie nur bei `--by category` und `none` und ohne `--host`. Summe gleich Teile: Gesamt, je Tag und je Tag und Kategorie gleich `stats --worktime --json` auf demselben Archiv (Test).
+Arbeitszeit, geschätzt wie bei [`total-recall stats --worktime`](../how-to/40-arbeitszeit.md): aus den Lücken zwischen eigenen Prompts, mit `[worktime]` der Konfiguration (Höchstlücke, Gutschrift, Raster, Rundung, Kategorien) und dem Tagesbeginn `day_start`. Gerechnet wird über alle Hosts der Analyse-Datenbank zusammen: Eine Lücke gehört zur Person, nicht zum Host, und wer auf zwei Rechnern gleichzeitig arbeitet, bekommt die Zeit nur einmal gutgeschrieben. Gruppiert nach Kategorie (Standard), Projekt, Host (der Host der Session) oder gar nicht, je Arbeitstag, ISO-Woche, Monat oder gesamt. `HOURS` ist die gutgeschriebene Zeit in ganzen Minuten, abgeschnitten wie bei `stats --worktime` (4540 Sekunden sind `1:15` hier und `1h15m` dort), `BOOKED` die zu buchende, gerundet je Arbeitstag und Kategorie wie in `stats`; deshalb gibt es sie nur bei `--by category` und `none` und ohne `--host`. Summe gleich Teile: Gesamt, je Tag und je Tag und Kategorie gleich `stats --worktime --json` auf demselben Archiv (Test).
 
 ```console
 $ total-recall-analytics worktime
 TOTAL  CATEGORY     DAYS   HOURS  BOOKED
 total  dotfiles       24   28:58   31:45
 total  fahrtenbuch    53   57:34   62:15
-total  kompass       106  192:04  206:15
+total  kompass       106  192:03  206:15
 total  wetterwarte    88  125:21  135:00
 total  ~/notizen      26   35:45   39:00
 ```
@@ -505,9 +505,9 @@ total  ~/notizen      26   35:45   39:00
 $ total-recall-analytics worktime --by project --period month --since 2026-10-01
 MONTH    PROJECT      DAYS  HOURS
 2026-10  dotfiles        3   1:01
-2026-10  fahrtenbuch     9   7:31
-2026-10  kompass        26  45:07
-2026-10  wetterwarte    16  20:29
+2026-10  fahrtenbuch     9   7:30
+2026-10  kompass        26  45:06
+2026-10  wetterwarte    16  20:28
 2026-10  ~/notizen       4   3:39
 ```
 
@@ -824,8 +824,8 @@ Oben stehen sechs Zeilen, in denen die gewählte Möglichkeit in Klammern auf fa
 
 | Zeile | Möglichkeiten | Taste |
 |---|---|---|
-| `show` | `events` (eigene Prompts und Agent-Events), `human`, `agent`, `sessions`, `tool calls`, `tokens` (Eingabe und Ausgabe), `hours` (Arbeitszeit, roh; die gebuchte Zeit steht daneben, siehe unten) | `m`, zurück `M` |
-| `by` | `project`, `host`, `model`, `tool`, `account`; bei `hours` `category`, `project`, `host` | `b` |
+| `show` | `events` (eigene Prompts und Agent-Events), `human`, `agent`, `sessions`, `tool calls`, `tokens` (Eingabe und Ausgabe), `raw hours` (Arbeitszeit, roh; die gebuchte Zeit steht daneben, siehe unten; `--show hours`) | `m`, zurück `M` |
+| `by` | `project`, `host`, `model`, `tool`, `account`; bei `raw hours` `category`, `project`, `host` | `b` |
 | `period` | `day`, `week` (ISO), `month` | `p` |
 | `host` | `all` oder ein Host des Pools | `h` |
 | `span` | der Zeitraum: `fit` (so viele Perioden, wie passen) oder genau eine Kalenderwoche (ISO), ein Kalendermonat oder ein Kalenderjahr | `s` |
@@ -851,7 +851,7 @@ Ein Klick auf `host` in der Zeile `by` teilt nach Host:
 
 *Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen*
 
-`hours` zeigt die Arbeitszeit, über alle Hosts zusammen gerechnet wie bei `worktime`. Diagramm und Spalte `RAW HOURS` sind die **Rohzeit** (`raw_seconds`). Die **gebuchte Zeit** (`rounded_seconds`, je Arbeitstag und Kategorie gerundet, wie `worktime --by category`) steht in der Spalte `BOOKED`, nach `category` und mit `all` in der Zeile `host`:
+`raw hours` zeigt die Arbeitszeit, über alle Hosts zusammen gerechnet wie bei `worktime`. Diagramm und Spalte `RAW HOURS` sind die **Rohzeit** (`raw_seconds`), in ganzen Minuten wie bei `worktime`. Die **gebuchte Zeit** (`rounded_seconds`, je Arbeitstag und Kategorie gerundet, wie `worktime --by category`) steht in der Spalte `BOOKED`, nach `category` und mit `all` in der Zeile `host`:
 
 ![Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts, roh und gebucht](../assets/analytics-screenshots/analytics-hours.png)
 
@@ -889,7 +889,7 @@ Einen freien Zeitraum (von einem Tag bis zu einem anderen) gibt es in der Komman
 
 | Option | Bedeutung |
 |---|---|
-| `--show WAS` | was gezählt wird, wie in der Zeile `show`; Standard `events` |
+| `--show WAS` | was gezählt wird, wie in der Zeile `show` (`raw hours` heißt hier `hours`); Standard `events` |
 | `--by GRUPPE` | Aufteilung; Standard die erste der Zeile `by` |
 | `--period P` | `day`, `week` (Standard) oder `month` |
 | `--span S` | `fit` (Standard), `week`, `month` oder `year`: der Zeitraum, wie in der Zeile `span` |

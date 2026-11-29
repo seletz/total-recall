@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -75,13 +76,32 @@ func PoolCell(cfg *config.Config, pc PoolCopy, age func(time.Time) string) (valu
 // PublishPool puts the newest backup of cfg into its pool directory
 // (pool.Publish) when [backup] pool_dir is set; ok is false without one.
 // `backup` and the backup action of the TUI call it after every backup.
-func PublishPool(cfg *config.Config) (r pool.Published, ok bool, err error) {
+// The host folder is guarded with the ID of the archive cfg.DB: a copy of
+// another archive there is replaced only with replace
+// (pool.ForeignCopyError otherwise).
+func PublishPool(ctx context.Context, cfg *config.Config, replace bool) (r pool.Published, ok bool, err error) {
 	if cfg.Backup.PoolDir == "" {
 		return r, false, nil
 	}
-	r, err = pool.Publish(cfg.Backup.Dir, cfg.Backup.PoolDir, cfg.Host, cfg.Location())
+	g := pool.Guard{Replace: replace}
+	if g.ArchiveID, err = archiveID(ctx, cfg.DB); err != nil {
+		return r, true, fmt.Errorf("pool copy: %w", err)
+	}
+	r, err = pool.Publish(ctx, cfg.Backup.Dir, cfg.Backup.PoolDir, cfg.Host, cfg.Location(), g)
 	if err != nil {
 		return r, true, fmt.Errorf("pool copy: %w", err)
 	}
 	return r, true, nil
+}
+
+// archiveID reads the ID of the archive at db, read-only and whatever its
+// schema ("" before v11).
+func archiveID(ctx context.Context, db string) (string, error) {
+	st, err := store.OpenReadOnly(db, store.AllowOutdated())
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = st.Close() }()
+	a, err := st.Archive(ctx)
+	return a.ID, err
 }

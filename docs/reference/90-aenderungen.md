@@ -11,6 +11,12 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Geändert
 
 - **`build` nennt neue Events und neu geladene Sessions getrennt** ([#410](https://github.com/seletz/total-recall/issues/410)): Ein inkrementeller Lauf von `total-recall-analytics build` lädt jede Session ganz neu, die ein neues Event hat, damit nachträglich geänderte Session-Attribute alle ihre Events erreichen. Bisher nannte die Zeile nur die neu geladenen Events (`52970 events in 9 sessions`), sodass sie nach viel mehr aussah, als neu hinzugekommen war. Jetzt heißt sie zum Beispiel `940 new events, 9 sessions reloaded (52970 events, 0 without human or agent events)`. Ein vollständiger Lauf bleibt bei `N events in M sessions`. Neu in `build --json`: `new_events`; `events` und `sessions` bleiben, wie sie sind. Siehe [Neu geladene Sessions](15-analyse.md#neu-geladene-sessions).
+- **Pool: keine fremde Kopie mehr ersetzen** ([#407](https://github.com/seletz/total-recall/issues/407)): Liegt im Pool-Ordner eines Hosts die Kopie eines anderen Archivs (andere `archive_id`), etwa weil zwei Rechner oder zwei Konfigurationen denselben [`host`](20-konfiguration.md#host) haben, ersetzt `backup` sie nicht mehr. Die lokale Kopie wird geschrieben, dann endet `backup` mit einem Fehler, der beide Archive nennt und den Ausweg zeigt; in `--json` als neue Fehlerart `conflict`. Bewusst ersetzen geht mit der neuen Option `backup --replace-pool`. Dafür legt `backup` eine kleine Datei `.archive-id` in den Host-Ordner; eine Kopie älterer Versionen ohne diese Datei liest `backup` beim ersten Mal selbst. Siehe [Fremde Kopie im Pool](10-befehle.md#fremde-kopie-im-pool).
+- **Analyse-TUI:** Die Kennzahl der Arbeitszeit heißt in der Zeile `show` jetzt `raw hours`, wie Diagramm und Spalte `RAW HOURS`; die Option bleibt `tui --show hours` ([#407](https://github.com/seletz/total-recall/issues/407)).
+
+### Behoben
+
+- **Analyse-Tool, Minuten der Arbeitszeit** ([#407](https://github.com/seletz/total-recall/issues/407)): `worktime` und die TUI rundeten die Rohzeit auf ganze Minuten, `total-recall stats --worktime` schneidet ab; so stand in der Analyse manchmal eine Minute mehr (`21:34` gegen `21h33m`). Beide schneiden jetzt ab und zeigen dieselbe Minute. Die Tabelle der TUI zeigte außerdem knapp unter einer vollen Stunde die falsche Stunde (`1:00` statt `1:59` für 1 h 59 min 36 s).
 
 ## v1.12.0
 
