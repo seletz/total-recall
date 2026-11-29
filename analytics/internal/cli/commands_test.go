@@ -20,6 +20,7 @@ import (
 	"github.com/seletz/total-recall/analytics/internal/star"
 	trcli "github.com/seletz/total-recall/internal/cli"
 	"github.com/seletz/total-recall/internal/demo"
+	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
 
@@ -519,6 +520,48 @@ func TestReportFlags(t *testing.T) {
 	if len(weeks) == 0 {
 		t.Error("no weeks")
 	}
+}
+
+// TestWorktimeMinutesAsStats: the text of worktime shows the minute that
+// total-recall stats --worktime shows for the same seconds (cut off, not
+// rounded), row by row.
+func TestWorktimeMinutesAsStats(t *testing.T) {
+	e := newEnv(t)
+	e.mustRun("build", "--db", e.analytics)
+	var rows []WorktimeJSON
+	e.json(&rows, "worktime", "--db", e.analytics, "--by", "project", "--period", "day")
+	text := strings.Split(strings.TrimSpace(e.mustRun("worktime", "--db", e.analytics, "--by", "project", "--period", "day")), "\n")[1:]
+	if len(text) != len(rows) {
+		t.Fatalf("%d text rows, %d JSON rows", len(text), len(rows))
+	}
+	odd := 0
+	for i, r := range rows {
+		f := strings.Fields(text[i])
+		got := f[len(f)-1]
+		if want := statsClock(r.RawSeconds); got != want {
+			t.Errorf("%s row %d: %s, stats shows %s (%d s)", r.Period, i, got, want, r.RawSeconds)
+		}
+		if r.RawSeconds%60 >= 30 {
+			odd++
+		}
+	}
+	if odd == 0 {
+		t.Error("no row with 30 or more spare seconds: the test does not tell cutting from rounding")
+	}
+}
+
+// statsClock is the work time as total-recall stats shows it
+// (store.FormatSpan), written as H:MM.
+func statsClock(sec int64) string {
+	s := store.FormatSpan(time.Duration(sec) * time.Second)
+	var h, m int
+	switch {
+	case strings.Contains(s, "h"):
+		_, _ = fmt.Sscanf(s, "%dh%dm", &h, &m)
+	case strings.HasSuffix(s, "m"):
+		_, _ = fmt.Sscanf(s, "%dm", &m)
+	}
+	return fmt.Sprintf("%d:%02d", h, m)
 }
 
 // TestWorktimeSumEqualsParts: the worktime report equals

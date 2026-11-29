@@ -758,7 +758,7 @@ func (m Model) controls() []control {
 	}
 	names := make([]string, len(metrics))
 	for i, x := range metrics {
-		names[i] = x.name
+		names[i] = x.label()
 	}
 	out := []control{
 		row("show", names, m.metric),
@@ -825,7 +825,7 @@ func (m Model) table(top []string, other bool) []string {
 	mt := metrics[m.metric]
 	format := func(v float64) string {
 		if mt.worktime {
-			return fmt.Sprintf("%d:%02d", int(v), int(v*60+0.5)%60)
+			return report.ClockHours(v)
 		}
 		return fmt.Sprintf("%.0f", v)
 	}

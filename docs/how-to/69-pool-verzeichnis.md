@@ -60,6 +60,8 @@ host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de0000000000
 
 [`pool`](../reference/10-befehle.md#pool) entpackt jede Kopie einmal in einen Cache und liest sie, ohne den Pool zu schreiben. `NOTE` meldet, was nicht passt, etwa dasselbe Archiv in zwei Ordnern, weil ein Rechner umbenannt wurde. Den alten Ordner dann von Hand löschen.
 
+Haben zwei Rechner (oder zwei Konfigurationen mit verschiedenem `db`) denselben Host-Namen, überschreibt keiner die Kopie des anderen. Das zweite Archiv schreibt seine lokale Kopie, `backup` endet aber mit einem Fehler (`conflict`), der beide Archive nennt; ein eigener Host-Name löst das. Nur wenn der Ordner wirklich dem neuen Archiv gehören soll, etwa nach dem Neuaufsetzen eines Rechners, ersetzt `backup --replace-pool` die alte Kopie. Siehe [Fremde Kopie im Pool](../reference/10-befehle.md#fremde-kopie-im-pool).
+
 ## In der TUI
 
 ```sh

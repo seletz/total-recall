@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/ops"
+	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/skill"
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -45,7 +47,7 @@ type BackupPoolJSON struct {
 func (e *env) backupCmd() *cobra.Command {
 	var of outputFlags
 	var ifOlder string
-	var detach bool
+	var detach, replacePool bool
 	c := &cobra.Command{
 		Use:   "backup",
 		Short: "Write a compressed, consistent copy of the archive and prune old copies",
@@ -61,7 +63,10 @@ Copies from older versions (archive-YYYY-MM-DD.db.gz, archive-YYYY-MM-DD.db)
 count alike. Restore a copy with "total-recall restore".
 
 With [backup] pool_dir set, the newest copy is also put into the pool
-directory. --json reports the copy (written or, with --if-older, skipped),
+directory, into the folder of the configured host. If that folder holds the
+copy of another archive (another machine or config with the same host name),
+it is left alone and backup fails with a conflict after writing the local
+copy; --replace-pool replaces it on purpose. --json reports the copy (written or, with --if-older, skipped),
 its size and age, and the pool copy.`,
 		Args: usageArgs(cobra.NoArgs),
 	}
@@ -84,7 +89,7 @@ its size and age, and the pool copy.`,
 		if !o.format.IsJSON() {
 			text = e.out(cfg)
 		}
-		res, err := e.runBackup(cmd, cfg, ifOlder, log, text)
+		res, err := e.runBackup(cmd, cfg, ifOlder, replacePool, log, text)
 		if err != nil && e.g.detachedChild {
 			log.Errorf("backup: %v", err)
 			return errSilent
@@ -100,12 +105,13 @@ its size and age, and the pool copy.`,
 	of.register(c)
 	c.Flags().StringVar(&ifOlder, "if-older", "", "only back up if the newest copy is older than this duration, e.g. 24h")
 	c.Flags().BoolVar(&detach, "detach", false, "run in a detached background process and return immediately")
+	c.Flags().BoolVar(&replacePool, "replace-pool", false, "replace the pool copy of the host even if it is of another archive")
 	return c
 }
 
 // runBackup writes a backup (or skips it with ifOlder) and publishes the
 // pool copy; the lines of the text output go to text unless it is nil.
-func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, log *logfile.Logger, text io.Writer) (BackupJSON, error) {
+func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, replacePool bool, log *logfile.Logger, text io.Writer) (BackupJSON, error) {
 	if text == nil {
 		text = io.Discard
 	}
@@ -117,7 +123,7 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 		if fi, err := os.Stat(p); err == nil {
 			res.SizeBytes = fi.Size()
 		}
-		pub, err := publishPool(text, cfg, log)
+		pub, err := publishPool(cmd.Context(), text, cfg, log, replacePool)
 		res.Pool = pub
 		res.DurationMS = time.Since(start).Milliseconds()
 		return res, err
@@ -163,8 +169,11 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 // [backup] pool_dir is set (internal/pool): after a new backup, and after
 // a skipped one, so a copy the pool lacks arrives with the next hook. It
 // returns nil without a pool directory.
-func publishPool(out io.Writer, cfg *config.Config, log *logfile.Logger) (*BackupPoolJSON, error) {
-	r, ok, err := ops.PublishPool(cfg)
+func publishPool(ctx context.Context, out io.Writer, cfg *config.Config, log *logfile.Logger, replace bool) (*BackupPoolJSON, error) {
+	r, ok, err := ops.PublishPool(ctx, cfg, replace)
+	if fe := (*pool.ForeignCopyError)(nil); errors.As(err, &fe) {
+		return nil, errKind(ErrKindConflict, fmt.Errorf("%w; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool", err))
+	}
 	if !ok || err != nil {
 		return nil, err
 	}

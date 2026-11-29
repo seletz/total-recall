@@ -35,7 +35,7 @@ $ total-recall sql --json "select nosuchcol from sessions"
 {"error":{"kind":"sql","message":"SQL logic error: no such column: nosuchcol (1)"}}
 ```
 
-`kind` ist stabil: `usage` (Flags, Argumente, ihre Kombinationen), `config` (Konfiguration nicht ladbar), `validation` (`config set`/`unset`/`project`: Schlüssel, Wert oder Ergebnis abgelehnt, nichts geschrieben), `db` (Archiv nicht zu öffnen), `sql` (SQLite lehnt die Abfrage ab, auch bei `search --raw`), `not_found` (Session oder Event unbekannt), `ambiguous` (Präfix passt auf mehrere Sessions), `internal` (alles andere).
+`kind` ist stabil: `usage` (Flags, Argumente, ihre Kombinationen), `config` (Konfiguration nicht ladbar), `validation` (`config set`/`unset`/`project`: Schlüssel, Wert oder Ergebnis abgelehnt, nichts geschrieben), `db` (Archiv nicht zu öffnen), `sql` (SQLite lehnt die Abfrage ab, auch bei `search --raw`), `not_found` (Session oder Event unbekannt), `ambiguous` (Präfix passt auf mehrere Sessions), `conflict` (`backup`: der Pool-Ordner hält die Kopie eines anderen Archivs, siehe [Fremde Kopie im Pool](#fremde-kopie-im-pool)), `internal` (alles andere).
 
 **Schlüssel.** Jeder dokumentierte Schlüssel ist in der JSON-Ausgabe immer vorhanden. Ein String ohne Wert ist `null`, zum Beispiel `parent_id` einer Haupt-Session oder `holiday` an einem gewöhnlichen Tag; Zahlen sind nie `null` (0), Listen nie `null` (`[]`).
 
@@ -1157,6 +1157,7 @@ backup written: /home/mara/Documents/total-recall/archive-2026-11-28.db.zst
 | `--if-older DAUER` | nichts tun, wenn die neueste Kopie jünger ist (Go-Dauer: `24h`, `90m`) |
 | `--detach` | im Hintergrund laufen, sofort mit 0 zurückkehren; Ausgabe und Fehler ins Log |
 | `--json` | Ergebnis als JSON (nicht mit `--detach`, das vor dem Backup zurückkehrt) |
+| `--replace-pool` | die Kopie im Pool-Ordner des Hosts ersetzen, auch wenn sie von einem anderen Archiv stammt (siehe [Fremde Kopie im Pool](#fremde-kopie-im-pool)) |
 
 **JSON.** `--json` (oder `--format json`/`jsonl`) gibt ein Objekt mit immer denselben Schlüsseln aus: `db`; `backup`, die neue Kopie oder, bei übersprungenem Backup, die neueste; `written` (`false`, wenn `--if-older` übersprungen hat); `size_bytes` und `age_seconds` dieser Kopie; `pool`, die Kopie im Pool-Verzeichnis (`path`, `copied`: `false`, wenn der Pool sie schon hatte, `removed`: ersetzte ältere Kopien des Hosts), `null` ohne `pool_dir`; `duration_ms`. Fehler kommen als JSON-Fehlerobjekt wie bei den anderen Befehlen. Ausgabe auf einem Rechner mit Pool, das zweite Mal übersprungen:
 
@@ -1205,6 +1206,21 @@ $ total-recall backup --if-older 24h        # auf host-b, nach einem backup
 backup skipped: /home/host-b/Documents/total-recall/archive-2026-11-28.db.zst is 0s old (< 24h0m0s)
 pool copy: /srv/pool/total-recall/host-b/archive-2026-11-28.db.zst (unchanged)
 ```
+
+#### Fremde Kopie im Pool { #fremde-kopie-im-pool }
+
+Der Ordner `<pool_dir>/<host>/` gehört dem Archiv, dessen Kopie darin liegt. Stammt sie von einem anderen Archiv (andere `archive_id`), ersetzt `backup` sie nicht. Das passiert, wenn zwei Rechner denselben [`host`](20-konfiguration.md#host) haben oder eine zweite Konfiguration mit anderem `db` dasselbe `pool_dir` nutzt. Die lokale Kopie wird trotzdem geschrieben; danach endet `backup` mit einem Fehler der Art `conflict`, der beide Archive nennt, Exit-Code 1. Der tägliche Hook schreibt denselben Fehler ins Log. Welchem Archiv die Kopie gehört, steht in der Datei `.archive-id` im Host-Ordner, die `backup` neben die Kopie legt; fehlt sie (Kopie einer älteren Version), liest `backup` die Kopie selbst, einmal. Eine Kopie ohne `archive_id` (Schema vor v11) gehört niemandem und wird ersetzt. Ausgabe, wenn ein zweites Archiv (`…b00b`) unter dem Host-Namen `host-a` sichert, dessen Ordner schon die Kopie von `…b00a` hält:
+
+```text
+$ total-recall backup
+backup written: /home/laptop/Documents/total-recall/archive-2026-11-29.db.zst
+total-recall: pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool
+
+$ total-recall backup --json
+{"error":{"kind":"conflict","message":"pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool"}}
+```
+
+Meist ist der Ausweg ein eigener Host-Name ([Rechner im Pool benennen](../how-to/68-host-benennen.md)). Ist der Ordner wirklich für dieses Archiv bestimmt, etwa nach dem Neuaufsetzen eines Rechners mit frischem Archiv, ersetzt `backup --replace-pool` die Kopie; die Analyse lädt die Quelle dann ganz neu ([Analyse-Schema](../explanation/analyse-schema.md#laden)). In der TUI (Ansicht Config, Seite actions, Zeile `backup`) endet die Aktion mit derselben Meldung (`backup written: …, but pool copy: … is a copy of archive …`); ersetzen geht nur mit `--replace-pool` in der Kommandozeile.
 
 ## `pool` { #pool }
 

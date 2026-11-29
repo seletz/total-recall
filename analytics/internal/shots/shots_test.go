@@ -125,12 +125,12 @@ func TestKeysAndMouse(t *testing.T) {
 		{"by key", []string{"b"}, []string{"by       project [host]", "events by host"}, nil},
 		{"period key", []string{"p"}, []string{"[month]", "6 of 6 months"}, nil},
 		{"host key", []string{"h"}, []string{"[host-a]"}, nil},
-		{"show key back", []string{"M"}, []string{"[hours]", "hours by project"}, nil},
+		{"show key back", []string{"M"}, []string{"[raw hours]", "raw hours by project"}, nil},
 		{"show click keeps by", []string{"click:by=host", "click:show=tool calls"}, []string{"[tool calls]", "tool calls by host"}, nil},
-		{"hours raw and booked", []string{"click:show=hours", "click:by=category"}, []string{"raw hours by category", "RAW HOURS", "BOOKED"}, nil},
-		{"hours booked only by category", []string{"click:show=hours", "click:by=project"}, []string{"raw hours by project", "RAW HOURS", "booked: by category, all hosts"}, []string{"BOOKED"}},
-		{"hours booked only for all hosts", []string{"click:show=hours", "click:by=category", "click:host=host-a"}, []string{"booked: by category, all hosts"}, []string{"BOOKED"}},
-		{"hours has no model", []string{"click:by=model", "click:show=hours"}, []string{"by       [category] project host"}, nil},
+		{"hours raw and booked", []string{"click:show=raw hours", "click:by=category"}, []string{"raw hours by category", "RAW HOURS", "BOOKED"}, nil},
+		{"hours booked only by category", []string{"click:show=raw hours", "click:by=project"}, []string{"raw hours by project", "RAW HOURS", "booked: by category, all hosts"}, []string{"BOOKED"}},
+		{"hours booked only for all hosts", []string{"click:show=raw hours", "click:by=category", "click:host=host-a"}, []string{"booked: by category, all hosts"}, []string{"BOOKED"}},
+		{"hours has no model", []string{"click:by=model", "click:show=raw hours"}, []string{"by       [category] project host"}, nil},
 		{"window key", []string{"click:period=day", "left"}, []string{"35 of 181 days", "2026-09-10 … 2026-10-14"}, nil},
 		{"window wheel", []string{"click:period=day", "wheel:up", "wheel:up", "wheel:down"}, []string{"2026-09-10 … 2026-10-14"}, nil},
 		{"window arrow", []string{"click:period=day", "click:range=←", "click:range=→"}, []string{"2026-09-27 … 2026-10-31"}, nil},
@@ -186,9 +186,9 @@ func TestTotalsEqualReport(t *testing.T) {
 		{[]string{"click:show=sessions", "click:by=host"}, report.Filter{By: "host", Period: "total"}, false, func(u report.Usage) int64 { return u.Sessions }, nil},
 		{[]string{"click:span=month", "left"}, report.Filter{By: "project", Period: "total", Since: "2026-09-01", Until: "2026-09-30"}, false, func(u report.Usage) int64 { return u.Human + u.Agent }, nil},
 		{[]string{"click:span=week", "click:show=sessions"}, report.Filter{By: "project", Period: "total", Since: "2026-10-26", Until: "2026-11-01"}, false, func(u report.Usage) int64 { return u.Sessions }, nil},
-		{[]string{"click:show=hours", "click:host=host-b"}, report.Filter{By: "project", Period: "total", Hosts: []string{"host-b"}}, true, nil,
+		{[]string{"click:show=raw hours", "click:host=host-b"}, report.Filter{By: "project", Period: "total", Hosts: []string{"host-b"}}, true, nil,
 			func(w report.Worktime) string {
-				return fmt.Sprintf("%d:%02d", w.RawSeconds/3600, (w.RawSeconds%3600+30)/60)
+				return report.Clock(w.RawSeconds)
 			}},
 	} {
 		f, err := Render(Shot{Name: "totals", Keys: tc.keys}, dbPath)
@@ -239,7 +239,7 @@ func TestTotalsEqualReport(t *testing.T) {
 // rounded time of worktime (per working day and category over all hosts),
 // the column RAW HOURS the raw time.
 func TestBookedEqualsReport(t *testing.T) {
-	f, err := Render(Shot{Name: "booked", Keys: []string{"click:show=hours", "click:by=category"}}, dbPath)
+	f, err := Render(Shot{Name: "booked", Keys: []string{"click:show=raw hours", "click:by=category"}}, dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestBookedEqualsReport(t *testing.T) {
 	for _, m := range rowRe.FindAllStringSubmatch(f.Plain(), -1) {
 		got[strings.TrimSpace(m[1])] = [2]string{m[2], m[3]}
 	}
-	hm := func(s int64) string { return fmt.Sprintf("%d:%02d", s/3600, (s%3600+30)/60) }
+	hm := report.Clock
 	want := map[string][2]string{}
 	err = Loader(dbPath)(context.Background(), func(db report.Querier) error {
 		for _, by := range []string{"category", "none"} {

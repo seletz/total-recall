@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,5 +67,55 @@ func TestBackupJSON(t *testing.T) {
 	}
 	if r := e.run(t, "", "backup", "--detach", "--json"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage {
 		t.Errorf("--detach --json: %+v", r)
+	}
+}
+
+// TestBackupPoolForeignArchive: a second archive under the same host name
+// (another config whose db is another archive, same pool_dir) does not
+// replace the pool copy of the first: the local backup is written, the
+// pool copy is refused as a conflict naming both archives, and
+// --replace-pool replaces it on purpose.
+func TestBackupPoolForeignArchive(t *testing.T) {
+	t.Parallel()
+	pool := filepath.Join(t.TempDir(), "pool")
+	a, b := newTestEnv(t), newTestEnv(t)
+	for _, e := range []*testEnv{a, b} {
+		e.mustRun(t, "ingest", "--all")
+		setPoolDir(t, e, pool)
+	}
+	first := decode[BackupJSON](t, a.mustRun(t, "backup", "--json"))
+	if first.Pool == nil || !first.Pool.Copied {
+		t.Fatalf("first archive: %+v", first.Pool)
+	}
+
+	r := b.run(t, "", "backup", "--json")
+	ej := decode[ErrorJSON](t, r.stdout)
+	if r.code == 0 || ej.Error.Kind != ErrKindConflict {
+		t.Fatalf("second archive: exit %d, %s", r.code, r.stdout)
+	}
+	for _, w := range []string{first.Pool.Path, "--replace-pool", "config set host"} {
+		if !strings.Contains(ej.Error.Message, w) {
+			t.Errorf("message %q lacks %q", ej.Error.Message, w)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(b.backups, "archive-2026-10-20.db.zst")); err != nil {
+		t.Errorf("local backup of the second archive: %v", err)
+	}
+	if fi, err := os.Stat(first.Pool.Path); err != nil || fi.Size() != first.SizeBytes {
+		t.Errorf("pool copy of the first archive changed: %v", err)
+	}
+
+	// text: the local backup line, then the error
+	r = b.run(t, "", "backup")
+	if r.code == 0 || !strings.Contains(r.stdout, "backup written: ") || !strings.Contains(r.stderr, "another machine or config uses the host name host-a") {
+		t.Errorf("text: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+
+	got := decode[BackupJSON](t, b.mustRun(t, "backup", "--replace-pool", "--json"))
+	if got.Pool == nil || !got.Pool.Copied || !slices.Contains(got.Pool.Removed, first.Pool.Path) {
+		t.Errorf("--replace-pool: %+v", got.Pool)
+	}
+	if r := a.run(t, "", "backup", "--json"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindConflict {
+		t.Errorf("first archive after the replace: exit %d, %s", r.code, r.stdout)
 	}
 }

@@ -88,7 +88,7 @@ total  host-b       297   1033   3442        2354   45018319      563130
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:19
+total  host-a   120  299:18
 total  host-b    91  140:24
 ```
 

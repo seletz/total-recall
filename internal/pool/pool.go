@@ -40,13 +40,46 @@ type Published struct {
 	Removed []string
 }
 
+// Guard protects a host folder of the pool from the copy of another
+// archive. ArchiveID is the identity of the archive whose backups are
+// published ("" before schema v11). A folder whose copy is of another
+// archive (a second machine or config with the same host name) is not
+// touched unless Replace is set.
+type Guard struct {
+	ArchiveID string
+	Replace   bool
+}
+
+// ForeignCopyError means the host folder holds the copy of another
+// archive; Publish left it alone.
+type ForeignCopyError struct {
+	// Host is the folder, Copy the copy there, CopyID its archive;
+	// ArchiveID is the archive that was to be published.
+	Host, Copy, CopyID, ArchiveID string
+}
+
+func (e *ForeignCopyError) Error() string {
+	own := "archive " + e.ArchiveID
+	if e.ArchiveID == "" {
+		own = "an archive without ID (schema before v11)"
+	}
+	return fmt.Sprintf("%s is a copy of archive %s, not of this archive (%s): another machine or config uses the host name %s",
+		e.Copy, e.CopyID, strings.TrimPrefix(own, "archive "), e.Host)
+}
+
+// MarkerName is the file in a host folder that names the archive of the
+// copy there ("<copy> <size> <archive_id>"), so Publish need not unpack the
+// copy to know whose it is. Readers ignore it: it is no backup name.
+const MarkerName = ".archive-id"
+
 // Publish copies the newest backup in backupDir into <pool>/<host>/ unless
 // it is there already, keeping its name and modification time, and then
 // removes the host's older copies there, so the pool holds one copy per
 // host. The copy is written to a temporary file in the host's folder and
 // renamed, so a reader never sees a partial copy under a backup name.
-// loc is the time zone of the backup names.
-func Publish(backupDir, pool, host string, loc *time.Location) (Published, error) {
+// loc is the time zone of the backup names. A folder holding the copy of
+// another archive is left alone (ForeignCopyError) unless g.Replace.
+func Publish(ctx context.Context, backupDir, pool, host string, loc *time.Location, g Guard) (Published, error) {
 	var r Published
 	if !config.ValidHost(host) {
 		return r, fmt.Errorf("pool: host %q is no valid folder name: set host in the config", host)
@@ -66,15 +99,97 @@ func Publish(backupDir, pool, host string, loc *time.Location) (Published, error
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return r, fmt.Errorf("pool: %w", err)
 	}
+	if !g.Replace {
+		if err := checkOwner(ctx, dir, host, g.ArchiveID); err != nil {
+			return r, err
+		}
+	}
 	r.Path = filepath.Join(dir, filepath.Base(src))
-	if have, err := os.Stat(r.Path); err == nil && have.Size() == fi.Size() {
-		return r, removeOthers(dir, filepath.Base(src), &r)
+	if have, err := os.Stat(r.Path); err != nil || have.Size() != fi.Size() {
+		if err := copyFile(src, r.Path, fi.ModTime()); err != nil {
+			return r, fmt.Errorf("pool: %w", err)
+		}
+		r.Copied = true
 	}
-	if err := copyFile(src, r.Path, fi.ModTime()); err != nil {
-		return r, fmt.Errorf("pool: %w", err)
+	if err := removeOthers(dir, filepath.Base(src), &r); err != nil {
+		return r, err
 	}
-	r.Copied = true
-	return r, removeOthers(dir, filepath.Base(src), &r)
+	return r, writeMarker(dir, filepath.Base(src), fi.Size(), g.ArchiveID)
+}
+
+// checkOwner returns a ForeignCopyError when a copy in the host folder dir
+// is of an archive other than id. A copy without ID (schema before v11)
+// belongs to nobody: readers skip it anyway.
+func checkOwner(ctx context.Context, dir, host, id string) error {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("pool: %w", err)
+	}
+	for _, e := range ents {
+		if e.IsDir() || !store.IsBackupName(e.Name()) {
+			continue
+		}
+		owner, err := copyOwner(ctx, dir, e.Name())
+		if err != nil {
+			return err
+		}
+		if owner != "" && owner != id {
+			return &ForeignCopyError{Host: host, Copy: filepath.Join(dir, e.Name()), CopyID: owner, ArchiveID: id}
+		}
+	}
+	return nil
+}
+
+// copyOwner is the archive ID of the copy name in dir: from the marker
+// when it describes this copy, else from the copy itself, unpacked into a
+// temporary directory (a copy of an older version, or one put there by
+// hand).
+func copyOwner(ctx context.Context, dir, name string) (string, error) {
+	fi, err := os.Stat(filepath.Join(dir, name))
+	if err != nil {
+		return "", fmt.Errorf("pool: %w", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, MarkerName)); err == nil {
+		var n, id string
+		var size int64
+		if k, _ := fmt.Sscanf(string(b), "%s %d %s", &n, &size, &id); k == 3 && n == name && size == fi.Size() {
+			return id, nil
+		}
+	}
+	tmp, err := os.MkdirTemp("", "total-recall-pool-*")
+	if err != nil {
+		return "", fmt.Errorf("pool: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	db := filepath.Join(tmp, "archive.db")
+	if err := store.Restore(ctx, filepath.Join(dir, name), db, true); err != nil {
+		return "", fmt.Errorf("pool: %s: %w", filepath.Join(dir, name), err)
+	}
+	a, _, err := Identity(ctx, db)
+	if err != nil {
+		return "", fmt.Errorf("pool: %s: %w", filepath.Join(dir, name), err)
+	}
+	return a.ID, nil
+}
+
+// writeMarker records that the copy name (size bytes) in dir is of archive
+// id; without an ID it removes a marker that would name another archive.
+func writeMarker(dir, name string, size int64, id string) error {
+	p := filepath.Join(dir, MarkerName)
+	if id == "" {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("pool: %w", err)
+		}
+		return nil
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, fmt.Appendf(nil, "%s %d %s\n", name, size, id), 0o644); err != nil {
+		return fmt.Errorf("pool: %w", err)
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		return fmt.Errorf("pool: %w", err)
+	}
+	return nil
 }
 
 // copyFile copies src to dst through a temporary file next to dst and

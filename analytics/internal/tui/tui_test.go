@@ -22,3 +22,17 @@ func TestHeaderCountsHosts(t *testing.T) {
 		}
 	}
 }
+
+// TestShowRowNamesRawHours: the show row names the work time as the chart
+// and the table do (raw hours); Options.Metric keeps the name hours.
+func TestShowRowNamesRawHours(t *testing.T) {
+	m := New(Options{Path: "/x/analytics.duckdb", TZ: "UTC", Metric: "hours"})
+	m.width = 120
+	show := m.controls()[0].text
+	if !strings.Contains(show, "raw hours") {
+		t.Errorf("show row %q lacks raw hours", show)
+	}
+	if got := metrics[m.metric].name; got != "hours" {
+		t.Errorf("Metric hours chose %q", got)
+	}
+}
