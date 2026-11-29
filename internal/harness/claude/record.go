@@ -62,6 +62,7 @@ var (
 		"data-flow-records",         // data flow of the session (2.1.33x+): tool calls and event IDs, or a snapshot; no timestamp, no text
 		"data-flow-incomplete",      // marker that the data flow of the session is incomplete (2.1.33x+); no timestamp, no text
 		"derived-from",              // sessions this one derives from, e.g. by fork (2.1.33x+); no timestamp, no text
+		"agent-setting",             // agent setting of the session, e.g. "claude" (2.1.332+); no timestamp, no text
 	}
 	// skippedTypes carry nothing the archive needs: the API request cache
 	// (hashes of prompt blocks and the message content behind them, which
