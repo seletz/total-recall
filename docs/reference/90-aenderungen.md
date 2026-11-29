@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.13.0 (unveröffentlicht)
+## v1.13.0
 
 Genauere Arbeitszeit bei mehreren Agenten, ein geschützter Pool und klarere Meldungen. Nachrichten, die eine andere Agenten-Session über das Terminal-Werkzeug `hc` schickt, zählen nicht mehr als deine eigene Arbeit. `backup` überschreibt im Pool-Verzeichnis keine Kopie eines anderen Archivs mehr. Das Analyse-Tool trennt neue und neu geladene Events und zeigt dieselben Minuten wie `total-recall stats`. Kein neues Schema, keine Migration.
 
