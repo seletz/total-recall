@@ -99,7 +99,13 @@ func plainCodec() (*rawz.Codec, error) {
 }
 
 // encodeBlob returns the stored form of data for mediaType and its encoding.
+// Empty data (an empty backup copy, an empty attachment) is stored as an
+// empty value as delivered, never as NULL: blobs.data is NOT NULL, and the
+// zstd codec and a nil slice would both give NULL.
 func encodeBlob(mediaType string, data []byte) (stored []byte, encoding string, err error) {
+	if len(data) == 0 {
+		return []byte{}, "", nil
+	}
 	if blobEncoding(mediaType) == "" {
 		return data, "", nil
 	}
@@ -194,11 +200,17 @@ func (w *blobWriter) add(id string, atts []model.Attachment, res *WriteResult) e
 		}
 		stored, enc, err := encodeBlob(a.MediaType, a.Data)
 		if err != nil {
-			return err
+			res.BlobErrors = append(res.BlobErrors, fmt.Errorf("store: %s: encode blob %s: %w", id, h, err))
+			continue
 		}
 		r, err := w.ins.ExecContext(w.ctx, h, a.MediaType, len(a.Data), enc, stored)
 		if err != nil {
-			return fmt.Errorf("store: %s: store blob %s: %w", id, h, err)
+			// One attachment the archive cannot take must not cost the
+			// session its events: the line keeps its reference, the blob
+			// and its link are left out (a failed statement leaves the
+			// transaction intact).
+			res.BlobErrors = append(res.BlobErrors, fmt.Errorf("store: %s: store blob %s: %w", id, h, err))
+			continue
 		}
 		if n, _ := r.RowsAffected(); n > 0 {
 			res.Blobs++
