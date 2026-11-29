@@ -111,17 +111,26 @@ total-recall reindex --actors             # anwenden
 
 `--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Zahl steht als `input kinds set` in der Ausgabe, wenn sie nicht 0 ist.
 
-`--actors` erkennt auch Eingaben, die ein Koordinator mit einem Befehl in die Session eines Workers getippt hat (`herdr agent prompt`, `tmux send-keys`): Sie werden `automation`, wenn eine andere Session sie kurz vorher als Argument eines Tool-Aufrufs verschickt hat ([`prompt_window`, `prompt_commands`](20-konfiguration.md#harnessclaudeactors)). Dazu gehört die erste Eingabe eines Workers, den ein Koordinator gestartet und dessen Auftrag er aus einer Datei oder Variablen geschickt hat ([`spawn_commands`](20-konfiguration.md#harnessclaudeactors)). Die Zahl steht in der Ausgabe als `of them were typed in by another session`; sie ist ein Teil der geänderten Nachrichten.
+`--actors` erkennt auch Eingaben, die ein Koordinator mit einem Befehl in die Session eines Workers getippt hat (`herdr agent prompt`, `tmux send-keys`, `hc send`): Sie werden `automation`, wenn eine andere Session sie kurz vorher als Argument eines Tool-Aufrufs verschickt hat ([`prompt_window`, `prompt_commands`](20-konfiguration.md#harnessclaudeactors)). Dazu gehört die erste Eingabe eines Workers, den ein Koordinator gestartet und dessen Auftrag er aus einer Datei oder Variablen geschickt hat ([`spawn_commands`](20-konfiguration.md#harnessclaudeactors)). Die Zahl steht in der Ausgabe als `of them were typed in by another session`; sie ist ein Teil der geänderten Nachrichten.
 
-Ausgabe:
+Ausgabe auf der Kopie eines Archivs, das vor v1.13.0 eingelesen wurde (Nachrichten über `hc` noch als `human`):
 
-```text
-reindex --actors: 1234 user messages, 17 changed (human -> peer: 14, human -> automation: 3), 3 of them were typed in by another session (0.4s)
-reindex --actors (dry run): 1234 user messages, 17 would change (human -> peer: 14, human -> automation: 3), 3 of them would be typed in by another session (0.4s)
+```console
+$ total-recall reindex --actors --dry-run
+reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be set, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.365s)
+
+$ total-recall reindex --actors
+reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, human -> peer: 880), 901 input kinds set, 2 of them were typed in by another session, 35 undecided (no raw record) (2.598s)
 ```
 
 - Die Textregeln (Präfixe, Kopfzeilen eingefügter Blöcke) laufen über den gespeicherten Text; die Flags des Records (`origin.kind`, `isMeta`, geplante Prompts) kommen aus `raw`. Fehlt `raw` (`ingest.store_raw = false` oder Zeile größer als `ingest.raw_max_bytes`) und trifft keine Textregel, bleibt der Actor stehen; die Zahl steht als `undecided` in der Ausgabe.
 - Typischer Anlass: ein Koordinator hat Aufträge in Sessions eingefügt, die als `human` gezählt wurden, siehe [Stundenzettel füllen](../how-to/45-stundenzettel.md#mehrere-agenten).
+
+**In der TUI:** Ansicht Config (Taste `4`), Seite actions, Zeile `reindex actors (dry run)` (läuft sofort) oder `reindex actors` (wartet auf `y`), ++enter++. Das Ergebnis steht unter der Liste ([TUI, Config](30-tui.md#config)).
+
+![Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts](../assets/screenshots/config-reindex-actors.png)
+
+*Config, Seite actions: `reindex actors (dry run)` gegen das Demo-Archiv, das schon mit den aktuellen Regeln eingelesen ist*
 
 ## `status` { #status }
 
