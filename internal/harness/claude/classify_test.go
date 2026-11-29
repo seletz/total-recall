@@ -133,3 +133,35 @@ func TestReclassify(t *testing.T) {
 		})
 	}
 }
+
+// TestClassifyHC covers the built-in rules for the terminal tool hc (#416):
+// a message from another session starts with <hc from=…>, a notice of the
+// tool itself with <hc>; both also as the only pasted block.
+func TestClassifyHC(t *testing.T) {
+	c := DefaultClassifier()
+	human := userFlags{originKind: "human"}
+	tests := []struct {
+		name string
+		text string
+		want model.Actor
+	}{
+		{"message from a session", `<hc from="t9">Bitte rebase auf develop.</hc>`, model.ActorPeer},
+		{"unquoted sender", "<hc from=t9>PR #7 ist gemergt.</hc>", model.ActorPeer},
+		{"leading whitespace", "\n  <hc from=\"w2\">done</hc>", model.ActorPeer},
+		{"pasted message", paste("1", "<hc from=\"t9\">Neuer Auftrag:\nIssue #12 umsetzen.</hc>"), model.ActorPeer},
+		{"pasted after blank line", paste("2", "\n<hc from=\"t9\">x</hc>"), model.ActorPeer},
+		{"tool notice", "<hc>w2 has exited</hc>", model.ActorAutomation},
+		{"pasted tool notice", paste("3", "<hc>w2 has exited</hc>"), model.ActorAutomation},
+		{"pasted message plus own text stays human", paste("4", "<hc from=\"t9\">x</hc>") + "what does t9 mean?", model.ActorHuman},
+		{"pasted log with hc later stays human", paste("5", "log line\n<hc from=\"t9\">x</hc>"), model.ActorHuman},
+		{"typed mention stays human", "what does <hc from=…> mean?", model.ActorHuman},
+		{"other element stays human", "<hcx>no</hcx>", model.ActorHuman},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := c.Classify(tt.text, human); got != tt.want {
+				t.Errorf("Classify = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}

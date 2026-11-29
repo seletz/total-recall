@@ -719,6 +719,10 @@ Die Wartungsbefehle, im Prozess der TUI mit denselben Funktionen, Sperren und Lo
 
 ++enter++ startet die markierte Aktion. Eine schreibende Aktion zeigt erst, was sie tun wird (`backup: write archive-2026-11-02-1000.db.zst to ~/Documents/total-recall and prune older backups`), und wartet auf `y` (`config_confirm`); ++esc++ bricht ab. Während eine Aktion läuft, stehen ihre Zeilen unter der Liste (die Schritte von `maintenance`, die Fehler von `ingest`, der Bericht von `doctor`, die Pool-Kopie von `backup`); sie bleiben nach dem Ende stehen. Darunter steht, was die Aktion gerade tut (`writing archive-2026-11-02-1000.db.zst …`, `migration v5: 120000/233000 (51 %)`); diese Fortschrittszeile verschwindet mit dem Ende. ++esc++ bricht eine laufende Aktion ab, und das automatische Neuladen der TUI pausiert, damit kein Leser die Wartung stört. Am Ende steht die Zusammenfassung des Befehls mit der Dauer, der Status lädt neu, und ein ausgetauschtes Archiv wird neu geöffnet. Fehlt das Archiv noch, sind nur `ingest all` und `doctor` anwählbar.
 
+![Config, Seite Actions: reindex actors (dry run) ist durchgelaufen; das Ergebnis steht unter der Liste, die Dauer der Aktion dahinter](../assets/screenshots/config-reindex-actors.png)
+
+*Seite Actions: `reindex actors (dry run)` ist durchgelaufen; Ergebnis und Dauer stehen unter der Liste*
+
 ![Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung](../assets/screenshots/config-migrate.png)
 
 *Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung*

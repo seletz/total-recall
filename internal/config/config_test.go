@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/canvas"
+	"github.com/seletz/total-recall/internal/dispatch"
 	"github.com/seletz/total-recall/internal/figure"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/worktime"
@@ -1125,5 +1126,21 @@ func TestAccountEntryValidation(t *testing.T) {
 	}
 	if p := c.Problems(); len(p) != 1 || !strings.Contains(p[0].Error(), "account_registry") {
 		t.Errorf("Problems = %v, want the registry", p)
+	}
+}
+
+// TestActorCommandDefaults keeps the configured defaults equal to those the
+// detection falls back to (#416: hc send, hc run).
+func TestActorCommandDefaults(t *testing.T) {
+	c := defaults("linux", "/home/u", func(string) string { return "" })
+	a := c.Harness.Claude.Actors
+	if !slices.Equal(a.PromptCommands, dispatch.DefaultCommands) {
+		t.Errorf("prompt_commands = %v, dispatch default %v", a.PromptCommands, dispatch.DefaultCommands)
+	}
+	if !slices.Equal(a.SpawnCommands, dispatch.DefaultSpawnCommands) {
+		t.Errorf("spawn_commands = %v, dispatch default %v", a.SpawnCommands, dispatch.DefaultSpawnCommands)
+	}
+	if !slices.Contains(a.PromptCommands, "hc send") || !slices.Contains(a.SpawnCommands, "hc run") {
+		t.Errorf("hc missing from the defaults: %v / %v", a.PromptCommands, a.SpawnCommands)
 	}
 }

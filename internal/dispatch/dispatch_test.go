@@ -139,3 +139,28 @@ func TestSpawnedThroughFunctions(t *testing.T) {
 		})
 	}
 }
+
+// TestDefaultsKnowHC checks that the terminal tool hc is among the default
+// commands (#416): hc send delivers text, hc run starts a worker.
+func TestDefaultsKnowHC(t *testing.T) {
+	const cwd = "/home/u/src/p/feat-hc"
+	tests := []struct {
+		name  string
+		calls []Call
+		check func(*Index) bool
+	}{
+		{"short text sent with hc send", []Call{{"A", t0, `hc send w2 "ok"`}},
+			func(ix *Index) bool { return ix.Sent("B", t0.Add(time.Second), "ok") }},
+		{"worker started with hc run, task sent with hc send", []Call{
+			{"A", t0, `hc run --bg --name w2 --cwd ` + cwd + ` claude`},
+			{"A", t0.Add(2 * time.Second), `hc send w2 "$(cat /tmp/auftrag.md)"`},
+		}, func(ix *Index) bool { return ix.Spawned("B", t0.Add(5*time.Second), "", cwd) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !tt.check(NewIndex(tt.calls, Config{})) {
+				t.Error("not recognized with the default commands")
+			}
+		})
+	}
+}

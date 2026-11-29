@@ -709,7 +709,7 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		ProjectsDir:     filepath.Join(claudeDir, "projects"),
 		SkipRecordTypes: []string{},
 		Actors: Actors{PeerPrefixes: []string{}, PeerPasteHeaders: []string{}, AutomationPrefixes: []string{"Hourly ", "Weekend watch"},
-			PromptCommands: []string{"herdr agent prompt", "tmux send-keys"}, SpawnCommands: []string{"herdr agent start"}, PromptWindow: Duration{120 * time.Second}},
+			PromptCommands: []string{"herdr agent prompt", "tmux send-keys", "hc send"}, SpawnCommands: []string{"herdr agent start", "hc run"}, PromptWindow: Duration{120 * time.Second}},
 	}
 	c.Git.Resolve = true
 	c.Work = Work{

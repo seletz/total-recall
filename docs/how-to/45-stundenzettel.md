@@ -132,7 +132,9 @@ summary_max_chars = 120   # kürzer; 0 = ohne Grenze
 
 Verteilt ein koordinierender Agent Aufgaben an andere Sessions, indem er sie in deren Terminal tippt oder als Block einfügt, stehen diese Aufträge im Transkript wie eigene Nachrichten. Ohne Gegenmaßnahme zählt jeder Auftrag als Arbeitszeit, die letzte Aktivität rutscht in die Nacht und die Lücken zwischen den Aufträgen landen auf dem Stundenzettel. Nachrichten, die eine Session über den Socket an eine andere schickt, erkennt `total-recall` von selbst als `peer`; für das Tippen und Einfügen braucht es zwei Regeln in der Konfiguration:
 
-**Per Befehl getippte Aufträge erkennt total-recall von selbst** (seit v1.7.0): Ruft der Koordinator `herdr agent prompt <name> "…"` oder `tmux send-keys` auf, ist die Eingabe im Worker `automation`, sobald das Argument des Aufrufs in einer anderen Session denselben Text enthält (höchstens 120 s vorher). Auch der erste Auftrag eines gestarteten Workers, der aus einer Datei oder Variablen kommt, zählt so, wenn der Start-Befehl (`herdr agent start`) das Arbeitsverzeichnis oder den Branch der Session nennt. Dafür ist nichts einzustellen; [Design](../explanation/design.md#actor-klassifikation-claude-code) und [`prompt_window`](../reference/20-konfiguration.md#harnessclaudeactors) sagen, wie verglichen wird. Die folgenden Muster sind der Weg für Aufträge, die so nicht erkennbar sind, etwa weil der Koordinator sie mit einem eigenen Programm einfügt:
+**Nachrichten über `hc` erkennt total-recall von selbst** (seit v1.13.0): Was das Terminal-Werkzeug `hc` von einer anderen Session zustellt, beginnt mit `<hc from=…>` und ist `peer`; Hinweise von `hc` selbst beginnen mit `<hc>` und sind `automation`. Das gilt auch, wenn die Nachricht als einziger eingefügter Block ankommt. Aufträge, die ein Koordinator mit `hc send <terminal> "…"` tippt oder mit `hc run … claude "…"` als ersten Auftrag mitgibt, erkennt der Abgleich unten (`hc send` und `hc run` gehören zum Standard).
+
+**Per Befehl getippte Aufträge erkennt total-recall von selbst** (seit v1.7.0): Ruft der Koordinator `herdr agent prompt <name> "…"`, `tmux send-keys` oder `hc send <terminal> "…"` auf, ist die Eingabe im Worker `automation`, sobald das Argument des Aufrufs in einer anderen Session denselben Text enthält (höchstens 120 s vorher). Auch der erste Auftrag eines gestarteten Workers, der aus einer Datei oder Variablen kommt, zählt so, wenn der Start-Befehl (`herdr agent start`, `hc run --cwd …`) das Arbeitsverzeichnis oder den Branch der Session nennt. Dafür ist nichts einzustellen; [Design](../explanation/design.md#actor-klassifikation-claude-code) und [`prompt_window`](../reference/20-konfiguration.md#harnessclaudeactors) sagen, wie verglichen wird. Die folgenden Muster sind der Weg für Aufträge, die so nicht erkennbar sind, etwa weil der Koordinator sie mit einem eigenen Programm einfügt:
 
 ```toml
 [harness.claude.actors]
@@ -149,6 +151,23 @@ Der Koordinator muss die Aufträge entsprechend beginnen; das lässt sich in sei
 total-recall reindex --actors --dry-run   # 17 would change (human -> peer: 17)
 total-recall reindex --actors
 ```
+
+Nach dem Update auf v1.13.0 holt derselbe Befehl die Nachrichten über `hc` nach, die vorher als `human` gespeichert wurden. Auf der Kopie eines Archivs mit Nachrichten über `hc` sah das so aus:
+
+```console
+$ total-recall reindex --actors --dry-run
+reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be set, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.606s)
+```
+
+In demselben Archiv sank die von `stats --worktime` geschätzte Arbeitszeit über vier Tage danach von 23h17m auf 12h54m, die Spanne von `stats --workday` von 47h15m auf 44h07m.
+
+In der TUI: ++4++ (Config), mit ++shift+tab++ auf die Seite **actions**, ++down++ zu `reindex actors (dry run)`, ++enter++. Das Ergebnis steht unter der Liste; `reindex actors` schreibt es nach der Bestätigung mit `y` ([Einstellungen in der TUI](65-einstellungen-tui.md)). Das Demo-Archiv ist mit den aktuellen Regeln eingelesen, darum ändert sich dort nichts:
+
+![Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts](../assets/screenshots/config-reindex-actors.png)
+
+*Config, Seite Actions: `reindex actors (dry run)` prüft die gespeicherten Nachrichten gegen die aktuellen Regeln*
+
+Welcher Actor eine Nachricht hat, zeigt die Suche: Beim Typ `event` nennt die Statuszeile die Treffer je Actor, auch `peer` und `automation` ([TUI, Suche](../reference/30-tui.md#suche)).
 
 Danach zählen `stats --worktime` und `stats --workday` nur noch, was du selbst geschrieben hast. Details zu den Regeln: [`[harness.claude.actors]`](../reference/20-konfiguration.md#harnessclaudeactors), zum Befehl: [`reindex`](../reference/10-befehle.md#reindex).
 

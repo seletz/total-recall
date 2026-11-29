@@ -26,10 +26,10 @@ const (
 // DefaultCommands are the commands known to send text to another session.
 // A text shorter than MinChars is only matched against calls that contain
 // one of them.
-var DefaultCommands = []string{"herdr agent prompt", "tmux send-keys"}
+var DefaultCommands = []string{"herdr agent prompt", "tmux send-keys", "hc send"}
 
 // DefaultSpawnCommands are the commands known to start a worker session.
-var DefaultSpawnCommands = []string{"herdr agent start"}
+var DefaultSpawnCommands = []string{"herdr agent start", "hc run"}
 
 // FunctionLookback is how long before a call that invokes a shell function
 // the function's definition (a call of the same session with a spawn or

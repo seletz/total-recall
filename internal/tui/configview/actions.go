@@ -311,13 +311,14 @@ func (p actionsPage) start(m *Model, a action) (page, tea.Cmd) {
 	}}
 	p.cancel, p.events, p.running, p.current = cancel, events, true, a.name
 	p.log, p.progress, p.result, p.err = nil, "", "", nil
+	clock := m.opts.Now
 	go func() {
-		start := time.Now()
+		start := clock()
 		log := func(format string, args ...any) {
 			events <- lineMsg{seq: seq, line: fmt.Sprintf(format, args...)}
 		}
 		res, err := a.run(ctx, env, log)
-		events <- doneMsg{seq: seq, result: res, err: err, took: time.Since(start)}
+		events <- doneMsg{seq: seq, result: res, err: err, took: clock().Sub(start)}
 		close(events)
 	}()
 	if a.writes {
@@ -567,8 +568,14 @@ func runReindex(dryRun bool) func(context.Context, runEnv, logf) (string, error)
 		if err != nil {
 			return "", err
 		}
-		return ops.FormatReclassify(sum), nil
+		return untimed(ops.FormatReclassify(sum), sum.Duration), nil
 	}
+}
+
+// untimed drops the run time a CLI summary line ends with: the page shows
+// the time of the whole action after the result already.
+func untimed(line string, d time.Duration) string {
+	return strings.TrimSuffix(line, fmt.Sprintf(" (%s)", d.Round(time.Millisecond)))
 }
 
 func runIngest(ctx context.Context, env runEnv, log logf) (string, error) {
@@ -591,7 +598,7 @@ func runIngest(ctx context.Context, env runEnv, log logf) (string, error) {
 	if len(sum.Errors) > 0 {
 		return "", fmt.Errorf("%d of %d files failed", len(sum.Errors), sum.Scanned)
 	}
-	return ops.FormatIngest(sum, false), nil
+	return untimed(ops.FormatIngest(sum, false), sum.Duration), nil
 }
 
 func runDoctor(ctx context.Context, env runEnv, log logf) (string, error) {
