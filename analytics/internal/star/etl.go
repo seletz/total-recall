@@ -73,13 +73,18 @@ type Options struct {
 
 // Report describes a finished run.
 type Report struct {
-	BatchID  int64
-	Source   string
-	Mode     string // full or incremental
-	SeqFrom  int64  // events.seq in (SeqFrom, SeqTo] were new
-	SeqTo    int64
-	Events   int // staged: all events of the touched sessions
-	Sessions int
+	BatchID int64
+	Source  string
+	Mode    string // full or incremental
+	SeqFrom int64  // events.seq in (SeqFrom, SeqTo] were new
+	SeqTo   int64
+	// Events are all staged events: a touched session (one with an event
+	// above the watermark) is reloaded whole, so its session attributes
+	// reach every event. NewEvents are the events among them above the
+	// watermark.
+	Events    int
+	NewEvents int
+	Sessions  int
 	// SessionsActed are the staged sessions with a human or agent event:
 	// the sessions usage and total-recall stats count. The others have
 	// only automation, peer or tool events.
@@ -254,7 +259,7 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		}
 		r.Models++
 		if m.Name == "stg_event" {
-			if err := tx.QueryRowContext(ctx, "SELECT count(*), count(DISTINCT session_id), count(DISTINCT session_id) FILTER (WHERE actor IN ('human', 'agent')) FROM stg_event").Scan(&r.Events, &r.Sessions, &r.SessionsActed); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT count(*), count(*) FILTER (WHERE seq > ?), count(DISTINCT session_id), count(DISTINCT session_id) FILTER (WHERE actor IN ('human', 'agent')) FROM stg_event", r.SeqFrom).Scan(&r.Events, &r.NewEvents, &r.Sessions, &r.SessionsActed); err != nil {
 				return fmt.Errorf("staged: %w", err)
 			}
 			if r.Unknown, err = unknownValues(ctx, tx, r.SeqFrom); err != nil {

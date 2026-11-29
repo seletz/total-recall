@@ -38,6 +38,9 @@ type BuildJSON struct {
 	SeqTo    int64               `json:"seq_to"`
 	Events   int                 `json:"events"`
 	Sessions int                 `json:"sessions"`
+	// NewEvents are the events among Events above the watermark; an
+	// incremental build reloads every touched session whole.
+	NewEvents int `json:"new_events"`
 	// SessionsActed are the sessions among them with a human or agent
 	// event, the sessions usage and total-recall stats count;
 	// ArchiveSessionsWithoutEvents the sessions of the archive without any
@@ -215,7 +218,7 @@ func (b buildRun) load(ctx context.Context, archive, source, host, archiveID str
 		return BuildJSON{}, errKind(ErrKindDB, fmt.Errorf("%s: %w", source, err))
 	}
 	out := BuildJSON{AnalyticsDB: b.path, Source: r.Source, Host: host, Archive: archive, Replaced: append([]string{}, r.Replaced...), Unknown: append([]star.UnknownValue{}, r.Unknown...),
-		TZ: o.TZ.String(), BatchID: r.BatchID, Mode: r.Mode, SeqFrom: r.SeqFrom, SeqTo: r.SeqTo, Events: r.Events, Sessions: r.Sessions,
+		TZ: o.TZ.String(), BatchID: r.BatchID, Mode: r.Mode, SeqFrom: r.SeqFrom, SeqTo: r.SeqTo, Events: r.Events, Sessions: r.Sessions, NewEvents: r.NewEvents,
 		SessionsActed: r.SessionsActed, ArchiveSessionsWithoutEvents: r.ArchiveSessionsWithoutEvents,
 		Models: r.Models, Tests: r.Tests, ElapsedMS: r.Elapsed.Milliseconds()}
 	if archiveID != "" {
@@ -277,8 +280,16 @@ func writeBuildLine(w io.Writer, out BuildJSON, indent string) error {
 		head = indent
 	}
 	var err error
-	if _, err = fmt.Fprintf(w, "%sbatch %d (%s) from %s (host %s), seq %d..%d: %d events in %d sessions (%d without human or agent events), %d models, %d tests passed, %s\n",
-		head, out.BatchID, out.Mode, out.Source, out.Host, out.SeqFrom, out.SeqTo, out.Events, out.Sessions, out.Sessions-out.SessionsActed,
+	// A full build loads all events; an incremental one reloads every
+	// touched session whole and names the new events apart.
+	loaded := fmt.Sprintf("%d events in %d sessions (%d without human or agent events)",
+		out.Events, out.Sessions, out.Sessions-out.SessionsActed)
+	if out.Mode != "full" {
+		loaded = fmt.Sprintf("%d new events, %d sessions reloaded (%d events, %d without human or agent events)",
+			out.NewEvents, out.Sessions, out.Events, out.Sessions-out.SessionsActed)
+	}
+	if _, err = fmt.Fprintf(w, "%sbatch %d (%s) from %s (host %s), seq %d..%d: %s, %d models, %d tests passed, %s\n",
+		head, out.BatchID, out.Mode, out.Source, out.Host, out.SeqFrom, out.SeqTo, loaded,
 		out.Models, out.Tests, (time.Duration(out.ElapsedMS) * time.Millisecond).Round(time.Millisecond)); err != nil {
 		return err
 	}
