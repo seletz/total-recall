@@ -19,6 +19,9 @@ type Classifier struct {
 	// of them: a task a coordinating agent pasted into the terminal. Checked
 	// after PeerPrefixes and before HumanPrefixes.
 	PeerPasteHeaders []string
+	// AutomationPasteHeaders do the same for actor "automation": a notice
+	// of a tool, pasted as the only block. Checked after PeerPasteHeaders.
+	AutomationPasteHeaders []string
 	// HumanPrefixes mark harness-wrapped input the person typed or pasted
 	// (checked after peer, before automation prefixes and record flags).
 	HumanPrefixes []string
@@ -33,7 +36,10 @@ func DefaultClassifier() Classifier {
 			"Another Claude session",
 			"<agent-message",
 			"[Cross-session",
+			hcPeer,
 		},
+		PeerPasteHeaders:       []string{hcPeer},
+		AutomationPasteHeaders: []string{hcNotice},
 		HumanPrefixes: []string{
 			"<bash-input>",
 			"<pasted_content",
@@ -48,9 +54,17 @@ func DefaultClassifier() Classifier {
 			"This session is being continued",
 			"Base directory for this skill",
 			"[Request interrupted",
+			hcNotice,
 		},
 	}
 }
+
+// The terminal tool hc delivers a message of another session as
+// <hc from=SENDER>…</hc> and its own notices as <hc>…</hc> (#416).
+const (
+	hcPeer   = "<hc from="
+	hcNotice = "<hc>"
+)
 
 // userFlags are the record-level signals relevant for classification.
 type userFlags struct {
@@ -85,16 +99,18 @@ func (c Classifier) Classify(text string, f userFlags) model.Actor {
 }
 
 // ClassifyText applies the rules that look at the text alone: peer
-// prefixes, peer paste headers, human prefixes, automation prefixes, in
-// that order. ok is false when none matches; the actor then depends on the
+// prefixes, peer paste headers, automation paste headers, human prefixes,
+// automation prefixes, in that order. ok is false when none matches; the actor then depends on the
 // record flags (Classify).
 func (c Classifier) ClassifyText(text string) (actor model.Actor, ok bool) {
 	t := strings.TrimLeft(text, " \t\r\n")
 	switch {
 	case hasAnyPrefix(t, c.PeerPrefixes):
 		return model.ActorPeer, true
-	case c.pastedPeer(t):
+	case c.pasted(t, c.PeerPasteHeaders):
 		return model.ActorPeer, true
+	case c.pasted(t, c.AutomationPasteHeaders):
+		return model.ActorAutomation, true
 	case hasAnyPrefix(t, c.HumanPrefixes):
 		return model.ActorHuman, true
 	case hasAnyPrefix(t, c.AutomationPrefixes):
@@ -103,12 +119,14 @@ func (c Classifier) ClassifyText(text string) (actor model.Actor, ok bool) {
 	return "", false
 }
 
-func (c Classifier) pastedPeer(t string) bool {
-	if len(c.PeerPasteHeaders) == 0 {
+// pasted reports whether t is exactly one pasted block whose first
+// non-blank line starts with one of headers.
+func (c Classifier) pasted(t string, headers []string) bool {
+	if len(headers) == 0 {
 		return false
 	}
 	h, ok := pastedHeader(t)
-	return ok && hasAnyPrefix(h, c.PeerPasteHeaders)
+	return ok && hasAnyPrefix(h, headers)
 }
 
 const (

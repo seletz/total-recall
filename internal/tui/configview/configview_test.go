@@ -869,3 +869,26 @@ func TestActionsProgress(t *testing.T) {
 	}
 	requireContains(t, v, "backup: backup written: archive-2026-10-20.db.zst", "pool copy: ~/pool/host-b/archive-2026-10-20.db.zst")
 }
+
+// TestUntimed drops the run time of a CLI summary line, which the actions
+// page shows once for the whole action.
+func TestUntimed(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		d    time.Duration
+		want string
+	}{
+		{"reindex line", "reindex --actors (dry run): 9 user messages, 0 would change (41ms)", 41 * time.Millisecond, "reindex --actors (dry run): 9 user messages, 0 would change"},
+		{"rounded", "scanned 1 files: 1 changed (1.2s)", 1200*time.Millisecond + 300*time.Microsecond, "scanned 1 files: 1 changed"},
+		{"other time stays", "x (5ms)", 7 * time.Millisecond, "x (5ms)"},
+		{"no time", "x", 0, "x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := untimed(tt.line, tt.d); got != tt.want {
+				t.Errorf("untimed = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

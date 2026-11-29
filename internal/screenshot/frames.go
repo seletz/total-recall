@@ -212,6 +212,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung"},
 	{Name: "config-pool-conflict", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "enter", "y"}, Pool: true,
 		Caption: "Config, Seite Actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält"},
+	{Name: "config-reindex-actors", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "j", "enter"},
+		Caption: "Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts"},
 	{Name: "config-setup", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab"},
 		Caption: "Config, Seite Setup: Prüfungen der Installation und der Hook-Block"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
