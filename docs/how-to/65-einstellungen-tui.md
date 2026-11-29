@@ -69,7 +69,7 @@ Seite **projects** (++tab++ zweimal): die Definitionen aus [`[[project]]`](../re
 
 *Seite Actions: `backup` wartet auf die Bestätigung*
 
-Seite **actions**: ++down++ zur Aktion, ++enter++. Was liest (`maintenance (dry run)`, `reindex actors (dry run)`, `doctor`), läuft sofort. Was schreibt (`backup`, `maintenance`, `reindex actors`, `ingest all`), zeigt zuerst, was es tun wird, und wartet auf `y`; ++esc++ bricht ab. Die Fortschrittszeilen stehen unter der Liste, ++esc++ bricht eine laufende Aktion ab, am Ende steht die Zusammenfassung mit Dauer. Solange eine Aktion läuft, lädt die TUI nichts nach; danach lädt sie den Status neu und öffnet ein von `maintenance` ausgetauschtes Archiv von selbst.
+Seite **actions**: ++down++ zur Aktion, ++enter++. Was liest (`maintenance (dry run)`, `reindex actors (dry run)`, `doctor`), läuft sofort. Was schreibt (`backup`, `maintenance`, `reindex actors`, `ingest all`), zeigt zuerst, was es tun wird, und wartet auf `y`; ++esc++ bricht ab. Unter der Liste stehen die Zeilen der Aktion und, solange sie läuft, eine Fortschrittszeile mit dem, was sie gerade tut; ++esc++ bricht eine laufende Aktion ab. Am Ende verschwindet die Fortschrittszeile, und die Zusammenfassung mit Dauer steht da. Solange eine Aktion läuft, lädt die TUI nichts nach; danach lädt sie den Status neu und öffnet ein von `maintenance` ausgetauschtes Archiv von selbst.
 
 ## Die Datenbank migrieren
 

@@ -16,7 +16,7 @@
  copy of archive de00000000000000000000000000f0f0, not of this archive (de00000000000000000000000000a001): another
  machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host
  NAME) or replace the copy on purpose with total-recall backup --replace-pool
-   writing archive-2026-11-02-1000.db.zst …
+
 
 
 

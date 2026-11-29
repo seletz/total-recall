@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/pool"
@@ -394,7 +395,11 @@ func TestActionsConfirm(t *testing.T) {
 	}
 	m = press(t, m, "enter", "y")
 	f := frame(m)
-	requireContains(t, f, "backup: backup written: archive-2026-10-20.db.zst", "writing archive-2026-10-20.db.zst")
+	requireContains(t, f, "backup: backup written: archive-2026-10-20.db.zst")
+	// the progress line went with the run
+	if strings.Contains(f, "writing archive-2026-10-20.db.zst") {
+		t.Errorf("progress line after the end of the action:\n%s", f)
+	}
 	if _, err := os.Stat(filepath.Join(h.cfg.Backup.Dir, "archive-2026-10-20.db.zst")); err != nil {
 		t.Errorf("no backup: %v", err)
 	}
@@ -833,4 +838,34 @@ func TestWrapWords(t *testing.T) {
 			t.Errorf("wrapWords(%q, %d) = %q, want %q", tc.text, tc.width, got, tc.want)
 		}
 	}
+}
+
+// TestActionsProgress: a progress line shows while the action runs, the
+// next one replaces it, and it goes when the action ends; log lines (the
+// results) stay.
+func TestActionsProgress(t *testing.T) {
+	h := newTestEnv(t, "")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	p := actionsPage{running: true, current: "backup", seq: 7}
+	view := func(p actionsPage) string { return ansi.Strip(p.view(&m, 100, 30)) }
+	for _, msg := range []tea.Msg{
+		lineMsg{seq: 7, line: "pool copy: ~/pool/host-b/archive-2026-10-20.db.zst"},
+		lineMsg{seq: 7, line: "writing archive-2026-10-20.db.zst …", progress: true},
+	} {
+		pg, _ := p.update(&m, msg)
+		p = pg.(actionsPage)
+	}
+	requireContains(t, view(p), "pool copy: ~/pool/host-b/archive-2026-10-20.db.zst", "writing archive-2026-10-20.db.zst …")
+	pg, _ := p.update(&m, lineMsg{seq: 7, line: "migration v11: 5/10 (50 %)", progress: true})
+	p = pg.(actionsPage)
+	if v := view(p); strings.Contains(v, "writing archive") || !strings.Contains(v, "migration v11: 5/10 (50 %)") {
+		t.Errorf("the next progress line does not replace the first:\n%s", v)
+	}
+	pg, _ = p.update(&m, doneMsg{seq: 7, result: "backup written: archive-2026-10-20.db.zst"})
+	p = pg.(actionsPage)
+	v := view(p)
+	if strings.Contains(v, "migration v11") {
+		t.Errorf("progress line after the end:\n%s", v)
+	}
+	requireContains(t, v, "backup: backup written: archive-2026-10-20.db.zst", "pool copy: ~/pool/host-b/archive-2026-10-20.db.zst")
 }
