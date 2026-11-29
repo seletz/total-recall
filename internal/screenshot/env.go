@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/ops"
+	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tui/configview"
 )
@@ -32,6 +34,11 @@ type Env struct {
 	// schema version in place of the demo archive; the shot of a pending
 	// migration renders against it. nil in Outdated itself.
 	Outdated *Env
+	// Pool is a home with a copy of the demo archive whose config sets
+	// [backup] pool_dir = "~/pool", and whose pool folder of the host
+	// holds the copy of another archive (ForeignArchive): the shot of the
+	// conflict runs a real backup against it. nil in Pool itself.
+	Pool *Env
 	// configText is the config file as laid out; Reset writes it back.
 	configText []byte
 }
@@ -45,11 +52,33 @@ func (e *Env) Reset() error {
 	if err := os.WriteFile(e.Config.Path, e.configText, 0o644); err != nil {
 		return fmt.Errorf("screenshot: %w", err)
 	}
+	// a shot may have written a backup: keep only the one of the night
+	// before
+	ents, err := os.ReadDir(e.Config.Backup.Dir)
+	if err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	for _, d := range ents {
+		if d.Name() != store.BackupFileName(backupAt) {
+			if err := os.RemoveAll(filepath.Join(e.Config.Backup.Dir, d.Name())); err != nil {
+				return fmt.Errorf("screenshot: %w", err)
+			}
+		}
+	}
 	if e.Outdated != nil {
-		return e.Outdated.Reset()
+		if err := e.Outdated.Reset(); err != nil {
+			return err
+		}
+	}
+	if e.Pool != nil {
+		return e.Pool.Reset()
 	}
 	return nil
 }
+
+// ForeignArchive is the archive the pool copy of the Pool home claims to
+// be of: another archive than the demo's under the same host name.
+const ForeignArchive = "de00000000000000000000000000f0f0"
 
 // Version is what the setup page shows as the version of the binary.
 const Version = "1.2.0"
@@ -72,6 +101,58 @@ func NewEnv(dbPath, dir string) (*Env, error) {
 	if e.Outdated, err = newHome(filepath.Join(dir, "home-outdated"), "", store.LatestSchemaVersion()-1); err != nil {
 		_ = e.Store.Close()
 		return nil, err
+	}
+	if e.Pool, err = newPoolHome(filepath.Join(dir, "home-pool"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	return e, nil
+}
+
+// newPoolHome lays out the home of the pool conflict: a copy of the demo
+// archive (a backup action writes through it, never into the shared
+// demo archive), pool_dir set to ~/pool, and the marker of the pool copy
+// naming ForeignArchive.
+func newPoolHome(home, dbPath string) (*Env, error) {
+	b, err := os.ReadFile(dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	cp := filepath.Join(filepath.Dir(home), "pool-archive.db")
+	if err := os.WriteFile(cp, b, 0o644); err != nil {
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	e, err := newHome(home, cp, 0)
+	if err != nil {
+		return nil, err
+	}
+	const commented = `# pool_dir = "/Volumes/pool/total-recall"`
+	text := []byte(strings.Replace(string(e.configText), commented, `pool_dir = "~/pool"`, 1))
+	if string(text) == string(e.configText) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: no %s in the config template", commented)
+	}
+	e.configText = text
+	if err := e.Reset(); err != nil {
+		_ = e.Store.Close()
+		return nil, err
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	folder := filepath.Join(e.Config.Backup.PoolDir, demo.Host)
+	name := store.BackupFileName(backupAt)
+	fi, err := os.Stat(filepath.Join(folder, name))
+	if err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	marker := fmt.Sprintf("%s %d %s\n", name, fi.Size(), ForeignArchive)
+	if err := os.WriteFile(filepath.Join(folder, pool.MarkerName), []byte(marker), 0o644); err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	return e, nil
 }
@@ -189,7 +270,10 @@ func newHome(home, dbPath string, v int) (*Env, error) {
 func (e *Env) Close() error {
 	err := e.Store.Close()
 	if e.Outdated != nil {
-		return errors.Join(err, e.Outdated.Store.Close())
+		err = errors.Join(err, e.Outdated.Store.Close())
+	}
+	if e.Pool != nil {
+		err = errors.Join(err, e.Pool.Store.Close())
 	}
 	return err
 }

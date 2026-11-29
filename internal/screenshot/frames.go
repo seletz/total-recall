@@ -37,6 +37,9 @@ type Shot struct {
 	// Outdated renders against the home with the outdated archive
 	// (Env.Outdated) instead of the demo archive.
 	Outdated bool
+	// Pool renders against the home whose pool folder holds the copy of
+	// another archive (Env.Pool).
+	Pool bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -207,6 +210,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Projects: ein neues Projekt aus dem Repository dotfiles der Liste; das Muster (die Remote-URL) wird bearbeitet, die Vorschau zeigt, was es trifft"},
 	{Name: "config-migrate", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "enter"}, Outdated: true,
 		Caption: "Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung"},
+	{Name: "config-pool-conflict", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "enter", "y"}, Pool: true,
+		Caption: "Config, Seite Actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält"},
 	{Name: "config-setup", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab"},
 		Caption: "Config, Seite Setup: Prüfungen der Installation und der Hook-Block"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
@@ -225,8 +230,11 @@ var workHours = store.WorkHours{
 // synthetic config, the synthetic home directory, text charts and the
 // shot's clock.
 func options(s Shot, env *Env) (tui.Options, error) {
-	if s.Outdated && env != nil {
+	switch {
+	case s.Outdated && env != nil:
 		env = env.Outdated
+	case s.Pool && env != nil:
+		env = env.Pool
 	}
 	if env == nil || env.Store == nil {
 		return tui.Options{}, fmt.Errorf("shot %s: no archive", s.Name)

@@ -1214,13 +1214,17 @@ Der Ordner `<pool_dir>/<host>/` gehört dem Archiv, dessen Kopie darin liegt. St
 ```text
 $ total-recall backup
 backup written: /home/laptop/Documents/total-recall/archive-2026-11-29.db.zst
-total-recall: pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool
+total-recall: pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with total-recall backup --replace-pool
 
 $ total-recall backup --json
-{"error":{"kind":"conflict","message":"pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool"}}
+{"error":{"kind":"conflict","message":"pool copy: /srv/pool/total-recall/host-a/archive-2026-11-29.db.zst is a copy of archive de00000000000000000000000000b00a, not of this archive (de00000000000000000000000000b00b): another machine or config uses the host name host-a; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with total-recall backup --replace-pool"}}
 ```
 
-Meist ist der Ausweg ein eigener Host-Name ([Rechner im Pool benennen](../how-to/68-host-benennen.md)). Ist der Ordner wirklich für dieses Archiv bestimmt, etwa nach dem Neuaufsetzen eines Rechners mit frischem Archiv, ersetzt `backup --replace-pool` die Kopie; die Analyse lädt die Quelle dann ganz neu ([Analyse-Schema](../explanation/analyse-schema.md#laden)). In der TUI (Ansicht Config, Seite actions, Zeile `backup`) endet die Aktion mit derselben Meldung (`backup written: …, but pool copy: … is a copy of archive …`); ersetzen geht nur mit `--replace-pool` in der Kommandozeile.
+Meist ist der Ausweg ein eigener Host-Name ([Rechner im Pool benennen](../how-to/68-host-benennen.md)). Ist der Ordner wirklich für dieses Archiv bestimmt, etwa nach dem Neuaufsetzen eines Rechners mit frischem Archiv, ersetzt `backup --replace-pool` die Kopie; die Analyse lädt die Quelle dann ganz neu ([Analyse-Schema](../explanation/analyse-schema.md#laden)). **In der TUI:** Ansicht Config (Taste `4`), Seite actions (++tab++ bis `[actions]` markiert ist), Zeile `backup`, ++enter++ und `y`. Die Aktion schreibt die lokale Kopie und zeigt dann dieselbe Meldung ganz, über so viele Zeilen wie nötig, mit beiden Archiven und dem Ausweg; Pfade unter dem Home-Verzeichnis stehen als `~/…`. Die Kopie im Pool bleibt, wie sie war. Ersetzen geht nur mit `--replace-pool` in der Kommandozeile, einen eigenen Host-Namen setzt auch die Seite settings (Zeile `host`).
+
+![Config, Seite actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält](../assets/screenshots/config-pool-conflict.png)
+
+*Config, Seite actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält*
 
 ## `pool` { #pool }
 

@@ -12,6 +12,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/harness"
@@ -380,7 +381,13 @@ func (p actionsPage) view(m *Model, width, height int) string {
 		lines = append(lines, m.line(" "+status, width))
 		status = m.th.AccentText.Render("y confirms, esc cancels")
 	case p.err != nil:
-		status = m.th.Error.Render(p.current + ": " + p.err.Error())
+		// An error says what to do about it, often in a long sentence
+		// (a pool conflict): all of it, wrapped, never cut.
+		msg := wrapWords(m.tildeText(p.current+": "+p.err.Error()), max(width-2, 20))
+		for _, l := range msg[:len(msg)-1] {
+			lines = append(lines, m.line(" "+m.th.Error.Render(l), width))
+		}
+		status = m.th.Error.Render(msg[len(msg)-1])
 	case p.result != "":
 		status = m.th.Strong.Render(p.current+":") + " " + p.result + "  " + m.th.Muted.Render(fmt.Sprintf("(%s)", p.took.Round(time.Millisecond)))
 	}
@@ -392,6 +399,26 @@ func (p actionsPage) view(m *Model, width, height int) string {
 		lines = append(lines, m.line("   "+m.th.Muted.Render(l), width))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// wrapWords breaks text into lines of at most width cells at spaces, so a
+// path or an ID stays in one piece; a word longer than a line is cut by
+// the line itself.
+func wrapWords(text string, width int) []string {
+	var out []string
+	line := ""
+	for _, w := range strings.Fields(text) {
+		switch {
+		case line == "":
+			line = w
+		case lipgloss.Width(line)+1+lipgloss.Width(w) <= width:
+			line += " " + w
+		default:
+			out = append(out, line)
+			line = w
+		}
+	}
+	return append(out, line)
 }
 
 // trimLog fits log into avail lines. A running log keeps its newest lines;

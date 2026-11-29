@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 	"github.com/seletz/total-recall/internal/tui/keys"
@@ -759,6 +761,76 @@ func TestTrimLog(t *testing.T) {
 	} {
 		if got := strings.Join(trimLog(log, tc.avail, tc.confirm), "|"); got != tc.want {
 			t.Errorf("trimLog(%d, %v) = %q, want %q", tc.avail, tc.confirm, got, tc.want)
+		}
+	}
+}
+
+// TestActionsBackupPoolConflict: when the pool folder of the host holds the
+// copy of another archive, the backup action writes the local copy and
+// shows the whole conflict, wrapped over as many lines as it needs, with
+// the paths below the home as ~/….
+func TestActionsBackupPoolConflict(t *testing.T) {
+	h := newTestEnv(t, "")
+	path := filepath.Join(h.home, ".config", "total-recall", "config.toml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const commented = `# pool_dir = "/Volumes/pool/total-recall"`
+	poolDir := filepath.Join(h.home, "pool")
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), commented, "pool_dir = "+quote(poolDir), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.reload(t)
+	folder := filepath.Join(poolDir, "host-b")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const name, foreign = "archive-2026-10-19.db.zst", "de00000000000000000000000000f0f0"
+	if err := os.WriteFile(filepath.Join(folder, name), []byte("a copy of another archive"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, pool.MarkerName), []byte(name+" 25 "+foreign+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m = press(t, m, "enter", "y")
+	f := frame(m)
+	flat := strings.Join(strings.Fields(f), " ")
+	for _, want := range []string{
+		"backup: backup written: archive-2026-10-20.db.zst, but pool copy: ~/pool/host-b/" + name,
+		"is a copy of archive " + foreign + ", not of this archive",
+		"another machine or config uses the host name host-b",
+		"total-recall config set host NAME", "total-recall backup --replace-pool",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("frame lacks %q:\n%s", want, f)
+		}
+	}
+	if strings.Contains(f, h.home) {
+		t.Errorf("frame shows the home path:\n%s", f)
+	}
+	if _, err := os.Stat(filepath.Join(h.cfg.Backup.Dir, "archive-2026-10-20.db.zst")); err != nil {
+		t.Errorf("local backup: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(folder, name)); err != nil || string(b) != "a copy of another archive" {
+		t.Errorf("pool copy changed: %q %v", b, err)
+	}
+}
+
+func TestWrapWords(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		width int
+		want  []string
+	}{
+		{"", 10, []string{""}},
+		{"short", 10, []string{"short"}},
+		{"a copy of archive-2026-10-19.db.zst is", 20, []string{"a copy of", "archive-2026-10-19.db.zst", "is"}},
+		{"one  two\nthree", 7, []string{"one two", "three"}},
+	} {
+		if got := wrapWords(tc.text, tc.width); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("wrapWords(%q, %d) = %q, want %q", tc.text, tc.width, got, tc.want)
 		}
 	}
 }

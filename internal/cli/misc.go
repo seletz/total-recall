@@ -172,7 +172,7 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 func publishPool(ctx context.Context, out io.Writer, cfg *config.Config, log *logfile.Logger, replace bool) (*BackupPoolJSON, error) {
 	r, ok, err := ops.PublishPool(ctx, cfg, replace)
 	if fe := (*pool.ForeignCopyError)(nil); errors.As(err, &fe) {
-		return nil, errKind(ErrKindConflict, fmt.Errorf("%w; give this machine a host name of its own (total-recall config set host NAME) or replace the copy on purpose with backup --replace-pool", err))
+		return nil, errKind(ErrKindConflict, err)
 	}
 	if !ok || err != nil {
 		return nil, err
