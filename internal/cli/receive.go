@@ -21,6 +21,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/central"
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/store"
@@ -151,6 +152,21 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 			}
 			defer func() { _ = st.Close() }()
 
+			// After every import: the inputs another session sent, across
+			// hosts, in the imported time range (#437).
+			deps, err := ops.Deps(cfg, st, log)
+			if err != nil {
+				return errKind(ErrKindConfig, err)
+			}
+			reclassify := func(ctx context.Context, _ string, res store.ImportResult) (int, error) {
+				from, err1 := time.Parse(time.RFC3339Nano, res.From)
+				to, err2 := time.Parse(time.RFC3339Nano, res.To)
+				if err1 != nil || err2 != nil {
+					return 0, nil
+				}
+				return ingest.MarkDispatched(ctx, deps, from, to)
+			}
+
 			var tlsCfg *tls.Config
 			if !noTLS {
 				pair, err := tls.LoadX509KeyPair(cert, key)
@@ -164,7 +180,7 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 				return err
 			}
 			srv := &http.Server{
-				Handler:           (&central.Server{Store: st, Hosts: hosts.get, MaxBody: maxBody, Logf: logf}).Handler(),
+				Handler:           (&central.Server{Store: st, Hosts: hosts.get, MaxBody: maxBody, Logf: logf, AfterImport: reclassify}).Handler(),
 				TLSConfig:         tlsCfg,
 				ReadHeaderTimeout: 10 * time.Second,
 				ReadTimeout:       5 * time.Minute,
@@ -272,12 +288,25 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 			return errKind(ErrKindDB, err)
 		}
 		defer func() { _ = st.Close() }()
+		deps, err := ops.Deps(cfg, st, log)
+		if err != nil {
+			return errKind(ErrKindConfig, err)
+		}
 		out := ReceiveImportJSON{Files: []ReceiveImportFile{}}
 		for _, f := range files {
 			h, res, err := central.ImportFile(cmd.Context(), st, f, host, 0)
 			if err != nil {
 				log.Errorf("receive import %s: %v", f, err)
 				return err
+			}
+			if res.Events+res.Updated > 0 {
+				from, _ := time.Parse(time.RFC3339Nano, res.From)
+				to, _ := time.Parse(time.RFC3339Nano, res.To)
+				if n, err := ingest.MarkDispatched(cmd.Context(), deps, from, to); err != nil {
+					log.Errorf("receive import %s: reclassify: %v", f, err)
+				} else if n > 0 {
+					log.Infof("receive import %s: %d inputs reclassified", f, n)
+				}
 			}
 			log.Infof("receive import %s: %s: %d sessions, %d events, %d meta records, %d memory versions, %d blobs new",
 				f, h, res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs)

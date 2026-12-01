@@ -262,6 +262,10 @@ type ImportResult struct {
 	// Updated are events and meta records delivered before that changed
 	// on the host and were updated in place.
 	Updated int `json:"updated,omitempty"`
+	// From and To are the earliest and the latest time of the events
+	// inserted or updated (UTC, stored format); empty when none was.
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
 }
 
 // Add sums o into r.
@@ -273,6 +277,12 @@ func (r *ImportResult) Add(o ImportResult) {
 	r.Blobs += o.Blobs
 	r.Renamed += o.Renamed
 	r.Updated += o.Updated
+	if o.From != "" && (r.From == "" || o.From < r.From) {
+		r.From = o.From
+	}
+	if o.To > r.To {
+		r.To = o.To
+	}
 }
 
 // syncQuerier is what Export reads through: the read transaction.
@@ -842,6 +852,12 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 			}
 			if n, _ := r.RowsAffected(); n > 0 {
 				res.Updated++
+				if res.From == "" || e.TS < res.From {
+					res.From = e.TS
+				}
+				if e.TS > res.To {
+					res.To = e.TS
+				}
 				if err := relink("event_blobs", "event_id", id, e.Blobs); err != nil {
 					return res, err
 				}
@@ -863,6 +879,12 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		}
 		if n, _ := r.RowsAffected(); n > 0 {
 			res.Events++
+			if res.From == "" || e.TS < res.From {
+				res.From = e.TS
+			}
+			if e.TS > res.To {
+				res.To = e.TS
+			}
 			if err := link("event_blobs", "event_id", id, e.Blobs); err != nil {
 				return res, err
 			}

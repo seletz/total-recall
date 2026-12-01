@@ -157,7 +157,8 @@ func TestExportImportRoundTrip(t *testing.T) {
 			fillHost(t, host, "a")
 			central, _ := openTestStore(t)
 			st, res := deliver(t, host, central, "host-a", SyncState{}, limit)
-			want := ImportResult{Sessions: 2, Events: 3, Meta: 2, Memory: 4, Blobs: 5}
+			want := ImportResult{Sessions: 2, Events: 3, Meta: 2, Memory: 4, Blobs: 5,
+				From: "2026-10-01T08:00:00.000Z", To: "2026-10-01T23:30:00.000Z"}
 			if res != want {
 				t.Errorf("result = %+v, want %+v", res, want)
 			}
