@@ -13,6 +13,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
 
 // TestPoolCentralMatchesReference pushes both hosts of the demo pool over
@@ -24,11 +25,7 @@ func TestPoolCentralMatchesReference(t *testing.T) {
 		t.Skip("builds the demo pool")
 	}
 	ctx := context.Background()
-	dir := t.TempDir()
-	pool, err := demo.BuildPool(ctx, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := fixturedb.DemoPool(t)
 	loc, _ := time.LoadLocation("Europe/Berlin")
 	f := store.StatsFilter{Location: loc}
 	stats := func(path string) store.Stats {
@@ -44,7 +41,8 @@ func TestPoolCentralMatchesReference(t *testing.T) {
 		return st
 	}
 
-	cs, err := store.Open(filepath.Join(dir, "central.db"), store.WithLocation(loc))
+	// A central archive of its own: the pool's central.db is already filled.
+	cs, err := store.Open(filepath.Join(t.TempDir(), "central.db"), store.WithLocation(loc))
 	if err != nil {
 		t.Fatal(err)
 	}

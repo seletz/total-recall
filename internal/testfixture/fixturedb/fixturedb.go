@@ -142,6 +142,26 @@ func DemoMain(m *testing.M) int {
 // costs minutes under the race detector.
 const PoolEnv = "TOTAL_RECALL_DEMO_POOL"
 
+// DemoPool is the demo pool of demo.BuildPool for tests that only read
+// its archives: the prebuilt one PoolEnv names, else one built below the
+// test's temp directory. The summaries of a prebuilt pool's hosts are
+// zero (demo.PoolAt); count in the archives instead.
+func DemoPool(t testing.TB) demo.Pool {
+	t.Helper()
+	if dir := os.Getenv(PoolEnv); dir != "" {
+		p, err := demo.PoolAt(dir)
+		if err != nil {
+			t.Fatalf("fixturedb: %s=%s: %v (run `mise run demo:pool` or unset the variable)", PoolEnv, dir, err)
+		}
+		return p
+	}
+	p, err := demo.BuildPool(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatalf("fixturedb: build demo pool: %v", err)
+	}
+	return p
+}
+
 // PoolHosts are the hosts of Pool.
 var PoolHosts = []string{"host-a", "host-b"}
 

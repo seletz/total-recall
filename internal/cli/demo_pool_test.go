@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/seletz/total-recall/internal/demo"
+	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
 
 // TestDemoPoolSumsToAll: the statistics of the hosts of the demo pool add
@@ -18,10 +19,7 @@ import (
 // of the reference archive, and its hosts (stats --host) add up to them.
 func TestDemoPoolSumsToAll(t *testing.T) {
 	t.Parallel()
-	p, err := demo.BuildPool(t.Context(), t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := fixturedb.DemoPool(t)
 	e := newTestEnv(t)
 	e.now = demo.Now
 	e.home = demo.Home

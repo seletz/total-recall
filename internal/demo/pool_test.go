@@ -18,10 +18,16 @@ var (
 	poolErr  error
 )
 
-// sharedPool builds the demo pool once for the package.
+// sharedPool is the demo pool of the package: the prebuilt one
+// fixturedb.PoolEnv names (its host summaries are zero), else one built
+// once for the package.
 func sharedPool(t *testing.T) demo.Pool {
 	t.Helper()
 	poolOnce.Do(func() {
+		if prebuilt := os.Getenv(fixturedb.PoolEnv); prebuilt != "" {
+			poolVal, poolErr = demo.PoolAt(prebuilt)
+			return
+		}
 		dir, err := os.MkdirTemp("", "total-recall-pool-")
 		if err != nil {
 			poolErr = err
@@ -71,13 +77,6 @@ func TestPoolSplitsTheDemo(t *testing.T) {
 	for i, h := range p.Hosts {
 		if h.Host != demo.PoolHosts[i] {
 			t.Errorf("host %d = %q, want %q", i, h.Host, demo.PoolHosts[i])
-		}
-		db := rawDB(t, h.Path)
-		if n := count(t, db, "SELECT count(*) FROM sessions"); n != h.Sessions {
-			t.Errorf("%s: sessions = %d, summary %d", h.Host, n, h.Sessions)
-		}
-		if n := count(t, db, "SELECT count(*) FROM events"); n != h.Events {
-			t.Errorf("%s: events = %d, summary %d", h.Host, n, h.Events)
 		}
 	}
 	// No session is on two hosts.
@@ -207,6 +206,9 @@ func TestPoolSynthetic(t *testing.T) {
 			t.Errorf("%s holds a real path in %s", filepath.Base(path), hit)
 		}
 	}
+	// The one build of the package's own (the shared pool may be
+	// prebuilt): it yields the same archives, and its summaries count
+	// what the hosts' archives hold.
 	again, err := demo.BuildPool(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -214,6 +216,13 @@ func TestPoolSynthetic(t *testing.T) {
 	for i, h := range again.Hosts {
 		if dump(t, h.Path) != dump(t, p.Hosts[i].Path) {
 			t.Errorf("%s: two builds differ", h.Host)
+		}
+		db := rawDB(t, h.Path)
+		if n := count(t, db, "SELECT count(*) FROM sessions"); n != h.Sessions {
+			t.Errorf("%s: sessions = %d, summary %d", h.Host, n, h.Sessions)
+		}
+		if n := count(t, db, "SELECT count(*) FROM events"); n != h.Events {
+			t.Errorf("%s: events = %d, summary %d", h.Host, n, h.Events)
 		}
 	}
 }
@@ -310,10 +319,11 @@ func TestPoolCentral(t *testing.T) {
 		}
 	}
 	for _, h := range p.Hosts {
-		if got, want := count(t, c, "SELECT count(*) FROM sessions WHERE host = ?", h.Host), h.Sessions; got != want {
+		db := rawDB(t, h.Path)
+		if got, want := count(t, c, "SELECT count(*) FROM sessions WHERE host = ?", h.Host), count(t, db, "SELECT count(*) FROM sessions"); got != want {
 			t.Errorf("%s: central has %d sessions, the host %d", h.Host, got, want)
 		}
-		if got := count(t, c, "SELECT count(*) FROM pool_hosts WHERE host = ? AND deliveries > 0 AND events = ?", h.Host, h.Events); got != 1 {
+		if got := count(t, c, "SELECT count(*) FROM pool_hosts WHERE host = ? AND deliveries > 0 AND events = ?", h.Host, count(t, db, "SELECT count(*) FROM events")); got != 1 {
 			t.Errorf("%s: pool_hosts row missing or wrong", h.Host)
 		}
 	}

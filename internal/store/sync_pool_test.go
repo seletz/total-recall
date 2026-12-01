@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
 
 // TestSyncPoolSumEqualsParts delivers both hosts of the demo pool into
@@ -19,16 +19,13 @@ func TestSyncPoolSumEqualsParts(t *testing.T) {
 		t.Skip("builds the demo pool")
 	}
 	ctx := context.Background()
-	dir := t.TempDir()
-	pool, err := demo.BuildPool(ctx, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := fixturedb.DemoPool(t)
 	loc, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	central, err := store.Open(filepath.Join(dir, "central.db"), store.WithLocation(loc))
+	// A central archive of its own: the pool's central.db is already filled.
+	central, err := store.Open(filepath.Join(t.TempDir(), "central.db"), store.WithLocation(loc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +41,7 @@ func TestSyncPoolSumEqualsParts(t *testing.T) {
 		dst.Agent += a.Agent
 	}
 	for _, h := range pool.Hosts {
-		host, err := store.Open(h.Path, store.WithLocation(loc))
+		host, err := store.OpenReadOnly(h.Path, store.WithLocation(loc))
 		if err != nil {
 			t.Fatal(err)
 		}
