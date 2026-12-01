@@ -7,7 +7,8 @@
 #
 # with a profile that attaches an archive as "src" (profiles.example.yml).
 # The seeds are empty here; total-recall-analytics fills them from the
-# configuration (project and login names).
+# configuration (project and login names) and from the archive's change
+# tracking (seed_changed_session: sessions changed since the last run).
 name: total_recall_analytics
 version: "1"
 config-version: 2
@@ -30,6 +31,8 @@ seeds:
       +column_types: {project_key: BIGINT, project_name: VARCHAR}
     seed_account_name:
       +column_types: {account_key: BIGINT, account_name: VARCHAR, account_group: VARCHAR}
+    seed_changed_session:
+      +column_types: {session_id: VARCHAR}
 
 models:
   total_recall_analytics:

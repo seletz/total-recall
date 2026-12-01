@@ -33,6 +33,8 @@ var seeds = map[string][]string{
 	// computed by worktime.Compute (worktime.go) from all sources
 	"fact_work_slice": {"fact_event", "dim_actor", "dim_session", "dim_project_key"},
 	"fact_work_day":   {"fact_work_slice"},
+	// the sessions with changed rows since the last run (changes.go)
+	"seed_changed_session": nil,
 }
 
 // sourceAlias is the name the archive is attached under for a run.
@@ -102,6 +104,16 @@ type Report struct {
 	// their columns (values.go), loaded as "unknown": a warning, not an
 	// error.
 	Unknown []UnknownValue
+	// Reason says why a run that could have been incremental loaded in
+	// full ("" otherwise).
+	Reason string
+	// RevFrom and RevTo are the archive revisions (total-recall schema
+	// v12, changes.go) the run loaded the changes between; both 0 for an
+	// archive without change tracking. Changed are the sessions reloaded
+	// for changed rows alone, without a new event.
+	RevFrom int64
+	RevTo   int64
+	Changed int
 }
 
 // ErrContract means the published views differ from contract.txt.
@@ -175,6 +187,7 @@ CREATE TABLE IF NOT EXISTS etl_watermark (
 	last_seq BIGINT NOT NULL
 );
 ALTER TABLE etl_watermark ADD COLUMN IF NOT EXISTS archive_id VARCHAR;
+ALTER TABLE etl_watermark ADD COLUMN IF NOT EXISTS archive_rev BIGINT;
 CREATE TABLE IF NOT EXISTS etl_setting (
 	key   VARCHAR PRIMARY KEY,
 	value VARCHAR NOT NULL
@@ -198,20 +211,40 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 	if err := r.replaceRenamed(ctx, tx, o); err != nil {
 		return err
 	}
-	var last sql.NullInt64
+	var last, lastRev sql.NullInt64
 	var lastID sql.NullString
-	if err := tx.QueryRowContext(ctx, "SELECT last_seq, archive_id FROM etl_watermark WHERE source = ?", o.Source).Scan(&last, &lastID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, "SELECT last_seq, archive_id, archive_rev FROM etl_watermark WHERE source = ?", o.Source).Scan(&last, &lastID, &lastRev); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("watermark: %w", err)
 	}
+	// The revision before the data: a change after this read has a higher
+	// revision and reaches the next run.
+	rev, err := readRevision(ctx, o.Archive)
+	if err != nil {
+		return err
+	}
 	otherArchive := o.ArchiveID != "" && lastID.Valid && lastID.String != o.ArchiveID
-	if o.Full || !last.Valid || otherArchive || len(r.Replaced) > 0 {
+	full := o.Full || !last.Valid || otherArchive || len(r.Replaced) > 0
+	if !full && rev.Tracked {
+		r.Reason = rev.fullReason(lastRev)
+		full = r.Reason != ""
+	}
+	var changed []string
+	if full {
 		r.Mode = "full"
 		if err := deleteSource(ctx, tx, o.Source); err != nil {
 			return err
 		}
 	} else {
 		r.SeqFrom = last.Int64
+		if rev.Tracked {
+			r.RevFrom = lastRev.Int64
+			if changed, err = changedSessions(ctx, o.Archive, r.RevFrom, r.SeqFrom); err != nil {
+				return err
+			}
+			r.Changed = len(changed)
+		}
 	}
+	r.RevTo = rev.Revision
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(max(seq), 0) FROM "+sourceAlias+".events").Scan(&r.SeqTo); err != nil {
 		return fmt.Errorf("source: %w", err)
 	}
@@ -251,6 +284,8 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 			err = loadWorktime(ctx, tx, o)
 		case "fact_work_day":
 			// written together with fact_work_slice
+		case "seed_changed_session":
+			err = seedChanged(ctx, tx, changed)
 		default:
 			err = Build(ctx, tx, m, rc)
 		}
@@ -290,8 +325,9 @@ WHERE NOT EXISTS (SELECT 1 FROM `+sourceAlias+`.main.events e WHERE e.session_id
 	if len(failed) > 0 {
 		return fmt.Errorf("data tests failed: %s", strings.Join(failed, "; "))
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO etl_watermark (source, host, archive, last_seq, archive_id) VALUES (?, ?, ?, ?, ?)`,
-		o.Source, o.Host, o.Archive, r.SeqTo, sql.NullString{String: o.ArchiveID, Valid: o.ArchiveID != ""}); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO etl_watermark (source, host, archive, last_seq, archive_id, archive_rev) VALUES (?, ?, ?, ?, ?, ?)`,
+		o.Source, o.Host, o.Archive, r.SeqTo, sql.NullString{String: o.ArchiveID, Valid: o.ArchiveID != ""},
+		sql.NullInt64{Int64: rev.Revision, Valid: rev.Tracked}); err != nil {
 		return fmt.Errorf("watermark: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO etl_setting (key, value) VALUES ('tz', ?), ('zones', ?)`,

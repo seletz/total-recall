@@ -25,9 +25,9 @@ import (
 // attachments of the ones that exist, unless the stored line refers to
 // more blobs than the new one (keepsMoreRefs). rows keeps a record that
 // comes by again from counting twice.
-func (s *Store) writeMeta(ctx context.Context, tx *sql.Tx, metas []model.Meta, rewrite bool, rows *batchRows, res *WriteResult) error {
-	ins, err := tx.PrepareContext(ctx, `INSERT INTO session_meta (id, session_id, ts, type, source_id, source_offset, raw)
-		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+func (s *Store) writeMeta(ctx context.Context, tx *sql.Tx, metas []model.Meta, rewrite bool, rev *batchRevision, rows *batchRows, res *WriteResult) error {
+	ins, err := tx.PrepareContext(ctx, `INSERT INTO session_meta (id, session_id, ts, type, source_id, source_offset, raw, changed_rev)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
 	if err != nil {
 		return fmt.Errorf("store: prepare: %w", err)
 	}
@@ -90,7 +90,11 @@ func (s *Store) writeMeta(ctx context.Context, tx *sql.Tx, metas []model.Meta, r
 			}
 			srcID = id
 		}
-		r, err := ins.ExecContext(ctx, m.ID, m.SessionID, formatTime(m.TS), m.Type, srcID, m.SourceOffset, blob)
+		stamp, err := rev.get(ctx)
+		if err != nil {
+			return err
+		}
+		r, err := ins.ExecContext(ctx, m.ID, m.SessionID, formatTime(m.TS), m.Type, srcID, m.SourceOffset, blob, stamp)
 		if err != nil {
 			return fmt.Errorf("store: insert meta record %s: %w", m.ID, err)
 		}

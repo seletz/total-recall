@@ -249,7 +249,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				"SELECT count(*) FROM events e JOIN sources s ON s.id = e.source_id WHERE e.id = 'claude:e2' AND s.path = '/p/gone.jsonl'": 1,
 				"SELECT count(*) FROM events WHERE source_id IS NULL":                                                                      0,
 				"SELECT count(*) FROM pragma_table_info('events') WHERE name = 'source_path'":                                              0,
-				"SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'":                                        3,
+				"SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'":                                        6,
 				"SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('events_session_ts', 'events_ts')":                   2,
 				"SELECT count(*) FROM sqlite_master WHERE type = 'view'":                                                                   2,
 				"SELECT count(*) FROM sqlite_master WHERE name IN ('events_v5', 'sources_v5')":                                             0,
@@ -291,7 +291,26 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			// (the migration knows no configuration); sessions and events
 			// are untouched.
 			checks["SELECT count(*) FROM archive_meta WHERE key = 'archive_id' AND length(value) = 32 AND value NOT GLOB '*[^0-9a-f]*'"] = 1
-			checks["SELECT count(*) FROM archive_meta"] = 1
+			// Migration 12: change tracking starts at revision 0 and stamps
+			// nothing (it moves no data): rows from before stay NULL. An
+			// archive created at v12 had its triggers from the start: every
+			// sample row was stamped on insert, the token updates above
+			// stamped e2, e3 and x1 again.
+			stampedRows := "SELECT count(*) FROM sessions WHERE changed_rev IS NOT NULL) + (SELECT count(*) FROM events WHERE changed_rev IS NOT NULL"
+			if k < 12 {
+				checks["SELECT count(*) FROM archive_meta WHERE key = 'revision' AND value = '0'"] = 1
+				checks["SELECT ("+stampedRows+")"] = 0
+			} else {
+				checks["SELECT count(*) FROM archive_meta WHERE key = 'revision' AND CAST(value AS INTEGER) = (SELECT max(changed_rev) FROM events)"] = 1
+				checks["SELECT count(*) FROM events WHERE changed_rev IS NULL"] = 0
+				checks["SELECT count(*) FROM sessions WHERE changed_rev IS NULL"] = 0
+			}
+			checks["SELECT count(*) FROM archive_meta"] = 3
+			checks["SELECT count(*) FROM archive_meta WHERE key = 'deleted_rev' AND value = '0'"] = 1
+			for _, tb := range []string{"sessions", "events", "session_meta", "memory_files", "memory_versions"} {
+				checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '"+tb+"' AND name GLOB '*_revision_*'"] = 3
+				checks["SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = '"+tb+"_changed_rev'"] = 1
+			}
 			for q, want := range checks {
 				if got := countRows(t, s, q); got != want {
 					t.Errorf("%s = %d, want %d", q, got, want)
@@ -299,6 +318,21 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			}
 			if _, err := s.Session(ctx, "claude:s1"); err != nil {
 				t.Errorf("Session after migration: %v", err)
+			}
+			// The migrated archive tracks changes: reindex --actors raises
+			// the revision and marks the session.
+			if n, err := s.SetEventActors(ctx, []ActorChange{{ID: "claude:e1", Actor: model.ActorPeer}}); err != nil || n != 1 {
+				t.Fatalf("SetEventActors after migration = %d, %v", n, err)
+			}
+			r, err := s.Revision(ctx)
+			if err != nil || r.Revision == 0 {
+				t.Errorf("Revision after a change = %+v, %v", r, err)
+			}
+			if n := countRows(t, s, fmt.Sprintf("SELECT count(*) FROM events WHERE changed_rev = %d", r.Revision)); n != 1 {
+				t.Errorf("claude:e1 not stamped with revision %d", r.Revision)
+			}
+			if n := countRows(t, s, fmt.Sprintf("SELECT count(*) FROM events WHERE id = 'claude:e1' AND changed_rev = %d", r.Revision)); n != 1 {
+				t.Errorf("claude:e1 not stamped with revision %d", r.Revision)
 			}
 			// The read path resolves the source path through the join.
 			evs, err := s.Events(ctx, "claude:s1", true)

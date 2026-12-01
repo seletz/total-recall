@@ -195,6 +195,7 @@ total-recall sql --json "SELECT name, sql FROM sqlite_master WHERE type IN ('tab
 | `continued_in` | full id of the session this one was continued in, else NULL (the target may be missing) |
 | `account_id` | account the session ran on (Claude: `accountUuid`), else NULL |
 | `organization_id` | organization of that account, else NULL |
+| `changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 
 #### `events`
 
@@ -220,6 +221,7 @@ total-recall sql --json "SELECT name, sql FROM sqlite_master WHERE type IN ('tab
 | `source_offset` | byte offset of the line in that file |
 | `raw` | the whole original JSON line as a zstd-compressed BLOB, redacted; the base64 data of images and documents is replaced by `blob:sha256:<hash>` (table `blobs`). `raw_text(raw)` gives the JSON text. NULL with `store_raw = false`, above `ingest.raw_max_bytes` (default 0 = no limit), or for lines archives before v1.3.0 dropped for their size; archives from before v1.3.0 hold an extract (type, ids, `message`, `toolUseResult`) until `ingest --all --reread --rewrite-raw` ran |
 | `raw_truncated` | 1 if `raw` was dropped because of its size (`text` is still filled) |
+| `changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 
 #### `blobs` and `event_blobs`
 
@@ -262,12 +264,14 @@ The project memory of the harness (Claude Code: the `memory/*.md` files of every
 | `memory_files.sha256` | the current content in `blobs` (redacted Markdown); NULL when the file is deleted |
 | `memory_files.size` | size on disk at the last scan (change detection) |
 | `memory_files.mtime` | mtime on disk at the last scan (change detection) |
+| `memory_files.changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 | `memory_versions.seq` | primary key, order of the versions |
 | `memory_versions.file_id` | `memory_files.id` |
 | `memory_versions.ts` | time of the version: the file's mtime, for a deletion the scan that noticed it (UTC) |
 | `memory_versions.observed_at` | the scan that recorded it (UTC) |
 | `memory_versions.sha256` | the content in `blobs`; NULL for a deletion |
 | `memory_versions.bytes` | size of the content |
+| `memory_versions.changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 | `memory_fts.text` | FTS5 index over the current content of every existing file (`rowid` = `memory_files.id`) |
 
 #### `exchanges`
@@ -310,6 +314,7 @@ Harness records that are no message but belong to a session (since schema v7): c
 | `source_id` | `sources.id` of the transcript file the record came from |
 | `source_offset` | byte offset of the line in that file |
 | `raw` | the whole JSON line as a zstd-compressed BLOB, redacted; `raw_text(raw)` gives the text. Never select it in a list query. Large values the harness repeats every turn (Claude Code: `shape` of `api-request-shape`, `attachment.systemPrompt` of `prompt_snapshot`) are replaced by `blob:sha256:<hash>`: the value is in `blobs` (media type `application/json`, redacted, once per content across sessions), `meta_blobs(meta_id, position, sha256)` links them, `total-recall blob HASH` prints it |
+| `changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 
 Example, the pull requests a session worked on: `SELECT DISTINCT json_extract(raw_text(raw), '$.prUrl') FROM session_meta WHERE type = 'pr-link' AND session_id = 'claude:…'`.
 

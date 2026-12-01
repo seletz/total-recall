@@ -47,6 +47,16 @@ type BuildJSON struct {
 	// event, which are not loaded.
 	SessionsActed                int   `json:"sessions_acted"`
 	ArchiveSessionsWithoutEvents int   `json:"archive_sessions_without_events"`
+	// FullReason says why a build without --full loaded in full ("" when
+	// it did not, or ran with --full or for a new source). RevFrom and
+	// RevTo are the archive revisions (change tracking, total-recall
+	// schema v12) the build took the changes between, both 0 for an
+	// archive without it; ChangedSessions the sessions reloaded for
+	// changed rows alone (reindex --actors and the like).
+	FullReason      string `json:"full_reason"`
+	RevFrom         int64  `json:"rev_from"`
+	RevTo           int64  `json:"rev_to"`
+	ChangedSessions int    `json:"changed_sessions"`
 	Models                       int   `json:"models"`
 	Tests                        int   `json:"tests"`
 	ElapsedMS                    int64 `json:"elapsed_ms"`
@@ -89,7 +99,8 @@ func newBuildCmd(a *App) *cobra.Command {
 		Short: "Build or update the analytics database from an archive or the pool",
 		Long: `Loads the archive (the db of the total-recall config or --archive) into the
 analytics database: only the sessions with events above the watermark of the
-source, or everything with --full. One transaction; the contract of the views
+source and, for an archive with change tracking (schema v12), the sessions
+changed since the last build (reindex --actors), or everything with --full. One transaction; the contract of the views
 and the data tests must pass, otherwise nothing is written.
 
 With --pool the archives come from the pool directory ([backup] pool_dir of
@@ -220,6 +231,7 @@ func (b buildRun) load(ctx context.Context, archive, source, host, archiveID str
 	out := BuildJSON{AnalyticsDB: b.path, Source: r.Source, Host: host, Archive: archive, Replaced: append([]string{}, r.Replaced...), Unknown: append([]star.UnknownValue{}, r.Unknown...),
 		TZ: o.TZ.String(), BatchID: r.BatchID, Mode: r.Mode, SeqFrom: r.SeqFrom, SeqTo: r.SeqTo, Events: r.Events, Sessions: r.Sessions, NewEvents: r.NewEvents,
 		SessionsActed: r.SessionsActed, ArchiveSessionsWithoutEvents: r.ArchiveSessionsWithoutEvents,
+		FullReason: r.Reason, RevFrom: r.RevFrom, RevTo: r.RevTo, ChangedSessions: r.Changed,
 		Models: r.Models, Tests: r.Tests, ElapsedMS: r.Elapsed.Milliseconds()}
 	if archiveID != "" {
 		out.ArchiveID = &archiveID
@@ -292,6 +304,16 @@ func writeBuildLine(w io.Writer, out BuildJSON, indent string) error {
 		head, out.BatchID, out.Mode, out.Source, out.Host, out.SeqFrom, out.SeqTo, loaded,
 		out.Models, out.Tests, (time.Duration(out.ElapsedMS) * time.Millisecond).Round(time.Millisecond)); err != nil {
 		return err
+	}
+	if out.FullReason != "" {
+		if _, err = fmt.Fprintf(w, "%s  full load: %s\n", indent, out.FullReason); err != nil {
+			return err
+		}
+	}
+	if n := out.ChangedSessions; n > 0 {
+		if _, err = fmt.Fprintf(w, "%s  archive changes: %d sessions reloaded for changed rows (revision %d..%d)\n", indent, n, out.RevFrom, out.RevTo); err != nil {
+			return err
+		}
 	}
 	for _, s := range out.Replaced {
 		if _, err = fmt.Fprintf(w, "%s  replaced source %s: the same archive under its old name\n", indent, s); err != nil {

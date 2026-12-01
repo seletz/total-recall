@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 )
 
 // migrations are applied in order, each in its own transaction; the index+1
@@ -343,6 +345,32 @@ CREATE TABLE archive_meta (
 );
 INSERT INTO archive_meta (key, value) VALUES ('archive_id', lower(hex(randomblob(16))));
 `,
+	// 12: change tracking (#419), shared by every reader that keeps a copy
+	// of the archive: the analytics build and push (#369). archive_meta
+	// holds a monotonic counter, revision; every INSERT, and every UPDATE
+	// that changes a value, of sessions, events, session_meta,
+	// memory_files and memory_versions raises it and stamps the row with
+	// the new value in changed_rev. A reader remembers the revision it has
+	// seen and takes the rows with changed_rev above it. Rows from before
+	// v12 keep changed_rev NULL: unchanged since tracking began. A
+	// deletion records its revision in deleted_rev: a reader whose
+	// revision is below it reloads everything. Blobs need no counter
+	// (content-addressed). revisionTriggersSQL holds the triggers; a
+	// migration that adds a column to a tracked table must recreate them
+	// (TestRevisionColumns fails until it does).
+	`
+INSERT INTO archive_meta (key, value) VALUES ('revision', '0'), ('deleted_rev', '0');
+ALTER TABLE sessions ADD COLUMN changed_rev INTEGER;
+ALTER TABLE events ADD COLUMN changed_rev INTEGER;
+ALTER TABLE session_meta ADD COLUMN changed_rev INTEGER;
+ALTER TABLE memory_files ADD COLUMN changed_rev INTEGER;
+ALTER TABLE memory_versions ADD COLUMN changed_rev INTEGER;
+CREATE INDEX sessions_changed_rev ON sessions(changed_rev) WHERE changed_rev IS NOT NULL;
+CREATE INDEX events_changed_rev ON events(changed_rev) WHERE changed_rev IS NOT NULL;
+CREATE INDEX session_meta_changed_rev ON session_meta(changed_rev) WHERE changed_rev IS NOT NULL;
+CREATE INDEX memory_files_changed_rev ON memory_files(changed_rev) WHERE changed_rev IS NOT NULL;
+CREATE INDEX memory_versions_changed_rev ON memory_versions(changed_rev) WHERE changed_rev IS NOT NULL;
+` + revisionTriggersSQL,
 }
 
 // migrationNotes describe the migrations for `total-recall migrate`, one
@@ -369,6 +397,7 @@ var migrationNotes = []migrationNote{
 	{Summary: "events: input_kind (typed, pasted, bash, remote) of human messages; " +
 		"fills it from text and raw for the human messages of the claude harness, seconds even on a large archive; events without raw stay NULL (bash and pasted are told from the text)"},
 	{Summary: "archive_meta: a random archive_id and the host name (config key host) that identify the archive in a pool of hosts; moves no data, migrate records the host right away"},
+	{Summary: "change tracking: a revision counter in archive_meta and changed_rev in sessions, events, session_meta, memory_files and memory_versions, kept by triggers, so an incremental analytics build (and push) sees changed rows (reindex --actors); moves no data"},
 }
 
 // migrationNote is the description of one migration.
@@ -419,3 +448,56 @@ CREATE TRIGGER events_fts_au AFTER UPDATE OF text ON events BEGIN
 	INSERT INTO events_fts(rowid, text) VALUES (new.seq, new.text);
 END;
 `
+
+// revisionTables are the tables with change tracking (schema v12) and
+// their columns: a change of any of them stamps the row. The generated
+// display_name of sessions follows its inputs and is left out.
+var revisionTables = []struct {
+	name string
+	cols []string
+}{
+	{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
+		"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id"}},
+	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
+		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}},
+	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}},
+	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}},
+	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}},
+}
+
+// revisionTriggersSQL keeps the change tracking of schema v12: per table
+// an AFTER INSERT trigger and an AFTER UPDATE trigger that raise the
+// revision and stamp the row. An INSERT that brings its own changed_rev
+// (WriteBatchOpts: one revision per batch, batchRevision) skips the
+// trigger: stamping a row again costs a second write of the row. The UPDATE trigger fires only when a value
+// changed (ingest upserts every session it touches, --rewrite-raw writes
+// raw back as it often was) and never for its own stamp (changed_rev
+// differs then); a deletion records the revision in deleted_rev.
+var revisionTriggersSQL = func() string {
+	const bump = `UPDATE archive_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision';`
+	const rev = `(SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')`
+	var b strings.Builder
+	for _, t := range revisionTables {
+		changed := make([]string, len(t.cols))
+		for i, c := range t.cols {
+			changed[i] = "old." + c + " IS NOT new." + c
+		}
+		fmt.Fprintf(&b, `
+CREATE TRIGGER %[1]s_revision_ai AFTER INSERT ON %[1]s WHEN new.changed_rev IS NULL BEGIN
+	%[2]s
+	UPDATE %[1]s SET changed_rev = %[3]s WHERE rowid = new.rowid;
+END;
+CREATE TRIGGER %[1]s_revision_au AFTER UPDATE ON %[1]s
+WHEN old.changed_rev IS new.changed_rev AND (%[4]s)
+BEGIN
+	%[2]s
+	UPDATE %[1]s SET changed_rev = %[3]s WHERE rowid = new.rowid;
+END;
+CREATE TRIGGER %[1]s_revision_ad AFTER DELETE ON %[1]s BEGIN
+	%[2]s
+	UPDATE archive_meta SET value = %[3]s WHERE key = 'deleted_rev';
+END;
+`, t.name, bump, rev, strings.Join(changed, " OR "))
+	}
+	return b.String()
+}()

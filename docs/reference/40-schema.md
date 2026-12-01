@@ -22,7 +22,7 @@ Das Wichtigste zum Schema der Datenbank für eigene Abfragen mit [`sql`](10-befe
 | `blobs` | Bilder und Dokumente aus den Transkripten und die großen JSON-Werte der Meta-Records (System-Prompts, Tool-Definitionen), einmal je Inhalt (SHA-256), seit Schema v6; siehe [unten](#blobs) |
 | `event_blobs` | welche Events welche Blobs tragen, in welcher Reihenfolge |
 | `memory_projects`, `memory_files`, `memory_versions`, `memory_fts` | das Projekt-Gedächtnis der Harness, versioniert, seit Schema v8; siehe [unten](#memory) |
-| `archive_meta` | Kennung des Archivs: `archive_id` und `host`, seit Schema v11; siehe [unten](#archive_meta) |
+| `archive_meta` | Kennung des Archivs: `archive_id` und `host`, seit Schema v11; Änderungszähler `revision` und `deleted_rev` seit Schema v12; siehe [unten](#archive_meta) und [Änderungszähler](#changed_rev) |
 
 Wichtige Spalten in `events`: `seq` (Einfügereihenfolge, Primärschlüssel), `id`, `session_id`, `ts` (UTC) und `ts_local` (Ortszeit mit Offset, für Tagesgrenzen), `kind` (`message`, `tool_use`, `tool_result`, `system`, `meta`), `role`, `actor`, `input_kind`, `text`, `tool_name`, `model`, `tokens_in`, `tokens_cache_read`, `tokens_cache_write`, `tokens_out`. `tokens_in` ist die Summe aus frischer Eingabe, Cache-Schreiben und Cache-Lesen; die beiden Cache-Spalten (seit Schema v9, [#185](https://github.com/seletz/total-recall/issues/185)) sind deren Teile, die frische Eingabe ist `tokens_in - tokens_cache_read - tokens_cache_write`. `NULL` heißt unbekannt (Event ohne Token-Zahlen, oder ohne `raw`, aus dem sich die Zahlen nachfüllen ließen), `0` heißt gemessen null.
 
@@ -101,6 +101,36 @@ host        host-a
 ```
 
 [`status`](10-befehle.md#status) zeigt beides in der Zeile `host`, `status --json` in den Feldern `host`, `archive_host` und `archive_id`.
+
+## Änderungszähler { #changed_rev }
+
+Seit Schema v12 ([#419](https://github.com/seletz/total-recall/issues/419)) zählt das Archiv mit, was sich ändert. Wer eine Kopie davon hält, holt damit nur nach, was seit seinem letzten Stand dazukam oder sich geändert hat, auch ohne neues Event: das [Analyse-Tool](15-analyse.md#geanderte-sessions) nach einem `reindex --actors`, später der Abgleich mit einer zentralen Datenbank ([#369](https://github.com/seletz/total-recall/issues/369)).
+
+- `archive_meta` hat zwei weitere Schlüssel: `revision`, ein Zähler, der nur wächst, und `deleted_rev`, die Revision der letzten Löschung (`0`: keine).
+- `sessions`, `events`, `session_meta`, `memory_files` und `memory_versions` haben die Spalte `changed_rev`: die Revision, mit der die Zeile zuletzt eingefügt oder geändert wurde.
+- Trigger halten beides aktuell. Jedes Einfügen und jede Änderung, die einen Wert wirklich ändert, erhöht `revision` und stempelt die Zeile. Ein Ingest stempelt alle Events und Meta-Records eines Stapels mit einer einzigen Revision; das spart einen zweiten Schreibvorgang je Zeile. Ein Ingest, der eine Session unverändert wieder schreibt, stempelt nichts.
+- Wer löscht, setzt `deleted_rev`. Eine Kopie, deren Stand darunter liegt, muss alles neu laden; total-recall selbst löscht heute keine Events und Sessions.
+- Zeilen von vor der Migration haben `changed_rev` `NULL`: unverändert, seit es den Zähler gibt. Die Migration schreibt keine Zeile um.
+
+`blobs` braucht keinen Zähler: Ein Blob ist über seinen SHA-256 adressiert und ändert sich nie. `sources` und `dirs` zählen nicht mit.
+
+Eine Kopie merkt sich die Revision, bis zu der sie geladen hat, und fragt dann nach allem darüber, zum Beispiel:
+
+```sh
+total-recall sql "SELECT key, value FROM archive_meta WHERE key IN ('revision', 'deleted_rev') ORDER BY key"
+total-recall sql "SELECT count(DISTINCT session_id) FROM events WHERE changed_rev > 0"
+```
+
+Im Demo-Archiv, nachdem `reindex --actors` 108 Nachrichten neu eingeordnet hat (siehe [Geänderte Sessions](15-analyse.md#geanderte-sessions)):
+
+```text
+key          value
+deleted_rev  0
+revision     108
+
+count(DISTINCT session_id)
+102
+```
 
 ## Projekt-Gedächtnis { #memory }
 

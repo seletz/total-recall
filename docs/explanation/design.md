@@ -400,6 +400,18 @@ Kennung des Archivs für einen Pool aus mehreren Hosts (Migration 11, [#358](htt
 
 `store.Archive` liest beides; `status` zeigt es (`ops.HostCell`, gemeinsam mit der TUI). Die Backups behalten ihren Dateinamen; die Kennung steckt im Archiv. Pro Archiv statt pro Session (wie `sessions.host` im Spike #347), weil ein Archiv genau einem Host gehört; die Herkunft je Session braucht erst der zentrale Abgleich (v1.12.0).
 
+### Änderungszähler { #changed_rev }
+
+Ein gemeinsamer Zähler für alle, die eine Kopie des Archivs nachführen: das Analyse-Tool (`build`) und der Abgleich mit einer zentralen Datenbank (`push`, Epic #369) (Migration 12, [#419](https://github.com/seletz/total-recall/issues/419)). `seq` reicht dafür nicht: Es zählt nur neue Events, nicht ein `reindex --actors`, ein nachgetragenes Git-Root, eine ersetzte Rohzeile oder eine neue Fassung einer Memory-Datei.
+
+- `archive_meta.revision` (Text, als Zahl gelesen): archivweit, monoton. `archive_meta.deleted_rev`: Revision der letzten Löschung, `0` ohne.
+- `changed_rev INTEGER` mit Teilindex (`WHERE changed_rev IS NOT NULL`) in `sessions`, `events`, `session_meta`, `memory_files`, `memory_versions`: Revision des letzten Einfügens oder der letzten Änderung der Zeile. `NULL` = unverändert seit vor v12; die Migration schreibt keine Zeile um (Millisekunden auch bei 1,3 GiB).
+- Trigger je Tabelle (`<tabelle>_revision_ai|au|ad`, aus `revisionTables` erzeugt): AFTER INSERT ohne `changed_rev` und AFTER UPDATE, wenn sich eine Spalte wirklich ändert (alle Spalten außer `changed_rev` und der generierten `display_name`; `TestRevisionColumns` hält die Liste vollständig), erhöhen `revision` und stempeln die Zeile; AFTER DELETE setzt `deleted_rev`. Eine Migration, die einer dieser Tabellen eine Spalte gibt, muss die Trigger neu anlegen.
+- `WriteBatchOpts` stempelt die Events und Meta-Records eines Stapels selbst mit einer einzigen neuen Revision (`batchRevision`, im INSERT); der INSERT-Trigger springt dann nicht an. Eine Revision je Stapel statt je Zeile ist genauso sicher, weil ein Leser die Transaktion ganz oder gar nicht sieht, und spart den zweiten Schreibvorgang jeder Zeile: Mit dem Trigger je Zeile kostete `WriteBatch` 30 % mehr, so 13 % (5000 Events mit Rohzeile, 50 Stapel).
+- Leser: sich die Revision merken, bis zu der man geladen hat, und je Tabelle `WHERE changed_rev > gemerkt` lesen. Liegt `deleted_rev` darüber oder ist `revision` kleiner als gemerkt (ältere Kopie), alles neu laden. `blobs` sind inhaltsadressiert und brauchen keinen Zähler (Abgleich über have/need); `sources` und `dirs` zählen nicht.
+
+Das Analyse-Tool merkt sich die Revision in `etl_watermark.archive_rev` und lädt neben den Sessions mit neuen Events die mit einer gestempelten Zeile darüber neu, dazu die Sessions, die Werte von einer geänderten Session übernehmen (Subagenten, `continued_in`) ([Analyse-Schema, Laden](analyse-schema.md#laden)).
+
 ### Views
 
 - `exchanges`: je menschlicher Nachricht (`actor='human'`) die Anfrage plus die letzte Agenten-Antwort (`role='assistant'`, `kind='message'`) vor der nächsten menschlichen Nachricht derselben Session.
