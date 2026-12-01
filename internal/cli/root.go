@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -35,6 +36,9 @@ type App struct {
 	Hostname func() (string, error)
 	// Now is the clock; default time.Now.
 	Now func() time.Time
+	// Context is the context of the run; default context.Background. A
+	// long-running command (receive) stops when it is done.
+	Context context.Context
 	// StartDetached starts this binary with args in a new session, detached
 	// from the caller, with stdout/stderr appended to logPath. Default:
 	// startDetached (os/exec with Setsid).
@@ -64,6 +68,9 @@ func (a *App) defaults() {
 	}
 	if a.Now == nil {
 		a.Now = time.Now
+	}
+	if a.Context == nil {
+		a.Context = context.Background()
 	}
 	if a.Hostname == nil {
 		a.Hostname = os.Hostname
@@ -97,7 +104,7 @@ func Main(app *App) int {
 	app.defaults()
 	root, e := newRoot(app)
 	root.SetArgs(app.Args)
-	if err := root.Execute(); err != nil {
+	if err := root.ExecuteContext(app.Context); err != nil {
 		var ec exitCode
 		if errors.As(err, &ec) {
 			return int(ec)
@@ -152,6 +159,7 @@ func newRoot(app *App) (*cobra.Command, *env) {
 		e.reindexCmd(),
 		e.statusCmd(),
 		e.poolCmd(),
+		e.receiveCmd(),
 		e.sessionsCmd(),
 		e.showCmd(),
 		e.blobCmd(),

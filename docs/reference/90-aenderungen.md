@@ -26,6 +26,12 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 - **`backup --json` nennt beim Pool-Konflikt die lokale Kopie** ([#422](https://github.com/seletz/total-recall/issues/422)): Hält der Pool-Ordner die Kopie eines anderen Archivs, schreibt `backup` die lokale Sicherung trotzdem und endet mit der Fehlerart `conflict`. Das JSON-Fehlerobjekt sagte bisher nicht, dass die Sicherung da ist. Jetzt nennt es sie: `backup` ist der Pfad der lokalen Kopie, `written` sagt, ob dieser Lauf sie geschrieben hat (`false`, wenn `--if-older` die vorhandene behalten hat). Die Fehlerobjekte aller anderen Fehler bleiben, wie sie waren. Siehe [Fremde Kopie im Pool](10-befehle.md#fremde-kopie-im-pool).
 
+### Experimentell: Live-Abgleich eines Agenten-Pools
+
+Noch nicht freigegeben und nur mit `TOTAL_RECALL_EXPERIMENTAL=sync` nutzbar; die Befehle stehen nicht in der Hilfe. Die Doku folgt mit der Freigabe ([#369](https://github.com/seletz/total-recall/issues/369)).
+
+- **`total-recall receive`** ([#434](https://github.com/seletz/total-recall/issues/434)): Sammeldienst für die Zentrale eines Pools. Hosts liefern ihre neuen Sessions per HTTPS, `receive` schreibt sie in das Archiv der Zentrale. Ein Token je Host, gespeichert nur als SHA-256 in einer Hosts-Datei (Änderungen wirken ohne Neustart); TLS mit `--tls-cert`/`--tls-key` oder `--no-tls` hinter einem TLS-Proxy; Größengrenze je Lieferung (`--max-body`); jede Lieferung und jede Ablehnung im Log; `GET /v1/health` ohne Token. Eine Lieferung eines neueren Schemas lehnt `receive` ab: die Zentrale wird zuerst aktualisiert.
+
 ## v1.13.1
 
 ### Behoben
