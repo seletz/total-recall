@@ -20,6 +20,33 @@ type Adapter interface {
 	Parse(ctx context.Context, path string, offset int64, emit func(model.Record) error) (int64, error)
 }
 
+// CursorSource is implemented by adapters whose sources are databases the
+// harness updates in place while it streams (Crush, OpenCode), not
+// append-only transcript files. For them the offset of Parse is an opaque,
+// monotonic cursor chosen by the adapter (a row position, say), not a byte
+// offset, and ingest never compares it with the file size: it stores the
+// cursor Parse returns and passes it to the next Parse; only a reread
+// (ingest --reread) starts again at 0, which means "from the beginning".
+//
+// Parse of a cursor source must
+//   - open the source read-only and tolerate a harness writing it at the
+//     same time (SQLite: mode=ro, WAL);
+//   - emit only finished entries (complete messages, tool results), and
+//     return a cursor that does not pass the first unfinished one, so it is
+//     read once finished;
+//   - give every record the cursor at which reading it starts as the
+//     SourceOffset of its first event or meta record (model.Record.Offset),
+//     so ingest can store that cursor before the record and resume there;
+//   - start over at 0 by itself when the cursor cannot belong to the source
+//     (the database was replaced); events are idempotent.
+//
+// The conformance suite for such adapters is harnesstest.RunCursor.
+type CursorSource interface {
+	Adapter
+	// OffsetIsCursor marks the adapter as a cursor source; it does nothing.
+	OffsetIsCursor()
+}
+
 // Reclassifier is implemented by adapters that can derive the actor of a
 // stored user message again, after the classification rules changed
 // (ingest --reclassify). ev carries the stored text and raw record;

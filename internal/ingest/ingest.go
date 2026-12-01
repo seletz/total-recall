@@ -281,15 +281,18 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 	if err != nil {
 		return false, err
 	}
+	// A cursor source's offset is the adapter's cursor, not a byte offset:
+	// it is never compared with the file size (harness.CursorSource).
+	_, cursor := a.(harness.CursorSource)
 	offset := prev.Offset
-	if fi.Size() < offset {
+	if !cursor && fi.Size() < offset {
 		r.deps.Logf("ingest %s: size %d < offset %d, re-reading from 0", path, fi.Size(), offset)
 		offset = 0
 	}
 	if r.deps.Reread {
 		offset = 0
 	}
-	if known && fi.Size() == offset && offset == prev.Offset {
+	if !cursor && known && fi.Size() == offset && offset == prev.Offset {
 		return false, nil
 	}
 
@@ -300,7 +303,10 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 	var pending int64 // attachment bytes in events and meta records
 	flush := func(off int64) error {
 		src.Offset = off
-		src.Size = max(fi.Size(), off)
+		src.Size = fi.Size()
+		if !cursor {
+			src.Size = max(fi.Size(), off)
+		}
 		res, err := st.WriteBatchOpts(ctx, src, sessions, events, store.WriteOptions{RewriteRaw: r.deps.RewriteRaw, Meta: metas, Written: r.written})
 		if err != nil {
 			return err
@@ -320,7 +326,9 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 		return nil
 	}
 
+	emitted := 0
 	end, perr := a.Parse(ctx, path, offset, func(rec model.Record) error {
+		emitted++
 		// Flush before a record that starts a new line, so the stored offset
 		// always sits on a line boundary whose predecessors are all written.
 		if off, ok := rec.Offset(); ok && (len(events)+len(metas) >= r.deps.BatchSize || pending >= r.deps.BatchBytes) {
@@ -331,6 +339,10 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 		pending += r.add(ctx, rec, &sessions, &events, &metas)
 		return r.err
 	})
+	// A cursor source that did not move and emitted nothing is unchanged.
+	if cursor && perr == nil && known && emitted == 0 && end == prev.Offset {
+		return false, nil
+	}
 	// Lines before end were fully emitted: persist them even if Parse failed.
 	if err := flush(end); err != nil {
 		return true, errors.Join(perr, err)
