@@ -10,7 +10,8 @@
 # configuration (project and login names) and from the archive
 # (seed_touched_session: the sessions an incremental run restages). With
 # dbt, pass scan_new: true in --vars: stg_event then finds the sessions
-# with new events itself.
+# with new events itself, and session_host: "COALESCE(s.host, '')" for a
+# central archive of a pool (total-recall schema v13), else "''".
 name: total_recall_analytics
 version: "1"
 config-version: 2

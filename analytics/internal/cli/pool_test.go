@@ -269,3 +269,59 @@ func TestStatusSeesNewPoolCopy(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildCentral: the central archive of a pool (live sync) as one
+// source. Every session keeps the host it came from, so usage --by host
+// splits it into the hosts of the pool, not under the central host. Sum
+// equals parts: per host the numbers equal stats --json --host of the
+// central archive and stats --json of the host's own archive; over all,
+// those of the reference archive, work time included.
+func TestBuildCentral(t *testing.T) {
+	dir := t.TempDir()
+	p, err := demo.BuildPool(context.Background(), filepath.Join(dir, "src"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(cfg, fmt.Appendf(nil, "db = %q\ntimezone = \"Europe/Berlin\"\n\n[git]\nresolve = false\n", p.Central), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := &env{t: t, archive: p.Central, cfg: cfg, analytics: filepath.Join(dir, "analytics.duckdb")}
+	e.mustRun("build", "--db", e.analytics)
+	var byHost []UsageJSON
+	e.json(&byHost, "usage", "--db", e.analytics, "--by", "host")
+	if len(byHost) != len(p.Hosts) {
+		t.Fatalf("usage --by host = %+v", byHost)
+	}
+	for _, u := range byHost {
+		host := keyText(u.Key)
+		var own string
+		for _, h := range p.Hosts {
+			if h.Host == host {
+				own = h.Path
+			}
+		}
+		if own == "" {
+			t.Errorf("unknown host %q", host)
+			continue
+		}
+		for name, st := range map[string]map[string]any{"central --host": e.statsOf(p.Central, "--host", host), "own archive": e.statsOf(own)} {
+			tt := st["total"].(map[string]any)
+			if u.Sessions != num(tt["sessions"]) || u.Human != num(tt["human"]) || u.Agent != num(tt["agent"]) {
+				t.Errorf("%s: usage %+v, stats of the %s %v", host, u, name, tt)
+			}
+		}
+	}
+	var total []UsageJSON
+	e.json(&total, "usage", "--db", e.analytics, "--by", "none")
+	tt := e.statsOf(p.All)["total"].(map[string]any)
+	if total[0].Sessions != num(tt["sessions"]) || total[0].Human != num(tt["human"]) || total[0].Agent != num(tt["agent"]) {
+		t.Errorf("central usage %+v, stats of all.db %v", total[0], tt)
+	}
+	wt := e.statsOf(p.All, "--worktime")["total"].(map[string]any)
+	var w []WorktimeJSON
+	e.json(&w, "worktime", "--db", e.analytics, "--by", "none")
+	if w[0].RawSeconds != num(wt["raw_seconds"]) || w[0].RoundedSeconds != num(wt["rounded_seconds"]) {
+		t.Errorf("central worktime %+v, stats --worktime of all.db %v", w[0], wt)
+	}
+}

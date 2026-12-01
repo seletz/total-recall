@@ -27,6 +27,9 @@ type revision struct {
 	// archive's last deletion (deleted_rev).
 	Revision int64
 	Deleted  int64
+	// Hosted: the sessions carry the host they came from (total-recall
+	// schema v13, sessions.host): a central archive of a pool.
+	Hosted bool
 }
 
 // fullReason says why an incremental run must load in full: the database
@@ -61,10 +64,14 @@ func readRevision(ctx context.Context, path string) (revision, error) {
 		return v, fmt.Errorf("archive revision: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	var n int
+	var n, h int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('sessions') WHERE name = 'changed_rev'").Scan(&n); err != nil {
 		return v, fmt.Errorf("archive revision: %w", err)
 	}
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('sessions') WHERE name = 'host'").Scan(&h); err != nil {
+		return v, fmt.Errorf("archive revision: %w", err)
+	}
+	v.Hosted = h > 0
 	if n == 0 {
 		return v, nil
 	}

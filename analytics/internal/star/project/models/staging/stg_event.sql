@@ -17,6 +17,9 @@ WITH touched AS (
 	UNION SELECT session_id FROM {{ ref('seed_touched_session') }}
 ), sess AS (
 	SELECT s.id AS session_id,
+	       -- the host a central archive received the session from (var
+	       -- session_host: sessions.host, '' before total-recall schema v13)
+	       {{ var('session_host') }} AS session_host,
 	       s.harness,
 	       COALESCE(s.harness_version, '') AS harness_version,
 	       COALESCE(s.git_branch, '') AS git_branch,
@@ -68,7 +71,7 @@ SELECT e.seq,
        CAST(e.tokens_cache_read AS BIGINT) AS tokens_cache_read,
        CAST(e.tokens_cache_write AS BIGINT) AS tokens_cache_write,
        '{{ var('source_name') }}' AS source_name,
-       '{{ var('host') }}' AS host,
+       COALESCE(NULLIF(x.session_host, ''), '{{ var('host') }}') AS host,
        x.harness, x.harness_version, x.git_branch, x.parent_id, x.continued_in,
        x.parent_archived, x.continued_archived,
        x.repo,
