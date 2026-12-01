@@ -88,6 +88,12 @@ func eventFilterOf(q TypedQuery, t HitType) (SearchFilter, TypedQuery) {
 	return f, q
 }
 
+// FileHistoryTypes are the meta record types that carry copies of edited
+// files: Claude Code's file-history-snapshot and file-history-delta, and
+// file-history, one version of one file per record with its path in "path"
+// and the reference in "blob" (Crush, #455).
+var FileHistoryTypes = []string{"file-history-snapshot", "file-history-delta", "file-history"}
+
 // FileHit is a backup copy of an edited file (type file).
 type FileHit struct {
 	SessionID, SessionName, Repo string
@@ -123,7 +129,11 @@ func (s *Store) searchFileHits(ctx context.Context, q TypedQuery) (TypeHits, err
 		res[i] = regexp.MustCompile("(?i)" + regexp.QuoteMeta(t))
 	}
 	cond, args := q.where(true)
-	cond = append([]string{"e.type IN ('file-history-snapshot', 'file-history-delta')", "b.media_type = 'text/plain'"}, cond...)
+	types := make([]string, len(FileHistoryTypes))
+	for i, t := range FileHistoryTypes {
+		types[i] = "'" + t + "'"
+	}
+	cond = append([]string{"e.type IN (" + strings.Join(types, ", ") + ")", "b.media_type = 'text/plain'"}, cond...)
 	if q.SessionID != "" {
 		cond = append(cond, "e.session_id = ?")
 		args = append(args, q.SessionID)
@@ -245,6 +255,12 @@ func (s *Store) fileHistoryPath(ctx context.Context, metaID, sha string) (string
 	}
 	if p, ok := v["trackingPath"].(string); ok && p != "" {
 		return p, nil
+	}
+	// One version per record (file-history): the record's own path.
+	if ref, _ := v["blob"].(string); strings.HasSuffix(ref, sha) {
+		if p, ok := v["path"].(string); ok {
+			return p, nil
+		}
 	}
 	return pathOfBlob(v, sha), nil
 }

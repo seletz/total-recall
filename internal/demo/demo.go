@@ -122,7 +122,7 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	deps := ingest.Deps{
 		Store: st,
 		Adapters: []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects))),
-			crush.New(crushData, crush.WithClock(func() time.Time { return Now }))},
+			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true))},
 		StoreRaw:    true,
 		StoreBlobs:  true,
 		StoreMemory: true,

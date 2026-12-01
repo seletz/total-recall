@@ -327,6 +327,7 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 	}
 
 	emitted := 0
+	before := r.sum // what this source adds to the summary
 	end, perr := a.Parse(ctx, path, offset, func(rec model.Record) error {
 		emitted++
 		// Flush before a record that starts a new line, so the stored offset
@@ -346,6 +347,13 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 	// Lines before end were fully emitted: persist them even if Parse failed.
 	if err := flush(end); err != nil {
 		return true, errors.Join(perr, err)
+	}
+	// A cursor source may emit the state of rows it cannot tell are new
+	// (Crush's session rows, #455): if the cursor stayed and nothing new was
+	// stored, the source is unchanged all the same.
+	if cursor && perr == nil && known && !r.deps.Reread && end == prev.Offset &&
+		r.sum.Events == before.Events && r.sum.Meta == before.Meta && r.sum.Blobs == before.Blobs {
+		return false, nil
 	}
 	return true, perr
 }

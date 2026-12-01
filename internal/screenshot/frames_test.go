@@ -72,6 +72,7 @@ func TestRenderAll(t *testing.T) {
 		"search-answers":           {"─ e event u input [g answer] ", "> goreleaser cask"},
 		"search-tool-calls":        {"[c tool_call] [o tool_result]", " tool_call  1", " tool_result  1", "brew info --cask"},
 		"search-images":            {"[I image] [D document]", " image  2", " document  2", "▣1", "Höhenprofil prüfen"},
+		"search-file-crush":        {"[f file]", "sensor/rain.go", "RainOffset", "Regensensor kalibrieren"},
 		"search-file":              {"[f file]", "route/elevation.go", "smoothElevation", "Höhenprofil prüfen"},
 		"search-help":              {"keys: search", "u your input", "g answers", "I images", "f files", "closes this help"},
 		"search-tool":              {"> cask generated", "tool_use Bash", "brew info --cask --json=v2 mara/tap/kompass", "tool (tool_result) ◄", `  "casks": [`, `"token": "kompass"`},

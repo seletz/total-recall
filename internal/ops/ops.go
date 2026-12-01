@@ -98,7 +98,12 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 		out = append(out, claude.New(c.ProjectsDir, opts...))
 	}
 	if c := cfg.Harness.Crush; c.Enabled {
-		out = append(out, crush.New(c.DataDir, crush.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes), crush.WithLogf(logf)))
+		// Crush keeps the versions of edited files in its database (table
+		// files); like Claude Code's file history they follow
+		// store_file_history (and need store_raw, the line is all a meta
+		// record has).
+		out = append(out, crush.New(c.DataDir, crush.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes), crush.WithLogf(logf),
+			crush.WithFileHistory(cfg.Ingest.StoreFileHistory && cfg.Ingest.StoreRaw)))
 	}
 	return out
 }

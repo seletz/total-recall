@@ -8,8 +8,8 @@
  page size             4096  maintenance rebuilds with 16384 and saves space
  schema                v12, binary v12
  raw                   1.7 MiB in 21970 events
- blobs                 18 blobs, 0.0 MiB  2 files 0.0 MiB
- meta records          0.0 MiB in 6 records
+ blobs                 21 blobs, 0.0 MiB  5 files 0.0 MiB
+ meta records          0.0 MiB in 9 records
  sessions              940
  events                21970
  sources               937

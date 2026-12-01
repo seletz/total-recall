@@ -26,6 +26,9 @@ type cursorRow struct {
 type cursorFake struct {
 	rows    map[string][]cursorRow
 	offsets []int64 // offsets Parse was called with
+	// repeat, when set, is emitted at the end of every Parse: a session
+	// row the harness may have changed without a new entry (Crush, #455).
+	repeat *model.Meta
 }
 
 func (a *cursorFake) Name() string               { return "cur" }
@@ -48,6 +51,13 @@ func (a *cursorFake) Parse(ctx context.Context, path string, offset int64, emit 
 			return r.pos, err
 		}
 		offset = r.pos + 1
+	}
+	if a.repeat != nil {
+		m := *a.repeat
+		m.SourcePath, m.SourceOffset = path, offset
+		if err := emit(model.Record{Session: model.Session{ID: m.SessionID, Harness: "cur", AITitle: m.Raw}, Meta: []model.Meta{m}}); err != nil {
+			return offset, err
+		}
 	}
 	return offset, nil
 }
@@ -114,5 +124,32 @@ func TestCursorSource(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestCursorSourceRepeatedRecords: a cursor source may emit the same state
+// again from an unmoved cursor (Crush's session rows); that counts as
+// unchanged, and a changed state is stored (#455).
+func TestCursorSourceRepeatedRecords(t *testing.T) {
+	e := newEnv(t)
+	p := filepath.Join(e.dir, "x.db")
+	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fake := &cursorFake{rows: map[string][]cursorRow{p: {{1, true, "a"}}},
+		repeat: &model.Meta{ID: "cur:m1", SessionID: "cur:s1", Type: "session", Raw: `{"title":"one"}`}}
+	e.deps.Adapters = []harness.Adapter{fake}
+	if sum := run(t, e, p); sum.Changed != 1 || sum.Meta != 1 {
+		t.Fatalf("first run %+v", sum)
+	}
+	if sum := run(t, e, p); sum.Changed != 0 || sum.Unchanged != 1 || sum.Meta != 0 {
+		t.Errorf("same state again: %+v, want unchanged", sum)
+	}
+	fake.repeat = &model.Meta{ID: "cur:m2", SessionID: "cur:s1", Type: "session", Raw: `{"title":"two"}`}
+	if sum := run(t, e, p); sum.Changed != 1 || sum.Meta != 1 {
+		t.Errorf("new state: %+v", sum)
+	}
+	if got := e.str(t, "SELECT ai_title FROM sessions WHERE id = 'cur:s1'"); got != `{"title":"two"}` {
+		t.Errorf("ai_title = %q", got)
 	}
 }
