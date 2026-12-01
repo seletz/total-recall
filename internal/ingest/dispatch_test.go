@@ -306,3 +306,53 @@ func TestIngestFullTextBeyondTheCut(t *testing.T) {
 		})
 	}
 }
+
+// TestMarkDispatchedRange: MarkDispatched changes only the inputs of its
+// time range (plus the window after it), is idempotent, and does nothing
+// with the detection off; the receiver of a pool calls it after an
+// import.
+func TestMarkDispatchedRange(t *testing.T) {
+	e := newEnv(t)
+	writeDispatchTree(t, e)
+	on := e.deps.Dispatch
+	e.deps.Dispatch = dispatch.Config{Window: -1}
+	if _, err := All(ctx, e.deps); err != nil {
+		t.Fatal(err)
+	}
+	at := func(s string) time.Time { return time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC).Add(mustDur(t, s)) }
+	for _, tc := range []struct {
+		name     string
+		off      bool
+		from, to string
+		want     int
+	}{
+		{"detection off", true, "19h", "21h", 0},
+		{"before", false, "18h", "19h", 0},
+		{"after", false, "20h10m", "21h", 0},
+		{"covering", false, "20h", "20h1m", 1},
+		{"again", false, "19h", "21h", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e.deps.Dispatch = on
+			if tc.off {
+				e.deps.Dispatch = dispatch.Config{Window: -1}
+			}
+			n, err := MarkDispatched(ctx, e.deps, at(tc.from), at(tc.to))
+			if err != nil || n != tc.want {
+				t.Errorf("MarkDispatched = %d, %v; want %d", n, err, tc.want)
+			}
+		})
+	}
+	if got := e.str(t, "SELECT actor FROM events WHERE id = 'claude:w1'"); got != "automation" {
+		t.Errorf("w1 = %s", got)
+	}
+}
+
+func mustDur(t *testing.T, s string) time.Duration {
+	t.Helper()
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}

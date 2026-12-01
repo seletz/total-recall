@@ -133,8 +133,28 @@ type Server struct {
 	MaxBody int64
 	// Logf receives one line per delivery and per refusal.
 	Logf func(format string, args ...any)
-	mu   sync.Mutex // SQLite has one writer; deliveries are serialized
+	// AfterImport runs after every import that inserted or updated
+	// events, still
+	// serialized with the deliveries: the central archive reclassifies
+	// the inputs of the imported time range across hosts (a coordinator
+	// on one host, its workers on another). It returns what it changed.
+	AfterImport func(ctx context.Context, host string, res store.ImportResult) (changed int, err error)
+	// MaxSkew is how far a host's clock may be off before a delivery is
+	// logged with a warning (default DefaultMaxSkew).
+	MaxSkew time.Duration
+	// Now is the receiver's clock (default time.Now).
+	Now func() time.Time
+	mu  sync.Mutex // SQLite has one writer; deliveries are serialized
 }
+
+// DefaultMaxSkew is the clock difference the receiver tolerates. The
+// recognition of inputs another session sent compares times of two
+// hosts within a window of 120 s by default; the hosts run NTP.
+const DefaultMaxSkew = 30 * time.Second
+
+// SentHeader carries the sender's clock (RFC 3339 with nanoseconds) when
+// it sent a push; the receiver compares it with its own.
+const SentHeader = "X-Total-Recall-Sent"
 
 // Health is the answer of the health endpoint.
 type Health struct {
@@ -241,9 +261,16 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 		s.refuse(w, host, "bad body", err, http.StatusBadRequest)
 		return
 	}
+	now := s.now()
+	skew, hasSkew := Skew(r.Header.Get(SentHeader), now)
 	start := time.Now()
 	s.mu.Lock()
 	res, err := s.Store.Import(r.Context(), host, cs)
+	reclassified := 0
+	var aerr error
+	if err == nil && res.Events+res.Updated > 0 && s.AfterImport != nil {
+		reclassified, aerr = s.AfterImport(r.Context(), host, res)
+	}
 	s.mu.Unlock()
 	if err != nil {
 		code := http.StatusUnprocessableEntity
@@ -253,9 +280,41 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 		s.refuse(w, host, "import", err, code)
 		return
 	}
-	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d renamed in %s",
-		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Renamed, time.Since(start).Round(time.Millisecond))
+	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d renamed, %d reclassified in %s",
+		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Renamed, reclassified, time.Since(start).Round(time.Millisecond))
+	if aerr != nil {
+		// The rows are in; a failed reclassification is repaired by the
+		// next delivery or reindex --actors.
+		s.logf("receive: %s: reclassify %s..%s: %v", host, res.From, res.To, aerr)
+	}
+	max := s.MaxSkew
+	if max <= 0 {
+		max = DefaultMaxSkew
+	}
+	if hasSkew && (skew > max || skew < -max) {
+		s.logf("receive: %s: WARNING: clock off by %s against the receiver (check NTP on both hosts)", host, skew.Round(time.Second))
+	}
+	if to, err := time.Parse(time.RFC3339Nano, res.To); err == nil && to.After(now.Add(max)) {
+		s.logf("receive: %s: WARNING: events up to %s lie %s in the future of the receiver (clock ahead?)", host, res.To, to.Sub(now).Round(time.Second))
+	}
 	writeJSON(w, res)
+}
+
+func (s *Server) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// Skew returns how far the sender's clock (header value) is ahead of
+// now; ok is false without a valid header.
+func Skew(sent string, now time.Time) (d time.Duration, ok bool) {
+	t, err := time.Parse(time.RFC3339Nano, sent)
+	if err != nil {
+		return 0, false
+	}
+	return t.Sub(now), true
 }
 
 func (s *Server) refuse(w http.ResponseWriter, host, what string, err error, code int) {
@@ -372,6 +431,6 @@ func (c *Client) Send(ctx context.Context, cs store.Changeset) (store.ImportResu
 		return res, err
 	}
 	err = c.do(ctx, http.MethodPost, PushPath, bytes.NewReader(body),
-		map[string]string{"Content-Type": "application/zstd"}, &res)
+		map[string]string{"Content-Type": "application/zstd", SentHeader: time.Now().UTC().Format(time.RFC3339Nano)}, &res)
 	return res, err
 }

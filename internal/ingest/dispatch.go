@@ -64,22 +64,38 @@ func fullToolInput(d Deps, c store.ToolCall) string {
 // another session sent. It looks both ways: a new input may match an old
 // call, a new call an old input, as the order of the files is arbitrary.
 func (r *runner) markDispatched(ctx context.Context) {
-	d := r.deps
-	if d.Dispatch.Window < 0 || r.hi.IsZero() {
+	if r.deps.Dispatch.Window < 0 || r.hi.IsZero() {
 		return
+	}
+	n, err := MarkDispatched(ctx, r.deps, r.lo, r.hi)
+	r.sum.Dispatched += n
+	if err != nil {
+		r.fail("dispatch", err)
+	}
+}
+
+// MarkDispatched sets the actor automation (and no input kind) on the
+// human inputs from from to the window after to that another session
+// sent, looking at the tool calls from the window before from on. It
+// returns how many inputs it changed. The ingest calls it for the time
+// range it wrote; a central archive calls it after an import, when the
+// sending session and the receiving one came from different hosts.
+func MarkDispatched(ctx context.Context, d Deps, from, to time.Time) (int, error) {
+	if d.Dispatch.Window < 0 || to.IsZero() {
+		return 0, nil
 	}
 	w := d.Dispatch.Window
 	if w == 0 {
 		w = dispatch.DefaultWindow
 	}
-	ix, err := dispatchIndex(ctx, d, r.lo.Add(-w-dispatch.FunctionLookback), r.hi.Add(w))
+	ix, err := dispatchIndex(ctx, d, from.Add(-w-dispatch.FunctionLookback), to.Add(w))
 	if err != nil {
-		r.fail("dispatch", err)
-		return
+		return 0, err
 	}
+	total := 0
 	for _, a := range d.Adapters {
 		var changes []store.ActorChange
-		err := d.Store.UserMessagesBetween(ctx, a.Name(), r.lo, r.hi.Add(w), func(m store.UserMessage) error {
+		err := d.Store.UserMessagesBetween(ctx, a.Name(), from, to.Add(w), func(m store.UserMessage) error {
 			if m.Actor != model.ActorHuman {
 				return nil
 			}
@@ -91,11 +107,11 @@ func (r *runner) markDispatched(ctx context.Context) {
 		if err == nil && len(changes) > 0 {
 			var n int64
 			n, err = d.Store.SetEventActors(ctx, changes)
-			r.sum.Dispatched += int(n)
+			total += int(n)
 		}
 		if err != nil {
-			r.fail("dispatch", fmt.Errorf("%s: %w", a.Name(), err))
-			return
+			return total, fmt.Errorf("%s: %w", a.Name(), err)
 		}
 	}
+	return total, nil
 }
