@@ -79,7 +79,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 		}
 		if len(checkers) == 0 {
-			return usagef("doctor: no enabled harness %q with a format check (supported: claude)", name)
+			return usagef("doctor: no enabled harness %q with a format check (supported: claude, crush)", name)
 		}
 		reports := make([]harness.FormatReport, 0, len(checkers))
 		problems := cfg.Problems()
@@ -165,7 +165,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		return nil
 	})
 	c.Flags().BoolVar(&setup, "setup", false, "run the setup checks of the TUI (hooks, MCP entry, binary, directories) instead of the format check")
-	c.Flags().StringVar(&name, "harness", "claude", "harness to check")
+	c.Flags().StringVar(&name, "harness", "claude", "harness to check: claude or crush")
 	c.Flags().IntVar(&days, "days", 30, "hint at projects with activity in the last N days that have no [[project]] or no category (0 = off)")
 	of.register(c)
 	return c

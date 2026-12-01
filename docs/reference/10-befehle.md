@@ -1387,6 +1387,7 @@ Prüft die Transkripte einer Harness auf Format-Drift: Hat Claude Code etwas Neu
 
 ```sh
 total-recall doctor                  # Claude Code
+total-recall doctor --harness crush  # Crush
 total-recall doctor --json
 ```
 
@@ -1476,19 +1477,20 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 
 ## `hooks print` { #hooks-print }
 
-Gibt die Hook-Konfiguration für `~/.claude/settings.json` als JSON aus.
+Gibt die Hook-Konfiguration einer Harness als JSON aus: für Claude Code den Block für `~/.claude/settings.json`, für Crush den für `~/.config/crush/crush.json`.
 
 ```sh
 total-recall hooks print --harness claude
+total-recall hooks print --harness crush
 total-recall hooks print --binary "$(command -v total-recall)"   # mit absolutem Pfad
 ```
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | derzeit nur `claude` (Default) |
+| `--harness NAME` | `claude` (Default) oder `crush` |
 | `--binary BEFEHL` | Befehl in den Hooks, Default `total-recall` |
 
-Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md).
+Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen).
 
 ## `mcp` { #mcp }
 

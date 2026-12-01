@@ -47,6 +47,14 @@ type CursorSource interface {
 	OffsetIsCursor()
 }
 
+// HookSourcer is implemented by adapters whose harness hooks name the
+// working directory but no transcript (Crush: session_id and cwd). For a
+// hook payload without transcript_path, ingest --hook reads the sources
+// the adapters return for the payload's cwd; none is no error.
+type HookSourcer interface {
+	HookSources(cwd string) []string
+}
+
 // Reclassifier is implemented by adapters that can derive the actor of a
 // stored user message again, after the classification rules changed
 // (ingest --reclassify). ev carries the stored text and raw record;

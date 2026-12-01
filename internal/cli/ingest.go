@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/ops"
@@ -254,6 +255,15 @@ func (e *env) runHook(ctx context.Context, detach bool, payloadFile string) erro
 	for _, t := range []string{p.TranscriptPath, p.AgentTranscriptPath} {
 		if t != "" {
 			paths = append(paths, t)
+		}
+	}
+	if len(paths) == 0 && p.Cwd != "" {
+		// Crush names no transcript, only the working directory: the
+		// adapter finds the project's database (harness.HookSourcer).
+		for _, a := range ops.Adapters(cfg) {
+			if hs, ok := a.(harness.HookSourcer); ok {
+				paths = append(paths, hs.HookSources(p.Cwd)...)
+			}
 		}
 	}
 	sessionStart := p.HookEventName == "SessionStart"

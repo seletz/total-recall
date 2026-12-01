@@ -274,6 +274,22 @@ peer_paste_headers = ["# Task:", "Auftrag:"]
 ```
 
 Geänderte Regeln gelten für alles, was danach eingelesen wird; [`reindex --actors`](10-befehle.md#reindex) wendet sie auf den Bestand an. Die Arbeitszeit ([`stats --workday`](10-befehle.md#stats-workday), [`stats --worktime`](10-befehle.md#stats-worktime)) zählt nur `human`, Aufträge eines Koordinators dehnen sie damit nicht mehr; siehe [Stundenzettel füllen](../how-to/45-stundenzettel.md#mehrere-agenten).
+
+### `[harness.crush]` { #harness-crush }
+
+[Crush](../how-to/25-crush-anbinden.md) als zweite Harness. Gelesen wird nur, die Datenbanken von Crush werden schreibgeschützt geöffnet.
+
+`enabled`
+:   Crush einlesen: die `crush.db` jedes Projekts, das in `projects.json` steht. Default: `false`.
+
+`data_dir`
+:   Das globale Datenverzeichnis von Crush, in dem `projects.json` liegt. Default wie bei Crush selbst: `$CRUSH_GLOBAL_DATA`, sonst `$XDG_DATA_HOME/crush`, sonst `~/.local/share/crush`.
+
+```toml
+[harness.crush]
+enabled = true
+# data_dir = "~/.local/share/crush"
+```
 ### `[accounts]` { #accounts }
 
 Namen für die Account- und Organisations-IDs, die Claude Code seit 2.1.317 in jede Session schreibt (`session-owner`-Record; Spalten `account_id` und `organization_id`). Schlüssel ist die ID, Wert der Name. Wer zwischen zwei Accounts wechselt, sieht mit den Namen auf einen Blick, welche Session wo lief.
@@ -513,4 +529,5 @@ Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Lis
 | `TOTAL_RECALL_DB` | `db` |
 | `TOTAL_RECALL_BACKUP_DIR` | `backup.dir` |
 | `CLAUDE_CONFIG_DIR` | Default von `harness.claude.projects_dir` |
-| `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade |
+| `CRUSH_GLOBAL_DATA` | Default von `harness.crush.data_dir` |
+| `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`) |
