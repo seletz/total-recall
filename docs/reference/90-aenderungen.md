@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.14.0 (unveröffentlicht)
+## v1.14.0
 
 Zwei weitere Harnesses und ein Archiv, das seine Änderungen mitzählt. `total-recall` archiviert jetzt auch die Sessions von [Crush](../how-to/25-crush-anbinden.md) und [OpenCode](../how-to/26-opencode-anbinden.md), mit Suche, Session-Ansicht und Statistik wie bei Claude Code; `doctor --setup` und die Seite setup der TUI prüfen die Anbindung jeder eingeschalteten Harness. Das neue Schema v12 zählt jede Änderung im Archiv: Das Analyse-Tool lädt damit auch Sessions neu, die sich ohne neues Event geändert haben (etwa nach `reindex --actors`), liest das Archiv dafür schneller und startet `build` auf Wunsch aus seiner TUI. `backup --json` nennt beim Konflikt im Pool die lokale Kopie. Ein Live-Abgleich mehrerer Hosts mit einer Zentrale ist enthalten, aber noch experimentell und abgeschaltet.
 
