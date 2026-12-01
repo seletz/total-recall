@@ -177,6 +177,7 @@ internal/model            gemeinsame Typen: Session, Event, Record
 internal/harness          Adapter-Interface + Registry
 internal/harness/claude   Adapter Claude Code (JSONL)
 internal/harness/crush    Adapter Crush (SQLite je Projekt, Cursor-Quelle); crushdb schreibt synthetische Crush-Datenbanken für Tests und Demo
+internal/harness/opencode Adapter OpenCode 2.x (eine SQLite-Datenbank, Cursor-Quelle)
 internal/gitinfo          cwd -> git root, remote URL, branch (mit Cache)
 internal/redact           Maskieren von Geheimnissen
 internal/store            SQLite: Schema, Migrationen, Upserts, Abfragen, Backup
@@ -544,6 +545,37 @@ Für `Parse` einer Cursor-Quelle gilt:
 Die Konformitäts-Suite hat dafür `harnesstest.RunCursor`. Weil sich eine Datenbank nicht als Text einchecken lässt, baut der Test die Quellen selbst (`harnesstest.CursorFixture`: `Build` legt sie an, `Grow` schreibt weiter wie die Harness, mit einem fertigen und einem noch unfertigen Eintrag, `Finish` schließt den unfertigen ab). Geprüft werden Quellen, Felder, stabile IDs, Abbruch und Fehler von `emit` wie bei `Run`; statt der Zeilen-Prüfungen: Ein erneutes `Parse` ab dem Cursor liefert nichts und denselben Cursor; nach `Grow` liefert `Parse` ab dem alten Cursor genau das Neue (alt plus neu gleich ein Lauf ab 0); nach `Finish` kommt der zuvor unfertige Eintrag vollständig, der Cursor hat ihn nicht übersprungen.
 
 Wo die Datenbanken liegen, weiß der Adapter (`Sources`); einzelne Pfade für `ingest PATH…` beansprucht er über `ingest.PathOwner`.
+||||||| parent of 477df9e (feat(harness): OpenCode adapter reading its SQLite database)
+### OpenCode { #opencode }
+
+OpenCode ([#428](https://github.com/seletz/total-recall/issues/428), gebaut gegen 2.4.3) schreibt keine Transkriptdateien, sondern hält alles in **einer SQLite-Datenbank**: `$XDG_DATA_HOME/opencode/opencode.db`, sonst `~/.local/share/opencode/opencode.db` (auch auf macOS). Die Datei entsteht mit der ersten Session. Tabellen, die der Adapter (`internal/harness/opencode`) liest:
+
+| Tabelle | Inhalt | Abbildung |
+|---|---|---|
+| `session_v2` | eine Zeile je Session: `directory`, `title`, `version`, `agent`, `model` (JSON), `parent_id` (Subagent), Zeiten, Summen von Kosten und Tokens | Session `opencode:<id>`: `cwd` = `directory`, `ai_title` = `title` (OpenCode unterscheidet erzeugte und eigene Titel nicht), `agent_name` = `agent`, `model` = `model.id`, `harness_version` = `version`, `parent_id`. Dazu die ganze Zeile als Meta-Record `session`; seine ID ist ein Hash ohne die Spalten, die sich jede Runde ändern (Zeiten, Summen) |
+| `session_message` | eine Zeile je Nachricht, `type` und `seq` als Spalten, alles andere als JSON in `data` | nach `type`, siehe unten |
+| `session_part` | der Inhalt einer Assistant-Runde, ein Teil je Zeile (`text`, `reasoning`, `tool` mit Eingabe, Zustand und Ergebnis); ältere oder importierte Runden tragen ihn stattdessen in `data.content` der Nachricht | Events `<msg>#<ordinal>`, siehe unten |
+| `blob` | Bytes von Anhängen, Schlüssel ist der SHA-256 (`media:<hex>` in den Zeilen) | Anhänge der Events; derselbe Hash wie in [`blobs`](#blobs) |
+
+| `session_message.type` | Event |
+|---|---|
+| `user` | `message`, `human` (`input_kind` `typed`); in einer Subagent-Session `peer`; Text `<hc from=…` → `peer`, `<hc>` → `automation`. Dateien: Base64 in `files[].data` wird wie bei Claude herausgelöst (`blobref.Extract`), `files[].uri = media:<hash>` liest die Bytes aus `blob` und ergänzt `"blob":"blob:sha256:<hex>"` (`blobref.Annotate`); Text plus Platzhalter je Datei |
+| `assistant` | erst mit `time.completed` (oder `error`): je Teil `text` → `message`/`agent`, `tool` → `tool_use` (`#<n>`) und, wenn `completed` oder `error`, `tool_result` (`#<n>.result`, Text des Ergebnisses, Dateien als Anhänge). Usage am ersten Event der Runde: `tokens_in` = `input` + `cache.read` + `cache.write`, `tokens_out` = `output` + `reasoning`. `reasoning` und unbekannte Teile werden Meta-Records `part/<typ>`, die Nachricht selbst (Modell, Usage, Kosten, Ende) Meta-Record `assistant` |
+| `shell` (`!befehl`) | `message`, `human`, `input_kind` `bash`, Text = Befehl; die Ausgabe als `tool_result` mit `tool_name` `shell`; erst wenn der Befehl beendet ist |
+| `synthetic`, `skill` | `message`, Rolle `user`, `automation` |
+| `system` | `system`, `automation` |
+| `compaction` | abgeschlossen: Zusammenfassung als `message`, `automation`; gescheitert: Meta-Record; laufend: noch nichts |
+| `agent-switched`, `model-switched`, `location-switched`, `idle`, unbekannte | Meta-Records mit dem Typ als Namen |
+
+`raw` ist die Zeile als ein JSON-Objekt: `{"table":"session_message","id":…,"session_id":…,"type":…,"seq":…,"time_created":…,"time_updated":…,"data":<data>}`, bei Teilen entsprechend mit `session_part`. Die Event-IDs stehen fest (`opencode:<msg_id>`, `opencode:<msg_id>#<ordinal>`), ein erneutes Lesen ist idempotent.
+
+**Lesestand statt Byte-Offset.** Die Quelle ist die eine Datenbank. Der Wert, den `Parse` nimmt und zurückgibt, ist kein Byte-Offset, sondern ein Cursor: die jüngste Änderungszeit (`time_updated`, Unix-Millisekunden) der schon gelesenen Zeilen. Für eine Nachricht zählt die jüngste Änderung der Zeile und ihrer Teile. OpenCode schreibt eine laufende Runde laufend in dieselben Zeilen; der Adapter gibt deshalb nur Fertiges aus (siehe Tabelle), und eine unfertige Zeile kommt wieder, sobald ihre Änderungszeit den Cursor überholt. Jeder Record trägt als Offset den Cursor, ab dem er wieder gelesen wird (`time_updated − 1`), damit ingest an einer Chargengrenze ohne Verlust weitermacht; `events.source_offset` hält diesen Wert. Der Adapter ist eine [Cursor-Quelle](#cursor-quellen) (`harness.CursorSource`). Anders als ein Zeilen-Cursor bleibt dieser nicht vor einem unfertigen Eintrag stehen: Jede Änderung setzt `time_updated` neu, die fertige Fassung liegt also immer hinter dem Cursor und wird gelesen, während die übrigen fertigen Einträge der Runde nicht jedes Mal neu kommen. Ist der Cursor jünger als jede Änderung in der Datenbank (Datenbank ersetzt oder zurückgesetzt), liest der Adapter ab 0.
+
+**Nur lesen.** Der Adapter öffnet die Datenbank mit `mode=ro` und `query_only`, liest in einer Lese-Transaktion (ein konsistenter Stand, auch während OpenCode schreibt) und schreibt nie; eine Datenbank im WAL-Modus liest SQLite dabei über ihre `-shm`-Datei mit.
+
+**`doctor`.** `CheckFormat` meldet Nachrichtentypen außerhalb von `EventTypes`/`MetaTypes`, Inhaltstypen außerhalb von `PartTypes` und Zustände von Tool-Aufrufen außerhalb von `ToolStates` (`assistant/<typ>`, `tool/<zustand>`), fehlende Felder je Typ, Zeilen ohne JSON-Objekt in `data`, fehlende Tabellen (`schema/<tabelle>`) und Schema-Migrationen von OpenCode, die jünger sind als `opencode.LatestMigration` (`migration/<id>`): Dann hat OpenCode seine Tabellen geändert, und der Adapter sollte nachgezogen werden. Die Versionen kommen aus `session_v2.version`.
+
+**Lücken zum gemeinsamen Schema** ([#186](https://github.com/seletz/total-recall/issues/186)): `account_id`, `organization_id` und `continued_in` bleiben leer (OpenCode kennt Forks, `fork_session_id`, aber keine Fortsetzung; der Fork steht im Meta-Record `session`). Kosten je Runde stehen nur in `raw` des Meta-Records `assistant`. Ein eigener Titel lässt sich von einem erzeugten nicht trennen. Hooks wie bei Claude Code hat OpenCode nicht; eingelesen wird über `ingest --all`.
 
 ## Redaction
 
