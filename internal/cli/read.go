@@ -105,6 +105,24 @@ type StatusJSON struct {
 	RecentErrors      []StatusError `json:"recent_errors"`
 	RecentErrorsTotal int           `json:"recent_errors_total"`
 	OlderErrors       int           `json:"older_errors"`
+	// Pushes are the targets this host pushes to (live sync), PoolHosts
+	// the hosts that deliver to this archive as a central archive, and
+	// SyncFindings the problems doctor reports about both; empty arrays
+	// without the live sync (since v1.15.0).
+	Pushes       []StatusPushJSON `json:"pushes"`
+	PoolHosts    []store.PoolHost `json:"pool_hosts"`
+	SyncFindings []string         `json:"sync_findings"`
+}
+
+// StatusPushJSON is one push target of status --json.
+type StatusPushJSON struct {
+	Target      string          `json:"target"`
+	LastPush    NullString      `json:"last_push"`
+	LastAttempt NullString      `json:"last_attempt"`
+	Failures    int             `json:"failures"`
+	LastError   NullString      `json:"last_error"`
+	Acked       store.SyncState `json:"acked"`
+	Backlog     store.Backlog   `json:"backlog"`
 }
 
 // pageSizeCell renders the page size with a hint when a rebuild with the
@@ -292,6 +310,10 @@ Lines about transcripts that did not exist yet never count as errors.`,
 				return err
 			}
 		}
+		si, err := ops.ReadSyncInfo(ctx, st)
+		if err != nil {
+			return err
+		}
 		now, loc := e.app.Now(), cfg.Location()
 		out := StatusJSON{DB: cfg.DB, Host: cfg.Host, ArchiveHost: NullString(arch.Host), ArchiveID: NullString(arch.ID),
 			PoolDir: NullString(cfg.Backup.PoolDir), PoolCopy: NullString(pc.Path), PoolCopyAt: NullString(isoTime(pc.At)), PageSize: ps.PageSize, SchemaVersion: v, BinarySchemaVersion: store.LatestSchemaVersion(), MigrationPending: st.MigrationPending(),
@@ -339,6 +361,11 @@ Lines about transcripts that did not exist yet never count as errors.`,
 		for _, le := range recent {
 			out.RecentErrors = append(out.RecentErrors, StatusError{At: NullString(isoTime(le.At)), Message: le.Message})
 		}
+		out.Pushes, out.PoolHosts, out.SyncFindings = []StatusPushJSON{}, nonNilHosts(si.Hosts), nonNil(si.Findings(now))
+		for _, p := range si.Pushes {
+			out.Pushes = append(out.Pushes, StatusPushJSON{Target: p.Target, LastPush: NullString(isoTime(p.LastPush)), LastAttempt: NullString(isoTime(p.LastAttempt)),
+				Failures: p.Failures, LastError: NullString(p.LastError), Acked: p.Sync, Backlog: p.Backlog})
+		}
 		if o.format.IsJSON() {
 			return o.object(out)
 		}
@@ -383,6 +410,7 @@ Lines about transcripts that did not exist yet never count as errors.`,
 			v, _ := ops.PoolCell(cfg, pc, func(t time.Time) string { return "(" + age(now, t) + ")" })
 			rows = append(rows, []string{"pool", v})
 		}
+		rows = append(rows, syncRows(si, now, loc)...)
 		rows = append(rows, []string{"log", cfg.LogPath()})
 		if err := o.table(nil, rows); err != nil {
 			return err
@@ -1897,4 +1925,45 @@ func tokenCount(n int64) string {
 func hostCell(host string, a store.Archive) string {
 	v, note, _ := ops.HostCell(host, a)
 	return v + "  " + note
+}
+
+// nonNilHosts is hs, an empty list for nil (JSON arrays are always there).
+func nonNilHosts(hs []store.PoolHost) []store.PoolHost {
+	if hs == nil {
+		return []store.PoolHost{}
+	}
+	return hs
+}
+
+// syncRows are the status rows of the live sync: one per push target and
+// one per host that delivers to this archive; none without the live sync.
+func syncRows(si ops.SyncInfo, now time.Time, loc *time.Location) [][]string {
+	var rows [][]string
+	for _, p := range si.Pushes {
+		last := "never"
+		if !p.LastPush.IsZero() {
+			last = localTime(p.LastPush, loc) + "  (" + age(now, p.LastPush) + ")"
+		}
+		cell := p.Target + "  last " + last
+		if n := p.Backlog.Total(); n > 0 {
+			cell += fmt.Sprintf(", backlog %d rows", n)
+		} else {
+			cell += ", no backlog"
+		}
+		if p.Failures > 0 {
+			cell += fmt.Sprintf(", %d failed attempts: %s", p.Failures, p.LastError)
+		}
+		rows = append(rows, []string{"push", cell})
+	}
+	for _, h := range si.Hosts {
+		cell := fmt.Sprintf("%s  seen %s, %d deliveries, %d events", h.Host, age(now, h.LastSeen), h.Deliveries, h.Events)
+		if h.Conflicts > 0 {
+			cell += fmt.Sprintf(", %d conflicts", h.Conflicts)
+		}
+		if h.ClockSkew != nil {
+			cell += ", clock " + h.ClockSkew.Round(time.Second).String()
+		}
+		rows = append(rows, []string{"pool host", cell})
+	}
+	return rows
 }
