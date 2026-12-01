@@ -125,14 +125,10 @@ change tracking or a source whose next build loads in full).`,
 }
 
 // backlog counts the archive's events above the watermark.
-func backlog(ctx context.Context, db *duck.DB, archive string, last int64) (int64, error) {
-	if err := db.AttachSQLite(ctx, archive, "backlog_src"); err != nil {
-		return 0, err
-	}
-	defer func() { _, _ = db.ExecContext(context.WithoutCancel(ctx), "DETACH backlog_src") }()
-	var n int64
-	err := db.QueryRowContext(ctx, "SELECT count(*) FROM backlog_src.events WHERE seq > ?", last).Scan(&n)
-	return n, err
+func backlog(ctx context.Context, _ *duck.DB, archive string, last int64) (int64, error) {
+	// SQLite itself counts over the rowid; the scanner of an attached
+	// archive would read the events table whole.
+	return star.Backlog(ctx, archive, last)
 }
 
 func humanBytes(n int64) string {

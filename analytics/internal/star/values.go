@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/seletz/total-recall/internal/model"
@@ -42,34 +43,59 @@ func (u UnknownValue) String() string {
 }
 
 // unknownValues lists the values outside the value sets among the new
-// events of the attached archive (seq > from), by column and value.
+// events of the archive (seq > from, read with SQLite: readArchive), by
+// column and value. One pass over the new events: the rows with a value
+// outside any set, grouped by the three columns, then split by column.
 func unknownValues(ctx context.Context, q querier, from int64) ([]UnknownValue, error) {
+	cols := make([]string, len(valueSets))
+	var outside []string
+	for i, s := range valueSets {
+		quoted := make([]string, len(s.Values))
+		for j, v := range s.Values {
+			quoted[j] = "'" + sqlText(v) + "'"
+		}
+		cols[i] = "COALESCE(" + s.Column + ", '')"
+		outside = append(outside, cols[i]+" NOT IN ("+strings.Join(quoted, ", ")+")")
+	}
+	query := fmt.Sprintf(`SELECT %s, count(*) FROM events
+WHERE seq > ? AND julianday(ts) IS NOT NULL AND (%s)
+GROUP BY %s`, strings.Join(cols, ", "), strings.Join(outside, " OR "), strings.Join(cols, ", "))
+	rows, err := q.QueryContext(ctx, query, from)
+	if err != nil {
+		return nil, fmt.Errorf("unknown values: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	counts := map[[2]string]int{}
+	for rows.Next() {
+		vals := make([]string, len(valueSets))
+		var n int
+		dest := make([]any, 0, len(vals)+1)
+		for i := range vals {
+			dest = append(dest, &vals[i])
+		}
+		if err := rows.Scan(append(dest, &n)...); err != nil {
+			return nil, fmt.Errorf("unknown values: %w", err)
+		}
+		for i, s := range valueSets {
+			if !slices.Contains(s.Values, vals[i]) {
+				counts[[2]string{s.Column, vals[i]}] += n
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("unknown values: %w", err)
+	}
 	var out []UnknownValue
 	for _, s := range valueSets {
-		quoted := make([]string, len(s.Values))
-		for i, v := range s.Values {
-			quoted[i] = "'" + sqlText(v) + "'"
-		}
-		query := fmt.Sprintf(`SELECT COALESCE(%[1]s, '') AS v, count(*) FROM %[2]s.main.events
-WHERE seq > ? AND COALESCE(%[1]s, '') NOT IN (%[3]s) AND TRY_CAST(ts AS TIMESTAMPTZ) IS NOT NULL
-GROUP BY v ORDER BY v`, s.Column, sourceAlias, strings.Join(quoted, ", "))
-		rows, err := q.QueryContext(ctx, query, from)
-		if err != nil {
-			return nil, fmt.Errorf("values of %s: %w", s.Column, err)
-		}
-		for rows.Next() {
-			u := UnknownValue{Column: s.Column}
-			if err := rows.Scan(&u.Value, &u.Events); err != nil {
-				_ = rows.Close()
-				return nil, err
+		var vals []string
+		for k := range counts {
+			if k[0] == s.Column {
+				vals = append(vals, k[1])
 			}
-			out = append(out, u)
 		}
-		if err := rows.Close(); err != nil {
-			return nil, err
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
+		slices.Sort(vals)
+		for _, v := range vals {
+			out = append(out, UnknownValue{Column: s.Column, Value: v, Events: counts[[2]string{s.Column, v}]})
 		}
 	}
 	return out, nil

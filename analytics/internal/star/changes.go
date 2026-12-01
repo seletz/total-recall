@@ -84,12 +84,7 @@ func readRevision(ctx context.Context, path string) (revision, error) {
 // subagents (parent_id: project, login) and the sessions that point to it
 // (parent_id, continued_in: archived or not). A new session is stamped
 // too, so a parent archived after its subagents reaches them.
-func changedSessions(ctx context.Context, path string, rev, seq int64) ([]string, error) {
-	db, err := openArchive(path)
-	if err != nil {
-		return nil, fmt.Errorf("changed sessions: %w", err)
-	}
-	defer func() { _ = db.Close() }()
+func changedSessions(ctx context.Context, db querier, rev, seq int64) ([]string, error) {
 	rows, err := db.QueryContext(ctx, `
 		WITH rows AS (SELECT id FROM sessions WHERE changed_rev > ?1)
 		SELECT session_id FROM events WHERE changed_rev > ?1
@@ -113,15 +108,15 @@ func changedSessions(ctx context.Context, path string, rev, seq int64) ([]string
 	return out, rows.Err()
 }
 
-// seedChanged writes the changed sessions into seed_changed_session, the
-// sessions stg_event restages besides those with new events.
-func seedChanged(ctx context.Context, tx *sql.Tx, ids []string) error {
-	if _, err := tx.ExecContext(ctx, "CREATE OR REPLACE TABLE seed_changed_session (session_id VARCHAR PRIMARY KEY)"); err != nil {
-		return fmt.Errorf("changed sessions: %w", err)
+// seedTouched writes the sessions an incremental run restages (new
+// events, changed rows; readArchive) into seed_touched_session.
+func seedTouched(ctx context.Context, tx *sql.Tx, ids []string) error {
+	if _, err := tx.ExecContext(ctx, "CREATE OR REPLACE TABLE seed_touched_session (session_id VARCHAR PRIMARY KEY)"); err != nil {
+		return fmt.Errorf("touched sessions: %w", err)
 	}
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO seed_changed_session VALUES (?)", id); err != nil {
-			return fmt.Errorf("changed sessions: %w", err)
+		if _, err := tx.ExecContext(ctx, "INSERT INTO seed_touched_session VALUES (?)", id); err != nil {
+			return fmt.Errorf("touched sessions: %w", err)
 		}
 	}
 	return nil
@@ -136,6 +131,11 @@ func Changes(ctx context.Context, path string, rev, seq int64) (n int, tracked b
 	if err != nil || !v.Tracked || rev < 0 {
 		return 0, false, err
 	}
-	ids, err := changedSessions(ctx, path, rev, seq)
+	db, err := openArchive(path)
+	if err != nil {
+		return 0, false, err
+	}
+	defer func() { _ = db.Close() }()
+	ids, err := changedSessions(ctx, db, rev, seq)
 	return len(ids), true, err
 }

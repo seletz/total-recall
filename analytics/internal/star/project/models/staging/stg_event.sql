@@ -1,16 +1,20 @@
 {{ config(materialized='table') }}
 -- Extract: the events of every session that has an event above the
--- watermark (var seq_from) or a changed row (seed_changed_session), with the session attributes resolved as the
+-- watermark (var seq_from) or a changed row (seed_touched_session), with the session attributes resolved as the
 -- archive's own statistics resolve them. A whole touched session is
 -- restaged, so session attributes that changed since the last load (git
 -- root resolved, login recorded, parent archived later) reach all its
 -- events. No text: message text, titles, tool arguments and raw lines stay
 -- in the archive. Times: UTC.
 WITH touched AS (
-	SELECT DISTINCT session_id FROM {{ source('tr', 'events') }} WHERE seq > {{ var('seq_from') }}
-	-- sessions with rows changed since the last run (archive revision,
-	-- total-recall schema v12): reindex --actors and the like
-	UNION SELECT session_id FROM {{ ref('seed_changed_session') }}
+	-- the sessions with events above the watermark: found here when
+	-- var scan_new is true (a full run, dbt), else passed in the seed;
+	-- false skips the scan, which reads the attached table whole
+	SELECT DISTINCT session_id FROM {{ source('tr', 'events') }} WHERE {{ var('scan_new') }} AND seq > {{ var('seq_from') }}
+	-- the sessions an incremental run restages: new events and rows
+	-- changed since the last run (archive revision, total-recall schema
+	-- v12: reindex --actors and the like), read with SQLite itself
+	UNION SELECT session_id FROM {{ ref('seed_touched_session') }}
 ), sess AS (
 	SELECT s.id AS session_id,
 	       s.harness,

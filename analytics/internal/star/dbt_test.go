@@ -48,7 +48,7 @@ func TestModelsUseOnlyTheSubset(t *testing.T) {
 		t.Fatal(err)
 	}
 	vars := map[string]string{}
-	for _, v := range []string{"seq_from", "batch_id", "source_name", "host", "home", "tz", "zones"} {
+	for _, v := range []string{"seq_from", "scan_new", "batch_id", "source_name", "host", "home", "tz", "zones"} {
 		vars[v] = "x"
 	}
 	srcYml := mustRead(t, "models/sources.yml")
