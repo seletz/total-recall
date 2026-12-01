@@ -102,3 +102,42 @@ func (e *testEnv) countFiles(t *testing.T) int {
 	})
 	return n
 }
+
+// TestDoctorSetupCrush: with harness.crush enabled, doctor --setup has the
+// lines "hooks crush" (after hooks) and "data crush" (after transcripts),
+// with the texts of the setup page (#454).
+func TestDoctorSetupCrush(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	withCrush(t, e)
+	cfgDir := filepath.Join(e.dir, ".config", "crush")
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	crushJSON := `{"hooks":{"SessionStart":[{"command":"total-recall ingest --hook --detach"}],` +
+		`"TurnEnd":[{"command":"total-recall ingest --hook --detach"}],` +
+		`"SessionEnd":[{"command":"total-recall ingest --hook --detach"},{"command":"total-recall backup --if-older 24h --detach"}]}}`
+	if err := os.WriteFile(filepath.Join(cfgDir, "crush.json"), []byte(crushJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := decode[DoctorSetupJSON](t, e.mustRun(t, "doctor", "--setup", "--json"))
+	var names []string
+	by := map[string]SetupCheckJSON{}
+	for _, c := range r.Checks {
+		names = append(names, c.Name)
+		by[c.Name] = c
+	}
+	if strings.Join(names, ",") != "config,hooks,hooks crush,mcp,binary,backups,transcripts,data crush,archive" {
+		t.Fatalf("checks = %v", names)
+	}
+	if h := by["hooks crush"]; !h.OK || h.Text != "~/.config/crush/crush.json: SessionStart, TurnEnd, SessionEnd" {
+		t.Errorf("hooks crush = %+v", h)
+	}
+	if d := by["data crush"]; !d.OK || d.Text != "~/crush-data/projects.json: 1 project, 1 database" {
+		t.Errorf("data crush = %+v", d)
+	}
+	out := e.mustRun(t, "doctor", "--setup")
+	if !strings.Contains(out, "hooks crush") || !strings.Contains(out, "data crush") {
+		t.Errorf("text lacks the Crush lines:\n%s", out)
+	}
+}

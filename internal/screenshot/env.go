@@ -39,6 +39,12 @@ type Env struct {
 	// holds the copy of another archive (ForeignArchive): the shot of the
 	// conflict runs a real backup against it. nil in Pool itself.
 	Pool *Env
+	// Crush is a home whose config enables [harness.crush]: Crush's
+	// global config ~/.config/crush/crush.json runs total-recall on
+	// SessionStart only, its data directory lists one project with a
+	// database. The setup shot of Crush renders against it. nil in Crush
+	// itself.
+	Crush *Env
 	// configText is the config file as laid out; Reset writes it back.
 	configText []byte
 }
@@ -71,7 +77,12 @@ func (e *Env) Reset() error {
 		}
 	}
 	if e.Pool != nil {
-		return e.Pool.Reset()
+		if err := e.Pool.Reset(); err != nil {
+			return err
+		}
+	}
+	if e.Crush != nil {
+		return e.Crush.Reset()
 	}
 	return nil
 }
@@ -106,7 +117,73 @@ func NewEnv(dbPath, dir string) (*Env, error) {
 		_ = e.Close()
 		return nil, err
 	}
+	if e.Crush, err = newCrushHome(filepath.Join(dir, "home-crush"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
 	return e, nil
+}
+
+// newCrushHome lays out the home of the Crush setup shot: the demo
+// archive, [harness.crush] enabled, a crush.json whose hooks run
+// total-recall on SessionStart only, and projects.json with the project
+// wetterwarte and its database (an empty file: the check only looks
+// whether it is there).
+func newCrushHome(home, dbPath string) (*Env, error) {
+	e, err := newHome(home, dbPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	const off = "enabled = false\n# Default: $CRUSH_GLOBAL_DATA"
+	text := strings.Replace(string(e.configText), off, "enabled = true\n# Default: $CRUSH_GLOBAL_DATA", 1)
+	if text == string(e.configText) {
+		return fail(fmt.Errorf("no %q in the [harness.crush] section of the config template", off))
+	}
+	e.configText = []byte(text)
+	if err := e.Reset(); err != nil {
+		return fail(err)
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		return fail(err)
+	}
+	if !e.Config.Harness.Crush.Enabled {
+		return fail(errors.New("harness.crush not enabled in the Crush home"))
+	}
+	hooks := map[string]any{"hooks": map[string][]map[string]string{
+		"SessionStart": {{"command": "total-recall ingest --hook --detach"}},
+	}}
+	b, err := json.MarshalIndent(hooks, "", "  ")
+	if err != nil {
+		return fail(err)
+	}
+	cfgFile := filepath.Join(ops.CrushConfigDir(home, func(string) string { return "" }), "crush.json")
+	project := filepath.Join(home, "src", "wetterwarte")
+	files := map[string][]byte{
+		cfgFile: b,
+		filepath.Join(project, ".crush", "crush.db"): nil,
+		filepath.Join(e.Config.Harness.Crush.DataDir, "projects.json"): []byte(`{"projects":[{"path":` + strconvQuote(project) +
+			`,"data_dir":` + strconvQuote(filepath.Join(project, ".crush")) + `,"last_accessed":"2026-10-30T21:00:00Z"}]}`),
+	}
+	for p, data := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			return fail(err)
+		}
+	}
+	return e, nil
+}
+
+// strconvQuote is s as a JSON string.
+func strconvQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }
 
 // newPoolHome lays out the home of the pool conflict: a copy of the demo
@@ -274,6 +351,9 @@ func (e *Env) Close() error {
 	}
 	if e.Pool != nil {
 		err = errors.Join(err, e.Pool.Store.Close())
+	}
+	if e.Crush != nil {
+		err = errors.Join(err, e.Crush.Store.Close())
 	}
 	return err
 }

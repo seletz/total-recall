@@ -1,7 +1,6 @@
 package configview
 
 import (
-	"encoding/json"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -140,8 +139,12 @@ func (p setupPage) key(m *Model, msg tea.KeyPressMsg) (page, tea.Cmd) {
 			p.notice, p.bad = "claude mcp add command copied to the clipboard", false
 			return p, tea.SetClipboard(ops.ClaudeMCPAddCommand("total-recall") + "\n")
 		}
+		c := p.block()
 		p.notice, p.bad = "hook block copied to the clipboard", false
-		return p, tea.SetClipboard(hookBlock(m) + "\n")
+		if c.Name != "hooks" {
+			p.notice += " (" + c.Name + ")"
+		}
+		return p, tea.SetClipboard(c.Block + "\n")
 	case key.Matches(msg, m.keys.Back):
 		p.notice = ""
 	}
@@ -185,22 +188,19 @@ func (p setupPage) fix(m *Model) (page, tea.Cmd) {
 // onMCP says whether the marked line is the MCP check.
 func (p setupPage) onMCP() bool { return p.row < len(p.checks) && p.checks[p.row].MCP }
 
-// mcpBlock is the command and the JSON entry of the MCP server.
-func mcpBlock() string {
-	b, err := json.MarshalIndent(ops.ClaudeMCPConfig("total-recall"), "", "  ")
-	if err != nil {
-		return err.Error()
+// block is the check whose block the page shows and c copies: the marked
+// line if it has one (the hooks of a harness, the MCP entry), else the
+// Claude Code hook line, the block of the page before #454.
+func (p setupPage) block() ops.Check {
+	if p.row < len(p.checks) && p.checks[p.row].Block != "" {
+		return p.checks[p.row]
 	}
-	return ops.ClaudeMCPAddCommand("total-recall") + "\n\nor in .mcp.json:\n" + string(b)
-}
-
-// hookBlock is the settings.json block for the binary as found.
-func hookBlock(m *Model) string {
-	b, err := json.MarshalIndent(ops.ClaudeHooks("total-recall"), "", "  ")
-	if err != nil {
-		return err.Error()
+	for _, c := range p.checks {
+		if c.Name == "hooks" {
+			return c
+		}
 	}
-	return string(b)
+	return ops.Check{Name: "hooks", Block: "", BlockTitle: "hook block"}
 }
 
 // view renders the checks, a rule, the notice and the hook block.
@@ -243,16 +243,12 @@ func (p setupPage) view(m *Model, width, height int) string {
 		lines = append(lines, m.line(" "+m.th.Muted.Render(p.notice), width))
 	default:
 		if p.onMCP() {
-			lines = append(lines, m.line(" "+m.th.Muted.Render("MCP server entry for Claude Code, nothing is written; c copies the command"), width))
+			lines = append(lines, m.line(" "+m.th.Muted.Render(p.block().BlockTitle+"; c copies the command"), width))
 		} else {
-			lines = append(lines, m.line(" "+m.th.Muted.Render("hook block for "+m.tilde(m.opts.SettingsFile)+"; c copies it, enter offers a fix where there is one"), width))
+			lines = append(lines, m.line(" "+m.th.Muted.Render(p.block().BlockTitle+"; c copies it, enter offers a fix where there is one"), width))
 		}
 	}
-	block := hookBlock(m)
-	if p.onMCP() {
-		block = mcpBlock()
-	}
-	for _, l := range strings.Split(block, "\n") {
+	for _, l := range strings.Split(p.block().Block, "\n") {
 		if len(lines) >= height {
 			break
 		}

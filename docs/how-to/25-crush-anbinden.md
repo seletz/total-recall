@@ -119,6 +119,23 @@ no unknown record types, content blocks or missing fields
 
 Bei Crush ist eine „line“ eine Nachricht und die „version“ der Stand des Datenbankschemas (die letzte Migration von Crush). Nach einem Update von Crush meldet `doctor` neue Tabellen, Spalten oder Nachrichtenteile, die `total-recall` noch nicht kennt, und endet mit Exit-Code 2 ([`doctor`](../reference/10-befehle.md#doctor)).
 
+Ob die Hooks eingetragen sind, sagt `doctor --setup` in den Zeilen `hooks crush` und `data crush` ([`doctor --setup`](../reference/10-befehle.md#doctor-setup)):
+
+```sh
+total-recall doctor --setup | grep crush
+```
+
+```text
+hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
+data crush   ok     ~/.local/share/crush/projects.json: 1 project, 1 database
+```
+
+In der TUI ist das die Seite **setup** der Ansicht **4 config** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`): ++down++ markiert `hooks crush`, darunter erscheint der Block für `crush.json`, und ++c++ kopiert ihn in die Zwischenablage. Eintragen musst du ihn selbst; danach zeigt die Zeile einen Haken.
+
+![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
+
+*Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
+
 ## 5. In der TUI
 
 Sessions von Crush stehen in der TUI (`total-recall tui`) neben denen von Claude Code; es gibt nichts umzuschalten. Die Bilder stammen aus dem synthetischen Demo-Archiv, in dem die erfundene Entwicklerin im Projekt `wetterwarte` auch mit Crush arbeitet.

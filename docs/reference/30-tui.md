@@ -743,7 +743,7 @@ Die Wartungsbefehle, im Prozess der TUI mit denselben Funktionen, Sperren und Lo
 
 *Seite Setup: Die Zeile `mcp` ist markiert, darunter steht der Eintrag für den MCP-Server*
 
-Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis) oder `×`:
+Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis) oder `×`, dazu zwei je weiterer eingeschalteter Harness (siehe unten):
 
 - **config:** Die Config-Datei ist geladen; Anzahl der Probleme, falls welche. Fehlt sie, bietet ++enter++ an, die kommentierte Vorlage zu schreiben (wie `config init`).
 - **hooks:** `~/.claude/settings.json` (bzw. `$CLAUDE_CONFIG_DIR/settings.json`) hat für `SessionStart`, `Stop`, `SubagentStop` und `SessionEnd` einen Hook mit `total-recall ingest --hook`, `SessionEnd` zusätzlich das Backup; fehlende Ereignisse werden genannt. Die Datei wird nur gelesen.
@@ -752,8 +752,14 @@ Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis
 - **backups:** Das Backup-Verzeichnis existiert und wann das letzte Backup war. Fehlt es, legt ++enter++ es nach Bestätigung an.
 - **transcripts:** Das Transkript-Verzeichnis der Harness (`projects_dir`) existiert.
 - **archive:** Die Datenbank existiert.
+- **hooks crush** (nur mit `harness.crush.enabled`, nach `hooks`): Crushs globale Konfiguration (`~/.config/crush/crush.json`, bzw. unter `$CRUSH_GLOBAL_CONFIG` oder `$XDG_CONFIG_HOME/crush`; stehen die Hooks dort nicht, die Shell-Konfiguration `crushrc` daneben) führt bei `SessionStart`, `TurnEnd` und `SessionEnd` `total-recall ingest --hook` aus, `SessionEnd` zusätzlich das Backup. Beide Dateien werden nur gelesen.
+- **data crush** (nur mit `harness.crush.enabled`, nach `transcripts`): `projects.json` im Datenverzeichnis von Crush (`harness.crush.data_dir`) und wie viele seiner Projekte eine `crush.db` haben. Ohne `projects.json` ein `!`: Crush legt sie mit der ersten Session an.
 
-Unter den Prüfungen steht der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md); die TUI schreibt nicht in die Einstellungen von Claude Code.
+Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Bei `hooks crush` ist es der Block für `crush.json` (`hooks print --harness crush`). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md) und [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen); die TUI schreibt weder in die Einstellungen von Claude Code noch in die von Crush.
+
+![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
+
+*Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
 
 ## Tasten
 
