@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Regensensor                                                                          actor: all  since: all  repo: *
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-10-27 20:10  Regensensor kalibrieren            human│ Regensensor kalibrieren
+  Der Regensensor auf dem Dach meldet bei Sonne 0,2 mm. Ka…│ crush:c4a10000-0001-4000-8000-0000000000…  mara/wetterwarte
+ 2026-10-30 21:02  Grafana-Panel für Niederschlag     agent│ 2026-10-27 20:10 – 20:19 (9m)
+  Das Panel ist drin; der Regensensor vom Dach steht jetzt…│────────────────────────────────────────────────────────────
+                                                           │── 20:10  human ◄
+                                                           │Der Regensensor auf dem Dach meldet bei Sonne 0,2 mm.
+                                                           │Kalibriere den Nullpunkt.
+                                                           │
+                                                           │── 20:10  agent
+                                                           │Ich lese zuerst den Treiber des Sensors.
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 2 hits [human 1, agent 1] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab list • enter open • ^r raw fts • ^c quit

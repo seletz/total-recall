@@ -11,6 +11,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Neu
 
 - **Crush als zweite Harness** ([#429](https://github.com/seletz/total-recall/issues/429)): `total-recall` archiviert jetzt auch die Sessions von [Crush](https://github.com/charmbracelet/crush), geprüft mit Crush v0.104.0. Crush legt je Projekt eine SQLite-Datenbank `.crush/crush.db` an; `total-recall` findet sie über `projects.json` im Datenverzeichnis von Crush und öffnet sie nur lesend, auch während Crush läuft. Nachrichten, Tool-Aufrufe und -Ergebnisse, `!`-Befehle, Berichte von Subagenten und angehängte Bilder landen wie bei Claude Code im Archiv, mit Harness `crush`; eine Antwort, die Crush noch streamt, kommt beim nächsten Lauf. Standardmäßig aus: einschalten mit `total-recall config set harness.crush.enabled true`, Hooks für `~/.config/crush/crush.json` gibt `total-recall hooks print --harness crush` aus, `total-recall doctor --harness crush` prüft auf Format-Drift. Neue Schlüssel [`[harness.crush]`](20-konfiguration.md#harness-crush) `enabled` und `data_dir`. Crush speichert Tokens nur je Session, deshalb zählen Crush-Sessions in `stats` keine Tokens. Anleitung: [Crush anbinden](../how-to/25-crush-anbinden.md). Kein neues Schema, keine Migration.
+- **Demo-Archiv mit Crush:** Das synthetische Demo-Archiv enthält vier Sessions von Crush (Projekt wetterwarte, Ende Oktober); Suche, Session und Statistik je Agent zeigen sie in neuen Screenshots. Die Beispielzahlen der Doku, die aus dem Demo-Archiv stammen, sind entsprechend nachgezogen.
 
 ## v1.13.1
 

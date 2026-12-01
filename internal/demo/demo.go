@@ -35,6 +35,7 @@ import (
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture"
@@ -97,6 +98,10 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
+	crushData, err := writeCrush(tmp)
+	if err != nil {
+		return Summary{}, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
@@ -115,8 +120,9 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	defer func() { _ = st.Close() }()
 	git := Git()
 	deps := ingest.Deps{
-		Store:       st,
-		Adapters:    []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects)))},
+		Store: st,
+		Adapters: []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects))),
+			crush.New(crushData, crush.WithClock(func() time.Time { return Now }))},
 		StoreRaw:    true,
 		StoreBlobs:  true,
 		StoreMemory: true,
@@ -146,13 +152,13 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	return relocate(ctx, path, projects, Projects, ArchiveID)
+	return relocate(ctx, path, ArchiveID, [2]string{projects, Projects}, [2]string{filepath.Join(tmp, "crush"), Home + "/src"})
 }
 
 // relocate rewrites the transcript paths of the archive at dbPath from the
 // directory they were read from to where the demo says they live, sets the
 // archive ID to id and counts what the archive holds.
-func relocate(ctx context.Context, dbPath, from, to, id string) (Summary, error) {
+func relocate(ctx context.Context, dbPath, id string, moves ...[2]string) (Summary, error) {
 	db, err := sql.Open("sqlite", "file:"+dbPath)
 	if err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
@@ -160,9 +166,12 @@ func relocate(ctx context.Context, dbPath, from, to, id string) (Summary, error)
 	defer func() { _ = db.Close() }()
 	// Events reference their source by id (schema v5): the path lives in
 	// sources only.
-	if _, err := db.ExecContext(ctx, "UPDATE sources SET path = ? || substr(path, ?) WHERE substr(path, 1, ?) = ?",
-		to, len(from)+1, len(from), from); err != nil {
-		return Summary{}, fmt.Errorf("demo: relocate: %w", err)
+	for _, m := range moves {
+		from, to := m[0], m[1]
+		if _, err := db.ExecContext(ctx, "UPDATE sources SET path = ? || substr(path, ?) WHERE substr(path, 1, ?) = ?",
+			to, len(from)+1, len(from), from); err != nil {
+			return Summary{}, fmt.Errorf("demo: relocate: %w", err)
+		}
 	}
 	if _, err := db.ExecContext(ctx, "UPDATE archive_meta SET value = ? WHERE key = 'archive_id'", id); err != nil {
 		return Summary{}, fmt.Errorf("demo: archive id: %w", err)

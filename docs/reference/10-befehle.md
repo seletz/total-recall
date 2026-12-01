@@ -152,14 +152,15 @@ host                  host-a  archive de00000000000000000000000000a001
 size                  10.7 MiB
 page size             4096  (total-recall maintenance rebuilds with 16384 and saves space)
 schema                v11 (binary supports v11)
-sessions              936
-events                21942
-sources               936
-raw                   1.7 MiB in 21942 events, compressed 4.2x (estimated from 2000 rows)
+sessions              940
+events                21970
+sources               937
+raw                   1.7 MiB in 21970 events, compressed 4.2x (estimated from 2000 rows)
 blobs                 18 blobs, 4.7 KiB (3.7 KiB stored): 16 attachments 3.3 KiB, 2 files 420 B
-meta records          0.0 MiB in 2 records
+meta records          0.0 MiB in 6 records
 memory                8 files in 6 projects (1 deleted), 15 versions, 2.9 KiB (2.2 KiB stored)
 last ingest (claude)  2026-11-02 10:00  (25d17h ago)
+last ingest (crush)   2026-11-02 10:00  (25d17h ago)
 last backup           /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
 log                   /home/mara/.local/share/total-recall/total-recall.log
 
@@ -806,15 +807,16 @@ total-recall stats --workday --since 2026-10-01 --until 2026-10-15 --all-events
 2026-10-26 04:00 – 2026-11-02 03:59 (Europe/Berlin, day starts 04:00, human events only)
 core hours 09:00-17:00, target 8h00m per workday, holidays Baden-Württemberg
 
-DATE        DAY  FIRST  LAST        SPAN    DIFF    HOLIDAY
-2026-10-26  Mon  08:12  18:40       10h28m  +2h28m  -
-2026-10-27  Tue  09:03  01:30 (+1)  16h27m  +8h27m  -
-2026-10-28  Wed  -      -           -       -       -
-2026-10-29  Thu  07:55  17:10       9h15m   +1h15m  -
-…
-2026-11-01  Sun  21:00  21:05       5m      +0h05m  Allerheiligen
+DATE        DAY  FIRST  LAST   SPAN    DIFF     HOLIDAY
+2026-10-26  Mon  09:39  17:57  8h18m   +0h18m   -
+2026-10-27  Tue  09:41  20:15  10h34m  +2h34m   -
+2026-10-28  Wed  09:02  21:53  12h51m  +4h51m   -
+2026-10-29  Thu  21:20  21:46  26m     -7h34m   -
+2026-10-30  Fri  09:29  22:18  12h49m  +4h49m   -
+2026-10-31  Sat  10:35  22:17  11h42m  +11h42m  -
+2026-11-01  Sun  -      -      -       -        Allerheiligen
 
-total: 5 days with activity, 41h40m · target 40h00m (5 workdays × 8h00m) · balance +1h40m · 1 holiday
+total: 6 days with activity, 56h40m · target 40h00m (5 workdays × 8h00m) · balance +16h40m · 1 holiday
 ```
 
 | Option | Bedeutung |
@@ -903,16 +905,18 @@ total-recall stats --day today --all-events
 
 ```text
 Thu 2026-10-29 (Europe/Berlin, day starts 04:00, human events only)
-first 21:30 · last 21:46 · span 16m · work 16m · breaks 0s
-target 8h00m · diff -7h44m
-events 3 human, 0 agent · working time 19m (rounded 30m)
+first 21:20 · last 21:46 · span 26m · work 26m · breaks 0s
+target 8h00m · diff -7h34m
+events 5 human, 0 agent · working time 29m (rounded 45m)
 
-1. 21:30-21:46  16m  3 events (3 human, 0 agent)  kompass 16m
+1. 21:20-21:46  26m  5 events (5 human, 0 agent)  kompass 26m, wetterwarte 0s
+     21:20-21:30  wetterwarte  CSV-Export der Messwerte  (2 human, 0 agent)
      21:30-21:41  kompass  Worker koordinieren  (2 human, 0 agent)
      21:46-21:46  kompass  Lint-Fix im Worker  (1 human, 0 agent)
 
-PROJECT  TIME  ROUNDED  HUMAN  AGENT
-kompass  19m   30m      3      0
+PROJECT      TIME  ROUNDED  HUMAN  AGENT
+kompass      26m   30m      3      0
+wetterwarte  3m    15m      2      0
 ```
 
 Die Textausgabe hat den Kopf (erste und letzte Aktivität, Spanne, `work` als Summe der Blöcke, `breaks` als Summe der Pausen, Soll und Differenz, Events nach Mensch und Agent, Arbeitszeit roh und gerundet), je Block eine Zeile mit Start, Ende, Dauer, Events und den Projekten mit ihrer Zeit, darunter die Sessions des Blocks, zwischen den Blöcken die Pause, und am Ende die Projekte des Tags. Ein einzelnes Event ist ein Block von 0 s und trägt `*` statt eines Endes. `--all-events` zählt wie bei `--workday` auch Agent-Events (Standard: `count` in [`[work]`](20-konfiguration.md#work)); `--day` lässt sich nicht mit `--workday`, `--worktime`, `--blocks`, `--tools`, `--tokens`, `--period`, `--by`, `--top`, `--range`, `--month`, `--since` oder `--until` kombinieren.
@@ -953,17 +957,20 @@ DATE        DAY  CATEGORY     RAW    ROUNDED  HOLIDAY
 2026-10-26  Mon  wetterwarte  26m    30m      -
 2026-10-27  Tue  fahrtenbuch  55m    1h00m    -
 2026-10-27  Tue  kompass      3h13m  3h15m    -
+2026-10-27  Tue  wetterwarte  8m     15m      -
 2026-10-28  Wed  kompass      2h52m  3h00m    -
 2026-10-28  Wed  wetterwarte  53m    1h00m    -
-2026-10-29  Thu  -            -      -        -
-2026-10-30  Fri  fahrtenbuch  1h25m  1h30m    -
+2026-10-29  Thu  kompass      26m    30m      -
+2026-10-29  Thu  wetterwarte  3m     15m      -
+2026-10-30  Fri  fahrtenbuch  1h11m  1h15m    -
 2026-10-30  Fri  kompass      2h50m  3h00m    -
+2026-10-30  Fri  wetterwarte  13m    15m      -
 
 CATEGORY     RAW     ROUNDED  DAYS
-fahrtenbuch  3h05m   3h15m    3
-kompass      11h29m  12h00m   4
-wetterwarte  1h19m   1h30m    2
-total        15h53m  16h45m   4
+fahrtenbuch  2h51m   3h00m    3
+kompass      11h55m  12h30m   5
+wetterwarte  1h44m   2h15m    5
+total        16h31m  17h45m   5
 ```
 
 **Methode.** Grundlage sind nur deine eigenen Nachrichten (`actor = 'human'`), über alle Sessions hinweg in einer Zeitlinie. Die Lücke zwischen zwei aufeinanderfolgenden Nachrichten zählt für das Projekt der späteren: bis `max_gap` (Default 20 min) voll, darüber (Pause, Meeting, erste Nachricht des Tages) nur `min_credit` (Default 3 min). Die Zeit nach der letzten Nachricht eines Tages zählt nicht. Die Summe je Kategorie und Tag wird auf `grid` gerundet (Default 15 min aufwärts). Alles kommt aus [`[worktime]`](20-konfiguration.md#worktime).
@@ -1248,7 +1255,7 @@ total-recall pool --dir /srv/pool/total-recall --json
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     297       6884    ok
+host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
@@ -1256,8 +1263,8 @@ host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de0000000000
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     297       6884    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     297       6884    archive names host host-b; same archive as host-b
+host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1632,7 +1639,7 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
   "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 326}],
   "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 326, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
   "unassigned": {"paths": 2, "sessions": 109},
-  "totals": {"paths": 5, "sessions": 741},
+  "totals": {"paths": 5, "sessions": 744},
   "problem": null,
   "preview": null
 }

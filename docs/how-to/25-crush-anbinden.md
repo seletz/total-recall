@@ -29,7 +29,7 @@ harness.crush.enabled                      true                           file
 harness.crush.data_dir                     /home/mara/.local/share/crush  file
 ```
 
-In der TUI geht dasselbe in der Ansicht **Config**, Seite **settings**: die Zeile `harness.crush.enabled` wählen, `enter`, `true` (siehe [Einstellungen in der TUI ändern](65-einstellungen-tui.md)).
+In der TUI geht dasselbe in der Ansicht **4 config**, Seite **settings** (siehe [5. In der TUI](#5-in-der-tui)).
 
 ## 2. Einmal alles einlesen
 
@@ -118,6 +118,30 @@ no unknown record types, content blocks or missing fields
 ```
 
 Bei Crush ist eine „line“ eine Nachricht und die „version“ der Stand des Datenbankschemas (die letzte Migration von Crush). Nach einem Update von Crush meldet `doctor` neue Tabellen, Spalten oder Nachrichtenteile, die `total-recall` noch nicht kennt, und endet mit Exit-Code 2 ([`doctor`](../reference/10-befehle.md#doctor)).
+
+## 5. In der TUI
+
+Sessions von Crush stehen in der TUI (`total-recall tui`) neben denen von Claude Code; es gibt nichts umzuschalten. Die Bilder stammen aus dem synthetischen Demo-Archiv, in dem die erfundene Entwicklerin im Projekt `wetterwarte` auch mit Crush arbeitet.
+
+**Suchen.** In der Ansicht **1 search** (++1++) den Suchbegriff tippen; die Treffer aus Crush-Sessions erscheinen in derselben Liste, rechts die Vorschau mit der Session-ID `crush:…`. ++up++/++down++ oder ein Klick wählen einen Treffer.
+
+![Suche über beide Harnesses: Treffer in Sessions von Crush neben denen von Claude Code](../assets/screenshots/search-crush.png)
+
+*Suche nach `Regensensor`: zwei Crush-Sessions; die Vorschau zeigt die ID mit Präfix `crush:` und das Repo*
+
+**Session lesen.** ++enter++ (oder ein Doppelklick) öffnet die Session; `T` blendet die Tool-Aufrufe ein und aus. Ein `!`-Befehl in Crush steht als Eingabe des Menschen mit Befehl und Ausgabe da. ++esc++ geht zurück zur Suche.
+
+![Eine Session von Crush: Prompt, Antworten und Tool-Aufrufe wie bei Claude Code, die ID mit Präfix crush:](../assets/screenshots/session-crush.png)
+
+*Die Crush-Session „Regensensor kalibrieren“ mit Tool-Aufrufen (`view`, `edit`) und dem `!go test` des Menschen*
+
+**Zählen je Harness.** In der Ansicht **2 stats** (++2++) wählt ++a++ (oder ein Klick auf `agent`) die Dimension Agent: je Harness eine Reihe für Hauptsessions und eine für Subagenten. Dieselben Zahlen auf der Kommandozeile: `total-recall stats --period day --by agent`.
+
+![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude und crush getrennt](../assets/screenshots/stats-agent.png)
+
+*Statistik je Agent: `crush main` und `crush subagent` neben `claude main` und `claude subagent`; die Zeilen der Tabelle ergeben zusammen die Kacheln*
+
+Einschalten lässt sich Crush auch in der TUI: Ansicht **4 config**, Seite **settings**, Zeile `harness.crush.enabled`, ++enter++, `true` ([Einstellungen in der TUI ändern](65-einstellungen-tui.md)).
 
 ## Was anders ist als bei Claude Code
 
