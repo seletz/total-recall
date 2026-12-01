@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > gpx                                                                    actor: all  since: all  repo: *  host: host-a
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-10-25 22:21  GPX-Export im Worker               agent│ GPX-Export im Worker
+  go build ./internal/gpx/...                              │ claude:7d1e4c20-000b-4000-8000-00000000000b  mara/kompass
+ 2026-10-24 16:00  GPX-Import                         agent│ 2026-10-25 22:20 – 22:31 (10m)  main
+  go test ./internal/gpx/...                               │────────────────────────────────────────────────────────────
+ 2026-10-24 16:00  GPX-Import                          tool│── 22:21:15  tool_use Bash ◄
+  ok kompass/internal/gpx 0.412s                           │go build ./internal/gpx/...
+ 2026-10-25 22:20  Worker starten                     agent│
+  herdr agent prompt w3 "$(cat auftrag-gpx.md)"            │── 22:21:20  tool (tool_result)
+ 2026-10-18 22:24  Doku im Worker                     agent│
+  Wrote the GPX format page and linked it.                 │
+ 2026-10-24 16:00  GPX-Import                         human│
+  Füge einen GPX-Import hinzu: Wegpunkte und Tracks, Strea…│
+ 2026-10-18 22:20  Worker per Funktion starten        agent│
+  spawn /home/mara/src/kompass__worktrees/gpx auftrag-doku…│
+ 2026-10-31 12:15  Streaming-Parser                    tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-31 10:37  Rennrad-Profil                      tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-30 15:50  Neue Lint-Regeln (#40)              tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-30 13:59  Doku der Befehle                    tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-28 20:52  Wegpunkte stabil sortieren          tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-28 16:54  Tiles-Cache nach Neustart leer      tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 2026-10-28 16:53  Tiles-Cache nach Neustart leer      tool│
+  ok kompass/route 0.812s ok kompass/internal/gpx 0.144s   │
+ 200 of 897 hits, limit reached [human 1, agent 10, automation 2, tool 884] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open • a actor • i attached • t time • r repo • ^r raw fts • tab/esc input • 2 stats • ? help • q quit

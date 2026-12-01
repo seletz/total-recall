@@ -10,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/ingest"
+	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture"
 )
@@ -133,4 +135,64 @@ func DemoMain(m *testing.M) int {
 		return 1
 	}
 	return m.Run()
+}
+
+// PoolEnv names the environment variable that points the tests at a demo
+// pool built before (`mise run demo:pool`, demo.PoolAt): building one
+// costs minutes under the race detector.
+const PoolEnv = "TOTAL_RECALL_DEMO_POOL"
+
+// PoolHosts are the hosts of Pool.
+var PoolHosts = []string{"host-a", "host-b"}
+
+// Pool builds a small central archive of a pool (schema v13) and returns
+// it opened read-only with its path: per host of PoolHosts two sessions on
+// 2026-10-05 and 2026-10-06 with a human message ("pool words" and the
+// host name) and an agent answer each, delivered with store.Import; the
+// archive's own host is "central" and it ingested nothing itself.
+func Pool(t testing.TB) (*store.Store, string) {
+	t.Helper()
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "central.db")
+	c, err := store.Open(path, store.WithHost("central"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, h := range PoolHosts {
+		src, err := store.Open(filepath.Join(t.TempDir(), h+".db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var evs []model.Event
+		for j := range 2 {
+			sess := fmt.Sprintf("claude:%s-s%d", h, j)
+			at := time.Date(2026, 10, 5+j, 9+i, 0, 0, 0, time.UTC)
+			evs = append(evs,
+				model.Event{ID: fmt.Sprintf("claude:%s-h%d", h, j), SessionID: sess, TS: at, Kind: model.KindMessage, Role: "user", Actor: model.ActorHuman, Text: "pool words from " + h},
+				model.Event{ID: fmt.Sprintf("claude:%s-a%d", h, j), SessionID: sess, TS: at.Add(time.Minute), Kind: model.KindMessage, Role: "assistant", Actor: model.ActorAgent, Text: "answer on " + h})
+		}
+		if err := src.WriteBatch(ctx, store.SourceState{}, []model.Session{
+			{ID: "claude:" + h + "-s0", Harness: "claude", Name: "work on " + h, Cwd: "/w/" + h},
+			{ID: "claude:" + h + "-s1", Harness: "claude", Name: "more on " + h, Cwd: "/w/" + h},
+		}, evs); err != nil {
+			t.Fatal(err)
+		}
+		cs, err := src.Export(ctx, store.SyncState{}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Import(ctx, h, cs); err != nil {
+			t.Fatal(err)
+		}
+		_ = src.Close()
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st, path
 }

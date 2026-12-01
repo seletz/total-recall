@@ -34,7 +34,14 @@ type filters struct {
 	span   int    // index into spans
 	repo   string // substring of remote URL, git root or cwd
 	raw    bool   // FTS5 syntax passed through
+	// hosts are the hosts of a pool archive (more than one, else nil);
+	// host is 0 for all, i for hosts[i-1].
+	hosts []string
+	host  int
 }
+
+// nextHost steps the host filter: all, then every host.
+func (f *filters) nextHost() { f.host = (f.host + 1) % (len(f.hosts) + 1) }
 
 // segment is one filter of the label: its kind (actor, since, repo, attach,
 // raw) and its text.
@@ -53,6 +60,13 @@ func (f filters) segments() []segment {
 		repo = "*"
 	}
 	out := []segment{{"actor", "actor: " + actor}, {"since", "since: " + spans[f.span].label}, {"repo", "repo: " + repo}}
+	if len(f.hosts) > 1 {
+		host := "*"
+		if f.host > 0 {
+			host = f.hosts[f.host-1]
+		}
+		out = append(out, segment{"host", "host: " + host})
+	}
 	if k := attachKinds[f.attach]; k != "" {
 		out = append(out, segment{"attach", "attach: " + k})
 	}
@@ -89,6 +103,9 @@ func (f filters) apply(sf *store.SearchFilter, now time.Time) {
 	sf.Actor = actors[f.actor]
 	sf.Repo = f.repo
 	sf.Raw = f.raw
+	if f.host > 0 {
+		sf.Host = f.hosts[f.host-1]
+	}
 	if d := spans[f.span].d; d > 0 {
 		sf.Since = now.Add(-d)
 	}

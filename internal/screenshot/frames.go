@@ -46,6 +46,10 @@ type Shot struct {
 	// Pool renders against the home whose pool folder holds the copy of
 	// another archive (Env.Pool).
 	Pool bool
+	// Central renders against the central archive of the demo pool
+	// (Env.Central), PoolHost against host-a's archive of the pool with
+	// [central] push = hook (Env.PoolHost).
+	Central, PoolHost bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -168,6 +172,18 @@ var Shots = []Shot{
 		Keys: []string{"enter", "T"}, Caption: "Eine Session von OpenCode: Prompt, Antworten, Tool-Aufrufe und ein !-Befehl, die ID mit Präfix opencode:"},
 	{Name: "stats-agent", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"a"},
 		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt"},
+	{Name: "pool-search", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "gpx", Now: searchNow, Central: true,
+		Keys: []string{"tab", "H"}, Caption: "Zentrales Archiv eines Pools: Die Suche hat den Filter host (H oder Klick), hier auf host-a"},
+	{Name: "pool-session", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "gpx", Now: searchNow, Central: true,
+		Keys: []string{"tab", "H", "enter"}, Caption: "Eine Session im zentralen Archiv: der Kopf nennt den Host, von dem sie kam"},
+	{Name: "pool-stats", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Central: true,
+		Keys: []string{"o"}, Caption: "Statistik im zentralen Archiv nach Host (o oder Klick auf host): die Hosts ergeben zusammen die Summe"},
+	{Name: "pool-activity", Width: Width, Height: Height, Start: tui.ViewActivity, Now: weekNow, Central: true,
+		Keys: []string{"H"}, Caption: "Aktivität im zentralen Archiv, gefiltert auf einen Host (H oder Klick auf host)"},
+	{Name: "config-pool-receiver", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Central: true,
+		Keys: []string{"shift+tab"}, Caption: "Config, Seite pool der Zentrale: je Host zuletzt gesehen, letzte Lieferung, Lieferungen, Events, Konflikte und Uhrenabweichung"},
+	{Name: "config-pool-push", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, PoolHost: true,
+		Keys: []string{"shift+tab"}, Caption: "Config, Seite pool eines Hosts mit [central] push = hook: Ziel, letzter Push, bestätigter Stand und Rückstand"},
 	{Name: "stats", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow,
 		Caption: "Statistik: gestapeltes Chart je Tag und Projekt mit Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) in den Farben aus [[project]]"},
 	{Name: "stats-metric", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"e"},
@@ -263,6 +279,10 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.OpenCode
 	case s.Pool && env != nil:
 		env = env.Pool
+	case s.Central && env != nil:
+		env = env.Central
+	case s.PoolHost && env != nil:
+		env = env.PoolHost
 	}
 	if env == nil || env.Store == nil {
 		return tui.Options{}, fmt.Errorf("shot %s: no archive", s.Name)

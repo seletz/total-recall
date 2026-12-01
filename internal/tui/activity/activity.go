@@ -87,6 +87,9 @@ type Loader interface {
 type Options struct {
 	// Loader answers the queries; nil means no database, the view shows a hint.
 	Loader Loader
+	// Hosts are the hosts of the archive's sessions (store.Hosts); with
+	// more than one (a pool archive) the view has a host filter.
+	Hosts []string
 	// Location is the time zone of the days; nil means UTC.
 	Location *time.Location
 	// Now is the clock the initial window contains; nil means time.Now.
@@ -216,6 +219,7 @@ type Select struct{ Day time.Time }
 type Model struct {
 	opts      Options
 	keys      KeyMap
+	host      int  // host filter on a pool archive: 0 all, i opts.Hosts[i-1]
 	span      span // the days wanted; shown.span once they are at hand
 	humanOnly bool
 	figures   bool     // the summary figures are shown (week and month)
@@ -248,6 +252,9 @@ type Model struct {
 // counting as opts.HumanOnly says.
 func New(opts Options) Model {
 	opts.defaults()
+	if len(opts.Hosts) < 2 {
+		opts.Hosts = nil
+	}
 	m := Model{
 		opts:      opts,
 		keys:      newKeyMap(opts.Keys),
@@ -345,6 +352,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.toggleFigures()
 	case key.Matches(msg, k.Order):
 		return m.toggleOrder(), nil
+	case key.Matches(msg, k.Host) && len(m.opts.Hosts) > 1:
+		return m.nextHost()
 	case key.Matches(msg, k.Up):
 		return m.up()
 	case key.Matches(msg, k.Down):
@@ -435,7 +444,10 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.Y == 0 {
-		_, periods, counts, bars := m.switches()
+		_, periods, counts, bars, host := m.switches()
+		if msg.X >= host.Start && msg.X < host.End {
+			return m.nextHost()
+		}
 		if i := zone.At(periods, msg.X); i >= 0 {
 			return m.setSpan(m.span.withPeriod(periodValues[i]))
 		}
@@ -685,6 +697,7 @@ func (m Model) fetch(since, until time.Time) (Model, tea.Cmd) {
 	wf := store.WorkdayFilter{
 		Since: qs, Until: qu, Location: m.opts.Location,
 		DayStart: m.opts.DayStart, HumanOnly: m.humanOnly, Holidays: m.opts.Holidays, Project: m.opts.Projects.Key,
+		Host: m.hostName(),
 	}
 	return m, func() tea.Msg {
 		start := now()
@@ -837,8 +850,14 @@ func (m *Model) clampOffset() {
 // ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
 
-// FullHelp implements help.KeyMap.
-func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
+// FullHelp implements help.KeyMap; the host key only on a pool archive.
+func (m Model) FullHelp() [][]key.Binding {
+	h := m.keys.FullHelp()
+	if len(m.opts.Hosts) > 1 {
+		h[len(h)-1] = append(h[len(h)-1], m.keys.Host)
+	}
+	return h
+}
 
 // marker stands in front of the rows of the window, so they tell from the
 // lead without colours too.
@@ -856,7 +875,7 @@ func (m Model) View() tea.View {
 		return tea.NewView("")
 	}
 	line := func(s string) string { return ansi.Truncate(s, m.width, "…") }
-	switches, _, _, _ := m.switches()
+	switches, _, _, _, _ := m.switches()
 	parts := []string{switches}
 	if m.showHeadline() {
 		parts = append(parts, line(" "+m.headline()))
@@ -922,7 +941,7 @@ var (
 // window on the right. It returns the columns of every period, counting
 // mode and bar mode name, clipped like the line, so a click lands on what
 // is shown.
-func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span) {
+func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.Span) {
 	active, bar := 0, 0
 	if m.shown.humanOnly {
 		active = 1
@@ -937,6 +956,16 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span) {
 	left += counts + "  bars: "
 	bars, bSpans := zone.Toggles(m.styles.active, barNames, bar, lipgloss.Width(left))
 	left += bars
+	var hSpan zone.Span
+	if len(m.opts.Hosts) > 1 {
+		left += "  host: "
+		label := "*"
+		if h := m.hostName(); h != "" {
+			label = m.styles.active.Render("[" + h + "]")
+		}
+		hSpan = zone.Span{Start: lipgloss.Width(left), End: lipgloss.Width(left) + lipgloss.Width(label)}
+		left += label
+	}
 	// The label on the right drops its leading parts (the relation to
 	// now, then the ISO week or month) while the line is too wide, falls
 	// back to the ISO week or month alone when even the dates do not fit,
@@ -962,8 +991,23 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span) {
 		line = ansi.Truncate(line, m.width, "…")
 		w := max(m.width-1, 0)
 		pSpans, cSpans, bSpans = zone.Clip(pSpans, w), zone.Clip(cSpans, w), zone.Clip(bSpans, w)
+		hSpan = hSpan.Clip(w)
 	}
-	return line, pSpans, cSpans, bSpans
+	return line, pSpans, cSpans, bSpans, hSpan
+}
+
+// hostName is the host the view keeps on a pool archive, "" for all.
+func (m Model) hostName() string {
+	if m.host == 0 || m.host > len(m.opts.Hosts) {
+		return ""
+	}
+	return m.opts.Hosts[m.host-1]
+}
+
+// nextHost steps the host filter (all, then every host) and loads again.
+func (m Model) nextHost() (tea.Model, tea.Cmd) {
+	m.host = (m.host + 1) % (len(m.opts.Hosts) + 1)
+	return m.load()
 }
 
 // windowParts names the shown window, as the parts the switches line

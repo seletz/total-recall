@@ -17,9 +17,52 @@ import (
 )
 
 // TestMain builds the demo archive once for every test of the package,
-// unless TOTAL_RECALL_DEMO_DB already names one.
+// unless TOTAL_RECALL_DEMO_DB already names one, and the demo pool in the
+// background (see sharedPool).
 func TestMain(m *testing.M) {
-	os.Exit(fixturedb.DemoMain(m))
+	os.Exit(poolMain(m))
+}
+
+var (
+	demoPool  demo.Pool
+	poolErr   error
+	poolReady = make(chan struct{})
+)
+
+// poolMain takes the prebuilt demo pool fixturedb.PoolEnv names, or else
+// starts building one below the temp directory, runs the tests with the
+// demo archive (fixturedb.DemoMain) and removes the pool it built after.
+// A build costs minutes under the race detector; built once and next to
+// the demo archive and the tests that do not need it, it keeps the
+// package inside the test timeout.
+func poolMain(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "total-recall-shots-pool-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "screenshot:", err)
+		return 1
+	}
+	go func() {
+		defer close(poolReady)
+		if prebuilt := os.Getenv(fixturedb.PoolEnv); prebuilt != "" {
+			demoPool, poolErr = demo.PoolAt(prebuilt)
+			return
+		}
+		demoPool, poolErr = demo.BuildPool(context.Background(), dir)
+	}()
+	code := fixturedb.DemoMain(m)
+	<-poolReady
+	_ = os.RemoveAll(dir)
+	return code
+}
+
+// sharedPool waits for the demo pool of the package.
+func sharedPool(t *testing.T) demo.Pool {
+	t.Helper()
+	<-poolReady
+	if poolErr != nil {
+		t.Fatalf("build demo pool: %v", poolErr)
+	}
+	return demoPool
 }
 
 // env is the demo archive with a synthetic home below a temporary
@@ -27,7 +70,7 @@ func TestMain(m *testing.M) {
 func env(t *testing.T) *Env {
 	t.Helper()
 	_, path := fixturedb.Demo(t)
-	e, err := NewEnv(path, t.TempDir())
+	e, err := NewEnvPool(path, t.TempDir(), sharedPool(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +160,12 @@ func TestRenderAll(t *testing.T) {
 		"config-setup-mcp":         {"4 config]", "actions [setup]", "mcp         √ ~/.claude.json: total-recall mcp", "MCP server entry for Claude Code, nothing is written", "claude mcp add --scope user total-recall -- total-recall mcp", `"mcpServers": {`},
 		"config-settings":          {"4 config]", "status [settings]", "KEY", "VALUE", "ORIGIN", "[backup]", "enter saves, esc cancels"},
 		"config-pool-edit":         {"4 config]", "status [settings]", "▸ pool_dir", "Pool directory: every backup also puts the newest copy into <pool_dir>/<host>/", "> ~/pool"},
+		"pool-search":              {"> gpx", "host: host-a", "GPX-Export im Worker"},
+		"pool-session":             {"› session", "GPX-Export im Worker", "host host-a", "automation"},
+		"pool-stats":               {"[2 stats]", "by: project agent directory [host]", "host-a", "host-b", "share"},
+		"pool-activity":            {"[3 activity]", "host: [host-a]"},
+		"config-pool-receiver":     {"[pool]", "2 hosts deliver to this archive", "host-a", "host-b", "in sync"},
+		"config-pool-push":         {"[pool]", "push       hook  to https://central.example:8787", "backlog    none"},
 		"config-pool-status":       {"4 config]", "[status] settings", "pool                    ~/pool/host-a/archive-2026-11-02.db.zst  7h00m ago"},
 		"search-crush":             {"> Regensensor", "Regensensor kalibrieren", "Grafana-Panel für Niederschlag", "crush:c4a1a001-0001-4000-8000-0000000000", "mara/wetterwarte"},
 		"session-crush":            {"› session", "Regensensor kalibrieren", "crush:c4a1a001-0001-4000-8000-000000000001", "mara/wetterwarte", "cost $0.21 (sum of the session, Crush)", "context 48200 tokens, last output 5310 tokens (last step, Crush)", "tool_use view"},

@@ -117,3 +117,37 @@ func TestActivityByHost(t *testing.T) {
 		t.Errorf("ParseDimension(host) = %v, %v", d, err)
 	}
 }
+
+// TestWorkdayByHost: the activity per day of the hosts adds up to the
+// archive's, event by event.
+func TestWorkdayByHost(t *testing.T) {
+	c := centralWithHosts(t)
+	count := func(f WorkdayFilter) (events, projectEvents int) {
+		days, err := c.Workday(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range days {
+			events += d.Human + d.Agent
+		}
+		pd, err := c.ProjectDays(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range pd {
+			for _, p := range d.Projects {
+				projectEvents += p.Events
+			}
+		}
+		return events, projectEvents
+	}
+	all, allP := count(WorkdayFilter{})
+	sum, sumP := 0, 0
+	for _, h := range []string{"central", "host-a", "host-b"} {
+		e, p := count(WorkdayFilter{Host: h})
+		sum, sumP = sum+e, sumP+p
+	}
+	if all == 0 || sum != all || sumP != allP {
+		t.Errorf("workday events: hosts %d/%d, archive %d/%d", sum, sumP, all, allP)
+	}
+}

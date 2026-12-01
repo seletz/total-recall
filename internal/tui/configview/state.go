@@ -54,6 +54,13 @@ type state struct {
 	pool ops.PoolCopy
 	// problems are the errors of the config tables checked when used.
 	problems []error
+	// pushes are the targets this host pushes to (push_state) with what
+	// it still holds for each (backlog, same order); hosts what this
+	// archive received as the central archive of a pool (pool_hosts).
+	// Empty before schema v13.
+	pushes  []store.PushRecord
+	backlog []store.Backlog
+	hosts   []store.PoolHost
 	// errs are the ERROR lines of the log of the last errorWindow,
 	// oldest first; older counts the ones before.
 	errs  []logfile.Error
@@ -148,6 +155,19 @@ func load(opts Options, now time.Time) state {
 		s.err = err
 	}
 	if s.meta, err = opts.Store.MetaStats(ctx); err != nil {
+		s.err = err
+	}
+	if s.pushes, err = opts.Store.PushStates(ctx); err != nil {
+		s.err = err
+	}
+	for _, p := range s.pushes {
+		b, err := opts.Store.PushBacklog(ctx, p.Sync)
+		if err != nil {
+			s.err = err
+		}
+		s.backlog = append(s.backlog, b)
+	}
+	if s.hosts, err = opts.Store.PoolHosts(ctx); err != nil {
 		s.err = err
 	}
 	return s

@@ -84,6 +84,7 @@ const (
 	SearchProject        = "search_project"
 	SearchAttach         = "search_attach"
 	SearchHasAttach      = "search_has_attachment"
+	SearchHost           = "search_host"
 
 	SessionUp       = "session_up"
 	SessionDown     = "session_down"
@@ -130,6 +131,7 @@ const (
 	StatsMetric    = "stats_metric"
 	StatsHeatmap   = "stats_heatmap"
 	StatsGraphics  = "stats_graphics"
+	StatsHost      = "stats_host"
 
 	ActivityDay      = "activity_day"
 	ActivityWeek     = "activity_week"
@@ -147,6 +149,7 @@ const (
 	ActivitySelUp    = "activity_select_up"
 	ActivitySelDown  = "activity_select_down"
 	ActivityOpen     = "activity_open"
+	ActivityHost     = "activity_host"
 
 	DayUp     = "day_up"
 	DayDown   = "day_down"
@@ -206,6 +209,7 @@ var Actions = []Action{
 	{SearchProject, Search, []string{"P"}, "choose project"},
 	{SearchAttach, Search, []string{"v"}, "view attachments"},
 	{SearchHasAttach, Search, []string{"i"}, "attached"},
+	{SearchHost, Search, []string{"H"}, "host (pool archive)"},
 
 	{SessionUp, Session, []string{"up", "k"}, "up"},
 	{SessionDown, Session, []string{"down", "j"}, "down"},
@@ -252,6 +256,7 @@ var Actions = []Action{
 	{StatsMetric, Stats, []string{"e"}, "metric"},
 	{StatsHeatmap, Stats, []string{"h"}, "heatmap"},
 	{StatsGraphics, Stats, []string{"g"}, "graphics"},
+	{StatsHost, Stats, []string{"o"}, "by host (pool archive)"},
 
 	{ActivityDay, Activity, []string{"d"}, "one day"},
 	{ActivityWeek, Activity, []string{"w"}, "one week"},
@@ -269,6 +274,7 @@ var Actions = []Action{
 	{ActivitySelUp, Activity, []string{"K", "shift+up"}, "select day above"},
 	{ActivitySelDown, Activity, []string{"J", "shift+down"}, "select day below"},
 	{ActivityOpen, Activity, []string{"enter"}, "open day"},
+	{ActivityHost, Activity, []string{"H"}, "host (pool archive)"},
 
 	{DayUp, Day, []string{"up", "k"}, "up"},
 	{DayDown, Day, []string{"down", "j"}, "down"},

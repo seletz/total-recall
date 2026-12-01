@@ -325,3 +325,24 @@ func TestPoolCentral(t *testing.T) {
 		t.Errorf("archive identity of the central archive: %d of 2", n)
 	}
 }
+
+// TestPoolAt: a pool built before is found by its directory, with the
+// paths BuildPool gave; a directory without one is an error.
+func TestPoolAt(t *testing.T) {
+	p := sharedPool(t)
+	got, err := demo.PoolAt(filepath.Dir(p.All))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.All != p.All || got.Central != p.Central || len(got.Hosts) != len(p.Hosts) {
+		t.Fatalf("PoolAt = %+v, built %+v", got, p)
+	}
+	for i, h := range got.Hosts {
+		if h.Host != p.Hosts[i].Host || h.Path != p.Hosts[i].Path {
+			t.Errorf("host %d = %s %s, built %s %s", i, h.Host, h.Path, p.Hosts[i].Host, p.Hosts[i].Path)
+		}
+	}
+	if _, err := demo.PoolAt(t.TempDir()); err == nil {
+		t.Error("PoolAt of an empty directory: no error")
+	}
+}

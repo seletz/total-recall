@@ -30,6 +30,10 @@ var PoolHosts = []string{"host-a", "host-b"}
 // ingests nothing itself.
 const CentralHost = "central"
 
+// CentralURL is the receiver the demo hosts push to (in process; the
+// name only appears in their push state).
+const CentralURL = "https://central.example:8787"
+
 // Pool is a built demo pool.
 type Pool struct {
 	// All is the archive of every transcript of the pool on one machine:
@@ -48,6 +52,27 @@ type Pool struct {
 type PoolArchive struct {
 	Host, Path string
 	Summary
+}
+
+// PoolAt is the demo pool BuildPool built into dir before (`go run
+// ./tools/demo -pool DIR`), for readers that do not need its summaries:
+// the paths of All, Central and the hosts, each of which must exist. The
+// summaries of the hosts are zero.
+func PoolAt(dir string) (Pool, error) {
+	p := Pool{All: filepath.Join(dir, "all.db"), Central: filepath.Join(dir, "central.db")}
+	for _, h := range PoolHosts {
+		p.Hosts = append(p.Hosts, PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")})
+	}
+	paths := []string{p.All, p.Central}
+	for _, h := range p.Hosts {
+		paths = append(paths, h.Path)
+	}
+	for _, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			return p, fmt.Errorf("demo: pool %s: %w", dir, err)
+		}
+	}
+	return p, nil
 }
 
 // PoolArchiveID is the fixed archive ID of the pool archive name (a host
@@ -194,10 +219,17 @@ func buildCentral(ctx context.Context, p Pool) error {
 		if err != nil {
 			return fmt.Errorf("demo: %w", err)
 		}
-		c := central.InProcess(srv, "https://central.example:8787", "demo-token-"+a.Host)
+		c := central.InProcess(srv, CentralURL, "demo-token-"+a.Host)
 		c.Now = now
-		var st central.State
-		_, err = central.Push(ctx, hs, c, &st, central.PushOptions{})
+		// The host keeps its position in its archive (push_state), as
+		// `push` does; the Pool page of the TUI shows it.
+		st := central.State{Target: CentralURL, ArchiveID: PoolArchiveID(a.Host), LastAttempt: Now}
+		save := func(s central.State) error { return hs.SavePushState(ctx, s) }
+		_, err = central.Push(ctx, hs, c, &st, central.PushOptions{Save: save})
+		if err == nil {
+			st.LastPush = Now
+			err = save(st)
+		}
 		_ = hs.Close()
 		if err != nil {
 			return fmt.Errorf("demo: push %s: %w", a.Host, err)

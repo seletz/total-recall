@@ -181,6 +181,7 @@ const (
 	pageProjects
 	pageActions
 	pageSetup
+	// The pool page follows setup where the live sync is in use (usesPool).
 )
 
 // Model is the config view.
@@ -205,6 +206,9 @@ func New(opts Options) Model {
 	opts.defaults()
 	m := Model{opts: opts, keys: newKeyMap(opts.Keys), th: theme.New(true), loading: true}
 	m.pages = []page{newStatusPage(), newSettingsPage(&m), newProjectsPage(), newActionsPage(), newSetupPage()}
+	if usesPool(opts) {
+		m.pages = append(m.pages, poolPage{})
+	}
 	return m
 }
 

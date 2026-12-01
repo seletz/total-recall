@@ -36,6 +36,12 @@ jobs:
         # populated archive read it through TOTAL_RECALL_DEMO_DB.
         run: go run ./tools/demo -out build/demo.db
 
+      - name: Build the demo pool
+        # Same command as `mise run demo:pool`; the screenshot tests read it
+        # through TOTAL_RECALL_DEMO_POOL instead of building it under the
+        # race detector.
+        run: go run ./tools/demo -pool build/demo-pool
+
       - name: Check the TUI screenshots
         # Same command as `mise run docs:screenshots:check`, restricted to the
         # text frames: renders the screenshots into a temporary directory and
@@ -55,6 +61,7 @@ jobs:
         env:
           CGO_ENABLED: "1"
           TOTAL_RECALL_DEMO_DB: ${{ github.workspace }}/build/demo.db
+          TOTAL_RECALL_DEMO_POOL: ${{ github.workspace }}/build/demo-pool
         run: go test -race -timeout 20m ./...
 
       - name: golangci-lint

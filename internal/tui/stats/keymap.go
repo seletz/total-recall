@@ -17,6 +17,8 @@ type KeyMap struct {
 	Metric                    key.Binding
 	Heatmap                   key.Binding
 	Graphics                  key.Binding
+	// Host is the host dimension, only on a pool archive (see Model.pool).
+	Host key.Binding
 	// Footer groups.
 	Period, Dimension, Range key.Binding
 }
@@ -36,6 +38,7 @@ func newKeyMap(m keys.Map) KeyMap {
 		Metric:    m.Binding(keys.StatsMetric),
 		Heatmap:   m.Binding(keys.StatsHeatmap),
 		Graphics:  m.Binding(keys.StatsGraphics),
+		Host:      m.Binding(keys.StatsHost),
 		Period:    m.Group("period", keys.StatsDays, keys.StatsWeeks, keys.StatsMonths),
 		Dimension: m.Group("by", keys.StatsProject, keys.StatsAgent, keys.StatsDirectory),
 		Range:     m.Group("range", keys.StatsEarlier, keys.StatsLater, keys.StatsZoomOut, keys.StatsZoomIn),
