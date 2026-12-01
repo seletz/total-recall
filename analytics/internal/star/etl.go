@@ -33,8 +33,8 @@ var seeds = map[string][]string{
 	// computed by worktime.Compute (worktime.go) from all sources
 	"fact_work_slice": {"fact_event", "dim_actor", "dim_session", "dim_project_key"},
 	"fact_work_day":   {"fact_work_slice"},
-	// the sessions with changed rows since the last run (changes.go)
-	"seed_changed_session": nil,
+	// the sessions an incremental run restages (archive.go)
+	"seed_touched_session": nil,
 }
 
 // sourceAlias is the name the archive is attached under for a run.
@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS etl_watermark (
 );
 ALTER TABLE etl_watermark ADD COLUMN IF NOT EXISTS archive_id VARCHAR;
 ALTER TABLE etl_watermark ADD COLUMN IF NOT EXISTS archive_rev BIGINT;
+DROP TABLE IF EXISTS seed_changed_session;
 CREATE TABLE IF NOT EXISTS etl_setting (
 	key   VARCHAR PRIMARY KEY,
 	value VARCHAR NOT NULL
@@ -228,7 +229,6 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		r.Reason = rev.fullReason(lastRev)
 		full = r.Reason != ""
 	}
-	var changed []string
 	if full {
 		r.Mode = "full"
 		if err := deleteSource(ctx, tx, o.Source); err != nil {
@@ -238,16 +238,20 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		r.SeqFrom = last.Int64
 		if rev.Tracked {
 			r.RevFrom = lastRev.Int64
-			if changed, err = changedSessions(ctx, o.Archive, r.RevFrom, r.SeqFrom); err != nil {
-				return err
-			}
-			r.Changed = len(changed)
 		}
 	}
 	r.RevTo = rev.Revision
-	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(max(seq), 0) FROM "+sourceAlias+".events").Scan(&r.SeqTo); err != nil {
-		return fmt.Errorf("source: %w", err)
+	// What the run needs before it stages comes from SQLite itself
+	// (archive.go): the scanner of the attached archive would read the
+	// events table whole for every query.
+	st, err := readArchive(ctx, o.Archive, full, r.SeqFrom, rev, r.RevFrom)
+	if err != nil {
+		return err
 	}
+	r.SeqTo, r.Changed, r.Unknown, r.ArchiveSessionsWithoutEvents = st.SeqTo, st.Changed, st.Unknown, st.WithoutEvents
+	// A full run finds its sessions by seq in stg_event (scan_new); an
+	// incremental one gets them in seed_touched_session.
+	scanNew := strconv.FormatBool(full)
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(max(batch_id), 0) + 1 FROM etl_batch").Scan(&r.BatchID); err != nil {
 		return fmt.Errorf("batch: %w", err)
 	}
@@ -265,6 +269,7 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		Sources: map[string]string{"tr": sourceAlias},
 		Vars: map[string]string{
 			"seq_from":    strconv.FormatInt(r.SeqFrom, 10),
+			"scan_new":    scanNew,
 			"batch_id":    strconv.FormatInt(r.BatchID, 10),
 			"source_name": sqlText(o.Source),
 			"host":        sqlText(o.Host),
@@ -284,8 +289,8 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 			err = loadWorktime(ctx, tx, o)
 		case "fact_work_day":
 			// written together with fact_work_slice
-		case "seed_changed_session":
-			err = seedChanged(ctx, tx, changed)
+		case "seed_touched_session":
+			err = seedTouched(ctx, tx, st.Touched)
 		default:
 			err = Build(ctx, tx, m, rc)
 		}
@@ -296,13 +301,6 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 		if m.Name == "stg_event" {
 			if err := tx.QueryRowContext(ctx, "SELECT count(*), count(*) FILTER (WHERE seq > ?), count(DISTINCT session_id), count(DISTINCT session_id) FILTER (WHERE actor IN ('human', 'agent')) FROM stg_event", r.SeqFrom).Scan(&r.Events, &r.NewEvents, &r.Sessions, &r.SessionsActed); err != nil {
 				return fmt.Errorf("staged: %w", err)
-			}
-			if r.Unknown, err = unknownValues(ctx, tx, r.SeqFrom); err != nil {
-				return err
-			}
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+sourceAlias+`.main.sessions s
-WHERE NOT EXISTS (SELECT 1 FROM `+sourceAlias+`.main.events e WHERE e.session_id = s.id AND TRY_CAST(e.ts AS TIMESTAMPTZ) IS NOT NULL)`).Scan(&r.ArchiveSessionsWithoutEvents); err != nil {
-				return fmt.Errorf("sessions without events: %w", err)
 			}
 		}
 	}
