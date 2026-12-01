@@ -18,6 +18,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Experimentell: Live-Abgleich eines Agenten-Pools
 
 - **Lesen je Host** ([#439](https://github.com/seletz/total-recall/issues/439)): In einem zentralen Archiv hält `--host HOST` in `sessions`, `search`, `timeline` und `stats` die Sessions eines Hosts; `stats --by host` teilt die Reihe nach Hosts, die Hosts ergeben zusammen die Summe. Eine hier eingelesene Session gehört zum Host des Archivs selbst. `sessions --json` hat den neuen Schlüssel `host`, `show` nennt den Host einer Session, die von einem anderen Host kam; im MCP haben `search`, `sessions`, `stats` und `timeline` das Argument `host`.
+- **Demo-Zentrale** ([#443](https://github.com/seletz/total-recall/issues/443)): `mise run demo:pool` legt neben den Archiven der beiden Demo-Hosts und `all.db` jetzt `central.db` an, das zentrale Archiv, in das beide Hosts mit `push` geliefert haben (im selben Prozess, ohne Netz). Es hat genau die Zahlen von `all.db`; Tests und Screenshots der Pool-Ansichten nutzen es.
 
 ## v1.14.0
 

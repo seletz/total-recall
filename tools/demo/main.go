@@ -2,7 +2,8 @@
 // database file; see internal/demo. It is `mise run demo:db`: the tests
 // read the file through TOTAL_RECALL_DEMO_DB and the screenshots of the
 // docs are rendered from it. With -pool it builds the demo pool instead,
-// one archive per host plus the reference all.db (`mise run demo:pool`).
+// one archive per host plus the reference all.db and the central archive
+// central.db the hosts pushed to (`mise run demo:pool`).
 //
 //	go run ./tools/demo -out build/demo.db
 //	go run ./tools/demo -pool build/demo-pool
@@ -23,7 +24,7 @@ import (
 
 func main() {
 	out := flag.String("out", "build/demo.db", "path of the archive to write; an existing file is replaced")
-	pool := flag.String("pool", "", "build the demo pool into this directory instead (<host>.db per host and all.db); existing archives are replaced")
+	pool := flag.String("pool", "", "build the demo pool into this directory instead (<host>.db per host, all.db and central.db); existing archives are replaced")
 	flag.Parse()
 	start := time.Now()
 	if *pool != "" {
@@ -35,7 +36,8 @@ func main() {
 		for _, h := range p.Hosts {
 			fmt.Fprintf(os.Stderr, "demo pool %s: %d sessions, %d events\n", h.Path, h.Sessions, h.Events)
 		}
-		fmt.Fprintf(os.Stderr, "demo pool %s: all hosts, %s\n", p.All, time.Since(start).Round(time.Millisecond))
+		fmt.Fprintf(os.Stderr, "demo pool %s: all hosts\n", p.All)
+		fmt.Fprintf(os.Stderr, "demo pool %s: central archive the hosts pushed to, %s\n", p.Central, time.Since(start).Round(time.Millisecond))
 		return
 	}
 	sum, err := demo.Build(context.Background(), *out)

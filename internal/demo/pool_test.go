@@ -286,3 +286,42 @@ func TestArchiveIdentity(t *testing.T) {
 		ids[got[0]] = true
 	}
 }
+
+// TestPoolCentral: the central archive of the pool holds every session of
+// every host under that host, nothing else, with exactly the human, agent,
+// peer and automation events and the tokens of the reference archive (the
+// reclassification across hosts on the receiver matches the detection on
+// one machine), and the receiver's record of both hosts.
+func TestPoolCentral(t *testing.T) {
+	p := sharedPool(t)
+	c, all := rawDB(t, p.Central), rawDB(t, p.All)
+	for _, q := range []string{
+		"SELECT count(*) FROM sessions",
+		"SELECT count(*) FROM events",
+		"SELECT count(*) FROM session_meta",
+		"SELECT count(*) FROM events WHERE actor = 'human'",
+		"SELECT count(*) FROM events WHERE actor = 'agent'",
+		"SELECT count(*) FROM events WHERE actor = 'peer'",
+		"SELECT count(*) FROM events WHERE actor = 'automation'",
+		"SELECT COALESCE(sum(tokens_in), 0) + COALESCE(sum(tokens_out), 0) FROM events",
+	} {
+		if got, want := count(t, c, q), count(t, all, q); got != want {
+			t.Errorf("%s: central %d, reference %d", q, got, want)
+		}
+	}
+	for _, h := range p.Hosts {
+		if got, want := count(t, c, "SELECT count(*) FROM sessions WHERE host = ?", h.Host), h.Sessions; got != want {
+			t.Errorf("%s: central has %d sessions, the host %d", h.Host, got, want)
+		}
+		if got := count(t, c, "SELECT count(*) FROM pool_hosts WHERE host = ? AND deliveries > 0 AND events = ?", h.Host, h.Events); got != 1 {
+			t.Errorf("%s: pool_hosts row missing or wrong", h.Host)
+		}
+	}
+	if n := count(t, c, "SELECT count(*) FROM sessions WHERE host = ''"); n != 0 {
+		t.Errorf("%d sessions of the central host itself", n)
+	}
+	if n := count(t, c, "SELECT count(*) FROM archive_meta WHERE (key = 'host' AND value = ?) OR (key = 'archive_id' AND value = ?)",
+		demo.CentralHost, demo.PoolArchiveID(demo.CentralHost)); n != 2 {
+		t.Errorf("archive identity of the central archive: %d of 2", n)
+	}
+}

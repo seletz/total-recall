@@ -14,7 +14,8 @@ import (
 // up to those of the reference archive with every host, number by number:
 // the activity tables, the tokens per day and model, and the tool calls.
 // Only work time is not additive (gaps are credited per person), so it is
-// not compared.
+// not compared. The central archive the hosts pushed to has the numbers
+// of the reference archive, and its hosts (stats --host) add up to them.
 func TestDemoPoolSumsToAll(t *testing.T) {
 	t.Parallel()
 	p, err := demo.BuildPool(t.Context(), t.TempDir())
@@ -26,9 +27,9 @@ func TestDemoPoolSumsToAll(t *testing.T) {
 	e.home = demo.Home
 	for _, extra := range [][]string{nil, {"--tools"}} {
 		args := append([]string{"stats", "--json", "--since", "2026-01-01", "--until", "2026-12-31"}, extra...)
-		flat := func(db string) map[string]float64 {
+		flat := func(db string, more ...string) map[string]float64 {
 			var v any
-			if err := json.Unmarshal([]byte(e.mustRun(t, append([]string{"--db", db}, args...)...)), &v); err != nil {
+			if err := json.Unmarshal([]byte(e.mustRun(t, append(append([]string{"--db", db}, args...), more...)...)), &v); err != nil {
 				t.Fatal(err)
 			}
 			out := map[string]float64{}
@@ -42,15 +43,29 @@ func TestDemoPoolSumsToAll(t *testing.T) {
 				got[k] += n
 			}
 		}
-		var diff []string
-		for k := range union(want, got) {
-			if want[k] != got[k] {
-				diff = append(diff, fmt.Sprintf("%s: hosts %v, all %v", k, got[k], want[k]))
+		compare := func(what string, got map[string]float64) {
+			t.Helper()
+			var diff []string
+			for k := range union(want, got) {
+				if want[k] != got[k] {
+					diff = append(diff, fmt.Sprintf("%s: %s %v, all %v", k, what, got[k], want[k]))
+				}
+			}
+			sort.Strings(diff)
+			if len(diff) > 0 {
+				t.Errorf("stats %v: %s: %d numbers differ, first: %s", extra, what, len(diff), strings.Join(diff[:min(len(diff), 5)], "; "))
 			}
 		}
-		sort.Strings(diff)
-		if len(diff) > 0 {
-			t.Errorf("stats %v: %d numbers differ, first: %s", extra, len(diff), strings.Join(diff[:min(len(diff), 5)], "; "))
+		compare("hosts", got)
+		compare("central", flat(p.Central))
+		if extra == nil {
+			byHost := map[string]float64{}
+			for _, h := range p.Hosts {
+				for k, n := range flat(p.Central, "--host", h.Host) {
+					byHost[k] += n
+				}
+			}
+			compare("central --host", byHost)
 		}
 		if want["tokens.output"] == 0 && extra == nil {
 			t.Error("the pool has no tokens")
