@@ -296,7 +296,7 @@ context      48200 tokens  (last step, Crush)
 last output  5310 tokens  (last step, Crush)
 ```
 
-Im JSON steht dasselbe im Feld `session_usage` (immer vorhanden, `null` bei Sessions anderer Harnesses): `harness`, `cost`, `cost_scope` (`"session"`), `context_tokens`, `last_output_tokens` und `tokens_scope` (`"last_step"`). Die Zahlen stammen aus dem neuesten Meta-Record `session` der Session.
+Im JSON steht dasselbe im Feld `session_usage` (immer vorhanden, `null` bei Sessions anderer Harnesses): `harness`, `cost`, `cost_scope` (`"session"`), `context_tokens`, `last_output_tokens` und `tokens_scope` (`"last_step"`). Die Zahlen stammen aus dem neuesten Meta-Record `session` der Session. Die Events einer Crush-Session haben `tokens_in` und `tokens_out` `null`: unbekannt, nicht 0 (wie jedes Event ohne Token-Angabe, etwa die Eingaben des Menschen).
 
 ```json
 "session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "tokens_scope": "last_step"}

@@ -44,7 +44,7 @@ scanned 1 files: 1 changed, 0 unchanged, 0 locked; 28 new events, 7 meta records
 Eine „Datei“ ist hier die `crush.db` eines Projekts. Ein zweiter Lauf liest nur, was neu ist:
 
 ```text
-scanned 1 files: 0 changed, 1 unchanged, 0 locked; 0 new events, 0 meta records, 1 sessions touched (6ms)
+scanned 1 files: 0 changed, 1 unchanged, 0 locked; 0 new events, 0 meta records, 0 sessions touched (6ms)
 ```
 
 Danach erscheinen die Sessions wie die von Claude Code:
@@ -55,9 +55,9 @@ total-recall sessions --harness crush
 
 ```text
 START             DUR  ID        NAME                            REPO         BRANCH  HUMAN  AGENT
-2026-10-30 21:00  2m   c4a10000  Grafana-Panel für Niederschlag  wetterwarte          1      3
-2026-10-29 21:20  10m  c4a10000  CSV-Export der Messwerte        wetterwarte          2      4
-2026-10-27 20:10  9m   c4a10000  Regensensor kalibrieren         wetterwarte          3      6
+2026-10-30 21:00  2m   c4a1c003  Grafana-Panel für Niederschlag  wetterwarte          1      3
+2026-10-29 21:20  10m  c4a1b002  CSV-Export der Messwerte        wetterwarte          2      4
+2026-10-27 20:10  9m   c4a1a001  Regensensor kalibrieren         wetterwarte          3      6
 ```
 
 Der Titel ist der, den Crush für die Session erzeugt hat. Das Arbeitsverzeichnis einer Session ist das Projekt aus `projects.json`; daraus löst `total-recall` wie gewohnt Repo und Branch auf.
@@ -217,7 +217,14 @@ context      48200 tokens  (last step, Crush)
 last output  5310 tokens  (last step, Crush)
 ```
 
-Im JSON (`show --json`) steht dasselbe unter `session_usage` ([`show`](../reference/10-befehle.md#show)). In der TUI stehen sie im Kopf der Session, unter Repo und Zeit (Bild oben unter [5. In der TUI](#5-in-der-tui): ++enter++ auf einen Treffer einer Crush-Session).
+Im JSON (`show --json`) steht dasselbe unter `session_usage` ([`show`](../reference/10-befehle.md#show)); die Events selbst haben `tokens_in` und `tokens_out` `null` (unbekannt, nicht 0), zum Beispiel eine Antwort des Agenten:
+
+```json
+"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "tokens_scope": "last_step"},
+"events": [ … {"kind": "message", "actor": "agent", "model": "glm-5", "tokens_in": null, "tokens_out": null, …} … ]
+```
+
+In der TUI stehen sie im Kopf der Session, unter Repo und Zeit (Bild oben unter [5. In der TUI](#5-in-der-tui): ++enter++ auf einen Treffer einer Crush-Session).
 
 Token-Auswertungen sagen dazu, was fehlt: `stats --tokens` und `stats --json` (`tokens.without_event_tokens`) nennen je Harness die Sessions mit Agenten-Events, aber ohne Tokens je Event, hier die Crush-Sessions:
 
