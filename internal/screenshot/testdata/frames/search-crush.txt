@@ -4,7 +4,7 @@
 ─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
 ───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
 ▸2026-10-27 20:10  Regensensor kalibrieren            human│ Regensensor kalibrieren
-  Der Regensensor auf dem Dach meldet bei Sonne 0,2 mm. Ka…│ crush:c4a10000-0001-4000-8000-0000000000…  mara/wetterwarte
+  Der Regensensor auf dem Dach meldet bei Sonne 0,2 mm. Ka…│ crush:c4a1a001-0001-4000-8000-0000000000…  mara/wetterwarte
  2026-10-30 21:02  Grafana-Panel für Niederschlag     agent│ 2026-10-27 20:10 – 20:19 (9m)
   Das Panel ist drin; der Regensensor vom Dach steht jetzt…│────────────────────────────────────────────────────────────
                                                            │── 20:10  human ◄

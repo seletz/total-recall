@@ -98,7 +98,12 @@ func (s *Store) writeMeta(ctx context.Context, tx *sql.Tx, metas []model.Meta, r
 		if err != nil {
 			return fmt.Errorf("store: insert meta record %s: %w", m.ID, err)
 		}
-		if n, err := r.RowsAffected(); err == nil && n > 0 {
+		n, err := r.RowsAffected()
+		if err != nil || n > 0 {
+			// Without a count the row may be written: keep the revision.
+			rev.stamped()
+		}
+		if err == nil && n > 0 {
 			res.MetaInserted += int(n)
 			rows.first(m.ID)
 			if err := blobs.add(m.ID, m.Attachments, res); err != nil {

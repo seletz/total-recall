@@ -661,12 +661,15 @@ type EventJSON struct {
 	Actor string     `json:"actor"`
 	// InputKind is how a human input reached the harness (typed, pasted,
 	// bash, remote since v1.6.0); null for other actors and when unknown.
-	InputKind   NullString       `json:"input_kind"`
-	Text        NullString       `json:"text"`
-	ToolName    NullString       `json:"tool_name"`
-	Model       NullString       `json:"model"`
-	TokensIn    int64            `json:"tokens_in"`
-	TokensOut   int64            `json:"tokens_out"`
+	InputKind NullString `json:"input_kind"`
+	Text      NullString `json:"text"`
+	ToolName  NullString `json:"tool_name"`
+	Model     NullString `json:"model"`
+	// TokensIn and TokensOut are null when unknown: the archive stores no
+	// count as NULL (an event without usage, a harness without tokens per
+	// event such as Crush).
+	TokensIn    *int64           `json:"tokens_in"`
+	TokensOut   *int64           `json:"tokens_out"`
 	Attachments []AttachmentJSON `json:"attachments"`
 }
 
@@ -688,11 +691,20 @@ type AttachmentJSON struct {
 func eventJSON(ev model.Event, atts []store.EventAttachment) EventJSON {
 	out := EventJSON{ID: ev.ID, TS: isoTime(ev.TS), Kind: string(ev.Kind),
 		Role: NullString(ev.Role), Actor: string(ev.Actor), InputKind: NullString(ev.InputKind), Text: NullString(ev.Text), ToolName: NullString(ev.ToolName),
-		Model: NullString(ev.Model), TokensIn: ev.TokensIn, TokensOut: ev.TokensOut, Attachments: []AttachmentJSON{}}
+		Model: NullString(ev.Model), TokensIn: knownTokens(ev.TokensIn), TokensOut: knownTokens(ev.TokensOut), Attachments: []AttachmentJSON{}}
 	for _, a := range atts {
 		out.Attachments = append(out.Attachments, AttachmentJSON{SHA256: a.SHA256, MediaType: a.MediaType, Bytes: a.Bytes, Position: a.Position})
 	}
 	return out
+}
+
+// knownTokens is n, or nil for 0: the store writes a missing count as NULL
+// and reads it back as 0, so 0 means unknown.
+func knownTokens(n int64) *int64 {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 // ShowJSON is the JSON output of show: the session and its events. With

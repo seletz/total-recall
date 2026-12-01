@@ -66,7 +66,7 @@ func TestStatsHarnessSumsEqualTotal(t *testing.T) {
 func TestShowCrushSessionUsage(t *testing.T) {
 	t.Parallel()
 	e, db := accountsEnv(t)
-	out := e.mustRun(t, "--db", db, "show", "crush:c4a10000-0001")
+	out := e.mustRun(t, "--db", db, "show", "crush:c4a1a001")
 	for _, want := range []string{
 		"cost         $0.21  (sum of the session, Crush)",
 		"context      48200 tokens  (last step, Crush)",
@@ -86,7 +86,7 @@ func TestShowCrushSessionUsage(t *testing.T) {
 	}
 	j := decode[struct {
 		SessionUsage *usage `json:"session_usage"`
-	}](t, e.mustRun(t, "--db", db, "show", "crush:c4a10000-0001", "--json"))
+	}](t, e.mustRun(t, "--db", db, "show", "crush:c4a1a001", "--json"))
 	want := usage{"crush", 0.21, "session", 48200, 5310, "last_step"}
 	if j.SessionUsage == nil || *j.SessionUsage != want {
 		t.Errorf("session_usage = %+v, want %+v", j.SessionUsage, want)
@@ -126,5 +126,26 @@ func TestStatsTokensNoteCrush(t *testing.T) {
 	out := e.mustRun(t, append(args, "--tokens")...)
 	if !strings.Contains(out, "crush: 4 sessions") || !strings.Contains(out, "Crush keeps no tokens per event") {
 		t.Errorf("stats --tokens lacks the note:\n%s", out)
+	}
+}
+
+// TestShowTokensNullWhenUnknown: show --json has tokens_in and tokens_out
+// null for events without token counts (the contract: null if unknown);
+// Crush keeps none per event (PA test before v1.15.0).
+func TestShowTokensNullWhenUnknown(t *testing.T) {
+	t.Parallel()
+	e, db := accountsEnv(t)
+	j := decode[struct {
+		Events []map[string]any `json:"events"`
+	}](t, e.mustRun(t, "--db", db, "show", "crush:c4a1a001", "--json", "--all"))
+	if len(j.Events) == 0 {
+		t.Fatal("no events")
+	}
+	for _, ev := range j.Events {
+		for _, k := range []string{"tokens_in", "tokens_out"} {
+			if v, ok := ev[k]; !ok || v != nil {
+				t.Errorf("event %v: %s = %v (present %v), want null", ev["id"], k, v, ok)
+			}
+		}
 	}
 }
