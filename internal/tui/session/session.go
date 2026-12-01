@@ -82,6 +82,9 @@ type Model struct {
 	st   *store.Store
 	loc  *time.Location
 	keys KeyMap
+	// pool is set on an archive with the sessions of several hosts: the
+	// header names the host of the session (WithHosts).
+	pool bool
 	vp   viewport.Model
 	// th is the theme; dark until the terminal answers the app's
 	// background colour query.
@@ -132,6 +135,13 @@ type Model struct {
 	hit     int // index into matches, -1 without hits
 	current int // marked event, -1 without
 	notice  string
+}
+
+// WithHosts tells the view the hosts of the archive's sessions; with more
+// than one the header names the host of each session.
+func (m Model) WithHosts(hosts []string) Model {
+	m.pool = len(hosts) > 1
+	return m
 }
 
 // New returns the view reading from st and showing times in loc, with the

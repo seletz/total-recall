@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects actions setup [pool]                                       ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ push   off  [central] push = manual or hook and url (settings) to deliver to a central archive
+
+ hosts  2 hosts deliver to this archive
+   HOST    LAST SEEN  LAST DELIVERY     DELIVERIES  EVENTS  CONFLICTS  CLOCK
+   host-a  0s ago     2026-11-02 10:00  8           15088   0          in sync
+   host-b  0s ago     2026-11-02 10:00  4           6912    0          in sync
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • 1 search • 2 stats • 3 activity • ? help • q quit

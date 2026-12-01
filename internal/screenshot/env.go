@@ -1,6 +1,7 @@
 package screenshot
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +51,13 @@ type Env struct {
 	// default place. The setup shot of OpenCode renders against it. nil in
 	// OpenCode itself.
 	OpenCode *Env
+	// Central is a home on the central archive of the demo pool (host
+	// central, both demo hosts delivered to it): the shots of the host
+	// filter and dimension and of the pool page of a receiver render
+	// against it. PoolHost is a home on host-a's archive of the pool with
+	// [central] push = hook, for the pool page of a host. nil in
+	// themselves.
+	Central, PoolHost *Env
 	// configText is the config file as laid out; Reset writes it back.
 	configText []byte
 }
@@ -92,7 +100,16 @@ func (e *Env) Reset() error {
 		}
 	}
 	if e.OpenCode != nil {
-		return e.OpenCode.Reset()
+		if err := e.OpenCode.Reset(); err != nil {
+			return err
+		}
+	}
+	for _, h := range []*Env{e.Central, e.PoolHost} {
+		if h != nil {
+			if err := h.Reset(); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -134,6 +151,53 @@ func NewEnv(dbPath, dir string) (*Env, error) {
 	if e.OpenCode, err = newOpenCodeHome(filepath.Join(dir, "home-opencode"), dbPath); err != nil {
 		_ = e.Close()
 		return nil, err
+	}
+	pool, err := demo.BuildPool(context.Background(), filepath.Join(dir, "demo-pool"))
+	if err != nil {
+		_ = e.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	if e.Central, err = newConfiguredHome(filepath.Join(dir, "home-central"), pool.Central,
+		"# host = \"host-a\"", "host = \""+demo.CentralHost+"\""); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	if e.PoolHost, err = newConfiguredHome(filepath.Join(dir, "home-pool-host"), pool.Hosts[0].Path,
+		"# host = \"host-a\"", "host = \""+pool.Hosts[0].Host+"\"",
+		"# url = \"https://archive.example:8787\"", "url = \""+demo.CentralURL+"\"",
+		"push = \"off\"", "push = \"hook\""); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	return e, nil
+}
+
+// newConfiguredHome lays out a home on the archive at dbPath whose config
+// file is the template with the pairs (old, new) replaced, each of which
+// must occur.
+func newConfiguredHome(home, dbPath string, pairs ...string) (*Env, error) {
+	e, err := newHome(home, dbPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	text := string(e.configText)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if !strings.Contains(text, pairs[i]) {
+			return fail(fmt.Errorf("no %q in the config template", pairs[i]))
+		}
+		text = strings.Replace(text, pairs[i], pairs[i+1], 1)
+	}
+	e.configText = []byte(text)
+	if err := e.Reset(); err != nil {
+		return fail(err)
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		return fail(err)
 	}
 	return e, nil
 }
@@ -406,6 +470,11 @@ func (e *Env) Close() error {
 	}
 	if e.OpenCode != nil {
 		err = errors.Join(err, e.OpenCode.Store.Close())
+	}
+	for _, h := range []*Env{e.Central, e.PoolHost} {
+		if h != nil {
+			err = errors.Join(err, h.Store.Close())
+		}
 	}
 	return err
 }

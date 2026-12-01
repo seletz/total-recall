@@ -229,7 +229,18 @@ func New(opts Options) (App, error) {
 	if err != nil {
 		return App{}, err
 	}
-	views := []View{search.New(searchOptions(opts)), stats.New(so), activity.New(ao), configview.New(configOptions(opts, colors)), memtab.New(memtabOptions(opts))}
+	// The hosts of the archive's sessions: on a central archive of a pool
+	// (several hosts) the views offer the host as filter and dimension.
+	var hosts []string
+	if opts.Store != nil {
+		if hs, err := opts.Store.Hosts(context.Background()); err == nil {
+			hosts = hs
+		}
+	}
+	so.Hosts, ao.Hosts = hosts, hosts
+	sro := searchOptions(opts)
+	sro.Hosts = hosts
+	views := []View{search.New(sro), stats.New(so), activity.New(ao), configview.New(configOptions(opts, colors)), memtab.New(memtabOptions(opts))}
 	active := -1
 	for i, v := range views {
 		if v.Title() == opts.Start {
@@ -239,7 +250,7 @@ func New(opts Options) (App, error) {
 	if active < 0 {
 		return App{}, fmt.Errorf("unknown view %q (use %s)", opts.Start, strings.Join(ViewNames, ", "))
 	}
-	detail := session.New(opts.Store, opts.Location, opts.Keys)
+	detail := session.New(opts.Store, opts.Location, opts.Keys).WithHosts(hosts)
 	var memLoader memview.Loader
 	if opts.Store != nil {
 		memLoader = opts.Store

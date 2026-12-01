@@ -63,6 +63,9 @@ type Options struct {
 	Searcher Searcher
 	// Loader reads what the preview shows; nil leaves the preview empty.
 	Loader Loader
+	// Hosts are the hosts of the archive's sessions (store.Hosts); with
+	// more than one (a pool archive) the list has a host filter.
+	Hosts []string
 	// Projects and Resolver name the projects (the pin, the project
 	// column of memory hits); Projects nil means no project list, Home
 	// shortens paths in derived names.
@@ -204,6 +207,9 @@ func New(opts Options) Model {
 	if opts.Query != "" {
 		m.query = opts.Query
 	}
+	if len(opts.Hosts) > 1 {
+		m.filters.hosts = opts.Hosts
+	}
 	return m
 }
 
@@ -303,6 +309,8 @@ func (m Model) clickFilter(kind string) (tea.Model, tea.Cmd) {
 		m.filters.span = (m.filters.span + 1) % len(spans)
 	case "attach":
 		m.filters.attach = (m.filters.attach + 1) % len(attachKinds)
+	case "host":
+		m.filters.nextHost()
 	case "raw":
 		m.filters.raw = false
 	case "repo":
@@ -366,6 +374,9 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.attach()
 		case key.Matches(msg, m.keys.HasAttach):
 			m.filters.attach = (m.filters.attach + 1) % len(attachKinds)
+			return m.refilter()
+		case key.Matches(msg, m.keys.Host) && len(m.filters.hosts) > 1:
+			m.filters.nextHost()
 			return m.refilter()
 		default:
 			for _, t := range searchableTypes() {
@@ -674,6 +685,9 @@ func searchTypes(ctx context.Context, s Searcher, query string, f store.SearchFi
 		if store.Supports(t, store.FilterRepo) {
 			q.Repo = f.Repo
 		}
+		if store.Supports(t, store.FilterHost) {
+			q.Host = f.Host
+		}
 		if store.Supports(t, store.FilterActor) {
 			q.Actor = f.Actor
 		}
@@ -897,11 +911,20 @@ func (m Model) ShortHelp() []key.Binding {
 	return []key.Binding{m.keys.List, m.keys.Open, m.keys.Raw}
 }
 
+// filterHelp are the filter keys; the host filter only on a pool archive.
+func (m Model) filterHelp() []key.Binding {
+	h := []key.Binding{m.keys.Actor, m.keys.HasAttach, m.keys.Time, m.keys.Repo, m.keys.Raw}
+	if len(m.filters.hosts) > 1 {
+		h = append(h, m.keys.Host)
+	}
+	return h
+}
+
 // FullHelp implements help.KeyMap.
 func (m Model) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{m.keys.List, m.keys.Input, m.keys.Open, m.keys.Up, m.keys.Down},
-		{m.keys.Actor, m.keys.HasAttach, m.keys.Time, m.keys.Repo, m.keys.Raw},
+		m.filterHelp(),
 		{m.keys.TypeEvent, m.keys.TypeInput, m.keys.TypeAnswer, m.keys.TypeToolCall, m.keys.TypeToolResult, m.keys.TypeImage, m.keys.TypeDocument, m.keys.TypeFile, m.keys.TypeSession, m.keys.TypeMemory},
 		{m.keys.Pin, m.keys.Project, m.keys.Attach},
 	}

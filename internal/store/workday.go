@@ -34,6 +34,9 @@ type WorkdayFilter struct {
 	// activity view shows the same projects as the stats; nil keeps the
 	// keys. Workday does not use it.
 	Project func(key string, dir bool, remote string) string
+	// Host keeps the sessions of this host of a pool (see
+	// SessionFilter.Host); empty does not filter.
+	Host string
 }
 
 // Holidays names public holidays; *holiday.Calendar implements it.
@@ -253,6 +256,10 @@ func (s *Store) Workday(ctx context.Context, f WorkdayFilter) ([]Workday, error)
 	if !f.Until.IsZero() {
 		cond = append(cond, "ts < ?")
 		args = append(args, formatTime(f.Until))
+	}
+	if f.Host != "" {
+		cond = append(cond, "session_id IN (SELECT s.id FROM sessions s WHERE "+hostSQL("s")+" = ?)")
+		args = append(args, f.Host)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT ts, actor, session_id FROM events WHERE `+strings.Join(cond, " AND "), args...)
 	if err != nil {

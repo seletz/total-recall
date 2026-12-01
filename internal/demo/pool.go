@@ -30,6 +30,10 @@ var PoolHosts = []string{"host-a", "host-b"}
 // ingests nothing itself.
 const CentralHost = "central"
 
+// CentralURL is the receiver the demo hosts push to (in process; the
+// name only appears in their push state).
+const CentralURL = "https://central.example:8787"
+
 // Pool is a built demo pool.
 type Pool struct {
 	// All is the archive of every transcript of the pool on one machine:
@@ -194,10 +198,17 @@ func buildCentral(ctx context.Context, p Pool) error {
 		if err != nil {
 			return fmt.Errorf("demo: %w", err)
 		}
-		c := central.InProcess(srv, "https://central.example:8787", "demo-token-"+a.Host)
+		c := central.InProcess(srv, CentralURL, "demo-token-"+a.Host)
 		c.Now = now
-		var st central.State
-		_, err = central.Push(ctx, hs, c, &st, central.PushOptions{})
+		// The host keeps its position in its archive (push_state), as
+		// `push` does; the Pool page of the TUI shows it.
+		st := central.State{Target: CentralURL, ArchiveID: PoolArchiveID(a.Host), LastAttempt: Now}
+		save := func(s central.State) error { return hs.SavePushState(ctx, s) }
+		_, err = central.Push(ctx, hs, c, &st, central.PushOptions{Save: save})
+		if err == nil {
+			st.LastPush = Now
+			err = save(st)
+		}
 		_ = hs.Close()
 		if err != nil {
 			return fmt.Errorf("demo: push %s: %w", a.Host, err)

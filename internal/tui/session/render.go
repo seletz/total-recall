@@ -144,6 +144,9 @@ func (m Model) header() string {
 	parts = append(parts, TimeSpan(s.StartedAt, s.EndedAt, m.loc),
 		m.th.Actor(model.ActorHuman).Render(fmt.Sprintf("%d human", s.HumanEvents))+"  "+
 			m.th.Actor(model.ActorAgent).Render(fmt.Sprintf("%d agent", s.AgentEvents)))
+	if m.pool && s.Host != "" {
+		parts = append(parts, "host "+s.Host)
+	}
 	if s.ParentID != "" {
 		parts = append(parts, "parent "+s.ParentID)
 	}

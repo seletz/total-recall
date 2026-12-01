@@ -204,3 +204,55 @@ func (s *Store) PoolHosts(ctx context.Context) ([]PoolHost, error) {
 	}
 	return out, rows.Err()
 }
+
+// Backlog is what an archive holds beyond an acknowledged push position:
+// new rows by seq and rows changed since (by changed_rev).
+type Backlog struct {
+	Events  int64 `json:"events"`
+	Meta    int64 `json:"meta"`
+	Memory  int64 `json:"memory"`
+	Changed int64 `json:"changed"`
+}
+
+// Total is the number of rows still to deliver.
+func (b Backlog) Total() int64 { return b.Events + b.Meta + b.Memory + b.Changed }
+
+// PushBacklog counts what a push from st would still deliver: events, meta
+// records and memory versions above its seq, and events and meta records
+// changed after its revision (sessions are not counted).
+func (s *Store) PushBacklog(ctx context.Context, st SyncState) (Backlog, error) {
+	var b Backlog
+	if s.Version() < RevisionVersion {
+		return b, ErrSyncNeedsRevision
+	}
+	err := s.db().QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM events WHERE seq > ?),
+		(SELECT count(*) FROM session_meta WHERE seq > ?),
+		(SELECT count(*) FROM memory_versions WHERE seq > ?),
+		(SELECT count(*) FROM events WHERE seq <= ? AND changed_rev > ?) + (SELECT count(*) FROM session_meta WHERE seq <= ? AND changed_rev > ?)`,
+		st.Events, st.Meta, st.Memory, st.Events, st.Rev, st.Meta, st.Rev).Scan(&b.Events, &b.Meta, &b.Memory, &b.Changed)
+	if err != nil {
+		return b, fmt.Errorf("store: push backlog: %w", err)
+	}
+	return b, nil
+}
+
+// Hosts returns the hosts the sessions of the archive belong to, sorted
+// (see SessionFilter.Host): one for a host's own archive, several for a
+// central archive of a pool.
+func (s *Store) Hosts(ctx context.Context) ([]string, error) {
+	rows, err := s.db().QueryContext(ctx, "SELECT DISTINCT "+s.hostExpr("s")+" AS h FROM sessions s ORDER BY h")
+	if err != nil {
+		return nil, fmt.Errorf("store: hosts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, fmt.Errorf("store: hosts: %w", err)
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}

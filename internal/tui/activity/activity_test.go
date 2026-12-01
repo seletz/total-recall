@@ -626,7 +626,7 @@ func TestConfiguredKeys(t *testing.T) {
 // switchX returns the column of label on the switches line.
 func switchX(t *testing.T, m Model, label string) int {
 	t.Helper()
-	line, _, _, _ := m.switches()
+	line, _, _, _, _ := m.switches()
 	f := ansi.Strip(line)
 	x := strings.Index(f, label)
 	if x < 0 {

@@ -81,6 +81,10 @@ type Options struct {
 	// Holidays names the public holidays marked on the day axis; nil
 	// means there are none.
 	Holidays store.Holidays
+	// Hosts are the hosts the archive's sessions belong to
+	// (store.Hosts); with more than one (a central archive of a pool) the
+	// view offers the host dimension.
+	Hosts []string
 	// Projects assigns the keys of the project dimension to the configured
 	// projects ([[project]]) and supplies their colours; the zero value
 	// leaves the keys and uses the palette.
@@ -266,6 +270,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.setDimension(store.DimAgent)
 	case key.Matches(msg, k.Directory):
 		return m.setDimension(store.DimDirectory)
+	case key.Matches(msg, k.Host) && m.pool():
+		return m.setDimension(store.DimHost)
 	case key.Matches(msg, k.Earlier):
 		return m.setWindow(m.window.Shift(-1))
 	case key.Matches(msg, k.Later):
@@ -304,7 +310,8 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		return m.setPeriod(periodValues[i])
 	}
 	if i := zone.At(dims, msg.X); i >= 0 {
-		return m.setDimension(dimensionValues[i])
+		_, values := m.dimensions()
+		return m.setDimension(values[i])
 	}
 	return m, nil
 }
@@ -577,8 +584,26 @@ func (m Model) chartSize() (w, h int) {
 // ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
 
-// FullHelp implements help.KeyMap.
-func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
+// FullHelp implements help.KeyMap; the host key only on a pool archive.
+func (m Model) FullHelp() [][]key.Binding {
+	h := m.keys.FullHelp()
+	if m.pool() {
+		h[1] = append(h[1], m.keys.Host)
+	}
+	return h
+}
+
+// pool reports whether the archive holds the sessions of several hosts.
+func (m Model) pool() bool { return len(m.opts.Hosts) > 1 }
+
+// dimensions are the names and values of the dimension switches: host
+// joins them on a pool archive.
+func (m Model) dimensions() ([]string, []store.Dimension) {
+	if !m.pool() {
+		return dimensionNames, dimensionValues
+	}
+	return append(slices.Clone(dimensionNames), "host"), append(slices.Clone(dimensionValues), store.DimHost)
+}
 
 // View implements tea.Model: the switches, the tiles, the chart, a rule,
 // the table and the status line.
@@ -625,7 +650,8 @@ func (m Model) switches() (string, []zone.Span, []zone.Span) {
 	left := " period: "
 	periods, pSpans := zone.Toggles(m.th.Active, periodNames, slices.Index(periodValues, m.window.Period), lipgloss.Width(left))
 	left += periods + "  by: "
-	dims, dSpans := zone.Toggles(m.th.Active, dimensionNames, slices.Index(dimensionValues, m.dim), lipgloss.Width(left))
+	names, values := m.dimensions()
+	dims, dSpans := zone.Toggles(m.th.Active, names, slices.Index(values, m.dim), lipgloss.Width(left))
 	left += dims + "  "
 	heat := "heatmap"
 	if m.heat.on {
@@ -648,7 +674,8 @@ func (m Model) heatSpan() zone.Span {
 	left := " period: "
 	periods, _ := zone.Toggles(m.th.Active, periodNames, slices.Index(periodValues, m.window.Period), lipgloss.Width(left))
 	left += periods + "  by: "
-	dims, _ := zone.Toggles(m.th.Active, dimensionNames, slices.Index(dimensionValues, m.dim), lipgloss.Width(left))
+	names, values := m.dimensions()
+	dims, _ := zone.Toggles(m.th.Active, names, slices.Index(values, m.dim), lipgloss.Width(left))
 	start := lipgloss.Width(left + dims + "  ")
 	w := len("heatmap")
 	if m.heat.on {

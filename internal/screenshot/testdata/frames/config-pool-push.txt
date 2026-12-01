@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects actions setup [pool]                                       ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ push       hook  to https://central.example:8787
+ target     https://central.example:8787
+ last push  2026-11-02 10:00  0s ago
+ position   15088 events, 12 meta records, 0 memory versions  revision 1287
+ backlog    none
+
+ hosts      none: a central archive lists here the hosts that deliver to it (total-recall receive)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • 1 search • 2 stats • 3 activity • ? help • q quit

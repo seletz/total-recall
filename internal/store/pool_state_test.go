@@ -121,3 +121,28 @@ func TestImportProvenance(t *testing.T) {
 		t.Errorf("own source = %+v, %v, %v", src, ok, err)
 	}
 }
+
+func TestPushBacklogAndHosts(t *testing.T) {
+	c := centralWithHosts(t)
+	hs, err := c.Hosts(ctx)
+	if err != nil || strings.Join(hs, ",") != "central,host-a,host-b" {
+		t.Errorf("hosts = %v, %v", hs, err)
+	}
+	host, _ := openTestStore(t)
+	fillHost(t, host, "a")
+	b, err := host.PushBacklog(ctx, SyncState{})
+	if err != nil || b.Events != 3 || b.Meta != 2 || b.Memory != 4 || b.Changed != 0 || b.Total() != 9 {
+		t.Errorf("backlog of nothing pushed = %+v, %v", b, err)
+	}
+	central, _ := openTestStore(t)
+	st, _ := deliver(t, host, central, "host-a", SyncState{}, 0)
+	if b, _ := host.PushBacklog(ctx, st); b.Total() != 0 {
+		t.Errorf("backlog after a push = %+v", b)
+	}
+	if _, err := host.SetEventActors(ctx, []ActorChange{{ID: "claude:a-e1", Actor: model.ActorAutomation}}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := host.PushBacklog(ctx, st); b.Changed != 1 || b.Total() != 1 {
+		t.Errorf("backlog after a change = %+v", b)
+	}
+}
