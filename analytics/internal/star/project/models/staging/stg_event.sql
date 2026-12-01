@@ -1,6 +1,6 @@
 {{ config(materialized='table') }}
 -- Extract: the events of every session that has an event above the
--- watermark (var seq_from), with the session attributes resolved as the
+-- watermark (var seq_from) or a changed row (seed_changed_session), with the session attributes resolved as the
 -- archive's own statistics resolve them. A whole touched session is
 -- restaged, so session attributes that changed since the last load (git
 -- root resolved, login recorded, parent archived later) reach all its
@@ -8,6 +8,9 @@
 -- in the archive. Times: UTC.
 WITH touched AS (
 	SELECT DISTINCT session_id FROM {{ source('tr', 'events') }} WHERE seq > {{ var('seq_from') }}
+	-- sessions with rows changed since the last run (archive revision,
+	-- total-recall schema v12): reindex --actors and the like
+	UNION SELECT session_id FROM {{ ref('seed_changed_session') }}
 ), sess AS (
 	SELECT s.id AS session_id,
 	       s.harness,

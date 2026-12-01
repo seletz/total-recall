@@ -37,7 +37,7 @@ total-recall-analytics build [--host NAME] [--source NAME] [--full] [--extra-tz 
 total-recall-analytics build --pool [--pool-dir DIR] [--cache DIR] [--full] [--extra-tz ZONE]... [--json]
 ```
 
-Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen werden alle Sessions mit Events über dem Wasserstand der Quelle, mit `--full` alle Events der Quelle neu. Danach rechnet der Lauf die Arbeitszeit über alle Quellen neu ([worktime](#worktime)). Ein Lauf ist eine Transaktion: Der Vertrag der Views und alle Datentests müssen bestehen, sonst bleibt die Datenbank, wie sie war. Was dabei passiert: [Analyse-Schema](../explanation/analyse-schema.md#laden).
+Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen werden alle Sessions mit Events über dem Wasserstand der Quelle und alle Sessions, die sich im Archiv seit dem letzten Lauf geändert haben (ab Schema v12, siehe [Geänderte Sessions](#geanderte-sessions)), mit `--full` alle Events der Quelle neu. Danach rechnet der Lauf die Arbeitszeit über alle Quellen neu ([worktime](#worktime)). Ein Lauf ist eine Transaktion: Der Vertrag der Views und alle Datentests müssen bestehen, sonst bleibt die Datenbank, wie sie war. Was dabei passiert: [Analyse-Schema](../explanation/analyse-schema.md#laden).
 
 | Option | Bedeutung |
 |---|---|
@@ -52,7 +52,7 @@ Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.557s
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.557s
 ```
 
 Ein vollständiger Lauf (der erste, oder mit `--full`) nennt alle geladenen Events und Sessions. Ein inkrementeller Lauf nennt die neuen Events und die Sessions, die er dafür neu lädt (siehe [Neu geladene Sessions](#neu-geladene-sessions)). Der zweite Lauf findet nichts Neues:
@@ -77,13 +77,17 @@ $ total-recall-analytics build --host host-a --json
   "new_events": 0,
   "sessions_acted": 0,
   "archive_sessions_without_events": 0,
-  "models": 39,
+  "full_reason": "",
+  "rev_from": 1911,
+  "rev_to": 1911,
+  "changed_sessions": 0,
+  "models": 40,
   "tests": 9,
-  "elapsed_ms": 954
+  "elapsed_ms": 194
 }
 ```
 
-JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `new_events` (die Events darunter mit `seq` > `seq_from`, bei einem vollständigen Lauf gleich `events`), `sessions_acted` (die Sessions darunter mit einem human- oder agent-Event, siehe [Sessions zählen](#sessions-zahlen)), `archive_sessions_without_events` (Sessions des Archivs ganz ohne Event, nicht geladen), `models`, `tests`, `elapsed_ms`.
+JSON-Schlüssel: `analytics_db`, `source`, `host`, `archive`, `archive_id` (die ID des Archivs, `null` vor Schema v11), `replaced` (Quellen, die dasselbe Archiv unter einem früheren Host-Namen geladen hatten und ersetzt wurden), `unknown_values` (siehe [unten](#unbekannte-werte)), `tz`, `batch_id`, `mode` (`full` oder `incremental`), `seq_from` und `seq_to` (geladen wurden Sessions mit Events in `seq_from` < seq ≤ `seq_to`), `events` und `sessions` (alle Events der berührten Sessions), `new_events` (die Events darunter mit `seq` > `seq_from`, bei einem vollständigen Lauf gleich `events`), `sessions_acted` (die Sessions darunter mit einem human- oder agent-Event, siehe [Sessions zählen](#sessions-zahlen)), `archive_sessions_without_events` (Sessions des Archivs ganz ohne Event, nicht geladen), `full_reason` (warum ein Lauf ohne `--full` trotzdem alles geladen hat, sonst leer), `rev_from` und `rev_to` (die Revisionen des Archivs, zwischen denen der Lauf Änderungen übernommen hat; beide 0 für ein Archiv vor Schema v12), `changed_sessions` (Sessions, die er nur wegen geänderter Zeilen neu geladen hat), `models`, `tests`, `elapsed_ms`.
 #### Neu geladene Sessions { #neu-geladene-sessions }
 
 Ein inkrementeller Lauf lädt jede *berührte* Session ganz neu, also jede Session mit einem Event über dem Wasserstand, nicht nur ihre neuen Events. Das ist gewollt:
@@ -96,13 +100,44 @@ Die Arbeit eines Laufs richtet sich deshalb nach der Größe der berührten Sess
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21958 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 356ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21958 events in 940 sessions (0 without human or agent events), 40 models, 9 tests passed, 356ms
 
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 2 (incremental) from host-a (host host-a), seq 21970..21982: 12 new events, 3 sessions reloaded (300 events, 0 without human or agent events), 39 models, 9 tests passed, 187ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 2 (incremental) from host-a (host host-a), seq 21970..21982: 12 new events, 3 sessions reloaded (300 events, 0 without human or agent events), 40 models, 9 tests passed, 187ms
 ```
 
 In `--json` steht das als `"new_events": 12`, `"sessions": 3` und `"events": 300`. Danach stehen 21 970 Events in `analytics_events_v1`, so viele wie im Archiv. Mehr dazu unter [Analyse-Schema, Laden](../explanation/analyse-schema.md#laden).
+
+#### Geänderte Sessions { #geanderte-sessions }
+
+Manches ändert Events oder Sessions, die schon im Archiv stehen, ohne ein neues Event: [`total-recall reindex --actors`](10-befehle.md#reindex) ordnet Nachrichten anderen Akteuren zu, `ingest --regit` trägt Git-Root und Remote nach. Ab Schema v12 zählt das Archiv solche Änderungen mit ([Änderungszähler](40-schema.md#changed_rev)), und `build` lädt die betroffenen Sessions beim nächsten Lauf neu, ohne `--full`. Dazu gehören auch die Subagenten einer geänderten Session, weil sie Projekt und Login von ihr übernehmen. Eine eigene Zeile nennt die Zahl und die Revisionen des Archivs.
+
+Ausgabe gegen eine Kopie des Demo-Archivs, nachdem eine Regel in [`automation_prefixes`](20-konfiguration.md#harnessclaudeactors) 108 Nachrichten `Mach weiter.` als Automation erkannt hat:
+
+```console
+$ total-recall reindex --actors
+reindex --actors: 3303 user messages, 108 changed (human -> automation: 108), 108 input kinds set (47ms)
+
+$ total-recall-analytics status
+/home/mara/.local/share/total-recall/analytics.duckdb: 14.8 MiB, 11 views, zone Europe/Berlin
+
+SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  CHANGED  LAST BATCH                          ARCHIVE
+host-a  host-a  21970   940       21970     0        102      2 incremental 2026-12-01T10:59:16Z  /home/mara/.local/share/total-recall/archive.db
+
+$ total-recall-analytics build
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 3 (incremental) from host-a (host host-a), seq 21970..21970: 0 new events, 102 sessions reloaded (3254 events, 0 without human or agent events), 40 models, 9 tests passed, 287ms
+  archive changes: 102 sessions reloaded for changed rows (revision 0..108)
+```
+
+Wann `build` trotzdem alles lädt, steht in einer Zeile `full load:` und in `full_reason`:
+
+| Grund | Wann |
+|---|---|
+| `first build with change tracking` | der erste Lauf, nachdem das Archiv auf Schema v12 migriert wurde, oder der erste Lauf eines älteren `total-recall-analytics` auf dieser Datenbank: Was sich vorher geändert hat, weiß niemand. Einmalig. |
+| `rows deleted from the archive` | im Archiv wurden Events oder Sessions gelöscht |
+| `archive revision went back (…)` | das Archiv hat eine kleinere Revision als beim letzten Lauf, etwa eine ältere Kopie aus einem Backup |
+
+Ein Archiv vor Schema v12 lädt weiter nur nach dem Wasserstand; Änderungen daran sieht erst `build --full`.
 
 #### Sessions zählen { #sessions-zahlen }
 
@@ -116,7 +151,7 @@ Ausgabe gegen eine Kopie des Demo-Archivs, in der eine Session nur Automation-Ev
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21964 events in 938 sessions (1 without human or agent events), 39 models, 9 tests passed, 354ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21964 events in 938 sessions (1 without human or agent events), 40 models, 9 tests passed, 354ms
   archive: 2 sessions without events, not loaded
 
 $ total-recall-analytics usage --by host
@@ -138,7 +173,7 @@ Die Spalten `kind`, `actor` und `input_kind` der Events haben einen festen Werte
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 358ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 40 models, 9 tests passed, 358ms
   warning: 3 events with kind "checkpoint", loaded as unknown
 ```
 
@@ -160,8 +195,8 @@ Gegen den Demo-Pool (zwei Hosts, siehe [Pool-Verzeichnis einrichten](../how-to/6
 ```console
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.399s
-  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 39 models, 9 tests passed, 468ms
+  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.399s
+  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 40 models, 9 tests passed, 468ms
 ```
 
 Der zweite Lauf mit `--json` (gekürzt auf den ersten Host):
@@ -214,8 +249,8 @@ Liegt dasselbe Backup ein zweites Mal im Pool, hier im Ordner `host-c`, zählt e
 ```console
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 955ms
-  batch 6 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 345ms
+  batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 40 models, 9 tests passed, 955ms
+  batch 6 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 40 models, 9 tests passed, 345ms
 skipped host-c: another copy of the archive of host-b, an older or equally new one
 ```
 
@@ -235,17 +270,17 @@ Ein Lauf ohne neue Events kostet vor allem die Marts und die Arbeitszeit, die je
 total-recall-analytics status [--json]
 ```
 
-Zeigt die Analyse-Datenbank (Größe, Views, Zonen) und je Quelle Host, geladene Events und Sessions, Wasserstand, Rückstand (Events des Archivs über dem Wasserstand, die der nächste `build` lädt; `?`, wenn das Archiv nicht da ist), den letzten Lauf und das Archiv.
+Zeigt die Analyse-Datenbank (Größe, Views, Zonen) und je Quelle Host, geladene Events und Sessions, Wasserstand, Rückstand (Events des Archivs über dem Wasserstand, die der nächste `build` lädt; `?`, wenn das Archiv nicht da ist), die Sessions, die der nächste `build` wegen Änderungen im Archiv neu lädt (CHANGED, siehe [Geänderte Sessions](#geanderte-sessions); `?` für ein Archiv vor Schema v12 oder wenn der nächste Lauf ohnehin alles lädt), den letzten Lauf und das Archiv.
 
 ```console
 $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 10.5 MiB, 11 views, zone Europe/Berlin
 
-SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  LAST BATCH                          ARCHIVE
-host-a  host-a  21970   940       21970     0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
+SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  CHANGED  LAST BATCH                          ARCHIVE
+host-a  host-a  21970   940       21970     0        0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
 ```
 
-JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
+JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `archive_rev` (die Revision des Archivs beim letzten Lauf, `null` ohne), `changed_sessions` (`null` wie `?` oben), `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
 
 ### check
 

@@ -121,7 +121,10 @@ type Source struct {
 	// before total-recall schema v11, or a database built before it).
 	ArchiveID string
 	LastSeq   int64
-	Batch     Batch
+	// ArchiveRev is the archive revision the last build loaded (change
+	// tracking, changes.go); -1 when unknown.
+	ArchiveRev int64
+	Batch      Batch
 	// Events and Sessions loaded from this source (fact_event).
 	Events   int64
 	Sessions int64
@@ -157,8 +160,15 @@ func Sources(ctx context.Context, db *duck.DB) ([]Source, error) {
 	if n > 0 {
 		idCol = "COALESCE(w.archive_id, '')"
 	}
+	revCol := "-1"
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM duckdb_columns() WHERE table_name = 'etl_watermark' AND column_name = 'archive_rev'").Scan(&n); err != nil {
+		return nil, fmt.Errorf("sources: %w", err)
+	}
+	if n > 0 {
+		revCol = "COALESCE(w.archive_rev, -1)"
+	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT w.source, w.host, w.archive, `+idCol+`, w.last_seq,
+		SELECT w.source, w.host, w.archive, `+idCol+`, w.last_seq, `+revCol+`,
 		       b.batch_id, b.mode, b.started_at, b.finished_at, b.seq_from, b.seq_to, b.events_loaded, b.sessions_loaded,
 		       (SELECT count(*) FROM fact_event f WHERE f.source_name = w.source),
 		       (SELECT count(DISTINCT session_key) FROM fact_event f WHERE f.source_name = w.source)
@@ -173,7 +183,7 @@ func Sources(ctx context.Context, db *duck.DB) ([]Source, error) {
 	for rows.Next() {
 		var s Source
 		var started, finished sql.NullTime
-		if err := rows.Scan(&s.Name, &s.Host, &s.Archive, &s.ArchiveID, &s.LastSeq, &s.Batch.ID, &s.Batch.Mode, &started, &finished,
+		if err := rows.Scan(&s.Name, &s.Host, &s.Archive, &s.ArchiveID, &s.LastSeq, &s.ArchiveRev, &s.Batch.ID, &s.Batch.Mode, &started, &finished,
 			&s.Batch.SeqFrom, &s.Batch.SeqTo, &s.Batch.Events, &s.Batch.Sessions, &s.Events, &s.Sessions); err != nil {
 			return nil, fmt.Errorf("sources: %w", err)
 		}

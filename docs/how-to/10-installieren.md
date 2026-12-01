@@ -124,6 +124,20 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.14.0 (Schema v12)** legt den [Änderungszähler](../reference/40-schema.md#changed_rev) an: eine Spalte `changed_rev` in fünf Tabellen und Trigger, die sie pflegen. Die Migration schreibt keine Zeile um und dauert auch bei einem großen Archiv nur Sekunden, meist für die Sicherungskopie (gemessen an einem Archiv mit 1,3 GiB: 141 ms für die Migration, 1,6 s insgesamt); Schritt 3 und 4 entfallen. Danach sieht das [Analyse-Tool](../reference/15-analyse.md#geanderte-sessions) auch Änderungen ohne neues Event, etwa nach `reindex --actors`; sein erster `build` nach der Migration lädt einmal alles. Gegen eine Kopie des Demo-Archivs:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (10.7 MiB)
+schema    v11 -> v12, 1 pending migration:
+  v12   change tracking: a revision counter in archive_meta and changed_rev in sessions, events, session_meta, memory_files and memory_versions, kept by triggers, so an incremental analytics build (and push) sees changed rows (reindex --actors); moves no data
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v11.bak
+space     about 13.3 MiB free needed next to the database (copy and migration)
+store: schema v11 -> v12: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v11.bak
+store: migration v12 applied (6ms)
+migrated v11 -> v12 (61ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v11.bak can be removed once everything works
+```
+
 **v1.11.0 (Schema v11)** legt nur die kleine Tabelle [`archive_meta`](../reference/40-schema.md#archive_meta) an. Sie hält eine zufällige ID des Archivs und den Host aus [`host`](../reference/20-konfiguration.md#host). `migrate` dauert Millisekunden und speichert den Host gleich mit; Schritt 3 und 4 entfallen. Danach zeigt `status` die Zeile `host` mit Name und ID ([Rechner im Pool benennen](68-host-benennen.md)). Gegen eine Kopie des Demo-Archivs (10,7 MiB):
 
 ```text

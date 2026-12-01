@@ -39,8 +39,8 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 ```text
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
+host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
 ```
 
 In der TUI zeigt die Seite Status der Ansicht Config die Zeile `pool` mit der Kopie dieses Rechners. Einzelheiten mit Screenshots: [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md).
@@ -72,8 +72,8 @@ total-recall-analytics build --pool
 
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.334s
-  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 39 models, 9 tests passed, 450ms
+  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
+  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 40 models, 9 tests passed, 450ms
 ```
 
 Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; liegt dieselbe Kopie zweimal im Pool, zählt sie einmal ([Pool](../reference/15-analyse.md#pool)). `build --pool` gehört deshalb gut in einen täglichen Lauf auf dem auswertenden Rechner.

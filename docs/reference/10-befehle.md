@@ -149,9 +149,9 @@ Ausgabe gegen das Demo-Archiv, gleich nach einem Backup:
 ```text
 database              /home/mara/.local/share/total-recall/archive.db
 host                  host-a  archive de00000000000000000000000000a001
-size                  10.7 MiB
+size                  11.0 MiB
 page size             4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                v11 (binary supports v11)
+schema                v12 (binary supports v12)
 sessions              940
 events                21970
 sources               937
@@ -1254,17 +1254,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
+host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
+host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |

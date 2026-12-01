@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -160,7 +161,8 @@ func TestBuildStatusCheck(t *testing.T) {
 		t.Errorf("first build %+v", b)
 	}
 	keys(t, e.mustRun("build", "--db", e.analytics, "--json"), "analytics_db", "source", "host", "archive", "tz", "batch_id", "mode",
-		"seq_from", "seq_to", "events", "sessions", "new_events", "models", "tests", "elapsed_ms")
+		"seq_from", "seq_to", "events", "sessions", "new_events", "models", "tests", "elapsed_ms",
+		"full_reason", "rev_from", "rev_to", "changed_sessions")
 	if out := e.mustRun("build", "--db", e.analytics); !strings.Contains(out, "(incremental)") || !strings.Contains(out, ": 0 new events, 0 sessions reloaded (0 events") {
 		t.Errorf("third build: %s", out)
 	}
@@ -604,4 +606,58 @@ func TestWorktimeSumEqualsParts(t *testing.T) {
 		}
 	}
 	keys(t, e.mustRun("worktime", "--db", e.analytics, "--json"), "period", "key", "raw_seconds", "rounded_seconds", "days")
+}
+
+// TestBuildSeesArchiveChanges: reindex --actors changes events without a
+// new seq; the next build reloads the changed session and says so.
+func TestBuildSeesArchiveChanges(t *testing.T) {
+	e := newEnv(t)
+	var first BuildJSON
+	e.json(&first, "build", "--db", e.analytics)
+	if first.RevTo == 0 || first.FullReason != "" {
+		t.Fatalf("first build %+v", first)
+	}
+	db, _ := sql.Open("sqlite", e.archive)
+	if _, err := db.Exec(`UPDATE events SET actor = 'peer' WHERE actor = 'human' AND session_id =
+		(SELECT session_id FROM events WHERE actor = 'human' ORDER BY seq LIMIT 1)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	// status names the change before the build, as CHANGED
+	var s StatusJSON
+	e.json(&s, "status", "--db", e.analytics)
+	if src := s.Sources[0]; src.Changed == nil || *src.Changed != 1 || src.ArchiveRev == nil || *src.ArchiveRev != first.RevTo || src.Backlog != 0 {
+		t.Errorf("status before the build: %+v", src)
+	}
+	if out := e.mustRun("status", "--db", e.analytics); !strings.Contains(out, "BACKLOG  CHANGED") || !regexp.MustCompile(`\s0\s+1\s+1 full `).MatchString(out) {
+		t.Errorf("status text:\n%s", out)
+	}
+	var b BuildJSON
+	e.json(&b, "build", "--db", e.analytics)
+	e.json(&s, "status", "--db", e.analytics)
+	if src := s.Sources[0]; src.Changed == nil || *src.Changed != 0 || *src.ArchiveRev != b.RevTo {
+		t.Errorf("status after the build: %+v", src)
+	}
+	if b.Mode != "incremental" || b.ChangedSessions != 1 || b.NewEvents != 0 || b.RevFrom != first.RevTo || b.RevTo <= b.RevFrom {
+		t.Errorf("build after the change %+v", b)
+	}
+	for _, c := range []struct {
+		name string
+		b    BuildJSON
+		want string
+		not  string
+	}{
+		{name: "changes", b: b, want: fmt.Sprintf("  archive changes: 1 sessions reloaded for changed rows (revision %d..%d)\n", b.RevFrom, b.RevTo)},
+		{name: "no changes", b: first, not: "archive changes"},
+		{name: "full with reason", b: BuildJSON{Mode: "full", FullReason: "rows deleted from the archive"}, want: "  full load: rows deleted from the archive\n"},
+		{name: "full without reason", b: first, not: "full load"},
+	} {
+		var text strings.Builder
+		if err := writeBuildLine(&text, c.b, ""); err != nil {
+			t.Fatal(err)
+		}
+		if c.want != "" && !strings.Contains(text.String(), c.want) || c.not != "" && strings.Contains(text.String(), c.not) {
+			t.Errorf("%s: %q", c.name, text.String())
+		}
+	}
 }

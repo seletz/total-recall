@@ -33,6 +33,13 @@ type SourceJSON struct {
 	ArchiveFound bool      `json:"archive_found"`
 	LastSeq      int64     `json:"last_seq"`
 	Backlog      int64     `json:"backlog"`
+	// ArchiveRev is the archive revision the last build loaded (change
+	// tracking, total-recall schema v12), null when unknown; Changed the
+	// sessions the next build reloads for changed rows (reindex
+	// --actors), null when the archive has no change tracking or is not
+	// found.
+	ArchiveRev *int64 `json:"archive_rev"`
+	Changed    *int   `json:"changed_sessions"`
 	Events       int64     `json:"events"`
 	Sessions     int64     `json:"sessions"`
 	LastBatch    BatchJSON `json:"last_batch"`
@@ -57,7 +64,9 @@ func newStatusCmd(a *App) *cobra.Command {
 		Short: "Show the loaded sources, their watermarks and backlog",
 		Long: `Lists every source (archive) of the analytics database: host, watermark,
 loaded events and sessions, the last batch, and the backlog: events of the
-archive above the watermark that the next build would load.`,
+archive above the watermark that the next build would load, and the sessions
+it would reload for rows changed since (CHANGED; "?" for an archive without
+change tracking or a source whose next build loads in full).`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -94,10 +103,21 @@ archive above the watermark that the next build would load.`,
 					id := s.ArchiveID
 					j.ArchiveID = &id
 				}
+				if s.ArchiveRev >= 0 {
+					rev := s.ArchiveRev
+					j.ArchiveRev = &rev
+				}
 				if _, err := os.Stat(s.Archive); err == nil {
 					j.ArchiveFound = true
 					if j.Backlog, err = backlog(ctx, db, s.Archive, s.LastSeq); err != nil {
 						return errKind(ErrKindDB, err)
+					}
+					n, tracked, err := star.Changes(ctx, s.Archive, s.ArchiveRev, s.LastSeq)
+					if err != nil {
+						return errKind(ErrKindDB, err)
+					}
+					if tracked {
+						j.Changed = &n
 					}
 				}
 				out.Sources = append(out.Sources, j)
@@ -107,13 +127,17 @@ archive above the watermark that the next build would load.`,
 			}
 			_, _ = fmt.Fprintf(a.Stdout, "%s: %s, %d views, zone %s\n\n", out.AnalyticsDB, humanBytes(out.SizeBytes), out.Views, strings.Join(out.Zones, ", "))
 			tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-			_, _ = fmt.Fprintln(tw, "SOURCE\tHOST\tEVENTS\tSESSIONS\tLAST SEQ\tBACKLOG\tLAST BATCH\tARCHIVE")
+			_, _ = fmt.Fprintln(tw, "SOURCE\tHOST\tEVENTS\tSESSIONS\tLAST SEQ\tBACKLOG\tCHANGED\tLAST BATCH\tARCHIVE")
 			for _, s := range out.Sources {
 				bl := fmt.Sprint(s.Backlog)
 				if !s.ArchiveFound {
 					bl = "?"
 				}
-				_, _ = fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%d\t%s\t%d %s %s\t%s\n", s.Source, s.Host, s.Events, s.Sessions, s.LastSeq, bl,
+				ch := "?"
+				if s.Changed != nil {
+					ch = fmt.Sprint(*s.Changed)
+				}
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%d\t%s\t%s\t%d %s %s\t%s\n", s.Source, s.Host, s.Events, s.Sessions, s.LastSeq, bl, ch,
 					s.LastBatch.BatchID, s.LastBatch.Mode, s.LastBatch.FinishedAt.Format(time.RFC3339), s.Archive)
 			}
 			return tw.Flush()

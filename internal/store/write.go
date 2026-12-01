@@ -266,6 +266,7 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 		return res, fmt.Errorf("store: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	rev := &batchRevision{tx: tx}
 
 	for _, id := range order {
 		old, err := getSession(ctx, tx, id)
@@ -287,8 +288,8 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 	if len(events) > 0 {
 		sources := map[string]int64{}
 		stmt, err := tx.PrepareContext(ctx, `INSERT INTO events
-			(id, session_id, ts, ts_local, kind, role, actor, text, tool_name, model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, source_id, source_offset, raw, raw_truncated, input_kind)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, session_id, ts, ts_local, kind, role, actor, text, tool_name, model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, source_id, source_offset, raw, raw_truncated, input_kind, changed_rev)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO NOTHING`)
 		if err != nil {
 			return res, fmt.Errorf("store: prepare: %w", err)
@@ -343,9 +344,13 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 				}
 				srcID = id
 			}
+			stamp, err := rev.get(ctx)
+			if err != nil {
+				return res, err
+			}
 			r, err := stmt.ExecContext(ctx, e.ID, e.SessionID, tsv, local, string(e.Kind), nullStr(e.Role),
 				nullStr(string(e.Actor)), e.Text, nullStr(e.ToolName), nullStr(e.Model), nullInt(e.TokensIn),
-				nullInt(e.TokensOut), cacheInt(e, e.TokensCacheRead), cacheInt(e, e.TokensCacheWrite), srcID, e.SourceOffset, rawBlob(e.Raw), e.RawTruncated, nullStr(string(e.InputKind)))
+				nullInt(e.TokensOut), cacheInt(e, e.TokensCacheRead), cacheInt(e, e.TokensCacheWrite), srcID, e.SourceOffset, rawBlob(e.Raw), e.RawTruncated, nullStr(string(e.InputKind)), stamp)
 			if err != nil {
 				return res, fmt.Errorf("store: insert event %s: %w", e.ID, err)
 			}
@@ -360,7 +365,7 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 	}
 
 	if len(opts.Meta) > 0 {
-		if err := s.writeMeta(ctx, tx, opts.Meta, opts.RewriteRaw, metaRows, &res); err != nil {
+		if err := s.writeMeta(ctx, tx, opts.Meta, opts.RewriteRaw, rev, metaRows, &res); err != nil {
 			return res, err
 		}
 	}

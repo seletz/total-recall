@@ -71,3 +71,54 @@ func (s *Store) recordHost(ctx context.Context, name string) error {
 	}
 	return nil
 }
+
+// RevisionVersion is the schema version from which an archive tracks
+// changes (Revision).
+const RevisionVersion = 12
+
+// Revision is the change state of an archive (schema v12): Revision counts
+// the inserted and changed rows of the tracked tables (sessions, events,
+// session_meta, memory_files, memory_versions), each stamped with the
+// revision of its last change in changed_rev; DeletedAt is the revision of
+// the last deletion (0: none).
+type Revision struct {
+	Revision  int64 `json:"revision"`
+	DeletedAt int64 `json:"deleted_rev"`
+}
+
+// Revision returns the change state of the archive; the zero value before
+// schema v12.
+func (s *Store) Revision(ctx context.Context) (Revision, error) {
+	var r Revision
+	if s.Version() < RevisionVersion {
+		return r, nil
+	}
+	err := s.db().QueryRowContext(ctx, `SELECT
+		(SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision'),
+		(SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'deleted_rev')`).Scan(&r.Revision, &r.DeletedAt)
+	if err != nil {
+		return r, fmt.Errorf("store: revision: %w", err)
+	}
+	return r, nil
+}
+
+// batchRevision is the revision a write batch stamps its new events and
+// meta records with: one per batch, taken on first use. One raise per
+// batch instead of one per row (the INSERT trigger) saves the second write
+// of every row; it is as safe, since a reader sees the batch whole or not
+// at all and the revision is new.
+type batchRevision struct {
+	tx  *sql.Tx
+	rev int64
+}
+
+func (b *batchRevision) get(ctx context.Context) (int64, error) {
+	if b.rev == 0 {
+		err := b.tx.QueryRowContext(ctx, `UPDATE archive_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision'
+			RETURNING CAST(value AS INTEGER)`).Scan(&b.rev)
+		if err != nil {
+			return 0, fmt.Errorf("store: revision: %w", err)
+		}
+	}
+	return b.rev, nil
+}
