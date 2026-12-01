@@ -11,7 +11,7 @@ icon: lucide/drafting-compass
 - Nichts geht verloren, auch wenn die Harness ihre Transkripte löscht (Claude Code: `cleanupPeriodDays`).
 - Je Session: Name, Anfragen und Antworten, Zeiten, Verzeichnis, Git-Repo-URL und Branch.
 - Auswertbar von Menschen (CLI, Doku) und von Agenten (`total-recall llm --skill` gibt einen Skill aus, `total-recall sql` erlaubt Read-only-SQL).
-- Kein Kopierjob, kein Daemon. Eingelesen wird über Hooks der Harness, inkrementell, plus Nachlesen beim Session-Start.
+- Kein Kopierjob, kein Daemon auf den Rechnern, die einlesen. Eingelesen wird über Hooks der Harness, inkrementell, plus Nachlesen beim Session-Start. Einzige Ausnahme ist der optionale Empfänger des Live-Abgleichs (`receive`, experimentell), ein Dienst nur auf der Zentrale eines Pools; die Hosts bleiben dienstfrei und liefern aus ihren Hooks.
 
 ## Nicht-Ziele (v0.1)
 

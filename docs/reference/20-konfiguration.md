@@ -157,6 +157,12 @@ scale_blue = ["#b3cde3", "#6a9fcf", "#3b73b0", "#1f4e85"]
 palette = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#9c755f", "#bab0ac"]
 lang = "en"                      # Sprache der Beschriftungen: en | de (--lang)
 
+[central]                        # Live-Abgleich eines Pools (experimentell)
+# url = "https://central.example:8787"   # Empfänger, oder ein absolutes Verzeichnis (Datei-Transport)
+# token_file = "~/.config/total-recall/central.token"   # Token dieses Hosts, Modus 0600
+# ca = ""                        # PEM der CA des Empfängers; leer = System-CAs
+push = "off"                     # off | manual | hook
+
 [keys]
 # Tastenbelegung der TUI, Aktion = Taste oder Liste; siehe TUI, „Tastenbelegung anpassen“
 # global_quit = ["q", "ctrl+q"]
@@ -533,6 +539,24 @@ Defaults für [`total-recall chart`](10-befehle.md#chart), die Grafiken für Mon
 `lang`
 :   Sprache der Beschriftungen: `en` oder `de` (Titel, Legende, Achsen, Wochentage, Monatsnamen, Datums- und Zahlenformat). Die Dateinamen bleiben gleich. Override: `--lang`. Default: `en`.
 
+### `[central]` { #central }
+
+Der Live-Abgleich eines Agenten-Pools: wohin dieser Host sein Archiv liefert ([`push`](10-befehle.md#push)). **Experimentell:** wirkt nur mit `TOTAL_RECALL_EXPERIMENTAL=sync`. Anleitung: [Agenten-Pool live abgleichen](../how-to/71-pool-live.md).
+
+`url`
+:   Der Empfänger ([`receive`](10-befehle.md#receive)) als `https://host:port`, oder ein absolutes Verzeichnis (auch `file:///…`), in das `push` Changeset-Dateien schreibt (Datei-Transport). Leer: kein Ziel.
+
+`token_file`
+:   Datei mit dem Token dieses Hosts (`receive host add` erzeugt es). Sie darf nur für den Besitzer lesbar sein (Modus 0600), sonst lehnt `push` ab; das Token erscheint nie in Ausgabe oder Log. Für `https://` Pflicht. `~` und Umgebungsvariablen werden aufgelöst.
+
+`ca`
+:   PEM-Datei der CA, gegen die das Zertifikat des Empfängers geprüft wird, etwa bei einem selbst signierten Zertifikat. Leer (Default): die CAs des Systems.
+
+`push`
+:   Wann geliefert wird: `off` (Default, kein Push), `manual` (nur `total-recall push`) oder `hook` (zusätzlich nach jedem Hook im losgelösten Hook-Prozess, höchstens 20 s, mit wachsendem Abstand nach Fehlschlägen). `manual` und `hook` brauchen `url`, eine `https://`-URL auch `token_file`; sonst meldet [`config show`/`doctor`](#pruefung) den Fehler.
+
+Den Empfänger konfiguriert keine Datei: `receive` nimmt Adresse, Zertifikat, Hosts-Datei und Regeln als Optionen (siehe [`receive`](10-befehle.md#receive)).
+
 ### `[keys]` { #keys }
 
 Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Liste (`global_quit = ["q", "ctrl+q"]`). Nur genannte Aktionen ändern sich. Die Aktionen, ihre Standardbelegung, die erlaubten Tastennamen und die Regeln für Konflikte stehen unter [Tastenbelegung anpassen](30-tui.md#tastenbelegung-anpassen). Ein unbekannter Aktionsname, eine unbekannte Taste oder ein Konflikt ist ein Fehler für `tui`; `config show` und `doctor` melden ihn, alle anderen Befehle laufen weiter (siehe [Prüfung](#pruefung)). `config show` zeigt jede Aktion als `keys.<aktion>` mit Belegung und Herkunft.
@@ -546,4 +570,5 @@ Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Lis
 | `TOTAL_RECALL_BACKUP_DIR` | `backup.dir` |
 | `CLAUDE_CONFIG_DIR` | Default von `harness.claude.projects_dir` |
 | `CRUSH_GLOBAL_DATA` | Default von `harness.crush.data_dir` |
+| `TOTAL_RECALL_EXPERIMENTAL` | schaltet experimentelle Funktionen ein, kommagetrennt; `sync`: der Live-Abgleich (`push`, `receive`, `[central]`) |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`, `harness.opencode.db` und der Ort des OpenCode-Plugins) |

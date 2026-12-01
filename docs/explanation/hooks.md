@@ -40,6 +40,8 @@ Ein Hook darf Claude Code nie bremsen. `--detach` startet `total-recall` als los
 
 Mit `--detach` übergibt der Hook das JSON in einer temporären Datei an den Hintergrundprozess. Der liest sie und löscht sie gleich wieder.
 
+**Push zur Zentrale** (experimentell). Mit [`[central] push = "hook"`](../reference/20-konfiguration.md#central) und `TOTAL_RECALL_EXPERIMENTAL=sync` liefert der Hintergrundprozess nach dem Einlesen, was neu ist, an die Zentrale des Pools ([Agenten-Pool live abgleichen](../how-to/71-pool-live.md)). Das geschieht nur dort, nie im Hook selbst, und höchstens 20 s lang; was dann noch fehlt, liefert der nächste Hook. Ein Fehlschlag (Netz, Zeitüberschreitung, ein zweiter Push, der gerade läuft) steht nur im Log und ändert nie den Exit-Code. Nach Fehlschlägen wartet der Hook 1 Minute, dann doppelt so lange, höchstens eine Stunde. Ohne die Umgebungsvariable oder mit einem anderen Wert von `push` greift er weder aufs Netz zu noch nimmt er ein Lock.
+
 Laufen zwei Hooks gleichzeitig, ist das kein Problem. Je Quelldatei gibt es ein Lock (Lockdateien im Ordner `locks/` neben der Datenbank). Ist eine Datei gerade gesperrt, überspringt der zweite Lauf sie, statt zu warten; der nächste Hook holt den Rest. Events sind idempotent, doppelt eingelesen wird nichts.
 
 ## Das Nachlesen beim Start

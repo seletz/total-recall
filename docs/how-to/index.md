@@ -24,4 +24,5 @@ Die Rezepte sind in der Reihenfolge nummeriert, in der man sie braucht:
 - [Rechner im Pool benennen](68-host-benennen.md): der Host-Name, unter dem das Analyse-Tool die Archive eines Rechners führt, in CLI und TUI.
 - [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md): die Backups mehrerer Rechner für das Analyse-Tool in einem gemeinsamen Ordner, mit `[backup] pool_dir`; prüfen mit `pool`, in CLI und TUI.
 - [Agenten-Pool auswerten](70-pool-auswerten.md): vom ersten Rechner bis zur ersten Auswertung über alle Rechner: Host-Kennung, Pool-Verzeichnis, Analyse-Tool installieren, laden, in CLI und TUI auswerten.
+- [Agenten-Pool live abgleichen](71-pool-live.md) (experimentell): eine Zentrale mit `receive`, die Hosts liefern mit `push` und aus ihren Hooks; prüfen mit `status`, `doctor` und der Config-Seite pool, auswerten mit `--host` in CLI und TUI.
 - [Projekte definieren](67-projekte-definieren.md): Sessions mit `[[project]]` zu benannten Projekten mit Farbe zusammenfassen, in der Datei oder auf der Seite Projects der TUI; Worktrees, Überschneidungen.
