@@ -45,8 +45,8 @@ type BuildJSON struct {
 	// event, the sessions usage and total-recall stats count;
 	// ArchiveSessionsWithoutEvents the sessions of the archive without any
 	// event, which are not loaded.
-	SessionsActed                int   `json:"sessions_acted"`
-	ArchiveSessionsWithoutEvents int   `json:"archive_sessions_without_events"`
+	SessionsActed                int `json:"sessions_acted"`
+	ArchiveSessionsWithoutEvents int `json:"archive_sessions_without_events"`
 	// FullReason says why a build without --full loaded in full ("" when
 	// it did not, or ran with --full or for a new source). RevFrom and
 	// RevTo are the archive revisions (change tracking, total-recall
@@ -57,9 +57,9 @@ type BuildJSON struct {
 	RevFrom         int64  `json:"rev_from"`
 	RevTo           int64  `json:"rev_to"`
 	ChangedSessions int    `json:"changed_sessions"`
-	Models                       int   `json:"models"`
-	Tests                        int   `json:"tests"`
-	ElapsedMS                    int64 `json:"elapsed_ms"`
+	Models          int    `json:"models"`
+	Tests           int    `json:"tests"`
+	ElapsedMS       int64  `json:"elapsed_ms"`
 }
 
 // BuildPoolJSON is the output of `build --pool --json`.

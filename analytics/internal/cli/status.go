@@ -12,6 +12,7 @@ import (
 
 	"github.com/seletz/total-recall/analytics/internal/duck"
 	"github.com/seletz/total-recall/analytics/internal/star"
+	"github.com/seletz/total-recall/analytics/internal/tui"
 )
 
 // StatusJSON is the output of `status --json`.
@@ -26,23 +27,23 @@ type StatusJSON struct {
 
 // SourceJSON is one loaded archive.
 type SourceJSON struct {
-	Source       string    `json:"source"`
-	Host         string    `json:"host"`
-	Archive      string    `json:"archive"`
-	ArchiveID    *string   `json:"archive_id"`
-	ArchiveFound bool      `json:"archive_found"`
-	LastSeq      int64     `json:"last_seq"`
-	Backlog      int64     `json:"backlog"`
+	Source       string  `json:"source"`
+	Host         string  `json:"host"`
+	Archive      string  `json:"archive"`
+	ArchiveID    *string `json:"archive_id"`
+	ArchiveFound bool    `json:"archive_found"`
+	LastSeq      int64   `json:"last_seq"`
+	Backlog      int64   `json:"backlog"`
 	// ArchiveRev is the archive revision the last build loaded (change
 	// tracking, total-recall schema v12), null when unknown; Changed the
 	// sessions the next build reloads for changed rows (reindex
 	// --actors), null when the archive has no change tracking or is not
 	// found.
-	ArchiveRev *int64 `json:"archive_rev"`
-	Changed    *int   `json:"changed_sessions"`
-	Events       int64     `json:"events"`
-	Sessions     int64     `json:"sessions"`
-	LastBatch    BatchJSON `json:"last_batch"`
+	ArchiveRev *int64    `json:"archive_rev"`
+	Changed    *int      `json:"changed_sessions"`
+	Events     int64     `json:"events"`
+	Sessions   int64     `json:"sessions"`
+	LastBatch  BatchJSON `json:"last_batch"`
 }
 
 // BatchJSON is one run.
@@ -95,32 +96,8 @@ change tracking or a source whose next build loads in full).`,
 			} else if z != "" {
 				out.Zones = strings.Split(z, ",")
 			}
-			for _, s := range srcs {
-				j := SourceJSON{Source: s.Name, Host: s.Host, Archive: s.Archive, LastSeq: s.LastSeq, Events: s.Events, Sessions: s.Sessions,
-					LastBatch: BatchJSON{BatchID: s.Batch.ID, Mode: s.Batch.Mode, StartedAt: s.Batch.StartedAt, FinishedAt: s.Batch.FinishedAt,
-						SeqFrom: s.Batch.SeqFrom, SeqTo: s.Batch.SeqTo, Events: s.Batch.Events, Sessions: s.Batch.Sessions}}
-				if s.ArchiveID != "" {
-					id := s.ArchiveID
-					j.ArchiveID = &id
-				}
-				if s.ArchiveRev >= 0 {
-					rev := s.ArchiveRev
-					j.ArchiveRev = &rev
-				}
-				if _, err := os.Stat(s.Archive); err == nil {
-					j.ArchiveFound = true
-					if j.Backlog, err = backlog(ctx, db, s.Archive, s.LastSeq); err != nil {
-						return errKind(ErrKindDB, err)
-					}
-					n, tracked, err := star.Changes(ctx, s.Archive, s.ArchiveRev, s.LastSeq)
-					if err != nil {
-						return errKind(ErrKindDB, err)
-					}
-					if tracked {
-						j.Changed = &n
-					}
-				}
-				out.Sources = append(out.Sources, j)
+			if out.Sources, err = sourceStates(ctx, db, srcs); err != nil {
+				return errKind(ErrKindDB, err)
 			}
 			if asJSON {
 				return writeJSON(a.Stdout, out)
@@ -168,4 +145,51 @@ func humanBytes(n int64) string {
 		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
 	}
 	return fmt.Sprintf("%d B", n)
+}
+
+// sourceStates are the loaded sources with their backlog and changed
+// sessions: status, and the header of the TUI (pendingOf).
+func sourceStates(ctx context.Context, db *duck.DB, srcs []star.Source) ([]SourceJSON, error) {
+	out := []SourceJSON{}
+	for _, s := range srcs {
+		j := SourceJSON{Source: s.Name, Host: s.Host, Archive: s.Archive, LastSeq: s.LastSeq, Events: s.Events, Sessions: s.Sessions,
+			LastBatch: BatchJSON{BatchID: s.Batch.ID, Mode: s.Batch.Mode, StartedAt: s.Batch.StartedAt, FinishedAt: s.Batch.FinishedAt,
+				SeqFrom: s.Batch.SeqFrom, SeqTo: s.Batch.SeqTo, Events: s.Batch.Events, Sessions: s.Batch.Sessions}}
+		if s.ArchiveID != "" {
+			id := s.ArchiveID
+			j.ArchiveID = &id
+		}
+		if s.ArchiveRev >= 0 {
+			rev := s.ArchiveRev
+			j.ArchiveRev = &rev
+		}
+		if _, err := os.Stat(s.Archive); err == nil {
+			j.ArchiveFound = true
+			if j.Backlog, err = backlog(ctx, db, s.Archive, s.LastSeq); err != nil {
+				return nil, err
+			}
+			n, tracked, err := star.Changes(ctx, s.Archive, s.ArchiveRev, s.LastSeq)
+			if err != nil {
+				return nil, err
+			}
+			if tracked {
+				j.Changed = &n
+			}
+		}
+		out = append(out, j)
+	}
+	return out, nil
+}
+
+// pendingOf sums what the next build would load over the sources whose
+// archive is there.
+func pendingOf(states []SourceJSON) tui.Pending {
+	var p tui.Pending
+	for _, s := range states {
+		p.Events += s.Backlog
+		if s.Changed != nil {
+			p.Changed += *s.Changed
+		}
+	}
+	return p
 }

@@ -17,10 +17,10 @@
                 │ keys: usage                                                                          │
                 │                                                                                      │
                 │ m show         ←    earlier    r   reload                                            │
-                │ M show back    →    later      ?   help                                              │
-                │ b by           home first      esc back                                              │
-                │ p period       end  last       q   quit                                              │
-                │ h host                                                                               │
+                │ M show back    →    later      B   build                                             │
+                │ b by           home first      ?   help                                              │
+                │ p period       end  last       esc back                                              │
+                │ h host                         q   quit                                              │
                 │ s span                                                                               │
                 │                                                                                      │
                 │ esc or ? closes this help; every toggle, the arrows and the hints are also clickable │
