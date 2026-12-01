@@ -59,10 +59,10 @@ DATE        DAY  CATEGORY     RAW    ROUNDED  HOLIDAY
 …
 
 CATEGORY     RAW     ROUNDED  DAYS
-fahrtenbuch  2h51m   3h00m    3
+fahrtenbuch  3h03m   3h30m    4
 kompass      11h55m  12h30m   5
 wetterwarte  1h44m   2h15m    5
-total        16h31m  17h45m   5
+total        16h42m  18h15m   5
 ```
 
 `ROUNDED` ist der Wert für den Stundenzettel, `RAW` die Summe der Gutschriften. Ein Tag ohne Nachrichten erscheint mit `-`: Urlaub, Meeting-Tag oder vergessen, das weiß das Archiv nicht.

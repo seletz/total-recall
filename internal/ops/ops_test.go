@@ -57,6 +57,58 @@ func TestAdapters(t *testing.T) {
 	if got := Adapters(cfg); len(got) != 1 || got[0].Name() != "crush" {
 		t.Errorf("Adapters with crush enabled = %v", got)
 	}
+	cfg.Harness.Crush.Enabled = false
+	cfg.Harness.OpenCode.Enabled = true
+	if got := Adapters(cfg); len(got) != 1 || got[0].Name() != "opencode" {
+		t.Errorf("Adapters with opencode enabled = %v", got)
+	}
+}
+
+func TestOpenCodePluginPath(t *testing.T) {
+	tests := []struct {
+		name, xdg, want string
+	}{
+		{"default", "", "/home/u/.config/opencode/plugins/total-recall.js"},
+		{"xdg config home", "/x/config", "/x/config/opencode/plugins/total-recall.js"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			getenv := func(k string) string {
+				if k == "XDG_CONFIG_HOME" {
+					return tt.xdg
+				}
+				return ""
+			}
+			if got := openCodePluginPath(getenv, "/home/u"); got != tt.want {
+				t.Errorf("path = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOpenCodePlugin(t *testing.T) {
+	js := OpenCodePlugin(`/opt/bin/total-recall`, `/srv/opencode/opencode.db`)
+	for _, want := range []string{
+		`const BIN = "/opt/bin/total-recall"`,
+		`const DB = home("/srv/opencode/opencode.db")`,
+		`"session.execution.succeeded"`, `"session.execution.failed"`, `"session.execution.interrupted"`,
+		`["ingest", "--hook", "--detach"]`, `["backup", "--if-older", "24h", "--detach"]`,
+		`detached: true`, `.unref()`, `export default`, `id: "total-recall"`, OpenCodePluginMarker,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("plugin lacks %s:\n%s", want, js)
+		}
+	}
+	// A path below the home directory is written with ~, which the plugin
+	// expands with OpenCode's home: the same plugin works on every machine.
+	if js := OpenCodePlugin("total-recall", "~/.local/share/opencode/opencode.db"); !strings.Contains(js, `const DB = home("~/.local/share/opencode/opencode.db")`) ||
+		!strings.Contains(js, `import { homedir } from "node:os"`) || !strings.Contains(js, `p.startsWith("~/")`) {
+		t.Errorf("home-relative database:\n%s", js)
+	}
+	// Values are JS string literals, whatever they contain.
+	if js := OpenCodePlugin(`C:\tr "x"`, `/db`); !strings.Contains(js, `const BIN = "C:\\tr \"x\""`) {
+		t.Errorf("binary not quoted:\n%s", js)
+	}
 }
 
 func TestCrushHooks(t *testing.T) {

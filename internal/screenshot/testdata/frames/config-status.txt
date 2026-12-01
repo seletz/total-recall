@@ -2,26 +2,26 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  [status] settings projects actions setup                                            ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- archive               ~/.local/share/total-recall/archive.db
- host                  host-a  archive de00000000000000000000000000a001
- size                  11.0 MiB  2814 pages, 0 free
- page size             4096  maintenance rebuilds with 16384 and saves space
- schema                v12, binary v12
- raw                   1.7 MiB in 21970 events
- blobs                 21 blobs, 0.0 MiB  5 files 0.0 MiB
- meta records          0.0 MiB in 9 records
- sessions              940
- events                21970
- sources               937
- last ingest (claude)  2026-11-02 10:00  0s ago
- last ingest (crush)   2026-11-02 10:00  0s ago
- last backup           ~/Documents/total-recall/archive-2026-11-02.db.zst  7h00m ago
- log                   ~/.local/share/total-recall/total-recall.log
- config                ~/.config/total-recall/config.toml  loaded
+ archive                 ~/.local/share/total-recall/archive.db
+ host                    host-a  archive de00000000000000000000000000a001
+ size                    11.0 MiB  2822 pages, 0 free
+ page size               4096  maintenance rebuilds with 16384 and saves space
+ schema                  v12, binary v12
+ raw                     1.7 MiB in 22000 events
+ blobs                   21 blobs, 0.0 MiB  5 files 0.0 MiB
+ meta records            0.0 MiB in 19 records
+ sessions                944
+ events                  22000
+ sources                 938
+ last ingest (claude)    2026-11-02 10:00  0s ago
+ last ingest (crush)     2026-11-02 10:00  0s ago
+ last ingest (opencode)  2026-11-02 10:00  0s ago
+ last backup             ~/Documents/total-recall/archive-2026-11-02.db.zst  7h00m ago
+ log                     ~/.local/share/total-recall/total-recall.log
+ config                  ~/.config/total-recall/config.toml  loaded
 
- problems              none
- errors                none in the last 24h
-
+ problems                none
+ errors                  none in the last 24h
 
 
 

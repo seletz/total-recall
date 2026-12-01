@@ -40,6 +40,9 @@ type Shot struct {
 	// Crush renders against the home with [harness.crush] enabled
 	// (Env.Crush).
 	Crush bool
+	// OpenCode renders against the home with [harness.opencode] enabled
+	// (Env.OpenCode).
+	OpenCode bool
 	// Pool renders against the home whose pool folder holds the copy of
 	// another archive (Env.Pool).
 	Pool bool
@@ -159,8 +162,12 @@ var Shots = []Shot{
 		Caption: "Suche über beide Harnesses: Treffer in Sessions von Crush neben denen von Claude Code"},
 	{Name: "session-crush", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CrushQuery, Now: searchNow,
 		Keys: []string{"enter", "T"}, Caption: "Eine Session von Crush: im Kopf die Kosten als Summe der Session, Kontext und letzte Ausgabe als Werte des letzten Schritts; Prompt, Antworten und Tool-Aufrufe wie bei Claude Code"},
+	{Name: "search-opencode", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.OpenCodeQuery, Now: searchNow,
+		Caption: "Suche über alle Harnesses: Treffer in Sessions von OpenCode, die Vorschau mit der ID opencode:"},
+	{Name: "session-opencode", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.OpenCodeQuery, Now: searchNow,
+		Keys: []string{"enter", "T"}, Caption: "Eine Session von OpenCode: Prompt, Antworten, Tool-Aufrufe und ein !-Befehl, die ID mit Präfix opencode:"},
 	{Name: "stats-agent", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"a"},
-		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude und crush getrennt"},
+		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt"},
 	{Name: "stats", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow,
 		Caption: "Statistik: gestapeltes Chart je Tag und Projekt mit Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) in den Farben aus [[project]]"},
 	{Name: "stats-metric", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"e"},
@@ -229,6 +236,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Setup: Prüfungen der Installation und der Hook-Block"},
 	{Name: "config-setup-crush", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Crush: true,
 		Caption: "Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush"},
+	{Name: "config-setup-opencode", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, OpenCode: true,
+		Caption: "Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin in ~/.config/opencode/plugins fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
 		Caption: "Config, Seite Setup: die Zeile mcp markiert; darunter der Eintrag für den MCP-Server von Claude Code"},
 }
@@ -250,6 +259,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.Outdated
 	case s.Crush && env != nil:
 		env = env.Crush
+	case s.OpenCode && env != nil:
+		env = env.OpenCode
 	case s.Pool && env != nil:
 		env = env.Pool
 	}

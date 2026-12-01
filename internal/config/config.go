@@ -101,6 +101,8 @@ type Config struct {
 	Harness struct {
 		Claude Claude `toml:"claude"`
 		Crush  Crush  `toml:"crush"`
+		// OpenCode is the OpenCode adapter.
+		OpenCode OpenCode `toml:"opencode"`
 	} `toml:"harness"`
 	Git Git `toml:"git"`
 	// Work is the normal working time the activity per day is measured
@@ -515,6 +517,13 @@ type Crush struct {
 	DataDir string `toml:"data_dir"`
 }
 
+// OpenCode configures the OpenCode adapter (off by default).
+type OpenCode struct {
+	Enabled bool `toml:"enabled"`
+	// DB is OpenCode's SQLite database with all sessions.
+	DB string `toml:"db"`
+}
+
 // Actors holds extra prefixes for actor classification.
 type Actors struct {
 	PeerPrefixes       []string `toml:"peer_prefixes"`
@@ -598,6 +607,8 @@ var fields = []struct {
 	{"harness.claude.projects_dir", func(c *Config) string { return c.Harness.Claude.ProjectsDir }},
 	{"harness.crush.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Crush.Enabled) }},
 	{"harness.crush.data_dir", func(c *Config) string { return c.Harness.Crush.DataDir }},
+	{"harness.opencode.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.OpenCode.Enabled) }},
+	{"harness.opencode.db", func(c *Config) string { return c.Harness.OpenCode.DB }},
 	{"harness.claude.skip_record_types", func(c *Config) string { return formatList(c.Harness.Claude.SkipRecordTypes) }},
 	{"harness.claude.actors.peer_prefixes", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPrefixes) }},
 	{"harness.claude.actors.peer_paste_headers", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPasteHeaders) }},
@@ -759,6 +770,12 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		crushDir = filepath.Join(home, ".local", "share", "crush")
 	}
 	c.Harness.Crush = Crush{DataDir: crushDir}
+	// OpenCode keeps its data in $XDG_DATA_HOME/opencode, also on macOS.
+	dataHome := getenv("XDG_DATA_HOME")
+	if dataHome == "" {
+		dataHome = filepath.Join(home, ".local", "share")
+	}
+	c.Harness.OpenCode = OpenCode{DB: filepath.Join(dataHome, "opencode", "opencode.db")}
 	c.Git.Resolve = true
 	c.Work = Work{
 		Hours: DefaultWorkHours, Target: Duration{DefaultWorkTarget},
@@ -944,7 +961,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
 		*p = expand(*p)
 	}
 	return nil

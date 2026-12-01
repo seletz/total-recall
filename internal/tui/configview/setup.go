@@ -5,6 +5,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/ops"
@@ -209,7 +210,13 @@ func (p setupPage) view(m *Model, width, height int) string {
 		return " " + m.th.Muted.Render("no configuration")
 	}
 	lines := make([]string, 0, height)
-	lines = append(lines, m.line(" "+m.th.Muted.Render("CHECK        STATE"), width))
+	// The name column fits the longest name (lines of other harnesses
+	// such as "plugin opencode" are longer than the 11 of the rest).
+	nameW := 11
+	for _, c := range p.checks {
+		nameW = max(nameW, lipgloss.Width(c.Name))
+	}
+	lines = append(lines, m.line(" "+m.th.Muted.Render(pad("CHECK", nameW+2)+"STATE"), width))
 	if p.loading && len(p.checks) == 0 {
 		lines = append(lines, " "+m.th.Muted.Render("checking…"))
 	}
@@ -230,7 +237,7 @@ func (p setupPage) view(m *Model, width, height int) string {
 		if c.Fix != "" {
 			text += st.text.Render("  ") + st.on(m.th.Accent).Render("enter: "+c.Fix)
 		}
-		line := st.text.Render(pad(c.Name, 11)+" ") + sign + st.text.Render(" ") + text
+		line := st.text.Render(pad(c.Name, nameW)+" ") + sign + st.text.Render(" ") + text
 		lines = append(lines, m.line(mark+" "+st.fill(m.line(line, width-2), width-2), width))
 	}
 	lines = append(lines, m.th.Rule.Render(strings.Repeat("─", width)))

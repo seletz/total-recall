@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects actions [setup]                                            ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ CHECK            STATE
+  config          √ ~/.config/total-recall/config.toml loaded
+  hooks           √ ~/.claude/settings.json: SessionStart, Stop, SubagentStop, SessionEnd
+▸ plugin opencode × ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
+  mcp             √ ~/.claude.json: total-recall mcp
+  binary          √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
+  backups         √ ~/Documents/total-recall exists, last backup 7h00m ago
+  transcripts     √ ~/.claude/projects
+  data opencode   √ ~/.local/share/opencode/opencode.db
+  archive         √ ~/.local/share/total-recall/archive.db
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ plugin for ~/.config/opencode/plugins/total-recall.js (opencode); c copies it, enter offers a fix where there is one
+   // total-recall plugin for OpenCode, written by
+   //   total-recall hooks print --harness opencode
+   // Put it into ~/.config/opencode/plugins/total-recall.js.
+   //
+   // It archives OpenCode's sessions with total-recall: at start everything
+   // (and a backup when the last one is older than a day), after every turn
+   // OpenCode's database. It never blocks OpenCode: it starts total-recall in
+   // the background and does not wait; errors only go to OpenCode's log, and
+   // total-recall logs its own next to its archive.
+   import { spawn } from "node:child_process"
+   import { homedir } from "node:os"
+   import { join } from "node:path"
+
+   const BIN = "total-recall"
+   const DB = home("~/.local/share/opencode/opencode.db")
+   const EVENTS = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"]
+
+   // home expands a leading ~/ with the home directory of OpenCode.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • ↑/↓ move • enter edit / run • c copy hook or MCP block • 1 search • 2 stats • 3 activity • ? help • q quit

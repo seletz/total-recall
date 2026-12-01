@@ -288,14 +288,11 @@ text_chars say so. --fields keeps only the named keys of the JSON events
 	return c
 }
 
-// shortSessionID is the part of a session ID after the harness prefix,
-// at most 8 characters: enough to pass to show.
+// shortSessionID is the short reference (shortNative) of the part of a
+// session ID after the harness prefix: enough to pass to show.
 func shortSessionID(id string) string {
 	if _, rest, ok := strings.Cut(id, ":"); ok {
 		id = rest
 	}
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	return id
+	return shortNative(id)
 }

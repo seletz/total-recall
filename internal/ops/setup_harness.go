@@ -26,10 +26,6 @@ const (
 // besides Claude Code (#454): whether it calls total-recall, and whether its
 // data is where the configuration says. Each harness adds its lines here;
 // the order is that of the harnesses in internal/ops (Adapters).
-//
-// OpenCode (#431) hooks in here too: its line checks the plugin
-// (OpenCodePluginPath, OpenCodePluginMarker, OpenCodePlugin) and is added
-// by the change that wires the OpenCode adapter in.
 func setupHarnessChecks(opts SetupEnv, part harnessPart) []Check {
 	cfg := opts.Config
 	var out []Check
@@ -39,6 +35,14 @@ func setupHarnessChecks(opts SetupEnv, part harnessPart) []Check {
 			out = append(out, crushHooksCheck(opts))
 		case harnessData:
 			out = append(out, crushDataCheck(opts))
+		}
+	}
+	if cfg.Harness.OpenCode.Enabled {
+		switch part {
+		case harnessHooks:
+			out = append(out, openCodePluginCheck(opts))
+		case harnessData:
+			out = append(out, openCodeDataCheck(opts))
 		}
 	}
 	return out

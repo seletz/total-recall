@@ -9,16 +9,17 @@ DATE        DAY  CATEGORY     RAW    ROUNDED  HOLIDAY
 2026-10-27  Tue  fahrtenbuch  55m    1h00m    -
 2026-10-27  Tue  kompass      3h13m  3h15m    -
 2026-10-27  Tue  wetterwarte  8m     15m      -
+2026-10-28  Wed  fahrtenbuch  5m     15m      -
 2026-10-28  Wed  kompass      2h52m  3h00m    -
 2026-10-28  Wed  wetterwarte  53m    1h00m    -
 2026-10-29  Thu  kompass      26m    30m      -
 2026-10-29  Thu  wetterwarte  3m     15m      -
-2026-10-30  Fri  fahrtenbuch  1h11m  1h15m    -
+2026-10-30  Fri  fahrtenbuch  1h17m  1h30m    -
 2026-10-30  Fri  kompass      2h50m  3h00m    -
 2026-10-30  Fri  wetterwarte  13m    15m      -
 
 CATEGORY     RAW     ROUNDED  DAYS
-fahrtenbuch  2h51m   3h00m    3
+fahrtenbuch  3h03m   3h30m    4
 kompass      11h55m  12h30m   5
 wetterwarte  1h44m   2h15m    5
-total        16h31m  17h45m   5
+total        16h42m  18h15m   5

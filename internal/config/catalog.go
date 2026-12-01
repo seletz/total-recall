@@ -75,6 +75,8 @@ var Catalog = []Key{
 	{"harness.claude.projects_dir", KindPath, nil, "Transcript directory; default $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects"},
 	{"harness.crush.enabled", KindBool, nil, "Read Crush sessions (the crush.db of every project in projects.json)"},
 	{"harness.crush.data_dir", KindPath, nil, "Crush's global data directory with projects.json; default $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush or ~/.local/share/crush"},
+	{"harness.opencode.enabled", KindBool, nil, "Read OpenCode sessions (its SQLite database, read-only)"},
+	{"harness.opencode.db", KindPath, nil, "OpenCode's database; default $XDG_DATA_HOME/opencode/opencode.db or ~/.local/share/opencode/opencode.db"},
 	{"harness.claude.skip_record_types", KindList, nil, "Record types to skip in addition to the built-in exclusions; attachment/<subtype> skips one attachment subtype"},
 	{"harness.claude.actors.peer_prefixes", KindList, nil, "Message prefixes of tasks from other agents (actor peer)"},
 	{"harness.claude.actors.peer_paste_headers", KindList, nil, "First lines of a pasted block that make it a task from another agent"},

@@ -76,6 +76,8 @@
 <circle cx="555" cy="96" r="6.49" fill="#59a14f"><title>Mi 17–18: 7 eigene Nachrichten</title></circle>
 <circle cx="585" cy="96" r="4.87" fill="#ee9a5f" fill-opacity="0.45"><title>Mi 18–19: 4 Agenten-Events</title></circle>
 <circle cx="585" cy="96" r="3.39" fill="#59a14f"><title>Mi 18–19: 1 eigene Nachrichten</title></circle>
+<circle cx="615" cy="96" r="6.06" fill="#ee9a5f" fill-opacity="0.45"><title>Mi 19–20: 8 Agenten-Events</title></circle>
+<circle cx="615" cy="96" r="4.77" fill="#59a14f"><title>Mi 19–20: 3 eigene Nachrichten</title></circle>
 <circle cx="645" cy="96" r="5.51" fill="#ee9a5f" fill-opacity="0.45"><title>Mi 20–21: 6 Agenten-Events</title></circle>
 <circle cx="645" cy="96" r="4.17" fill="#59a14f"><title>Mi 20–21: 2 eigene Nachrichten</title></circle>
 <circle cx="675" cy="96" r="6.3" fill="#ee9a5f" fill-opacity="0.45"><title>Mi 21–22: 9 Agenten-Events</title></circle>
@@ -134,6 +136,10 @@
 <circle cx="525" cy="156" r="8.03" fill="#59a14f"><title>Fr 16–17: 12 eigene Nachrichten</title></circle>
 <circle cx="555" cy="156" r="6.76" fill="#ee9a5f" fill-opacity="0.45"><title>Fr 17–18: 11 Agenten-Events</title></circle>
 <circle cx="555" cy="156" r="4.77" fill="#59a14f"><title>Fr 17–18: 3 eigene Nachrichten</title></circle>
+<circle cx="585" cy="156" r="5.21" fill="#ee9a5f" fill-opacity="0.45"><title>Fr 18–19: 5 Agenten-Events</title></circle>
+<circle cx="585" cy="156" r="3.39" fill="#59a14f"><title>Fr 18–19: 1 eigene Nachrichten</title></circle>
+<circle cx="615" cy="156" r="4.03" fill="#ee9a5f" fill-opacity="0.45"><title>Fr 19–20: 2 Agenten-Events</title></circle>
+<circle cx="615" cy="156" r="3.39" fill="#59a14f"><title>Fr 19–20: 1 eigene Nachrichten</title></circle>
 <circle cx="645" cy="156" r="6.54" fill="#ee9a5f" fill-opacity="0.45"><title>Fr 20–21: 10 Agenten-Events</title></circle>
 <circle cx="645" cy="156" r="5.72" fill="#59a14f"><title>Fr 20–21: 5 eigene Nachrichten</title></circle>
 <circle cx="675" cy="156" r="7.17" fill="#ee9a5f" fill-opacity="0.45"><title>Fr 21–22: 13 Agenten-Events</title></circle>

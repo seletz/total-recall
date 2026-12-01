@@ -290,6 +290,22 @@ Geänderte Regeln gelten für alles, was danach eingelesen wird; [`reindex --act
 enabled = true
 # data_dir = "~/.local/share/crush"
 ```
+
+### `[harness.opencode]` { #harness-opencode }
+
+[OpenCode](../how-to/26-opencode-anbinden.md) als weitere Harness. Gelesen wird nur, die Datenbank von OpenCode wird schreibgeschützt geöffnet.
+
+`enabled`
+:   OpenCode einlesen: alle Sessions aus seiner Datenbank. Default: `false`.
+
+`db`
+:   Die SQLite-Datenbank von OpenCode mit allen Sessions. Default wie bei OpenCode selbst: `$XDG_DATA_HOME/opencode/opencode.db`, sonst `~/.local/share/opencode/opencode.db` (auch auf macOS). `opencode debug paths` zeigt sie in der Zeile `db`. Das Plugin aus `hooks print --harness opencode` nennt diesen Pfad; nach einer Änderung das Plugin neu schreiben.
+
+```toml
+[harness.opencode]
+enabled = true
+# db = "~/.local/share/opencode/opencode.db"
+```
 ### `[accounts]` { #accounts }
 
 Namen für die Account- und Organisations-IDs, die Claude Code seit 2.1.317 in jede Session schreibt (`session-owner`-Record; Spalten `account_id` und `organization_id`). Schlüssel ist die ID, Wert der Name. Wer zwischen zwei Accounts wechselt, sieht mit den Namen auf einen Blick, welche Session wo lief.
@@ -530,4 +546,4 @@ Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Lis
 | `TOTAL_RECALL_BACKUP_DIR` | `backup.dir` |
 | `CLAUDE_CONFIG_DIR` | Default von `harness.claude.projects_dir` |
 | `CRUSH_GLOBAL_DATA` | Default von `harness.crush.data_dir` |
-| `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`) |
+| `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`, `harness.opencode.db` und der Ort des OpenCode-Plugins) |

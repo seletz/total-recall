@@ -45,6 +45,11 @@ type Env struct {
 	// database. The setup shot of Crush renders against it. nil in Crush
 	// itself.
 	Crush *Env
+	// OpenCode is a home whose config enables [harness.opencode]: no
+	// plugin in ~/.config/opencode/plugins yet, OpenCode's database at its
+	// default place. The setup shot of OpenCode renders against it. nil in
+	// OpenCode itself.
+	OpenCode *Env
 	// configText is the config file as laid out; Reset writes it back.
 	configText []byte
 }
@@ -82,7 +87,12 @@ func (e *Env) Reset() error {
 		}
 	}
 	if e.Crush != nil {
-		return e.Crush.Reset()
+		if err := e.Crush.Reset(); err != nil {
+			return err
+		}
+	}
+	if e.OpenCode != nil {
+		return e.OpenCode.Reset()
 	}
 	return nil
 }
@@ -120,6 +130,49 @@ func NewEnv(dbPath, dir string) (*Env, error) {
 	if e.Crush, err = newCrushHome(filepath.Join(dir, "home-crush"), dbPath); err != nil {
 		_ = e.Close()
 		return nil, err
+	}
+	if e.OpenCode, err = newOpenCodeHome(filepath.Join(dir, "home-opencode"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	return e, nil
+}
+
+// newOpenCodeHome lays out the home of the OpenCode setup shot: the demo
+// archive, [harness.opencode] enabled, no plugin yet, and OpenCode's
+// database at its default place (an empty file: the check only looks
+// whether it is there).
+func newOpenCodeHome(home, dbPath string) (*Env, error) {
+	e, err := newHome(home, dbPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	const off = "enabled = false\n# Default: $XDG_DATA_HOME/opencode"
+	text := strings.Replace(string(e.configText), off, "enabled = true\n# Default: $XDG_DATA_HOME/opencode", 1)
+	if text == string(e.configText) {
+		return fail(fmt.Errorf("no %q in the [harness.opencode] section of the config template", off))
+	}
+	e.configText = []byte(text)
+	if err := e.Reset(); err != nil {
+		return fail(err)
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		return fail(err)
+	}
+	if !e.Config.Harness.OpenCode.Enabled {
+		return fail(errors.New("harness.opencode not enabled in the OpenCode home"))
+	}
+	db := e.Config.Harness.OpenCode.DB
+	if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+		return fail(err)
+	}
+	if err := os.WriteFile(db, nil, 0o644); err != nil {
+		return fail(err)
 	}
 	return e, nil
 }
@@ -354,6 +407,9 @@ func (e *Env) Close() error {
 	}
 	if e.Crush != nil {
 		err = errors.Join(err, e.Crush.Store.Close())
+	}
+	if e.OpenCode != nil {
+		err = errors.Join(err, e.OpenCode.Store.Close())
 	}
 	return err
 }

@@ -493,9 +493,9 @@ Zu jedem Anhang gehört der Kopf (Typ, Größe, Position unter den Anhängen, di
 
 *Statistik: gestapeltes Chart je Tag und Projekt, Kacheln mit Kennzahlen, Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) tragen ihre Farbe aus `[[project]]`, die übrigen Projekte die freien Reihenfarben*
 
-- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`); so steht eine zweite Harness wie [Crush](../how-to/25-crush-anbinden.md) als eigene Reihe da.
+- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md) oder [OpenCode](../how-to/26-opencode-anbinden.md) als eigene Reihe da.
 
-![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude und crush getrennt](../assets/screenshots/stats-agent.png)
+![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt](../assets/screenshots/stats-agent.png)
 
 *Statistik je Agent (`a` oder ein Klick auf `agent`): je Harness Hauptsessions und Subagenten; die Zeilen der Tabelle ergeben zusammen die Kacheln. Auf der Kommandozeile: `total-recall stats --period day --by agent`*
 - **Zeitfenster:** Standard sind die letzten 28 Tage, 16 Wochen oder 12 Monate bis heute. ++left++ und ++right++ (ebenso `,` und `.` oder `[` und `]`) verschieben um ein ganzes Fenster, `-` und `+` halbieren bzw. verdoppeln die Anzahl Perioden (mindestens eine, höchstens das Achtfache des Standardfensters). Ein Periodenwechsel springt auf das Standardfenster, das die zuletzt gezeigte Periode enthält. Periode und Dimension beim Start: `stats_period` und `stats_dimension` in [`[tui]`](20-konfiguration.md#tui).
@@ -754,12 +754,20 @@ Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis
 - **archive:** Die Datenbank existiert.
 - **hooks crush** (nur mit `harness.crush.enabled`, nach `hooks`): Crushs globale Konfiguration (`~/.config/crush/crush.json`, bzw. unter `$CRUSH_GLOBAL_CONFIG` oder `$XDG_CONFIG_HOME/crush`; stehen die Hooks dort nicht, die Shell-Konfiguration `crushrc` daneben) führt bei `SessionStart`, `TurnEnd` und `SessionEnd` `total-recall ingest --hook` aus, `SessionEnd` zusätzlich das Backup. Beide Dateien werden nur gelesen.
 - **data crush** (nur mit `harness.crush.enabled`, nach `transcripts`): `projects.json` im Datenverzeichnis von Crush (`harness.crush.data_dir`) und wie viele seiner Projekte eine `crush.db` haben. Ohne `projects.json` ein `!`: Crush legt sie mit der ersten Session an.
+- **plugin opencode** (nur mit `harness.opencode.enabled`, nach `hooks`): das Plugin `~/.config/opencode/plugins/total-recall.js` (bzw. unter `$XDG_CONFIG_HOME/opencode/plugins`) liegt, ist das von `total-recall` (Markierung in der ersten Zeile) und nennt die Datenbank aus `harness.opencode.db`. Die Datei wird nur gelesen.
+- **data opencode** (nur mit `harness.opencode.enabled`, nach `transcripts`): die Datenbank von OpenCode (`harness.opencode.db`). Fehlt sie, ein `!`: OpenCode legt sie mit der ersten Session an.
 
-Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Bei `hooks crush` ist es der Block für `crush.json` (`hooks print --harness crush`). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md) und [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen); die TUI schreibt weder in die Einstellungen von Claude Code noch in die von Crush.
+Die Spalte der Namen ist so breit wie der längste, damit `plugin opencode` neben den kurzen Namen in der Flucht steht.
+
+Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Bei `hooks crush` ist es der Block für `crush.json` (`hooks print --harness crush`), bei `plugin opencode` das Plugin (`hooks print --harness opencode`). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md), [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen) und [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen); die TUI schreibt weder in die Einstellungen von Claude Code noch in die von Crush oder OpenCode.
 
 ![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
 
 *Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
+
+![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
+
+*Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert*
 
 ## Tasten
 

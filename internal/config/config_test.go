@@ -26,6 +26,50 @@ func baseOpts(t *testing.T, goos string, e map[string]string) Options {
 	return Options{GOOS: goos, Home: "/home/u", Getenv: env(e)}
 }
 
+func TestOpenCodeDefaults(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		file string
+		want string
+		on   bool
+	}{
+		{"default", nil, "", "/home/u/.local/share/opencode/opencode.db", false},
+		{"xdg data home", map[string]string{"XDG_DATA_HOME": "/x/data"}, "", "/x/data/opencode/opencode.db", false},
+		{"file", nil, "[harness.opencode]\nenabled = true\ndb = \"~/oc/opencode.db\"\n", "/home/u/oc/opencode.db", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := baseOpts(t, "darwin", tt.env)
+			if tt.file != "" {
+				o.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+				if err := os.WriteFile(o.ConfigFile, []byte(tt.file), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, err := Load(o)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if c.Harness.OpenCode.DB != tt.want || c.Harness.OpenCode.Enabled != tt.on {
+				t.Errorf("opencode = %+v, want db %q enabled %v", c.Harness.OpenCode, tt.want, tt.on)
+			}
+			shown := map[string]bool{}
+			for _, e := range c.Entries() {
+				shown[e.Key] = true
+			}
+			for _, k := range []string{"harness.opencode.enabled", "harness.opencode.db"} {
+				if !shown[k] {
+					t.Errorf("config show lacks %s", k)
+				}
+				if _, ok := Lookup(k); !ok {
+					t.Errorf("catalog lacks %s", k)
+				}
+			}
+		})
+	}
+}
+
 func TestCrushDefaults(t *testing.T) {
 	tests := []struct {
 		name string

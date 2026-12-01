@@ -12,8 +12,9 @@
 // while a turn streams, so the adapter emits only what is finished (an
 // assistant turn with time.completed, a shell command that exited, a
 // completed compaction); an unfinished row is read again once its change
-// time passes the cursor. The cursor stays SettleTime behind the read, so
-// a row committed late with the same millisecond is not skipped. Every
+// time passes the cursor. While the newest change is recent, the cursor
+// stays SettleTime behind it, so a row committed late with the same
+// millisecond is not skipped (settle). Every
 // record's offset is the cursor that reads it again, so ingest can resume
 // at a batch boundary without losing rows.
 //
@@ -92,8 +93,9 @@ func WithToolInputMaxBytes(n int) Option {
 	}
 }
 
-// withNow sets the clock (tests).
-func withNow(now func() time.Time) Option { return func(a *Adapter) { a.now = now } }
+// WithClock sets the clock the settle window of the cursor is measured
+// from (SettleTime); tests and the demo archive use a fixed one.
+func WithClock(now func() time.Time) Option { return func(a *Adapter) { a.now = now } }
 
 // New returns an adapter reading the database at db. An empty db means
 // DefaultDB(); if that cannot be determined, Sources returns an error.
@@ -187,8 +189,8 @@ func open(path string) (*sql.DB, error) {
 
 // Parse reads the rows of the database at path that changed after cursor
 // and emits one record per finished message (and one per changed
-// session). It returns the new cursor: the newest change time read, but
-// never later than SettleTime before the read. On a
+// session). It returns the new cursor: the newest change time read, or
+// SettleTime before it while that change is recent (settle). On a
 // cancelled context or an emit error it returns the cursor of the record
 // that was not emitted, so resuming there neither loses nor repeats rows.
 func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit func(model.Record) error) (int64, error) {
@@ -206,14 +208,14 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only
 
-	r := &reader{a: a, tx: tx, ctx: ctx, sessions: map[string]*sessionRow{}}
+	r := &reader{a: a, path: path, tx: tx, ctx: ctx, sessions: map[string]*sessionRow{}}
 	// Taken before the first read, which starts the snapshot.
 	settled := a.now().Add(-SettleTime).UnixMilli()
-	newest, err := r.newest()
+	latest, err := r.newest()
 	if err != nil {
 		return cursor, err
 	}
-	if cursor > newest {
+	if cursor > latest {
 		// Newer than every change: the cursor belongs to a database that
 		// was replaced or reset. Read it from the start.
 		cursor = 0
@@ -222,7 +224,7 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 	if err != nil {
 		return cursor, err
 	}
-	end := cursor
+	var newest int64 // newest change read in this run
 	for _, it := range items {
 		if err := ctx.Err(); err != nil {
 			return it.eff - 1, err
@@ -236,9 +238,25 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 				return it.eff - 1, err
 			}
 		}
-		end = max(end, min(it.eff, settled))
+		newest = max(newest, it.eff)
 	}
-	return end, nil
+	return settle(cursor, newest, settled), nil
+}
+
+// settle is the cursor after a run that read changes up to newest (0:
+// none) from cursor. Changes older than settled are final: the cursor
+// reaches them. Within the settle window it stays SettleTime behind the
+// newest change, not behind the clock, so a run without new rows returns
+// the same cursor (ingest counts the source as unchanged) while a row
+// committed late with an older time is still read. It never goes back.
+func settle(cursor, newest, settled int64) int64 {
+	switch {
+	case newest == 0:
+		return cursor
+	case newest <= settled:
+		return max(cursor, newest)
+	}
+	return max(cursor, newest-SettleTime.Milliseconds())
 }
 
 // truncate cuts s to at most max bytes on a rune boundary and appends model.TruncMark.

@@ -381,3 +381,7 @@ func sameFile(a, b string) bool {
 	}
 	return os.SameFile(fa, fb)
 }
+
+// TildeHome is p with the home directory written as "~" (the form the
+// setup lines show; the OpenCode plugin expands it again).
+func TildeHome(p, home string) string { return tildeHome(p, home) }
