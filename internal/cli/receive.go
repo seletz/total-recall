@@ -24,6 +24,7 @@ import (
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/ops"
+	"github.com/seletz/total-recall/internal/redact"
 	"github.com/seletz/total-recall/internal/store"
 )
 
@@ -53,6 +54,30 @@ func (e *env) defaultHostsFile() string {
 		home, _ = os.UserHomeDir()
 	}
 	return filepath.Join(filepath.Dir(config.DefaultPath(home, e.app.Getenv)), "hosts")
+}
+
+// centralRules are the central archive's own rules for deliveries:
+// --redact applies the [redact] rules of this config (also with
+// redact.enabled = false), --refuse-binary leaves out binary blobs.
+type centralRules struct {
+	redact, refuseBinary bool
+}
+
+func (r *centralRules) register(c *cobra.Command) {
+	c.Flags().BoolVar(&r.redact, "redact", false, "apply this host's [redact] rules to every delivery on top of the sender's")
+	c.Flags().BoolVar(&r.refuseBinary, "refuse-binary", false, "do not store binary blobs (images, PDFs, binary files) that no redaction can mask")
+}
+
+func (r centralRules) options(cfg *config.Config) (store.ImportOptions, error) {
+	opts := store.ImportOptions{RefuseBinary: r.refuseBinary}
+	if r.redact {
+		red, err := redact.New(redact.Options{ExtraPatterns: cfg.Redact.ExtraPatterns, Allow: cfg.Redact.Allow})
+		if err != nil {
+			return opts, errKind(ErrKindConfig, err)
+		}
+		opts.Redact = red
+	}
+	return opts, nil
 }
 
 // hostsPath is the hosts file: flag, else the default.
@@ -106,6 +131,7 @@ func (e *env) receiveCmd() *cobra.Command {
 	var listen, cert, key string
 	hostsFile := new(string)
 	var noTLS bool
+	var cr centralRules
 	var maxBody int64
 	c := &cobra.Command{
 		Use:    "receive",
@@ -154,6 +180,10 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 
 			// After every import: the inputs another session sent, across
 			// hosts, in the imported time range (#437).
+			rules, err := cr.options(cfg)
+			if err != nil {
+				return err
+			}
 			deps, err := ops.Deps(cfg, st, log)
 			if err != nil {
 				return errKind(ErrKindConfig, err)
@@ -180,7 +210,7 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 				return err
 			}
 			srv := &http.Server{
-				Handler:           (&central.Server{Store: st, Hosts: hosts.get, MaxBody: maxBody, Logf: logf, AfterImport: reclassify}).Handler(),
+				Handler:           (&central.Server{Store: st, Hosts: hosts.get, MaxBody: maxBody, Logf: logf, AfterImport: reclassify, Import: rules}).Handler(),
 				TLSConfig:         tlsCfg,
 				ReadHeaderTimeout: 10 * time.Second,
 				ReadTimeout:       5 * time.Minute,
@@ -226,6 +256,7 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 	c.Flags().StringVar(&cert, "tls-cert", "", "TLS certificate (PEM)")
 	c.Flags().StringVar(&key, "tls-key", "", "TLS key (PEM)")
 	c.Flags().BoolVar(&noTLS, "no-tls", false, "serve plain HTTP (only behind a TLS proxy)")
+	cr.register(c)
 	c.Flags().Int64Var(&maxBody, "max-body", central.DefaultMaxBody, "largest compressed delivery in bytes")
 	c.AddCommand(e.receiveImportCmd(), e.receiveHostCmd(hostsFile))
 	return c
@@ -247,6 +278,7 @@ type ReceiveImportFile struct {
 func (e *env) receiveImportCmd() *cobra.Command {
 	var of outputFlags
 	var host string
+	var cr centralRules
 	c := &cobra.Command{
 		Use:   "import PATH...",
 		Short: "Read changeset files of the file transport into this (central) archive (experimental)",
@@ -288,13 +320,17 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 			return errKind(ErrKindDB, err)
 		}
 		defer func() { _ = st.Close() }()
+		rules, err := cr.options(cfg)
+		if err != nil {
+			return err
+		}
 		deps, err := ops.Deps(cfg, st, log)
 		if err != nil {
 			return errKind(ErrKindConfig, err)
 		}
 		out := ReceiveImportJSON{Files: []ReceiveImportFile{}}
 		for _, f := range files {
-			h, res, err := central.ImportFile(cmd.Context(), st, f, host, 0)
+			h, res, err := central.ImportFile(cmd.Context(), st, f, host, 0, rules)
 			if err != nil {
 				log.Errorf("receive import %s: %v", f, err)
 				return err
@@ -324,5 +360,6 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 	})
 	of.register(c)
 	c.Flags().StringVar(&host, "host", "", "only accept files of this host")
+	cr.register(c)
 	return c
 }

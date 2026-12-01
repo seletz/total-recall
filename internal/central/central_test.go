@@ -104,7 +104,7 @@ func send(t *testing.T, host *store.Store, c *Client, limit int) store.ImportRes
 		if cs.Empty() {
 			return sum
 		}
-		need, err := c.Missing(ctx, cs.BlobHashes())
+		need, err := c.Missing(ctx, cs.Blobs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -329,4 +329,28 @@ func post(ts *httptest.Server, token, path string, body []byte) (*http.Response,
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	return ts.Client().Do(req)
+}
+
+// TestReceiveRefusesBinary: a receiver that refuses binary blobs does not
+// ask for them in have/need, so the image never travels; the events
+// arrive without the link.
+func TestReceiveRefusesBinary(t *testing.T) {
+	central := openStore(t)
+	hs := Hosts{HashToken("token-a"): "host-a"}
+	srv := &Server{Store: central, Hosts: func() Hosts { return hs }, Import: store.ImportOptions{RefuseBinary: true}}
+	ts := httptest.NewTLSServer(srv.Handler())
+	defer ts.Close()
+	host := hostArchive(t, "a", 3)
+	var st State
+	sum, err := Push(ctx, host, client(ts, "token-a"), &st, PushOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.BlobsSent != 0 || sum.Received.Events != 3 {
+		t.Errorf("summary = %+v", sum)
+	}
+	att, err := central.SessionAttachmentList(ctx, "claude:a-s1")
+	if err != nil || len(att) != 0 {
+		t.Errorf("attachments = %v, %v", att, err)
+	}
 }

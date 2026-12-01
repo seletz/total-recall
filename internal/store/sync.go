@@ -266,6 +266,11 @@ type ImportResult struct {
 	// inserted or updated (UTC, stored format); empty when none was.
 	From string `json:"from,omitempty"`
 	To   string `json:"to,omitempty"`
+	// Redacted counts events and meta records the central rules changed
+	// (ImportOptions.Redact), BlobsRefused the binary blobs left out
+	// (ImportOptions.RefuseBinary).
+	Redacted     int `json:"redacted,omitempty"`
+	BlobsRefused int `json:"blobs_refused,omitempty"`
 }
 
 // Add sums o into r.
@@ -277,6 +282,8 @@ func (r *ImportResult) Add(o ImportResult) {
 	r.Blobs += o.Blobs
 	r.Renamed += o.Renamed
 	r.Updated += o.Updated
+	r.Redacted += o.Redacted
+	r.BlobsRefused += o.BlobsRefused
 	if o.From != "" && (r.From == "" || o.From < r.From) {
 		r.From = o.From
 	}
@@ -661,6 +668,55 @@ var hostPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 // holds nor received is an error (the sender has to send it, see
 // MissingBlobs).
 func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportResult, error) {
+	return s.ImportWith(ctx, host, cs, ImportOptions{})
+}
+
+// Redactor masks secrets in text and in a JSON line (redact.Redactor).
+type Redactor interface {
+	Text(s string) string
+	JSON(line string) (string, error)
+}
+
+// ImportOptions are the central archive's own rules for a delivery.
+type ImportOptions struct {
+	// Redact applies the central archive's redaction rules on top of the
+	// host's: to the text and the raw line of every event and to the raw
+	// line of every meta record (not to blobs).
+	Redact Redactor
+	// RefuseBinary leaves out blobs that cannot be redacted (BinaryBlob):
+	// their data is not stored and not linked; the reference in the raw
+	// line stays, as with ingest.store_blobs = false on a host.
+	RefuseBinary bool
+}
+
+// BinaryBlob reports whether blobs of mediaType are binary data that no
+// redaction can mask: everything but text/* and application/json.
+func BinaryBlob(mediaType string) bool {
+	return !strings.HasPrefix(mediaType, "text/") && mediaType != "application/json"
+}
+
+// redactRaw applies r to a stored raw line; changed is false when the
+// rules left it as it was.
+func redactRaw(r Redactor, raw []byte) (out []byte, changed bool, err error) {
+	if len(raw) == 0 {
+		return raw, false, nil
+	}
+	line, err := rawText(raw)
+	if err != nil {
+		return nil, false, err
+	}
+	red, err := r.JSON(line)
+	if err != nil {
+		red = r.Text(line) // not JSON: mask it as text
+	}
+	if red == line {
+		return raw, false, nil
+	}
+	return rawBlob(red), true, nil
+}
+
+// ImportWith is Import with the central archive's own rules.
+func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts ImportOptions) (ImportResult, error) {
 	var res ImportResult
 	if s.readOnly {
 		return res, fmt.Errorf("store: read-only")
@@ -677,7 +733,15 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	refused := map[string]bool{}
 	for _, b := range cs.Blobs {
+		if opts.RefuseBinary && BinaryBlob(b.MediaType) {
+			refused[b.SHA256] = true
+			if b.Filled {
+				res.BlobsRefused++
+			}
+			continue
+		}
 		if !b.Filled {
 			continue
 		}
@@ -794,6 +858,9 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 	}
 	link := func(table, col, id string, hashes []string) error {
 		for i, h := range hashes {
+			if refused[h] {
+				continue
+			}
 			if err := checkBlob(h); err != nil {
 				return err
 			}
@@ -872,13 +939,30 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		if err != nil {
 			return res, err
 		}
-		r, err := ins.ExecContext(ctx, id, e.SessionID, e.TS, local, e.Kind, e.Role, e.Actor, e.Text, e.ToolName, e.Model,
-			e.TokensIn, e.TokensOut, e.TokensCacheRead, e.TokensCacheWrite, src, e.SourceOffset, e.Raw, e.RawTruncated, e.InputKind)
+		text, raw := e.Text, e.Raw
+		redacted := false
+		if opts.Redact != nil {
+			if text != nil {
+				if t := opts.Redact.Text(*text); t != *text {
+					text, redacted = &t, true
+				}
+			}
+			r, changed, err := redactRaw(opts.Redact, raw)
+			if err != nil {
+				return res, fmt.Errorf("store: import event %s: raw: %w", e.ID, err)
+			}
+			raw, redacted = r, redacted || changed
+		}
+		r, err := ins.ExecContext(ctx, id, e.SessionID, e.TS, local, e.Kind, e.Role, e.Actor, text, e.ToolName, e.Model,
+			e.TokensIn, e.TokensOut, e.TokensCacheRead, e.TokensCacheWrite, src, e.SourceOffset, raw, e.RawTruncated, e.InputKind)
 		if err != nil {
 			return res, fmt.Errorf("store: import event %s: %w", e.ID, err)
 		}
 		if n, _ := r.RowsAffected(); n > 0 {
 			res.Events++
+			if redacted {
+				res.Redacted++
+			}
 			if res.From == "" || e.TS < res.From {
 				res.From = e.TS
 			}
@@ -921,13 +1005,22 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		if err != nil {
 			return res, err
 		}
+		raw, redacted := m.Raw, false
+		if opts.Redact != nil {
+			if raw, redacted, err = redactRaw(opts.Redact, m.Raw); err != nil {
+				return res, fmt.Errorf("store: import meta record %s: raw: %w", m.ID, err)
+			}
+		}
 		r, err := tx.ExecContext(ctx, `INSERT INTO session_meta (id, session_id, ts, type, source_id, source_offset, raw)
-			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, id, m.SessionID, m.TS, m.Type, src, m.SourceOffset, m.Raw)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, id, m.SessionID, m.TS, m.Type, src, m.SourceOffset, raw)
 		if err != nil {
 			return res, fmt.Errorf("store: import meta record %s: %w", m.ID, err)
 		}
 		if n, _ := r.RowsAffected(); n > 0 {
 			res.Meta++
+			if redacted {
+				res.Redacted++
+			}
 			if err := link("meta_blobs", "meta_id", id, m.Blobs); err != nil {
 				return res, err
 			}
