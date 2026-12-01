@@ -421,8 +421,8 @@ Lines about transcripts that did not exist yet never count as errors.`,
 
 // filterFlags are the session filters shared by sessions and search.
 type filterFlags struct {
-	since, until, repo, harness, name, account, accountGroup string
-	limit                                                    int
+	since, until, repo, harness, name, account, accountGroup, host string
+	limit                                                          int
 }
 
 func (f *filterFlags) register(c *cobra.Command, defaultLimit int) {
@@ -431,6 +431,7 @@ func (f *filterFlags) register(c *cobra.Command, defaultLimit int) {
 	fl.StringVar(&f.until, "until", "", "until this time; a date includes the whole day")
 	fl.StringVar(&f.repo, "repo", "", "repo substring (remote URL, git root or cwd)")
 	fl.StringVar(&f.harness, "harness", "", "harness name, e.g. claude")
+	fl.StringVar(&f.host, "host", "", "host of a pool (central archive): its sessions only; sessions ingested here belong to the archive's own host")
 	fl.StringVar(&f.name, "name", "", "session name substring")
 	fl.StringVar(&f.account, "account", "", "login: a name from [accounts], [[account]] or the registry, \"account/organization\", an account ID or a prefix of it")
 	fl.StringVar(&f.accountGroup, "account-group", "", "logins of this group ([[account]] group or the registry)")
@@ -450,15 +451,19 @@ func (f *filterFlags) filter(cfg *config.Config) (store.SessionFilter, error) {
 		return store.SessionFilter{}, err
 	}
 	return store.SessionFilter{Since: since, Until: until, Repo: f.repo, Harness: f.harness, Name: f.name,
-		Limit: f.limit}, nil
+		Host: f.host, Limit: f.limit}, nil
 }
 
 // SessionJSON is a session in JSON output. Every key is always present;
 // a NullString without a value is null.
 type SessionJSON struct {
-	ID              string     `json:"id"`
-	Harness         string     `json:"harness"`
-	NativeID        string     `json:"native_id"`
+	ID       string `json:"id"`
+	Harness  string `json:"harness"`
+	NativeID string `json:"native_id"`
+	// Host is the host of the session in a pool: the one it came from in
+	// a central archive, else the archive's own host; null without one
+	// (since v1.15.0).
+	Host            NullString `json:"host"`
 	ParentID        NullString `json:"parent_id"`
 	DisplayName     NullString `json:"display_name"`
 	Name            NullString `json:"name"`
@@ -504,7 +509,7 @@ type SessionJSON struct {
 func sessionJSON(s store.SessionInfo, accounts *account.Resolver) SessionJSON {
 	own := s.Owner()
 	id := accounts.Resolve(own.Account, own.Organization)
-	return SessionJSON{ID: s.ID, Harness: s.Harness, NativeID: s.NativeID, ParentID: NullString(s.ParentID),
+	return SessionJSON{ID: s.ID, Harness: s.Harness, NativeID: s.NativeID, Host: NullString(s.Host), ParentID: NullString(s.ParentID),
 		DisplayName: NullString(s.DisplayName()), Name: NullString(s.Name), AITitle: NullString(s.AITitle), AgentName: NullString(s.AgentName),
 		Cwd: NullString(s.Cwd), GitRoot: NullString(s.GitRoot), GitRemoteURL: NullString(s.GitRemoteURL), Repo: NullString(s.Repo()),
 		GitBranch: NullString(s.GitBranch), Model: NullString(s.Model), HarnessVersion: NullString(s.HarnessVersion),
@@ -866,6 +871,10 @@ window.`,
 		}
 		if s.ParentID != "" {
 			hdr = append(hdr, []string{"parent", s.ParentID})
+		}
+		// A session another host delivered (central archive of a pool).
+		if a, err := st.Archive(cmd.Context()); err == nil && s.Host != "" && s.Host != a.Host {
+			hdr = append(hdr, []string{"host", s.Host})
 		}
 		if s.ContinuedFrom != "" {
 			hdr = append(hdr, []string{"continued from", s.ContinuedFrom})
@@ -1318,7 +1327,7 @@ func (e *env) statsCmd() *cobra.Command {
 	var top int
 	var of outputFlags
 	var workday, humanOnly, allEvents, worktime, sessions, summary, tokens, tools, blocks, projects bool
-	var toolPath, toolPathIn, dayArg, accountGroup string
+	var toolPath, toolPathIn, dayArg, accountGroup, host string
 	c := &cobra.Command{
 		Use:   "stats",
 		Short: "Activity per day, per repo and per weekday×hour, per period × project/agent/directory, first/last activity per day, or working time per project",
@@ -1411,6 +1420,9 @@ messages: the values are a lower bound.`,
 		loc := cfg.Location()
 		if accountGroup != "" && (tools || workday || worktime || dayArg != "") {
 			return usagef("--account-group cannot be combined with --tools, --workday, --worktime or --day")
+		}
+		if host != "" && (tools || workday || worktime || dayArg != "") {
+			return usagef("--host cannot be combined with --tools, --workday, --worktime or --day")
 		}
 		series := !tools && (period != "" || by != "" || cmd.Flags().Changed("top"))
 		if tools && (workday || worktime || tokens || period != "") {
@@ -1539,7 +1551,7 @@ messages: the values are a lower bound.`,
 			as, err := st.ActivitySeries(cmd.Context(), store.ActivityFilter{
 				Since: since, Until: until, Location: loc,
 				Period: opts.period, Dimension: opts.by, TopN: opts.top, Project: projects.Key,
-				Group: ownerGroupFunc(accounts), Owners: owners,
+				Group: ownerGroupFunc(accounts), Owners: owners, Host: host,
 			})
 			if err != nil {
 				return err
@@ -1549,11 +1561,11 @@ messages: the values are a lower bound.`,
 			}
 			return writeSeriesTable(o.w, seriesJSON(as, opts, keyNames(as, opts, cfg.Home, accounts, projects), since, until, cfg.Timezone))
 		}
-		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners})
+		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host})
 		if err != nil {
 			return err
 		}
-		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners})
+		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host})
 		if err != nil {
 			return err
 		}
@@ -1572,7 +1584,8 @@ messages: the values are a lower bound.`,
 	c.Flags().StringVar(&sinceArg, "since", "", "from this time (instead of --month)")
 	c.Flags().StringVar(&untilArg, "until", "", "until this time; a date includes the whole day")
 	c.Flags().StringVar(&period, "period", "", "time series per day, week or month (instead of the day/repo/hour tables)")
-	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account or account-group (implies --period day)")
+	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group or host (implies --period day)")
+	c.Flags().StringVar(&host, "host", "", "only the sessions of this host of a pool (central archive); not with --tools, --workday, --worktime or --day")
 	c.Flags().StringVar(&accountGroup, "account-group", "", "only the logins of this group ([[account]] group or the registry); not with --tools, --workday, --worktime or --day")
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")

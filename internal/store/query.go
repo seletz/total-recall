@@ -42,6 +42,10 @@ type SessionFilter struct {
 	// filter. Sessions and the session hits of a search then count the
 	// matching attachments in SessionInfo.Attachments.
 	Attachment *AttachmentFilter
+	// Host keeps the sessions of this host of a pool (sessions.host, schema
+	// v13); a session ingested here belongs to the archive's own host
+	// (archive_meta key host). Empty does not filter.
+	Host string
 	// Projects keeps the sessions of these raw project keys (see
 	// ProjectRef) in session lists (Sessions, the session search); empty
 	// does not filter. The event search has SearchFilter.ProjectKeys.
@@ -67,6 +71,9 @@ type SessionInfo struct {
 	// the kind and actor of the filter of Sessions and of the session
 	// search, all of them without a filter. 0 where it is not loaded.
 	Attachments int
+	// Host is the host of the session in a pool: sessions.host of a
+	// central archive, else the archive's own host ("" without one).
+	Host string
 }
 
 // Repo returns the session's repository identity: remote URL, else git root, else cwd.
@@ -121,6 +128,10 @@ func (f SessionFilter) where(eventTime bool) ([]string, []any) {
 	if f.TopLevel {
 		cond = append(cond, "(s.parent_id IS NULL OR s.parent_id = '')")
 	}
+	if f.Host != "" {
+		cond = append(cond, hostSQL("s")+" = ?")
+		args = append(args, f.Host)
+	}
 	if f.HideEmpty {
 		cond = append(cond, "(COALESCE(s.started_at, '') <> '' OR EXISTS (SELECT 1 FROM events x WHERE x.session_id = s.id))")
 	}
@@ -171,8 +182,30 @@ const countCols = `(SELECT count(*) FROM events c WHERE c.session_id = s.id AND 
 	(SELECT p.account_id FROM sessions p WHERE p.id = s.parent_id),
 	(SELECT p.organization_id FROM sessions p WHERE p.id = s.parent_id)`
 
+// archiveHostSQL is the archive's own host (archive_meta, schema v11).
+const archiveHostSQL = `COALESCE((SELECT value FROM archive_meta WHERE key = 'host'), '')`
+
+// hostSQL is the host of the session alias in a pool: its own host
+// column (schema v13), else the archive's host. Filters use it; on an
+// archive before v13 such a query fails with the migrate hint.
+func hostSQL(alias string) string {
+	return "COALESCE(NULLIF(" + alias + ".host, ''), " + archiveHostSQL + ")"
+}
+
+// hostExpr is hostSQL for the schema of the open archive: the archive's
+// host before v13 (no host column), '' before v11 (no archive_meta).
+func (s *Store) hostExpr(alias string) string {
+	switch v := s.Version(); {
+	case v >= PoolVersion:
+		return hostSQL(alias)
+	case v >= ArchiveVersion:
+		return archiveHostSQL
+	}
+	return "''"
+}
+
 func (s *Store) querySessions(ctx context.Context, cond []string, args []any, limit int) ([]SessionInfo, error) {
-	q := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + " FROM sessions s"
+	q := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + ", " + s.hostExpr("s") + " FROM sessions s"
 	if len(cond) > 0 {
 		q += " WHERE " + strings.Join(cond, " AND ")
 	}
@@ -189,7 +222,7 @@ func (s *Store) querySessions(ctx context.Context, cond []string, args []any, li
 	for rows.Next() {
 		var si SessionInfo
 		var from, pAccount, pOrg sql.NullString
-		m, err := scanSession(rows, &si.HumanEvents, &si.AgentEvents, &si.Events, &from, &pAccount, &pOrg)
+		m, err := scanSession(rows, &si.HumanEvents, &si.AgentEvents, &si.Events, &from, &pAccount, &pOrg, &si.Host)
 		if err != nil {
 			return nil, fmt.Errorf("store: sessions: %w", err)
 		}
@@ -576,6 +609,8 @@ type StatsFilter struct {
 	Location     *time.Location // time zone for days and hours; default UTC
 	// Owners restricts to the sessions of these owners; nil does not filter.
 	Owners *OwnerSet
+	// Host keeps the sessions of this host (see SessionFilter.Host).
+	Host string
 }
 
 // Activity counts sessions (distinct, with at least one human or agent
@@ -649,6 +684,9 @@ func (s *Store) Stats(ctx context.Context, f StatsFilter) (Stats, error) {
 	if f.Owners != nil {
 		c, a := f.Owners.cond("p")
 		cond, args = append(cond, c), append(args, a...)
+	}
+	if f.Host != "" {
+		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+repoExpr+`
 		FROM events e JOIN sessions s ON s.id = e.session_id
