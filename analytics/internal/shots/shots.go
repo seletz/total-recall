@@ -70,6 +70,8 @@ var Shots = []Shot{
 		Caption: "Analyse-TUI: die Hilfe mit allen Tasten"},
 	{Name: "analytics-pending", Pending: &tui.Pending{Events: 12, Changed: 102},
 		Caption: "Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn"},
+	{Name: "analytics-pending-pool", Pending: &tui.Pending{NewCopies: 1},
+		Caption: "Analyse-TUI: eine neue Kopie im Pool, die der nächste build --pool entpackt und lädt"},
 	{Name: "analytics-built", Pending: &tui.Pending{Events: 12, Changed: 102}, Keys: []string{"click:B build"},
 		Built:   "host-a batch 3 (incremental), 12 new events, 102 sessions changed",
 		Caption: "Analyse-TUI: nach dem build aus der Kopfzeile; die Ansicht ist neu geladen"},

@@ -78,6 +78,26 @@ total-recall-analytics build --pool
 
 Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; liegt dieselbe Kopie zweimal im Pool, zählt sie einmal ([Pool](../reference/15-analyse.md#pool)). `build --pool` gehört deshalb gut in einen täglichen Lauf auf dem auswertenden Rechner.
 
+Ob seit dem letzten Lauf ein Rechner ein neues Backup in den Pool gelegt hat, zeigt `status`, ohne es zu entpacken:
+
+```text
+$ total-recall-analytics status
+/home/mara/.local/share/total-recall/analytics.duckdb: 10.5 MiB, 11 views, zone Europe/Berlin
+
+SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG   CHANGED  LAST BATCH                   ARCHIVE
+host-a  host-a  15088   643       15088     new copy  0        1 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-a/archive-2026-12-01.db
+host-b  host-b  6912    301       6912      0         0        2 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-b/archive-2026-12-01.db
+
+host-a: new copy in the pool, archive-2026-12-01-1457.db.zst: run total-recall-analytics build --pool
+
+$ total-recall-analytics build --pool
+/home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
+  batch 3 (incremental) from host-a (host host-a), seq 15088..15198: 110 new events, 16 sessions reloaded (220 events, 0 without human or agent events), 40 models, 9 tests passed, 209ms
+  batch 4 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 40 models, 9 tests passed, 180ms
+```
+
+In der TUI nennt die Kopfzeile dasselbe (`1 new pool copy`), ++shift+b++ oder ein Klick auf `B build` startet den `build --pool` ([TUI](../reference/15-analyse.md#tui)).
+
 ### In der CLI
 
 ```text

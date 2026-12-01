@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/seletz/total-recall/analytics/internal/duck"
-	"github.com/seletz/total-recall/analytics/internal/star"
 	"github.com/seletz/total-recall/analytics/internal/tui"
 	"github.com/seletz/total-recall/internal/demo"
 )
@@ -28,21 +26,11 @@ func TestTUIPendingAndBuild(t *testing.T) {
 	}
 	pending := func() tui.Pending {
 		t.Helper()
-		ctx := context.Background()
-		db, err := a.open(ctx, duck.Options{Path: e.analytics, ReadOnly: true})
+		p, err := a.pending(context.Background(), cfg, e.analytics)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer func() { _ = db.Close() }()
-		srcs, err := star.Sources(ctx, db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		states, err := sourceStates(ctx, db, srcs)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return pendingOf(states)
+		return p
 	}
 	if p := pending(); p != (tui.Pending{}) {
 		t.Errorf("pending after a build = %+v", p)
