@@ -188,6 +188,20 @@ func TestSearchToolName(t *testing.T) {
 			}
 		}
 	}
+	// Also for the tool results of Crush, whose parts name the tool (#455
+	// follow-up): the demo's rain sensor session reads sensor/rain.go.
+	crush := 0
+	for _, h := range kindHits(t, e, base, "offsetMM", "--type", "tool_result")["tool_result"] {
+		if sid, _ := h["session_id"].(string); strings.HasPrefix(sid, "crush:") {
+			crush++
+		}
+		if v, ok := h["tool_name"]; !ok || v != nil {
+			t.Errorf("tool_result hit %v: tool_name = %v (present %v), want null", h["session_id"], v, ok)
+		}
+	}
+	if crush == 0 {
+		t.Error("no Crush tool_result hit for offsetMM in the demo archive")
+	}
 	// --tool with another type is still a usage error.
 	r := e.run(t, "", append(append([]string{}, base...), "search", "x", "--type", "event", "--tool", "Bash", "--json")...)
 	if r.code == 0 || !strings.Contains(r.stdout, "--tool does not apply to type event") {
