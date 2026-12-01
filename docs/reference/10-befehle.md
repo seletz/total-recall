@@ -192,6 +192,16 @@ recent errors (last 24h, since 2026-11-27 03:55): none
 
 `raw` zeigt die komprimierte Größe der Rohzeilen und die Events ohne; `blobs` die Zahl der gespeicherten Blobs ([Schema](40-schema.md#blobs)) mit ihrer Größe, wie geliefert, und in Klammern, wie sie im Archiv liegen (PDF und Text zstd-komprimiert; JSON `blobs`, `blob_bytes`, `blob_stored_bytes`); gibt es mehr als Bilder und Dokumente, folgt die Aufteilung mit der gespeicherten Größe je Art: `attachments` (Bilder und Dokumente der Events), `JSON values` (System-Prompts und Tool-Definitionen der Meta-Records), `files` (Sicherungskopien bearbeiteter Dateien), im JSON `blob_kinds` mit `attachments`, `json`, `files`, je `count`, `bytes`, `stored_bytes`. `schema` zeigt die Schema-Version der Datenbank und die, die das Programm kennt; ist die Datenbank älter, steht daneben `MIGRATION PENDING` mit der Anleitung (`total-recall backup`, dann [`total-recall migrate`](#migrate)), im JSON ist `migration_pending` dann `true`. Solange schreiben die Hooks nichts. `page size` ist die Seitengröße der Datei in Bytes; ist sie kleiner als 16384, steht daneben der Hinweis auf [`maintenance`](#maintenance), das die Datei mit größeren Seiten kompakter neu aufbaut. `raw` ist die Größe der gespeicherten Rohzeilen (`events.raw`, komprimiert, siehe [Schema](40-schema.md#raw)) und die Zahl der Events, die eine haben; der Faktor dahinter ist das Kompressionsverhältnis, geschätzt aus den Kopfdaten einer Stichprobe von Zeilen (nichts wird dafür entpackt); am Ende die Zahl der Events, deren Zeile wegen `ingest.raw_max_bytes` nicht gespeichert wurde. `meta records` ist die Zahl und komprimierte Größe der [Meta-Records](40-schema.md#session_meta) (`session_meta`). `memory` zählt das archivierte [Projekt-Gedächtnis](#memory): vorhandene Dateien, Projekte, gelöschte Dateien, alle Fassungen, die Größe der verschiedenen Inhalte und in Klammern, wie sie komprimiert im Archiv liegen (JSON `memory_projects`, `memory_files`, `memory_deleted`, `memory_versions`, `memory_bytes`, `memory_stored_bytes`; die Inhalte zählen auch bei `blobs` mit). Die JSON-Ausgabe enthält dieselben Werte (`schema_version`, `binary_schema_version`, `db_size_bytes`, `page_size`, `raw_rows`, `raw_bytes`, `raw_ratio`, `raw_truncated`, `meta_rows`, `meta_bytes`, `last_ingest`, `last_backup`, …). Die Fehler stehen in `recent_errors` als Objekte mit `at` (UTC, `null` ohne Zeitstempel) und `message`, dazu `errors_window` (`"24h"`, mit `--all-errors` `null`), `errors_since` (Beginn des Fensters, UTC), `recent_errors_total` (Anzahl im Fenster, auch über die Begrenzung hinaus) und `older_errors` (Anzahl davor).
 
+**Live-Abgleich** (experimentell, [Agenten-Pool live abgleichen](../how-to/71-pool-live.md)). Auf einem Host zeigt je Ziel eine Zeile `push` den letzten erfolgreichen Push, den Rückstand und Fehlschläge; auf der Zentrale je Host eine Zeile `pool host` mit zuletzt gesehen, Lieferungen, Events, Konflikten und Uhrenabweichung:
+
+```text
+push                    https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
+pool host               host-a  seen 0s ago, 8 deliveries, 15088 events, clock 0s
+pool host               host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
+```
+
+Im JSON `pushes` (je Ziel `target`, `last_push`, `last_attempt`, `failures`, `last_error`, `acked` mit dem bestätigten Stand und `backlog` mit `events`, `meta`, `memory`, `changed`), `pool_hosts` (je Host `host`, `first_seen`, `last_seen`, `last_delivery`, `deliveries`, `events`, `renamed`, `conflicts`, `clock_skew_ms`) und `sync_findings` (die Befunde, die [`doctor`](#doctor) meldet); ohne Live-Abgleich leere Listen. In der TUI zeigt die Config-Seite [pool](30-tui.md#pool) dasselbe.
+
 ## `sessions` { #sessions }
 
 Listet Sessions, neueste zuerst. Subagent-Sessions sind ausgeblendet, außer mit `--subagents`. Ebenso Sessions ohne Events und ohne Startzeit (etwa wenn von einer Session nur ein Titel-Record gesehen wurde), außer mit `--all-sessions`.
@@ -216,6 +226,7 @@ START             DUR    ID        NAME                        REPO             
 | `--since`, `--until` | Sessions, die im Zeitraum aktiv waren |
 | `--repo TEXT` | Teilstring von Remote-URL, Git-Root oder Arbeitsverzeichnis |
 | `--harness NAME` | z.B. `claude` |
+| `--host H` | nur Sessions dieses Hosts eines Pools: in einem [zentralen Archiv](../how-to/71-pool-live.md) der Host, von dem die Session kam; eine hier eingelesene Session gehört zum Host des Archivs ([`host`](20-konfiguration.md#host)). Braucht Schema v13 |
 | `--name TEXT` | Teilstring des Namens (eigener Titel, KI-Titel oder Agent-Name) |
 | `--account A` | Sessions dieses Logins (Account in einer Organisation): ein Name aus [`[[account]]`](20-konfiguration.md#account), [`[accounts]`](20-konfiguration.md#accounts) oder der [Registry](20-konfiguration.md#account-registry), `<account_id>/<organization_id>`, die Account-ID oder ein Präfix davon. Ein Name gilt für alle Logins, die er benennt (ein Account-Name für alle Organisationen des Accounts) |
 | `--account-group G` | Sessions aller Logins dieser Gruppe ([`group`](20-konfiguration.md#account) in `[[account]]` oder der Registry). Eine Gruppe, die nirgends konfiguriert ist, ist ein `usage`-Fehler mit den bekannten Gruppen; mit `--account` müssen beide Filter passen |
@@ -459,7 +470,7 @@ FIRST             LAST              HITS  ID                  NAME              
 |---|---|
 | `--type T[,T…]` | was durchsucht wird, siehe [Typen](#search-types): `event` (Default), `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` |
 | `--tool NAME` | nur Aufrufe dieses Tools (`Bash`, `Edit`, …), ohne Rücksicht auf Groß- und Kleinschreibung (`--tool bash` findet `Bash`). Ohne `--type` heißt `--tool` automatisch `--type tool_call`; mit einem anderen Typ (außer `tool_call`) ist es ein `usage`-Fehler |
-| Filter wie `sessions` | `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
+| Filter wie `sessions` | auch `--host` (nicht für `memory`); `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
 | `--project P` | nur dieses Projekt, bei jedem Typ: der Name wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst), ein Pfad oder der Schlüssel der Harness eines Gedächtnis-Projekts; ohne genauen Treffer alle, deren Name, Pfad oder Remote-URL `P` enthält. Kein Treffer ist `not_found` |
 | `--actor A` | nur `human`, `agent`, `peer`, `automation` oder `tool`; gilt für `event`, bei `image` und `document` für das Event mit dem Anhang. Die Typen `input`, `answer`, `tool_call` und `tool_result` legen den Actor selbst fest, dort ist `--actor` ein `usage`-Fehler |
 | `--session ID` | nur in dieser Session; volle ID, native ID oder ein eindeutiges Präfix wie bei `show`, ein mehrdeutiges Präfix ist ein Fehler |
@@ -622,7 +633,7 @@ LOCAL                UTC        SESSION   NAME                   PROJECT  TEXT
 |---|---|
 | `--since`, `--until` | Zeitfenster, lokale Zeit: `YYYY-MM-DD` oder `YYYY-MM-DDTHH:MM`. `--since` ist inklusiv, `--until` exklusiv; ein Datum als `--until` schließt den ganzen Tag ein. `--since` muss vor `--until` liegen, sonst ist es ein `usage`-Fehler (auch im MCP-Tool) |
 | `--project P` | nur dieses Projekt: der Name wie bei [`stats --by project`](#stats-period), sonst ein Teil von Name, Pfad oder Remote-URL; Subagenten gehören zum Projekt ihrer Eltern-Session |
-| `--repo R`, `--harness H`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account` und `--account-group` gelten für die Typen `event` und `session`, bei `--type memory` sind sie ein `usage`-Fehler |
+| `--repo R`, `--harness H`, `--host H`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account`, `--account-group` und `--host` gelten für die Typen `event`, `file` und `session`, bei `--type memory` sind sie ein `usage`-Fehler |
 | `--actor A` | wessen Events: `human` (Default), `agent`, `peer`, `automation`, `tool` oder `all`; ein anderer Wert ist ein `usage`-Fehler mit den erlaubten Werten |
 | `--all` | auch Tool-Aufrufe und -Ergebnisse, System- und Meta-Events; Default nur Nachrichten. Ohne ausdrückliches `--actor` gilt dann `--actor all` (der Default `human` hätte keine Tool-Aufrufe); ein gesetztes `--actor`, auch `human`, gewinnt |
 | `--text-width N` | Zeichen des Textes je Event (Default 160, 0 = ganzer Text) |
@@ -748,13 +759,26 @@ total-recall stats --period month --by account --since 2026-09-01
 total-recall stats --period month --by account-group --since 2026-09-01   # firma / privat
 total-recall stats --account-group firma --month 2026-10                 # die Tabellen nur für eine Gruppe
 total-recall stats --period month --since 2026-01-01          # nur je Monat, ohne Aufschlüsselung
+total-recall stats --period month --by host --since 2026-10-01 --until 2026-10-31   # zentrales Archiv eines Pools
+```
+
+Im zentralen Archiv eines Pools ([Agenten-Pool live abgleichen](../how-to/71-pool-live.md)) teilt `--by host` nach den Hosts; sie ergeben zusammen die Summe:
+
+```text
+PERIOD   KEY     SESSIONS  HUMAN  AGENT
+2026-10  host-a  116       370    1267
+2026-10  host-b  70        226    808
+total    host-a  116       370    1267
+total    host-b  70        226    808
+total    *       186       596    2075
 ```
 
 | Option | Bedeutung |
 |---|---|
 | `--period day\|week\|month` | Breite der Perioden. Ohne `--by` eine Zeile je Periode mit Sessions, human- und agent-Events, leere Perioden mit 0, zuletzt eine Zeile `total` für den ganzen Zeitraum |
-| `--by project\|agent\|directory\|account\|account-group` | zusätzlich je Periode nach Schlüssel aufschlüsseln; ohne `--period` gilt `day`. `project`: Projektname, zuerst aus den Definitionen [`[[project]]`](20-konfiguration.md#project) (die erste passende gewinnt; mehrere Repositories mit derselben Definition sind ein Schlüssel, auch für `--top`), sonst der Basisname des Git-Roots (bei gleichen Namen so viele übergeordnete Verzeichnisse wie nötig), Worktrees zählen zum Hauptrepository. Verzeichnisse ohne Repository erscheinen als Pfad, im Text mit `~` für das Home-Verzeichnis (`~/notes`), in JSON als voller Pfad (`/Users/me/notes`), damit Skripte nicht vom Home des Aufrufers abhängen. `agent`: `claude main` oder `claude subagent`. `directory`: Arbeitsverzeichnis. `account`: das Login, auf dem die Session lief, also der Account **in einer Organisation** (ein Einzel- und ein Team-Abo derselben Person haben dieselbe Account-ID und sind zwei Schlüssel), mit dem Namen aus der [Konfiguration](20-konfiguration.md#accounts), sonst `<account_id>/<organization_id>`; Sessions ohne Login (vor Claude Code 2.1.317 bzw. vor einem `ingest --reread`) stehen unter `unknown`. `account-group`: die Gruppe des Logins; Logins ohne Gruppe stehen unter `ungrouped`, Sessions ohne Login unter `unknown`. Jede Session hat genau einen Schlüssel, die Schlüssel ergeben also zusammen den Gesamtwert ohne `--by`. Subagent-Sessions zählen bei `project`, `directory`, `account` und `account-group` zu ihrer Eltern-Session |
+| `--by project\|agent\|directory\|account\|account-group\|host` | zusätzlich je Periode nach Schlüssel aufschlüsseln; ohne `--period` gilt `day`. `project`: Projektname, zuerst aus den Definitionen [`[[project]]`](20-konfiguration.md#project) (die erste passende gewinnt; mehrere Repositories mit derselben Definition sind ein Schlüssel, auch für `--top`), sonst der Basisname des Git-Roots (bei gleichen Namen so viele übergeordnete Verzeichnisse wie nötig), Worktrees zählen zum Hauptrepository. Verzeichnisse ohne Repository erscheinen als Pfad, im Text mit `~` für das Home-Verzeichnis (`~/notes`), in JSON als voller Pfad (`/Users/me/notes`), damit Skripte nicht vom Home des Aufrufers abhängen. `agent`: `claude main` oder `claude subagent`. `directory`: Arbeitsverzeichnis. `account`: das Login, auf dem die Session lief, also der Account **in einer Organisation** (ein Einzel- und ein Team-Abo derselben Person haben dieselbe Account-ID und sind zwei Schlüssel), mit dem Namen aus der [Konfiguration](20-konfiguration.md#accounts), sonst `<account_id>/<organization_id>`; Sessions ohne Login (vor Claude Code 2.1.317 bzw. vor einem `ingest --reread`) stehen unter `unknown`. `account-group`: die Gruppe des Logins; Logins ohne Gruppe stehen unter `ungrouped`, Sessions ohne Login unter `unknown`. `host`: der Host eines Pools, im [zentralen Archiv](../how-to/71-pool-live.md) der Host, von dem die Session kam (eine hier eingelesene Session: der Host des Archivs). Jede Session hat genau einen Schlüssel, die Schlüssel ergeben also zusammen den Gesamtwert ohne `--by`. Subagent-Sessions zählen bei `project`, `directory`, `account` und `account-group` zu ihrer Eltern-Session |
 | `--account-group G` | nur die Logins dieser Gruppe, in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
+| `--host H` | nur die Sessions dieses Hosts eines Pools (wie bei [`sessions`](#sessions)), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
 | `--top N` | nur mit `--by`: die N größten Schlüssel über den ganzen Zeitraum, der Rest je Periode als `other` (immer zuletzt). Default 0 = alle |
 
 Die Textausgabe ist ein Langformat ohne Kopfzeilen über der Tabelle, damit sie sich mit `sort`, `awk` oder `column` weiterverarbeiten lässt. Mit `--by` erscheint je Periode nur, was Aktivität hat; Schlüssel sind nach Gesamtvolumen sortiert, `other` zuletzt. Den Schluss bilden Zeilen mit der Periode `total`: ohne `--by` eine für den Zeitraum, mit `--by` eine je Schlüssel und eine über alle Schlüssel (KEY `*`).
@@ -1328,6 +1352,96 @@ host-c  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de0000000000
 
 Ohne Pool-Verzeichnis ist `pool` ein `usage`-Fehler. In der TUI gibt es keine eigene Ansicht dafür; die Seite Status der Ansicht Config zeigt in der Zeile `pool` die Kopie dieses Hosts ([Pool-Verzeichnis einrichten](../how-to/69-pool-verzeichnis.md#in-der-tui)).
 
+## `push` { #push }
+
+!!! warning "Experimentell"
+    Nur mit `TOTAL_RECALL_EXPERIMENTAL=sync`; der Befehl steht nicht in der Hilfe. Anleitung: [Agenten-Pool live abgleichen](../how-to/71-pool-live.md).
+
+Liefert, was seit dem letzten bestätigten Push neu ist, an die Zentrale eines Pools ([`[central] url`](20-konfiguration.md#central) oder `--to`): über HTTPS mit dem Token des Hosts ([`[central] token_file`](20-konfiguration.md#central), Modus 0600), oder als Changeset-Dateien in ein Verzeichnis (Datei-Transport). Neue Zeilen reisen nach ihrer Reihenfolge im Archiv, Zeilen, die sich nach dem Push geändert haben (`reindex --actors`), nach dem [Änderungszähler](40-schema.md#changed_rev); Bilder und Dateien nur, wenn die Zentrale sie noch nicht hat. Der bestätigte Stand liegt im Archiv (`push_state`); ein Push, der abbricht, liefert beim nächsten Mal den Rest. Der erste Push liefert den ganzen Bestand. Ohne Neues geht ein leeres Changeset hinaus: Es prüft Token und Erreichbarkeit.
+
+```sh
+total-recall push
+total-recall push --to /media/stick/outbox       # Datei-Transport
+total-recall push --json
+```
+
+```text
+                 SENT
+target           https://central.example:8787
+changesets       9
+sessions         643
+events           15088
+meta records     12
+memory versions  0
+blobs            2 (1.2 KiB)
+new centrally    15088 events, 643 sessions
+```
+
+| Option | Bedeutung |
+|---|---|
+| `--to ZIEL` | `https://host:port` oder ein absolutes Verzeichnis (Changeset-Dateien) statt `[central] url` |
+| `--batch N` | Events je Changeset (Default 2000) |
+| `--json` | Objekt mit `target`, `summary` (`changesets`, `events`, `meta`, `memory`, `sessions`, `blobs_sent`, `blob_bytes`, `received`: was die Zentrale neu schrieb) und dem bestätigten Stand `acked_events`, `acked_meta`, `acked_memory` |
+
+Ohne `[central] push` (`off`) und ohne `--to` ist `push` ein `usage`-Fehler. Ein Token-File, das andere lesen dürfen, lehnt `push` ab; das Token erscheint nie in Ausgabe oder Log. Kennt die Zentrale das Token nicht oder hat sie ein älteres Schema, endet `push` mit der Fehlerart `conflict`. Mit `[central] push = "hook"` pusht jeder Hook nach dem Einlesen im losgelösten Prozess, höchstens 20 s; Fehlschläge stehen nur im Log, danach wartet der Hook mit wachsendem Abstand ([Hooks](../explanation/hooks.md)). In der TUI zeigt die Config-Seite [pool](30-tui.md#pool) den Stand.
+
+## `receive` { #receive }
+
+!!! warning "Experimentell"
+    Nur mit `TOTAL_RECALL_EXPERIMENTAL=sync`; der Befehl steht nicht in der Hilfe. Anleitung: [Agenten-Pool live abgleichen](../how-to/71-pool-live.md).
+
+Der Empfänger auf der Zentrale: nimmt die Lieferungen der Hosts an und schreibt sie ins Archiv (`db`), je Session mit dem Host, für den das Token steht. Nach jeder Lieferung erkennt er Eingaben, die eine Session eines anderen Hosts geschickt hat, und warnt im Log, wenn die Uhr eines Hosts mehr als 30 s abweicht. Läuft im Vordergrund bis SIGINT/SIGTERM.
+
+```sh
+total-recall receive --listen 0.0.0.0:8787 --tls-cert cert.pem --tls-key key.pem
+total-recall receive --listen 127.0.0.1:8787 --no-tls          # hinter einem TLS-Proxy
+```
+
+```text
+receive: listening on https://0.0.0.0:8787 for 2 hosts, archive ~/.local/share/total-recall/archive.db (schema v13)
+receive: host-a: 206229 bytes, 86 sessions, 2000 events, 12 meta records, 0 memory versions, 0 blobs new, 0 updated, 0 renamed, 0 reclassified, 0 redacted, 0 blobs refused in 208ms
+```
+
+| Option | Bedeutung |
+|---|---|
+| `--listen ADR` | Adresse (Default `127.0.0.1:8787`) |
+| `--tls-cert`, `--tls-key` | Zertifikat und Schlüssel (PEM); ohne beide nur mit `--no-tls` |
+| `--no-tls` | HTTP ohne TLS, nur hinter einem TLS-Proxy |
+| `--hosts DATEI` | Hosts-Datei (Default `hosts` neben der Config-Datei): je Zeile `<host> <sha256 des Tokens>`; Änderungen wirken ohne Neustart |
+| `--max-body N` | größte komprimierte Lieferung in Bytes (Default 64 MiB) |
+| `--redact` | die `[redact]`-Regeln dieser Konfiguration zusätzlich auf jede Lieferung anwenden ([Datenschutz](../explanation/datenschutz.md#live-abgleich)) |
+| `--refuse-binary` | Bilder, PDFs und Binärdateien nicht annehmen |
+
+Endpunkte: `GET /v1/health` ohne Token, `POST /v1/blobs/missing` und `POST /v1/push` mit `Authorization: Bearer <token>`. Antworten auf Fehler: 401 unbekanntes Token, 400 kaputte Anfrage, 413 zu groß, 409 neueres Schema (die Zentrale zuerst aktualisieren), 422 abgelehnte Lieferung. Jede Lieferung und jede Ablehnung steht im Log.
+
+### `receive host` { #receive-host }
+
+Hosts der Hosts-Datei verwalten; ein laufender `receive` übernimmt jede Änderung bei der nächsten Anfrage.
+
+```sh
+total-recall receive host add host-a --token-file host-a.token   # Token in eine neue Datei (0600)
+total-recall receive host add host-b                             # Token einmal anzeigen
+total-recall receive host rotate host-b                          # neues Token, das alte gilt nicht mehr
+total-recall receive host rm host-b                              # widerrufen; Sessions bleiben
+total-recall receive host list
+```
+
+```text
+HOST    TOKEN SHA-256
+host-a  dc2d00f4392b…
+host-b  7141ccc9b697…
+```
+
+`add` für einen vorhandenen Host endet mit der Fehlerart `conflict`, `rotate` und `rm` für einen unbekannten mit `not_found`, ein ungültiger Name (1 bis 63 Buchstaben, Ziffern, `.`, `_`, `-`) mit `usage`. `--token-file` ersetzt nie eine vorhandene Datei. `list --json`: `hosts_file` und `hosts` mit `host` und `token_sha256`; `add`/`rotate --json`: `host`, `token` (oder `token_file`), `hosts_file`.
+
+### `receive import` { #receive-import }
+
+Liest die Changeset-Dateien des Datei-Transports (`push --to DIR`) ins Archiv, in der Reihenfolge ihrer Namen; ein Verzeichnis steht für die Dateien darin. Jede Datei nennt ihren Host, `--host H` lehnt Dateien eines anderen ab. Zweimal einlesen ändert nichts. `--redact` und `--refuse-binary` wie bei `receive`, `--json` mit `files` und `received`.
+
+```sh
+total-recall receive import --host host-c /media/stick/outbox
+```
+
 ## `restore` { #restore }
 
 Stellt eine Backup-Kopie wieder her: entpackt `archive-YYYY-MM-DD.db.zst` oder `archive-YYYY-MM-DD-HHMM.db.zst` (oder eine `.db.gz` von bis v1.2, oder kopiert eine alte, unkomprimierte `.db`) in eine Datenbankdatei. Das Format erkennt der Befehl an der Endung.
@@ -1504,6 +1618,14 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 | `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
 
 Exit-Code 0: nichts Unbekanntes (Hinweise zählen nicht). Exit-Code 2: Befunde. Siehe [Nach einem Claude-Code-Update](../how-to/20-hooks-einrichten.md#nach-einem-claude-code-update).
+
+**Live-Abgleich** (experimentell). Vor dem Bericht der Harness stehen unter `live sync:` die Befunde des [Live-Abgleichs](../how-to/71-pool-live.md); jeder macht den Exit-Code 2: ein Push, der seit dem letzten Erfolg scheitert, Zeilen, die seit 24 Stunden nicht geliefert wurden, und auf der Zentrale ein Host mit Sessions im Konflikt (dieselbe Session von zwei Hosts) oder mit einer Uhr, die mehr als 30 s abweicht. Im JSON stehen sie in `sync_findings`.
+
+```text
+live sync:
+  push to https://central.example:8787: 2 failed attempts since the last push: central: connection refused
+  host host-b: clock off by 3m0s against this receiver; run NTP on both hosts
+```
 
 ### `doctor --setup` { #doctor-setup }
 

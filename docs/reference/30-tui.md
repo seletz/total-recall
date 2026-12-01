@@ -628,9 +628,29 @@ Ein Klick auf einen Tag der [Aktivität](#aktivitat) oder ++enter++ auf dem gew�
 - **Navigation:** ++up++/`k` und ++down++/`j` (und das Mausrad) wählen Blöcke (und die Sessions aufgeklappter Blöcke); am Ende scrollen sie weiter zu den Projekten. ++space++ klappt die Sessions des gewählten Blocks auf oder zu. ++enter++ (oder ein Klick) klappt einen zugeklappten Block mit mehreren Sessions auf, sonst öffnet es die **Session**, bei einem Block die erste, jeweils am ersten Event des Blocks bzw. Abschnitts; ++esc++ in der Session führt zurück in den Tag. ++left++/`[` und ++right++/`]` wechseln zum vorigen und nächsten Tag, nicht über heute hinaus. Ein Tag ohne Aktivität zeigt nur den Kopf und `no activity on this day`.
 - **Ohne gültige Einstellungen:** Fehlt der Ansicht ein gültiges `block_gap` oder `[worktime]`, zeigt sie einen Hinweis statt der Zahlen; `config show` und `doctor` nennen den Fehler.
 
+## Mehrere Hosts { #hosts }
+
+Hält das Archiv Sessions mehrerer Hosts, etwa das zentrale Archiv eines [live abgeglichenen Pools](../how-to/71-pool-live.md) (experimentell), zeigen die Ansichten den Host. Auf dem Archiv eines einzelnen Hosts erscheint nichts davon.
+
+- **Suche:** Das Filterlabel hat das Segment `host:`; `H` oder ein Klick darauf schaltet weiter (alle → jeder Host). Es gilt für Events, Dateien und Sessions, nicht für das Gedächtnis.
+
+    ![Suche mit Host-Filter](../assets/screenshots/pool-search.png)
+
+- **Session:** Die zweite Kopfzeile nennt `host …`.
+
+    ![Session mit Host](../assets/screenshots/pool-session.png)
+
+- **Statistik:** Die Umschaltzeile hat die Dimension `host` (`o` oder Klick); Diagramm und Tabelle teilen nach Host, die Hosts ergeben zusammen die Summe.
+
+    ![Statistik nach Host](../assets/screenshots/pool-stats.png)
+
+- **Aktivität:** Die Umschaltzeile hat `host:` (`H` oder Klick); die Tage zeigen dann nur die Sessions dieses Hosts.
+
+    ![Aktivität eines Hosts](../assets/screenshots/pool-activity.png)
+
 ## Config { #config }
 
-Die vierte Ansicht (`4`, `total-recall tui config`) bündelt, was sonst `status`, `doctor`, `config show`, `backup`, `maintenance`, `reindex` und `hooks print` erledigen, auf fünf Seiten: **status**, **settings**, **projects**, **actions** und **setup**. Die Seiten wechseln mit ++tab++ / ++shift+tab++ (ebenso ++right++ / ++left++) oder einem Klick auf den Namen in der Umschaltzeile; rechts in dieser Zeile steht die Config-Datei. Auf jeder Seite bewegen ++up++/++down++ (`k`/`j`) und das Mausrad die Markierung, ein Klick auf eine Zeile markiert sie. Die Fußzeile zeigt die Tasten der aktiven Seite.
+Die vierte Ansicht (`4`, `total-recall tui config`) bündelt, was sonst `status`, `doctor`, `config show`, `backup`, `maintenance`, `reindex` und `hooks print` erledigen, auf fünf Seiten: **status**, **settings**, **projects**, **actions** und **setup**; ist der Live-Abgleich eines Pools in Gebrauch, kommt als sechste **pool** dazu ([Pool](#pool)). Die Seiten wechseln mit ++tab++ / ++shift+tab++ (ebenso ++right++ / ++left++) oder einem Klick auf den Namen in der Umschaltzeile; rechts in dieser Zeile steht die Config-Datei. Auf jeder Seite bewegen ++up++/++down++ (`k`/`j`) und das Mausrad die Markierung, ein Klick auf eine Zeile markiert sie. Die Fußzeile zeigt die Tasten der aktiven Seite.
 
 Es ist die einzige Ansicht, die schreibt: in die Config-Datei (Settings, Projects, Setup) und über die Aktionen in das Archiv. Jede schreibende Aktion fragt vorher nach (`y` bestätigt, ++esc++ bricht ab) und nimmt dieselben Sperren wie der gleichnamige Befehl; außer der eigenen Config-Datei und dem Backup-Verzeichnis schreibt die Ansicht in keine Datei, insbesondere nie in `~/.claude/settings.json`.
 
@@ -769,6 +789,15 @@ Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block 
 
 *Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert*
 
+
+### Pool { #pool }
+
+Nur wenn der Live-Abgleich in Gebrauch ist (`[central] push` ist `manual` oder `hook`, oder das Archiv hat gepusht oder empfangen), als letzte Seite: ++shift+tab++ von status oder ein Klick auf `pool`. Oben der Push dieses Hosts je Ziel: Modus und URL, letzter Push, bestätigter Stand, Rückstand, Fehlschläge. Darunter, auf einer Zentrale, je Host zuletzt gesehen, letzte Lieferung, Lieferungen, Events, Konflikte und die Abweichung der Uhr; Konflikte und eine Uhr, die mehr als 30 s abweicht, in der Warnfarbe. Dieselben Zahlen zeigen [`status` und `doctor`](10-befehle.md#status).
+
+![Config, Seite pool eines Hosts: Ziel, letzter Push, Stand, Rückstand](../assets/screenshots/config-pool-push.png)
+
+![Config, Seite pool der Zentrale: die Hosts mit Lieferungen, Konflikten und Uhr](../assets/screenshots/config-pool-receiver.png)
+
 ## Tasten
 
 Die Standardbelegung ist für ein deutsches Mac-Layout gewählt: Keine Aktion hängt an einer Taste, die dort nur mit ++option++ erreichbar ist (`[ ] { } | \ ~ @`). Wo `[` und `]` naheliegen, sind sie Zweitbelegung hinter ++left++/++right++ und `,`/`.`. Die Fußzeile und die Hilfe (`?`) zeigen immer die tatsächlich wirksamen Tasten. Jede Aktion lässt sich umbelegen, siehe [Tastenbelegung anpassen](#tastenbelegung-anpassen); die Aktionsnamen stehen in den Tabellen.
@@ -796,6 +825,7 @@ Die Standardbelegung ist für ein deutsches Mac-Layout gewählt: Keine Aktion h�
 | ++up++ / `k`, ++down++ / `j` | `search_up`, `search_down` | – | Markierung bewegen |
 | `a`, `t`, `r` | `search_actor`, `search_time`, `search_repo` | Suchtext | Filter Actor, Zeitraum, Repo |
 | `i` | `search_has_attachment` | Suchtext | Filter „nur mit Anhang“: aus → jeder Anhang → Bild → Dokument |
+| `H` | `search_host` | Suchtext | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 | `e`, `u`, `g`, `c`, `o`, `I`, `D`, `f`, `s`, `m` | `search_type_event`, `search_type_input`, `search_type_answer`, `search_type_tool_call`, `search_type_tool_result`, `search_type_image`, `search_type_document`, `search_type_file`, `search_type_session`, `search_type_memory` | Suchtext | Typ `event`, `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` ein/aus |
 | `p`, `P` | `search_pin`, `search_project` | Suchtext | Projekt des markierten Treffers pinnen oder den Pin aufheben; Liste der Projekte öffnen |
 | `v` | `search_attach` | Suchtext | Anhänge des markierten Events ansehen (nur bei einem Treffer mit Anhang) |
@@ -853,6 +883,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `e` | `stats_metric` | Kennzahl: human+agent → human → sessions |
 | `h` | `stats_heatmap` | Heatmap ein/aus |
 | `g` | `stats_graphics` | Grafikmodus: auto → text → kitty → auto |
+| `o` | `stats_host` | Dimension Host (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 
 ### Aktivität
 
@@ -866,6 +897,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `s` | `activity_figures` | Kennzahlen (Median, Mittelwert, Min/Max) ein/aus |
 | `p` | `activity_projects` | Balken nach Projekt statt nach Kernzeit färben, mit Legende |
 | `o` | `activity_order` | neuester Tag unten ↔ oben |
+| `H` | `activity_host` | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 | `K` / `J`, ++shift+up++ / ++shift+down++ | `activity_select_up`, `activity_select_down` | den gewählten Tag (`▸`) nach oben / unten bewegen |
 | ++enter++ | `activity_open` | die [Tagesansicht](#tagesansicht) des gewählten Tages öffnen (ein Klick auf die Zeile tut dasselbe) |
 | ++up++ / `k`, ++down++ / `j` | `activity_up`, `activity_down` | die Zeile darüber / darunter: erst durch die Zeilen der Periode scrollen, dann die Periode um einen Tag rücken (mit dem neuesten Tag unten ist ++up++ zurück, ++down++ vor; oben umgekehrt) |
