@@ -208,7 +208,13 @@ func TestPoolSynthetic(t *testing.T) {
 	}
 	// The one build of the package's own (the shared pool may be
 	// prebuilt): it yields the same archives, and its summaries count
-	// what the hosts' archives hold.
+	// what the hosts' archives hold. It costs minutes under the race
+	// detector and checks nothing the detector adds to; there CI checks
+	// the same by building the pool twice and comparing the files.
+	if raceDetector {
+		t.Log("second build skipped under the race detector")
+		return
+	}
 	again, err := demo.BuildPool(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)

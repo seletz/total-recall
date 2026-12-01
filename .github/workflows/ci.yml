@@ -37,10 +37,16 @@ jobs:
         run: go run ./tools/demo -out build/demo.db
 
       - name: Build the demo pool
-        # Same command as `mise run demo:pool`; the screenshot tests read it
-        # through TOTAL_RECALL_DEMO_POOL instead of building it under the
-        # race detector.
-        run: go run ./tools/demo -pool build/demo-pool
+        # Same command as `mise run demo:pool`; the tests read it through
+        # TOTAL_RECALL_DEMO_POOL instead of building it under the race
+        # detector. A second build must give the same files: the
+        # determinism check TestPoolSynthetic skips under -race.
+        run: |
+          go run ./tools/demo -pool build/demo-pool
+          go run ./tools/demo -pool build/demo-pool-again
+          (cd build/demo-pool && sha256sum *.db) > build/demo-pool.sha256
+          (cd build/demo-pool-again && sha256sum -c ../demo-pool.sha256)
+          rm -rf build/demo-pool-again
 
       - name: Check the TUI screenshots
         # Same command as `mise run docs:screenshots:check`, restricted to the

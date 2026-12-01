@@ -180,6 +180,12 @@ func relocate(ctx context.Context, dbPath, id string, moves ...[2]string) (Summa
 			return Summary{}, fmt.Errorf("demo: relocate: %w", err)
 		}
 	}
+	// The transcripts were written just before the ingest: their mtime
+	// is the clock of the machine. The ingest time is the demo's clock;
+	// with it as mtime the archive is the same in every build.
+	if _, err := db.ExecContext(ctx, "UPDATE sources SET mtime = ingested_at"); err != nil {
+		return Summary{}, fmt.Errorf("demo: source mtime: %w", err)
+	}
 	if _, err := db.ExecContext(ctx, "UPDATE archive_meta SET value = ? WHERE key = 'archive_id'", id); err != nil {
 		return Summary{}, fmt.Errorf("demo: archive id: %w", err)
 	}
