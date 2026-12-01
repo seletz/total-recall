@@ -12,8 +12,10 @@
 // while a turn streams, so the adapter emits only what is finished (an
 // assistant turn with time.completed, a shell command that exited, a
 // completed compaction); an unfinished row is read again once its change
-// time passes the cursor. Every record's offset is the cursor that reads
-// it again, so ingest can resume at a batch boundary without losing rows.
+// time passes the cursor. The cursor stays SettleTime behind the read, so
+// a row committed late with the same millisecond is not skipped. Every
+// record's offset is the cursor that reads it again, so ingest can resume
+// at a batch boundary without losing rows.
 //
 // The adapter opens the database read-only (mode=ro), never writes and
 // never creates files next to it beyond what SQLite needs to read a WAL
@@ -29,6 +31,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite" // pure-Go SQLite driver
 
@@ -45,11 +48,21 @@ const DefaultToolResultMaxBytes = 4096
 // DefaultToolInputMaxBytes is the default cap for tool_use event text.
 const DefaultToolInputMaxBytes = 1024
 
+// SettleTime is how far behind the start of a read the cursor stays.
+// OpenCode stamps time_updated before it commits, so a row committed just
+// after a read can carry the same millisecond as the newest row the read
+// saw. The cursor therefore never passes the last SettleTime before the
+// read: rows changed in that window are emitted at once but read again by
+// the next Parse (events are idempotent), and a row committed late lands
+// behind the cursor instead of being skipped.
+const SettleTime = 30 * time.Second
+
 // Adapter reads the OpenCode database. It is safe for concurrent use.
 type Adapter struct {
 	db            string
 	toolResultMax int
 	toolInputMax  int
+	now           func() time.Time
 }
 
 var _ harness.CursorSource = (*Adapter)(nil)
@@ -79,10 +92,13 @@ func WithToolInputMaxBytes(n int) Option {
 	}
 }
 
+// withNow sets the clock (tests).
+func withNow(now func() time.Time) Option { return func(a *Adapter) { a.now = now } }
+
 // New returns an adapter reading the database at db. An empty db means
 // DefaultDB(); if that cannot be determined, Sources returns an error.
 func New(db string, opts ...Option) *Adapter {
-	a := &Adapter{db: db, toolResultMax: DefaultToolResultMaxBytes, toolInputMax: DefaultToolInputMaxBytes}
+	a := &Adapter{db: db, toolResultMax: DefaultToolResultMaxBytes, toolInputMax: DefaultToolInputMaxBytes, now: time.Now}
 	for _, o := range opts {
 		o(a)
 	}
@@ -171,7 +187,8 @@ func open(path string) (*sql.DB, error) {
 
 // Parse reads the rows of the database at path that changed after cursor
 // and emits one record per finished message (and one per changed
-// session). It returns the new cursor: the newest change time read. On a
+// session). It returns the new cursor: the newest change time read, but
+// never later than SettleTime before the read. On a
 // cancelled context or an emit error it returns the cursor of the record
 // that was not emitted, so resuming there neither loses nor repeats rows.
 func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit func(model.Record) error) (int64, error) {
@@ -190,6 +207,8 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 	defer tx.Rollback() //nolint:errcheck // read-only
 
 	r := &reader{a: a, tx: tx, ctx: ctx, sessions: map[string]*sessionRow{}}
+	// Taken before the first read, which starts the snapshot.
+	settled := a.now().Add(-SettleTime).UnixMilli()
 	newest, err := r.newest()
 	if err != nil {
 		return cursor, err
@@ -217,7 +236,7 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 				return it.eff - 1, err
 			}
 		}
-		end = max(end, it.eff)
+		end = max(end, min(it.eff, settled))
 	}
 	return end, nil
 }

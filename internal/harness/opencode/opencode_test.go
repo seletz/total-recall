@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -476,5 +477,47 @@ func TestParseReadOnly(t *testing.T) {
 	after, _ := os.ReadFile(f.path)
 	if string(before) != string(after) {
 		t.Error("Parse changed the database file")
+	}
+}
+
+func TestCursorSameMillisecondWrittenLater(t *testing.T) {
+	// OpenCode stamps time_updated before it commits. A row with the same
+	// millisecond as the newest one read, committed after the read, must
+	// still be read from the returned cursor.
+	f := newFixture(t)
+	now := time.UnixMilli(t0 + 3_600_000)
+	ts := now.UnixMilli() - 500 // half a second before the read
+	f.session(fxSession{ID: "ses_a", Created: ts - 1000})
+	f.message("ses_a", "msg_1", "user", 1, ts, 0, userData(ts, "eins"))
+	a := New(f.path, withNow(func() time.Time { return now }))
+	recs, c := collect(t, a, f.path, 0)
+	if len(events(recs)) != 1 {
+		t.Fatalf("first pass: %d events", len(events(recs)))
+	}
+	if c >= ts {
+		t.Errorf("cursor %d reaches the recent millisecond %d", c, ts)
+	}
+	f.message("ses_a", "msg_2", "user", 2, ts, 0, userData(ts, "zwei")) // same ms, committed later
+	recs, c2 := collect(t, a, f.path, c)
+	var texts []string
+	for _, e := range events(recs) {
+		texts = append(texts, e.Text)
+	}
+	if !slices.Contains(texts, "zwei") {
+		t.Errorf("row of the same millisecond written later was lost: %v", texts)
+	}
+	if c2 < c {
+		t.Errorf("cursor went back: %d -> %d", c, c2)
+	}
+
+	// Once the rows are older than the settle time, the cursor reaches them
+	// and a re-parse emits nothing.
+	later := New(f.path, withNow(func() time.Time { return now.Add(SettleTime + time.Second) }))
+	_, c3 := collect(t, later, f.path, c2)
+	if c3 != ts {
+		t.Errorf("settled cursor = %d, want %d", c3, ts)
+	}
+	if again, _ := collect(t, later, f.path, c3); len(events(again)) != 0 {
+		t.Errorf("re-parse after settling emitted %d events", len(events(again)))
 	}
 }
