@@ -719,9 +719,10 @@ total-recall stats --since 2026-10-26 --until 2026-10-31 --tokens
 ```
 
 ```text
-MODEL         INPUT  FRESH  CACHE WRITE  CACHE READ  UNSPLIT  OUTPUT
-demo-large-5  6.5M   1.4K   486.3K       6.1M        0        77.3K
-demo-small-4  63.2K  45     21.8K        41.4K       0        2.4K
+MODEL              INPUT   FRESH  CACHE WRITE  CACHE READ  UNSPLIT  OUTPUT
+demo-large-5       6.5M    1.4K   486.3K       6.1M        0        77.3K
+claude-sonnet-4-5  136.6K  5.3K   7.7K         123.6K      0        2.5K
+demo-small-4       63.2K   45     21.8K        41.4K       0        2.4K
 
 not in these sums, sessions with agent events but no tokens per event:
   crush: 4 sessions (Crush keeps no tokens per event; show names its cost and the last step's tokens)
@@ -959,6 +960,13 @@ events 5 human, 0 agent · working time 29m (rounded 45m)
 PROJECT      TIME  ROUNDED  HUMAN  AGENT
 kompass      26m   30m      3      0
 wetterwarte  3m    15m      2      0
+
+CATEGORY     TIME  ROUNDED
+kompass      26m   30m
+wetterwarte  3m    15m
+total        29m   45m
+
+rounded is per category (rounding_scope category): the rounded times of the projects do not add up to the day, the categories do
 ```
 
 Die Textausgabe hat den Kopf (erste und letzte Aktivität, Spanne, `work` als Summe der Blöcke, `breaks` als Summe der Pausen, Soll und Differenz, Events nach Mensch und Agent, Arbeitszeit roh und gerundet), je Block eine Zeile mit Start, Ende, Dauer, Events und den Projekten mit ihrer Zeit, darunter die Sessions des Blocks, zwischen den Blöcken die Pause, und am Ende die Projekte des Tags. Ein einzelnes Event ist ein Block von 0 s und trägt `*` statt eines Endes. `--all-events` zählt wie bei `--workday` auch Agent-Events (Standard: `count` in [`[work]`](20-konfiguration.md#work)); `--day` lässt sich nicht mit `--workday`, `--worktime`, `--blocks`, `--tools`, `--tokens`, `--period`, `--by`, `--top`, `--range`, `--month`, `--since` oder `--until` kombinieren.

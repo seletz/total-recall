@@ -121,7 +121,7 @@ total-recall sql "SELECT key, value FROM archive_meta WHERE key IN ('revision', 
 total-recall sql "SELECT count(DISTINCT session_id) FROM events WHERE changed_rev > 0"
 ```
 
-Im Demo-Archiv, nachdem `reindex --actors` 108 Nachrichten neu eingeordnet hat (siehe [Geänderte Sessions](15-analyse.md#geanderte-sessions)):
+In einer Kopie des Demo-Archivs, die gerade von v11 migriert wurde (`revision` 0, alle Zeilen `NULL`), nachdem `reindex --actors` 108 Nachrichten neu eingeordnet hat (siehe [Geänderte Sessions](15-analyse.md#geanderte-sessions)). Ein Archiv, das schon mit v12 angelegt wurde, hat jedes Einfügen gezählt und steht entsprechend höher:
 
 ```text
 key          value
