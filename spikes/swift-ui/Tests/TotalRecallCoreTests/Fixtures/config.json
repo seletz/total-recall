@@ -1,0 +1,2292 @@
+{
+  "file": "/Users/mara/.config/total-recall/config.toml",
+  "file_origin": "default",
+  "loaded": true,
+  "values": [
+    {
+      "key": "db",
+      "value": "/Users/mara/Library/Application Support/total-recall/archive.db",
+      "origin": "default"
+    },
+    {
+      "key": "timezone",
+      "value": "Europe/Berlin",
+      "origin": "file"
+    },
+    {
+      "key": "day_start",
+      "value": "04:00",
+      "origin": "file"
+    },
+    {
+      "key": "host",
+      "value": "blackbeast",
+      "origin": "default"
+    },
+    {
+      "key": "log",
+      "value": null,
+      "origin": "file"
+    },
+    {
+      "key": "backup.dir",
+      "value": "/Users/mara/Documents/total-recall",
+      "origin": "file"
+    },
+    {
+      "key": "backup.keep_daily",
+      "value": "7",
+      "origin": "file"
+    },
+    {
+      "key": "backup.keep_monthly",
+      "value": "0",
+      "origin": "file"
+    },
+    {
+      "key": "backup.min_interval",
+      "value": "24h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "backup.pool_dir",
+      "value": null,
+      "origin": "default"
+    },
+    {
+      "key": "redact.enabled",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "redact.extra_patterns",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "redact.allow",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.tool_result_max_bytes",
+      "value": "4096",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.raw_max_bytes",
+      "value": "0",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.store_raw",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.store_blobs",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.store_memory",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "ingest.store_file_history",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.enabled",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.projects_dir",
+      "value": "/Users/mara/.claude/projects",
+      "origin": "default"
+    },
+    {
+      "key": "harness.claude.skip_record_types",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.peer_prefixes",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.peer_paste_headers",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.automation_prefixes",
+      "value": "[\"Hourly \", \"Weekend watch\"]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.prompt_commands",
+      "value": "[\"herdr agent prompt\", \"tmux send-keys\", \"hc send\"]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.spawn_commands",
+      "value": "[\"herdr agent start\", \"hc run\"]",
+      "origin": "file"
+    },
+    {
+      "key": "harness.claude.actors.prompt_window",
+      "value": "2m0s",
+      "origin": "file"
+    },
+    {
+      "key": "git.resolve",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "work.hours",
+      "value": "09:00-17:00",
+      "origin": "file"
+    },
+    {
+      "key": "work.target",
+      "value": "8h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "work.daily_low",
+      "value": "6h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "work.daily_high",
+      "value": "9h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "work.weekly_low",
+      "value": "32h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "work.weekly_high",
+      "value": "48h0m0s",
+      "origin": "file"
+    },
+    {
+      "key": "work.bundesland",
+      "value": "Baden-Württemberg",
+      "origin": "file"
+    },
+    {
+      "key": "work.count",
+      "value": "human",
+      "origin": "file"
+    },
+    {
+      "key": "work.block_gap",
+      "value": "30m0s",
+      "origin": "default"
+    },
+    {
+      "key": "worktime.max_gap",
+      "value": "20m0s",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.min_credit",
+      "value": "3m0s",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.grid",
+      "value": "15m0s",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.rounding",
+      "value": "up",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.scope",
+      "value": "category",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.summary_max_chars",
+      "value": "200",
+      "origin": "file"
+    },
+    {
+      "key": "worktime.category",
+      "value": "[]",
+      "origin": "default"
+    },
+    {
+      "key": "tui.view",
+      "value": "search",
+      "origin": "file"
+    },
+    {
+      "key": "tui.graphics",
+      "value": "auto",
+      "origin": "file"
+    },
+    {
+      "key": "tui.images",
+      "value": "auto",
+      "origin": "file"
+    },
+    {
+      "key": "tui.mouse",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "tui.stats_period",
+      "value": "day",
+      "origin": "file"
+    },
+    {
+      "key": "tui.stats_dimension",
+      "value": "project",
+      "origin": "file"
+    },
+    {
+      "key": "tui.activity_window",
+      "value": "week",
+      "origin": "file"
+    },
+    {
+      "key": "tui.activity_projects",
+      "value": "false",
+      "origin": "file"
+    },
+    {
+      "key": "tui.activity_newest",
+      "value": "bottom",
+      "origin": "default"
+    },
+    {
+      "key": "tui.reload",
+      "value": "5s",
+      "origin": "file"
+    },
+    {
+      "key": "chart.format",
+      "value": "svg",
+      "origin": "file"
+    },
+    {
+      "key": "chart.scale",
+      "value": "1",
+      "origin": "file"
+    },
+    {
+      "key": "chart.title",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "chart.legend",
+      "value": "true",
+      "origin": "file"
+    },
+    {
+      "key": "chart.background",
+      "value": "transparent",
+      "origin": "file"
+    },
+    {
+      "key": "chart.transparent",
+      "value": "false",
+      "origin": "file"
+    },
+    {
+      "key": "chart.text",
+      "value": "#8b8b8b",
+      "origin": "file"
+    },
+    {
+      "key": "chart.top",
+      "value": "12",
+      "origin": "file"
+    },
+    {
+      "key": "chart.heatmap",
+      "value": "[]",
+      "origin": "file"
+    },
+    {
+      "key": "chart.scale_orange",
+      "value": "[\"#f6c9a8\", \"#ee9a5f\", \"#d9733a\", \"#a84f1c\"]",
+      "origin": "file"
+    },
+    {
+      "key": "chart.scale_blue",
+      "value": "[\"#b3cde3\", \"#6a9fcf\", \"#3b73b0\", \"#1f4e85\"]",
+      "origin": "file"
+    },
+    {
+      "key": "chart.palette",
+      "value": "[\"#4e79a7\", \"#f28e2b\", \"#59a14f\", \"#e15759\", \"#b07aa1\", \"#76b7b2\", \"#edc948\", \"#9c755f\", \"#bab0ac\"]",
+      "origin": "file"
+    },
+    {
+      "key": "chart.lang",
+      "value": "en",
+      "origin": "file"
+    },
+    {
+      "key": "accounts",
+      "value": "[]",
+      "origin": "default"
+    },
+    {
+      "key": "account",
+      "value": "[]",
+      "origin": "default"
+    },
+    {
+      "key": "account_registry",
+      "value": null,
+      "origin": "default"
+    },
+    {
+      "key": "project",
+      "value": "[kompass (#4e79a7) = [\"https://git.invalid/mara/kompass*\", \"~/src/kompass*\"], wetterwarte (#b07aa1) = [\"https://git.invalid/mara/wetterwarte\"], fahrtenbuch (#76b7b2) = [\"https://git.invalid/mara/fahrtenbuch\"]]",
+      "origin": "file"
+    },
+    {
+      "key": "keys.global_search",
+      "value": "[\"1\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_stats",
+      "value": "[\"2\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_activity",
+      "value": "[\"3\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_help",
+      "value": "[\"?\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_back",
+      "value": "[\"esc\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_quit",
+      "value": "[\"q\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_reload",
+      "value": "[\"R\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_config",
+      "value": "[\"4\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.global_memory",
+      "value": "[\"5\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_focus",
+      "value": "[\"tab\", \"shift+tab\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_open",
+      "value": "[\"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_actor",
+      "value": "[\"a\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_time",
+      "value": "[\"t\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_repo",
+      "value": "[\"r\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_raw",
+      "value": "[\"ctrl+r\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_event",
+      "value": "[\"e\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_session",
+      "value": "[\"s\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_memory",
+      "value": "[\"m\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_input",
+      "value": "[\"u\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_answer",
+      "value": "[\"g\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_tool_call",
+      "value": "[\"c\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_tool_result",
+      "value": "[\"o\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_image",
+      "value": "[\"I\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_document",
+      "value": "[\"D\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_type_file",
+      "value": "[\"f\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_pin",
+      "value": "[\"p\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_project",
+      "value": "[\"P\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_attach",
+      "value": "[\"v\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.search_has_attachment",
+      "value": "[\"i\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_page_up",
+      "value": "[\"b\", \"pgup\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_page_down",
+      "value": "[\"f\", \"pgdown\", \"space\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_half_up",
+      "value": "[\"u\", \"ctrl+u\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_half_down",
+      "value": "[\"d\", \"ctrl+d\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_top",
+      "value": "[\"g\", \"home\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_bottom",
+      "value": "[\"G\", \"end\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_next",
+      "value": "[\"n\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_prev",
+      "value": "[\"N\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_tools",
+      "value": "[\"T\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_copy",
+      "value": "[\"y\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_attach",
+      "value": "[\"v\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.session_memory",
+      "value": "[\"M\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_open",
+      "value": "[\"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_page_up",
+      "value": "[\"b\", \"pgup\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_page_down",
+      "value": "[\"f\", \"pgdown\", \"space\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_diff",
+      "value": "[\"d\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_base",
+      "value": "[\"c\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.memory_timeline",
+      "value": "[\"t\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_prev",
+      "value": "[\"left\", \"p\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_next",
+      "value": "[\"right\", \"n\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_page_up",
+      "value": "[\"b\", \"pgup\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_page_down",
+      "value": "[\"f\", \"pgdown\", \"space\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.attach_open",
+      "value": "[\"o\", \"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_days",
+      "value": "[\"d\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_weeks",
+      "value": "[\"w\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_months",
+      "value": "[\"m\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_project",
+      "value": "[\"p\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_agent",
+      "value": "[\"a\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_directory",
+      "value": "[\"v\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_earlier",
+      "value": "[\"left\", \",\", \"[\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_later",
+      "value": "[\"right\", \".\", \"]\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_zoom_out",
+      "value": "[\"-\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_zoom_in",
+      "value": "[\"+\", \"=\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_metric",
+      "value": "[\"e\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_heatmap",
+      "value": "[\"h\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.stats_graphics",
+      "value": "[\"g\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_day",
+      "value": "[\"d\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_week",
+      "value": "[\"w\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_month",
+      "value": "[\"m\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_earlier",
+      "value": "[\"left\", \",\", \"[\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_later",
+      "value": "[\"right\", \".\", \"]\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_current",
+      "value": "[\"c\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_last",
+      "value": "[\"l\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_human",
+      "value": "[\"h\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_figures",
+      "value": "[\"s\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_projects",
+      "value": "[\"p\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_order",
+      "value": "[\"o\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_select_up",
+      "value": "[\"K\", \"shift+up\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_select_down",
+      "value": "[\"J\", \"shift+down\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.activity_open",
+      "value": "[\"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_prev",
+      "value": "[\"left\", \",\", \"[\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_next",
+      "value": "[\"right\", \".\", \"]\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_open",
+      "value": "[\"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_toggle",
+      "value": "[\"space\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.day_human",
+      "value": "[\"h\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_next",
+      "value": "[\"tab\", \"right\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_prev",
+      "value": "[\"shift+tab\", \"left\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_up",
+      "value": "[\"up\", \"k\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_down",
+      "value": "[\"down\", \"j\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_select",
+      "value": "[\"enter\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_default",
+      "value": "[\"d\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_confirm",
+      "value": "[\"y\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_copy",
+      "value": "[\"c\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_editor",
+      "value": "[\"E\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_add",
+      "value": "[\"a\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_remove",
+      "value": "[\"x\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_move_up",
+      "value": "[\"K\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_move_down",
+      "value": "[\"J\"]",
+      "origin": "default"
+    },
+    {
+      "key": "keys.config_pattern",
+      "value": "[\"m\"]",
+      "origin": "default"
+    },
+    {
+      "key": "log (effective)",
+      "value": "/Users/mara/Library/Application Support/total-recall/total-recall.log",
+      "origin": "file"
+    }
+  ],
+  "catalog": [
+    {
+      "key": "db",
+      "kind": "path",
+      "enum": [],
+      "default": "/Users/mara/Library/Application Support/total-recall/archive.db",
+      "help": "Path of the archive database; keep it out of cloud-synced folders"
+    },
+    {
+      "key": "timezone",
+      "kind": "string",
+      "enum": [],
+      "default": "Europe/Berlin",
+      "help": "Time zone for evaluations (stats, day boundaries), e.g. Europe/Berlin"
+    },
+    {
+      "key": "day_start",
+      "kind": "clock",
+      "enum": [],
+      "default": "04:00",
+      "help": "Wall-clock time at which a day begins for the activity per day"
+    },
+    {
+      "key": "host",
+      "kind": "string",
+      "enum": [],
+      "default": "blackbeast",
+      "help": "Name of this host in a pool of hosts, recorded in the archive and its backups; default: the host name"
+    },
+    {
+      "key": "log",
+      "kind": "path",
+      "enum": [],
+      "default": null,
+      "help": "Log file for hook errors; empty = total-recall.log next to the database"
+    },
+    {
+      "key": "backup.dir",
+      "kind": "path",
+      "enum": [],
+      "default": "/Users/mara/Documents/total-recall",
+      "help": "Directory of the backups (archive-YYYY-MM-DD.db.zst)"
+    },
+    {
+      "key": "backup.keep_daily",
+      "kind": "int",
+      "enum": [],
+      "default": "7",
+      "help": "Number of most recent days whose copies are kept"
+    },
+    {
+      "key": "backup.keep_monthly",
+      "kind": "int",
+      "enum": [],
+      "default": "0",
+      "help": "Number of monthly copies to keep; 0 = keep all"
+    },
+    {
+      "key": "backup.min_interval",
+      "kind": "duration",
+      "enum": [],
+      "default": "24h0m0s",
+      "help": "Minimum age of the last backup for `backup --if-older` (currently unused)"
+    },
+    {
+      "key": "backup.pool_dir",
+      "kind": "path",
+      "enum": [],
+      "default": null,
+      "help": "Pool directory: every backup also puts the newest copy into <pool_dir>/<host>/; empty = off"
+    },
+    {
+      "key": "redact.enabled",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Mask secrets in text and raw JSON before they are stored"
+    },
+    {
+      "key": "redact.extra_patterns",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "Additional Go regular expressions to mask (group 1 if present)"
+    },
+    {
+      "key": "redact.allow",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "Regular expressions; a candidate secret matching one is never masked"
+    },
+    {
+      "key": "ingest.tool_result_max_bytes",
+      "kind": "int",
+      "enum": [],
+      "default": "4096",
+      "help": "Tool results are truncated to this many bytes"
+    },
+    {
+      "key": "ingest.raw_max_bytes",
+      "kind": "int",
+      "enum": [],
+      "default": "0",
+      "help": "Longer raw lines are not kept (raw = NULL, raw_truncated = 1); 0 = no limit (default)"
+    },
+    {
+      "key": "ingest.store_raw",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Keep the (redacted) original JSON line of every event"
+    },
+    {
+      "key": "ingest.store_blobs",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Keep images and documents of the lines as blobs (once per hash); they cannot be redacted"
+    },
+    {
+      "key": "ingest.store_memory",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Archive the project memory of the harness (Claude Code: memory/*.md), versioned and redacted"
+    },
+    {
+      "key": "ingest.store_file_history",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Keep the backup copies of edited files the harness writes (Claude Code: file-history) as blobs; text is redacted"
+    },
+    {
+      "key": "harness.claude.enabled",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Read Claude Code transcripts"
+    },
+    {
+      "key": "harness.claude.projects_dir",
+      "kind": "path",
+      "enum": [],
+      "default": "/Users/mara/.claude/projects",
+      "help": "Transcript directory; default $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects"
+    },
+    {
+      "key": "harness.claude.skip_record_types",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "Record types to skip in addition to the built-in exclusions; attachment/<subtype> skips one attachment subtype"
+    },
+    {
+      "key": "harness.claude.actors.peer_prefixes",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "Message prefixes of tasks from other agents (actor peer)"
+    },
+    {
+      "key": "harness.claude.actors.peer_paste_headers",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "First lines of a pasted block that make it a task from another agent"
+    },
+    {
+      "key": "harness.claude.actors.automation_prefixes",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"Hourly \", \"Weekend watch\"]",
+      "help": "Message prefixes of scheduled automations (actor automation)"
+    },
+    {
+      "key": "harness.claude.actors.prompt_commands",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"herdr agent prompt\", \"tmux send-keys\", \"hc send\"]",
+      "help": "Commands that send text into another session's terminal (short inputs match only these)"
+    },
+    {
+      "key": "harness.claude.actors.spawn_commands",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"herdr agent start\", \"hc run\"]",
+      "help": "Commands that start a worker session (its first prompt is then not the person's)"
+    },
+    {
+      "key": "harness.claude.actors.prompt_window",
+      "kind": "duration",
+      "enum": [],
+      "default": "2m0s",
+      "help": "How long before an input another session's tool call may have sent it (actor automation); 0 = off"
+    },
+    {
+      "key": "git.resolve",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Resolve git root, remote URL and branch of the session directories"
+    },
+    {
+      "key": "work.hours",
+      "kind": "string",
+      "enum": [],
+      "default": "09:00-17:00",
+      "help": "Core hours HH:MM-HH:MM; activity outside them is marked early or late"
+    },
+    {
+      "key": "work.target",
+      "kind": "duration",
+      "enum": [],
+      "default": "8h0m0s",
+      "help": "Daily target on weekdays; weekends and holidays have none"
+    },
+    {
+      "key": "work.daily_low",
+      "kind": "duration",
+      "enum": [],
+      "default": "6h0m0s",
+      "help": "A day's span below this counts as under the target"
+    },
+    {
+      "key": "work.daily_high",
+      "kind": "duration",
+      "enum": [],
+      "default": "9h0m0s",
+      "help": "A day's span above this counts as over the target"
+    },
+    {
+      "key": "work.weekly_low",
+      "kind": "duration",
+      "enum": [],
+      "default": "32h0m0s",
+      "help": "A week's working time below this counts as under (scaled by workdays)"
+    },
+    {
+      "key": "work.weekly_high",
+      "kind": "duration",
+      "enum": [],
+      "default": "48h0m0s",
+      "help": "A week's working time above this counts as over (scaled by workdays)"
+    },
+    {
+      "key": "work.bundesland",
+      "kind": "enum",
+      "enum": [
+        "Baden-Württemberg",
+        "Bayern",
+        "Berlin",
+        "Brandenburg",
+        "Bremen",
+        "Hamburg",
+        "Hessen",
+        "Mecklenburg-Vorpommern",
+        "Niedersachsen",
+        "Nordrhein-Westfalen",
+        "Rheinland-Pfalz",
+        "Saarland",
+        "Sachsen",
+        "Sachsen-Anhalt",
+        "Schleswig-Holstein",
+        "Thüringen",
+        "Deutschland"
+      ],
+      "default": "Baden-Württemberg",
+      "help": "Bundesland for the public holidays"
+    },
+    {
+      "key": "work.count",
+      "kind": "enum",
+      "enum": [
+        "human",
+        "all"
+      ],
+      "default": "human",
+      "help": "Which events the activity per day counts by default"
+    },
+    {
+      "key": "work.block_gap",
+      "kind": "duration",
+      "enum": [],
+      "default": "30m0s",
+      "help": "A gap between two events above this ends an activity block (stats --workday --blocks)"
+    },
+    {
+      "key": "worktime.max_gap",
+      "kind": "duration",
+      "enum": [],
+      "default": "20m0s",
+      "help": "Longest gap between two own messages that counts in full"
+    },
+    {
+      "key": "worktime.min_credit",
+      "kind": "duration",
+      "enum": [],
+      "default": "3m0s",
+      "help": "What a longer gap (break, meeting, first message of a day) counts"
+    },
+    {
+      "key": "worktime.grid",
+      "kind": "duration",
+      "enum": [],
+      "default": "15m0s",
+      "help": "Rounding grid of the working time per category and day; 0 = no rounding"
+    },
+    {
+      "key": "worktime.rounding",
+      "kind": "enum",
+      "enum": [
+        "up",
+        "down",
+        "nearest"
+      ],
+      "default": "up",
+      "help": "Rounding direction"
+    },
+    {
+      "key": "worktime.scope",
+      "kind": "enum",
+      "enum": [
+        "category",
+        "project"
+      ],
+      "default": "category",
+      "help": "What is rounded: the category per day or every project per day"
+    },
+    {
+      "key": "worktime.summary_max_chars",
+      "kind": "int",
+      "enum": [],
+      "default": "200",
+      "help": "Length of the booking text per category and day; 0 = no limit"
+    },
+    {
+      "key": "worktime.category",
+      "kind": "table",
+      "enum": [],
+      "default": null,
+      "help": "Category rules [[worktime.category]] with name, patterns and colour, first match wins; edit them in the file"
+    },
+    {
+      "key": "tui.view",
+      "kind": "enum",
+      "enum": [
+        "search",
+        "stats",
+        "activity",
+        "config",
+        "memory"
+      ],
+      "default": "search",
+      "help": "View shown first"
+    },
+    {
+      "key": "tui.graphics",
+      "kind": "enum",
+      "enum": [
+        "auto",
+        "text",
+        "kitty"
+      ],
+      "default": "auto",
+      "help": "Chart rendering in the stats view"
+    },
+    {
+      "key": "tui.images",
+      "kind": "enum",
+      "enum": [
+        "auto",
+        "text",
+        "kitty"
+      ],
+      "default": "auto",
+      "help": "Image rendering in the attachment view"
+    },
+    {
+      "key": "tui.mouse",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Wheel scrolling and clicks; false leaves the mouse to the terminal"
+    },
+    {
+      "key": "tui.stats_period",
+      "kind": "enum",
+      "enum": [
+        "day",
+        "week",
+        "month"
+      ],
+      "default": "day",
+      "help": "Period the stats view starts with"
+    },
+    {
+      "key": "tui.stats_dimension",
+      "kind": "enum",
+      "enum": [
+        "project",
+        "agent",
+        "directory"
+      ],
+      "default": "project",
+      "help": "Dimension the stats view starts with"
+    },
+    {
+      "key": "tui.activity_window",
+      "kind": "enum",
+      "enum": [
+        "day",
+        "week",
+        "month"
+      ],
+      "default": "week",
+      "help": "Window the activity view starts with"
+    },
+    {
+      "key": "tui.activity_projects",
+      "kind": "bool",
+      "enum": [],
+      "default": "false",
+      "help": "Activity view starts with the bars in project colours"
+    },
+    {
+      "key": "tui.activity_newest",
+      "kind": "enum",
+      "enum": [
+        "bottom",
+        "top"
+      ],
+      "default": "bottom",
+      "help": "Where the activity view puts the newest day"
+    },
+    {
+      "key": "tui.reload",
+      "kind": "duration",
+      "enum": [],
+      "default": "5s",
+      "help": "How often the TUI checks the archive for changes; 0 = off, at least 1s"
+    },
+    {
+      "key": "chart.format",
+      "kind": "enum",
+      "enum": [
+        "svg",
+        "png"
+      ],
+      "default": "svg",
+      "help": "Output format of chart"
+    },
+    {
+      "key": "chart.scale",
+      "kind": "float",
+      "enum": [],
+      "default": "1",
+      "help": "Multiplier of the natural size of a figure"
+    },
+    {
+      "key": "chart.title",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Draw the heading of a figure"
+    },
+    {
+      "key": "chart.legend",
+      "kind": "bool",
+      "enum": [],
+      "default": "true",
+      "help": "Draw the legend of a figure"
+    },
+    {
+      "key": "chart.background",
+      "kind": "string",
+      "enum": [],
+      "default": "transparent",
+      "help": "Background of a figure: transparent (default) or #rrggbb"
+    },
+    {
+      "key": "chart.transparent",
+      "kind": "bool",
+      "enum": [],
+      "default": "false",
+      "help": "Force the transparent background (short form of background = \"transparent\")"
+    },
+    {
+      "key": "chart.text",
+      "kind": "string",
+      "enum": [],
+      "default": "#8b8b8b",
+      "help": "Colour of titles, labels and values: a mid grey that reads on light and dark pages"
+    },
+    {
+      "key": "chart.top",
+      "kind": "int",
+      "enum": [],
+      "default": "12",
+      "help": "Projects the project chart shows, the rest is other; 0 = all"
+    },
+    {
+      "key": "chart.heatmap",
+      "kind": "list",
+      "enum": [],
+      "default": "[]",
+      "help": "Colour scale of the calendar, light to dark: palette names or #rrggbb; empty takes scale_orange"
+    },
+    {
+      "key": "chart.scale_orange",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"#f6c9a8\", \"#ee9a5f\", \"#d9733a\", \"#a84f1c\"]",
+      "help": "Orange scale from light to dark (heatmaps, working days outside the core hours)"
+    },
+    {
+      "key": "chart.scale_blue",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"#b3cde3\", \"#6a9fcf\", \"#3b73b0\", \"#1f4e85\"]",
+      "help": "Blue scale from light to dark (working days within the core hours)"
+    },
+    {
+      "key": "chart.palette",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"#4e79a7\", \"#f28e2b\", \"#59a14f\", \"#e15759\", \"#b07aa1\", \"#76b7b2\", \"#edc948\", \"#9c755f\", \"#bab0ac\"]",
+      "help": "Categorical palette of projects and categories without a colour of their own"
+    },
+    {
+      "key": "chart.lang",
+      "kind": "enum",
+      "enum": [
+        "en",
+        "de"
+      ],
+      "default": "en",
+      "help": "Language of the labels of a figure: en or de"
+    },
+    {
+      "key": "accounts",
+      "kind": "table",
+      "enum": [],
+      "default": null,
+      "help": "Names for account and organization IDs (or \"account/organization\" for one login); edit them in the file"
+    },
+    {
+      "key": "account",
+      "kind": "table",
+      "enum": [],
+      "default": null,
+      "help": "Names and groups of logins [[account]]: id, organization, name, group; edit them in the file"
+    },
+    {
+      "key": "account_registry",
+      "kind": "string",
+      "enum": [],
+      "default": null,
+      "help": "JSON login registry whose names and groups complete [[account]] and [accounts] (read only)"
+    },
+    {
+      "key": "project",
+      "kind": "table",
+      "enum": [],
+      "default": null,
+      "help": "Project definitions [[project]]: name, colour, patterns; see the projects page, edit them in the file"
+    },
+    {
+      "key": "keys.global_search",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"1\"]",
+      "help": "Keys of search (global)"
+    },
+    {
+      "key": "keys.global_stats",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"2\"]",
+      "help": "Keys of stats (global)"
+    },
+    {
+      "key": "keys.global_activity",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"3\"]",
+      "help": "Keys of activity (global)"
+    },
+    {
+      "key": "keys.global_help",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"?\"]",
+      "help": "Keys of help (global)"
+    },
+    {
+      "key": "keys.global_back",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"esc\"]",
+      "help": "Keys of back (global)"
+    },
+    {
+      "key": "keys.global_quit",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"q\"]",
+      "help": "Keys of quit (global)"
+    },
+    {
+      "key": "keys.global_reload",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"R\"]",
+      "help": "Keys of reload (global)"
+    },
+    {
+      "key": "keys.global_config",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"4\"]",
+      "help": "Keys of config (global)"
+    },
+    {
+      "key": "keys.global_memory",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"5\"]",
+      "help": "Keys of memory (global)"
+    },
+    {
+      "key": "keys.search_focus",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"tab\", \"shift+tab\"]",
+      "help": "Keys of input ↔ list (search)"
+    },
+    {
+      "key": "keys.search_open",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"enter\"]",
+      "help": "Keys of open (search)"
+    },
+    {
+      "key": "keys.search_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of up (search)"
+    },
+    {
+      "key": "keys.search_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of down (search)"
+    },
+    {
+      "key": "keys.search_actor",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"a\"]",
+      "help": "Keys of actor (search)"
+    },
+    {
+      "key": "keys.search_time",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"t\"]",
+      "help": "Keys of time (search)"
+    },
+    {
+      "key": "keys.search_repo",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"r\"]",
+      "help": "Keys of repo (search)"
+    },
+    {
+      "key": "keys.search_raw",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"ctrl+r\"]",
+      "help": "Keys of raw fts (search)"
+    },
+    {
+      "key": "keys.search_type_event",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"e\"]",
+      "help": "Keys of events (search)"
+    },
+    {
+      "key": "keys.search_type_session",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"s\"]",
+      "help": "Keys of sessions (search)"
+    },
+    {
+      "key": "keys.search_type_memory",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"m\"]",
+      "help": "Keys of memory (search)"
+    },
+    {
+      "key": "keys.search_type_input",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"u\"]",
+      "help": "Keys of your input (search)"
+    },
+    {
+      "key": "keys.search_type_answer",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"g\"]",
+      "help": "Keys of answers (search)"
+    },
+    {
+      "key": "keys.search_type_tool_call",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"c\"]",
+      "help": "Keys of tool calls (search)"
+    },
+    {
+      "key": "keys.search_type_tool_result",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"o\"]",
+      "help": "Keys of tool results (search)"
+    },
+    {
+      "key": "keys.search_type_image",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"I\"]",
+      "help": "Keys of images (search)"
+    },
+    {
+      "key": "keys.search_type_document",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"D\"]",
+      "help": "Keys of documents (search)"
+    },
+    {
+      "key": "keys.search_type_file",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"f\"]",
+      "help": "Keys of files (search)"
+    },
+    {
+      "key": "keys.search_pin",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"p\"]",
+      "help": "Keys of pin project of hit (search)"
+    },
+    {
+      "key": "keys.search_project",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"P\"]",
+      "help": "Keys of choose project (search)"
+    },
+    {
+      "key": "keys.search_attach",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"v\"]",
+      "help": "Keys of view attachments (search)"
+    },
+    {
+      "key": "keys.search_has_attachment",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"i\"]",
+      "help": "Keys of attached (search)"
+    },
+    {
+      "key": "keys.session_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of up (session)"
+    },
+    {
+      "key": "keys.session_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of down (session)"
+    },
+    {
+      "key": "keys.session_page_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"b\", \"pgup\"]",
+      "help": "Keys of page up (session)"
+    },
+    {
+      "key": "keys.session_page_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"f\", \"pgdown\", \"space\"]",
+      "help": "Keys of page down (session)"
+    },
+    {
+      "key": "keys.session_half_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"u\", \"ctrl+u\"]",
+      "help": "Keys of ½ page up (session)"
+    },
+    {
+      "key": "keys.session_half_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"d\", \"ctrl+d\"]",
+      "help": "Keys of ½ page down (session)"
+    },
+    {
+      "key": "keys.session_top",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"g\", \"home\"]",
+      "help": "Keys of top (session)"
+    },
+    {
+      "key": "keys.session_bottom",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"G\", \"end\"]",
+      "help": "Keys of bottom (session)"
+    },
+    {
+      "key": "keys.session_next",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"n\"]",
+      "help": "Keys of next hit (session)"
+    },
+    {
+      "key": "keys.session_prev",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"N\"]",
+      "help": "Keys of previous hit (session)"
+    },
+    {
+      "key": "keys.session_tools",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"T\"]",
+      "help": "Keys of tools (session)"
+    },
+    {
+      "key": "keys.session_copy",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"y\"]",
+      "help": "Keys of copy id (session)"
+    },
+    {
+      "key": "keys.session_attach",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"v\"]",
+      "help": "Keys of view attachments (session)"
+    },
+    {
+      "key": "keys.session_memory",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"M\"]",
+      "help": "Keys of memory (session)"
+    },
+    {
+      "key": "keys.memory_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of up (memory)"
+    },
+    {
+      "key": "keys.memory_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of down (memory)"
+    },
+    {
+      "key": "keys.memory_open",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"enter\"]",
+      "help": "Keys of history of file (memory)"
+    },
+    {
+      "key": "keys.memory_page_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"b\", \"pgup\"]",
+      "help": "Keys of page up (memory)"
+    },
+    {
+      "key": "keys.memory_page_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"f\", \"pgdown\", \"space\"]",
+      "help": "Keys of page down (memory)"
+    },
+    {
+      "key": "keys.memory_diff",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"d\"]",
+      "help": "Keys of diff (memory)"
+    },
+    {
+      "key": "keys.memory_base",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"c\"]",
+      "help": "Keys of compare (memory)"
+    },
+    {
+      "key": "keys.memory_timeline",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"t\"]",
+      "help": "Keys of timeline (memory)"
+    },
+    {
+      "key": "keys.attach_prev",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"left\", \"p\"]",
+      "help": "Keys of previous attachment (attach)"
+    },
+    {
+      "key": "keys.attach_next",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"right\", \"n\"]",
+      "help": "Keys of next attachment (attach)"
+    },
+    {
+      "key": "keys.attach_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of scroll up (attach)"
+    },
+    {
+      "key": "keys.attach_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of scroll down (attach)"
+    },
+    {
+      "key": "keys.attach_page_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"b\", \"pgup\"]",
+      "help": "Keys of page up (attach)"
+    },
+    {
+      "key": "keys.attach_page_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"f\", \"pgdown\", \"space\"]",
+      "help": "Keys of page down (attach)"
+    },
+    {
+      "key": "keys.attach_open",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"o\", \"enter\"]",
+      "help": "Keys of open externally (attach)"
+    },
+    {
+      "key": "keys.stats_days",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"d\"]",
+      "help": "Keys of days (stats)"
+    },
+    {
+      "key": "keys.stats_weeks",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"w\"]",
+      "help": "Keys of weeks (stats)"
+    },
+    {
+      "key": "keys.stats_months",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"m\"]",
+      "help": "Keys of months (stats)"
+    },
+    {
+      "key": "keys.stats_project",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"p\"]",
+      "help": "Keys of by project (stats)"
+    },
+    {
+      "key": "keys.stats_agent",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"a\"]",
+      "help": "Keys of by agent (stats)"
+    },
+    {
+      "key": "keys.stats_directory",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"v\"]",
+      "help": "Keys of by directory (stats)"
+    },
+    {
+      "key": "keys.stats_earlier",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"left\", \",\", \"[\"]",
+      "help": "Keys of earlier (stats)"
+    },
+    {
+      "key": "keys.stats_later",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"right\", \".\", \"]\"]",
+      "help": "Keys of later (stats)"
+    },
+    {
+      "key": "keys.stats_zoom_out",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"-\"]",
+      "help": "Keys of zoom out (stats)"
+    },
+    {
+      "key": "keys.stats_zoom_in",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"+\", \"=\"]",
+      "help": "Keys of zoom in (stats)"
+    },
+    {
+      "key": "keys.stats_metric",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"e\"]",
+      "help": "Keys of metric (stats)"
+    },
+    {
+      "key": "keys.stats_heatmap",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"h\"]",
+      "help": "Keys of heatmap (stats)"
+    },
+    {
+      "key": "keys.stats_graphics",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"g\"]",
+      "help": "Keys of graphics (stats)"
+    },
+    {
+      "key": "keys.activity_day",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"d\"]",
+      "help": "Keys of one day (activity)"
+    },
+    {
+      "key": "keys.activity_week",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"w\"]",
+      "help": "Keys of one week (activity)"
+    },
+    {
+      "key": "keys.activity_month",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"m\"]",
+      "help": "Keys of one month (activity)"
+    },
+    {
+      "key": "keys.activity_earlier",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"left\", \",\", \"[\"]",
+      "help": "Keys of earlier (activity)"
+    },
+    {
+      "key": "keys.activity_later",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"right\", \".\", \"]\"]",
+      "help": "Keys of later (activity)"
+    },
+    {
+      "key": "keys.activity_current",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"c\"]",
+      "help": "Keys of this day/week/month (activity)"
+    },
+    {
+      "key": "keys.activity_last",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"l\"]",
+      "help": "Keys of last day/week/month (activity)"
+    },
+    {
+      "key": "keys.activity_human",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"h\"]",
+      "help": "Keys of human/all events (activity)"
+    },
+    {
+      "key": "keys.activity_figures",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"s\"]",
+      "help": "Keys of summary figures (activity)"
+    },
+    {
+      "key": "keys.activity_projects",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"p\"]",
+      "help": "Keys of by project (activity)"
+    },
+    {
+      "key": "keys.activity_order",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"o\"]",
+      "help": "Keys of newest top/bottom (activity)"
+    },
+    {
+      "key": "keys.activity_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of row above (scroll) (activity)"
+    },
+    {
+      "key": "keys.activity_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of row below (scroll) (activity)"
+    },
+    {
+      "key": "keys.activity_select_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"K\", \"shift+up\"]",
+      "help": "Keys of select day above (activity)"
+    },
+    {
+      "key": "keys.activity_select_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"J\", \"shift+down\"]",
+      "help": "Keys of select day below (activity)"
+    },
+    {
+      "key": "keys.activity_open",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"enter\"]",
+      "help": "Keys of open day (activity)"
+    },
+    {
+      "key": "keys.day_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of up (day)"
+    },
+    {
+      "key": "keys.day_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of down (day)"
+    },
+    {
+      "key": "keys.day_prev",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"left\", \",\", \"[\"]",
+      "help": "Keys of previous day (day)"
+    },
+    {
+      "key": "keys.day_next",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"right\", \".\", \"]\"]",
+      "help": "Keys of next day (day)"
+    },
+    {
+      "key": "keys.day_open",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"enter\"]",
+      "help": "Keys of open session (day)"
+    },
+    {
+      "key": "keys.day_toggle",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"space\"]",
+      "help": "Keys of sessions (day)"
+    },
+    {
+      "key": "keys.day_human",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"h\"]",
+      "help": "Keys of human/all events (day)"
+    },
+    {
+      "key": "keys.config_next",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"tab\", \"right\"]",
+      "help": "Keys of next page (config)"
+    },
+    {
+      "key": "keys.config_prev",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"shift+tab\", \"left\"]",
+      "help": "Keys of previous page (config)"
+    },
+    {
+      "key": "keys.config_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"up\", \"k\"]",
+      "help": "Keys of up (config)"
+    },
+    {
+      "key": "keys.config_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"down\", \"j\"]",
+      "help": "Keys of down (config)"
+    },
+    {
+      "key": "keys.config_select",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"enter\"]",
+      "help": "Keys of edit / run (config)"
+    },
+    {
+      "key": "keys.config_default",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"d\"]",
+      "help": "Keys of reset to default (config)"
+    },
+    {
+      "key": "keys.config_confirm",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"y\"]",
+      "help": "Keys of confirm (config)"
+    },
+    {
+      "key": "keys.config_copy",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"c\"]",
+      "help": "Keys of copy hook or MCP block (config)"
+    },
+    {
+      "key": "keys.config_editor",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"E\"]",
+      "help": "Keys of open config in $EDITOR (config)"
+    },
+    {
+      "key": "keys.config_add",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"a\"]",
+      "help": "Keys of add (config)"
+    },
+    {
+      "key": "keys.config_remove",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"x\"]",
+      "help": "Keys of remove (config)"
+    },
+    {
+      "key": "keys.config_move_up",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"K\"]",
+      "help": "Keys of move up (config)"
+    },
+    {
+      "key": "keys.config_move_down",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"J\"]",
+      "help": "Keys of move down (config)"
+    },
+    {
+      "key": "keys.config_pattern",
+      "kind": "list",
+      "enum": [],
+      "default": "[\"m\"]",
+      "help": "Keys of add as pattern (config)"
+    }
+  ],
+  "projects": [
+    {
+      "position": 1,
+      "name": "kompass",
+      "description": "Wanderkarten, alle Repositories",
+      "color": "blue",
+      "match": [
+        "https://git.invalid/mara/kompass*",
+        "~/src/kompass*"
+      ]
+    },
+    {
+      "position": 2,
+      "name": "wetterwarte",
+      "description": "Messstation und Auswertung",
+      "color": "purple",
+      "match": [
+        "https://git.invalid/mara/wetterwarte"
+      ]
+    },
+    {
+      "position": 3,
+      "name": "fahrtenbuch",
+      "description": null,
+      "color": "teal",
+      "match": [
+        "https://git.invalid/mara/fahrtenbuch"
+      ]
+    }
+  ],
+  "problems": []
+}
