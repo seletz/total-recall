@@ -54,6 +54,14 @@ func (e *env) defaultHostsFile() string {
 	return filepath.Join(filepath.Dir(config.DefaultPath(home, e.app.Getenv)), "hosts")
 }
 
+// hostsPath is the hosts file: flag, else the default.
+func (e *env) hostsPath(flag string) string {
+	if flag != "" {
+		return flag
+	}
+	return e.defaultHostsFile()
+}
+
 // hostsCache reads the hosts file again when its size or mtime changed,
 // so a host added, removed or rotated takes effect without a restart. A
 // file that cannot be read keeps the last good list (logged).
@@ -61,8 +69,7 @@ type hostsCache struct {
 	path string
 	logf func(string, ...any)
 	mu   sync.Mutex
-	size int64
-	mod  time.Time
+	fi   os.FileInfo
 	cur  central.Hosts
 }
 
@@ -73,14 +80,16 @@ func (h *hostsCache) load() (central.Hosts, error) {
 	if err != nil {
 		return h.cur, err
 	}
-	if h.cur != nil && fi.Size() == h.size && fi.ModTime().Equal(h.mod) {
+	// A host command replaces the file (rename), so a new file identity
+	// is a change even within the same mtime and size.
+	if h.cur != nil && os.SameFile(fi, h.fi) && fi.Size() == h.fi.Size() && fi.ModTime().Equal(h.fi.ModTime()) {
 		return h.cur, nil
 	}
 	hs, err := central.ReadHosts(h.path)
 	if err != nil {
 		return h.cur, err
 	}
-	h.cur, h.size, h.mod = hs, fi.Size(), fi.ModTime()
+	h.cur, h.fi = hs, fi
 	return hs, nil
 }
 
@@ -93,7 +102,8 @@ func (h *hostsCache) get() central.Hosts {
 }
 
 func (e *env) receiveCmd() *cobra.Command {
-	var listen, hostsFile, cert, key string
+	var listen, cert, key string
+	hostsFile := new(string)
 	var noTLS bool
 	var maxBody int64
 	c := &cobra.Command{
@@ -124,15 +134,13 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 			if err != nil {
 				return err
 			}
-			if hostsFile == "" {
-				hostsFile = e.defaultHostsFile()
-			}
+			hostsPath := e.hostsPath(*hostsFile)
 			log := logfile.New(cfg.LogPath(), e.app.Now)
 			logf := func(f string, a ...any) {
 				log.Infof(f, a...)
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), f+"\n", a...)
 			}
-			hosts := &hostsCache{path: hostsFile, logf: logf}
+			hosts := &hostsCache{path: hostsPath, logf: logf}
 			hs, err := hosts.load()
 			if err != nil {
 				return errKind(ErrKindConfig, fmt.Errorf("hosts file: %w", err))
@@ -198,12 +206,12 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 		},
 	}
 	c.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "address to listen on")
-	c.Flags().StringVar(&hostsFile, "hosts", "", "hosts file with the token hashes (default hosts next to the config file)")
+	c.PersistentFlags().StringVar(hostsFile, "hosts", "", "hosts file with the token hashes (default hosts next to the config file)")
 	c.Flags().StringVar(&cert, "tls-cert", "", "TLS certificate (PEM)")
 	c.Flags().StringVar(&key, "tls-key", "", "TLS key (PEM)")
 	c.Flags().BoolVar(&noTLS, "no-tls", false, "serve plain HTTP (only behind a TLS proxy)")
 	c.Flags().Int64Var(&maxBody, "max-body", central.DefaultMaxBody, "largest compressed delivery in bytes")
-	c.AddCommand(e.receiveImportCmd())
+	c.AddCommand(e.receiveImportCmd(), e.receiveHostCmd(hostsFile))
 	return c
 }
 
