@@ -1285,6 +1285,14 @@ $ total-recall backup --if-older 24h --json
 }
 ```
 
+Fehlt das Archiv, endet `backup` wie `status` mit einem Fehler der Art `db`, mit und ohne `--if-older`:
+
+```text
+$ total-recall backup --json
+total-recall: no archive at /home/mara/.local/share/total-recall/archive.db (run `total-recall ingest --all` to create it)
+{"error":{"kind":"db","message":"no archive at /home/mara/.local/share/total-recall/archive.db (run `total-recall ingest --all` to create it)"}}
+```
+
 In der TUI steht dasselbe ohne JSON: Ansicht Config, Seite actions, Zeile `backup` schreibt die Kopie, die Meldung nennt sie und die Pool-Kopie; die Seite status zeigt in den Zeilen `last backup` und `pool` die neueste Kopie mit Alter ([Pool-Verzeichnis einrichten](../how-to/69-pool-verzeichnis.md#in-der-tui)).
 
 **Pool.** Mit [`[backup] pool_dir`](20-konfiguration.md#pool_dir) legt `backup` die neueste Kopie danach auch unter `<pool_dir>/<host>/` ab. Die Kopie behält Namen und Zeit und entsteht als Temporärdatei, die erst fertig umbenannt wird; eine ältere Kopie des Hosts dort wird entfernt, so liegt je Host genau eine. Ein übersprungenes Backup legt die Kopie nach, wenn sie im Pool fehlt, sonst sagt es `(unchanged)`. Ohne gültigen [`host`](20-konfiguration.md#host) schreibt `backup` die lokale Kopie und endet mit einem Fehler für die Pool-Kopie. Ausgabe auf zwei Rechnern eines Pools:

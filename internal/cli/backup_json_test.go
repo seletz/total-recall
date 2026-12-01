@@ -131,3 +131,37 @@ func TestBackupPoolForeignArchive(t *testing.T) {
 		t.Errorf("first archive after the replace: exit %d, %s", r.code, r.stdout)
 	}
 }
+
+// TestBackupMissingArchive: backup on a missing archive fails with kind db
+// and the same message as status, with and without --if-older (#468).
+func TestBackupMissingArchive(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"status", []string{"status", "--json"}},
+		{"backup", []string{"backup", "--json"}},
+		{"backup --if-older", []string{"backup", "--if-older", "24h", "--json"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := newTestEnv(t)
+			r := e.run(t, "", tc.args...)
+			if r.code == 0 {
+				t.Fatalf("exit 0 on a missing archive:\n%s", r.stdout)
+			}
+			got := decode[ErrorJSON](t, r.stdout).Error
+			if got.Kind != ErrKindDB {
+				t.Errorf("kind = %q, want %q (%s)", got.Kind, ErrKindDB, got.Message)
+			}
+			want := "no archive at " + e.db + " (run `total-recall ingest --all` to create it)"
+			if got.Message != want {
+				t.Errorf("message = %q, want %q", got.Message, want)
+			}
+			if _, err := os.Stat(e.db); err == nil {
+				t.Errorf("%s created an archive", tc.name)
+			}
+		})
+	}
+}
