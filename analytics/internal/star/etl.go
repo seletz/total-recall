@@ -47,7 +47,10 @@ type Options struct {
 	Archive string
 	// Source names the archive for the watermark: seq counts per archive.
 	Source string
-	// Host is the host of every session of the archive.
+	// Host is the host of the sessions of the archive; in a central
+	// archive of a pool (sessions.host, total-recall schema v13) the
+	// sessions keep the host they came from, and Host is that of the
+	// sessions ingested there.
 	Host string
 	// ArchiveID is the archive's own ID (archive_meta, total-recall schema
 	// v11), "" when unknown. With it a run replaces a source that loaded
@@ -273,9 +276,12 @@ func (r *Report) run(ctx context.Context, tx *sql.Tx, p Project, o Options) erro
 			"batch_id":    strconv.FormatInt(r.BatchID, 10),
 			"source_name": sqlText(o.Source),
 			"host":        sqlText(o.Host),
-			"home":        sqlText(o.Home),
-			"tz":          sqlText(o.TZ.String()),
-			"zones":       sqlText(strings.Join(zones, ",")),
+			// the host of a session: sessions.host in a central archive
+			// of a pool (schema v13), else the source's host
+			"session_host": sessionHostCol(rev),
+			"home":         sqlText(o.Home),
+			"tz":           sqlText(o.TZ.String()),
+			"zones":        sqlText(strings.Join(zones, ",")),
 		},
 	}
 	for _, m := range p.Models {
@@ -479,6 +485,16 @@ func seedAccounts(ctx context.Context, tx *sql.Tx, o Options) error {
 		}
 	}
 	return nil
+}
+
+// sessionHostCol is the expression of stg_event for the host a session
+// came from: the column of a central archive, ” (the source's host)
+// before schema v13.
+func sessionHostCol(rev revision) string {
+	if rev.Hosted {
+		return "COALESCE(s.host, '')"
+	}
+	return "''"
 }
 
 // sqlText escapes s for a single-quoted SQL literal (the models quote vars).

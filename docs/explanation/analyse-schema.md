@@ -87,6 +87,8 @@ Die Archive mehrerer Rechner kommen über ein [Pool-Verzeichnis](../how-to/69-po
 
 **Herkunft je Archiv, nicht je Session.** Ein Archiv gehört genau einem Rechner. Es trägt seit Schema v11 seine Kennung selbst ([`archive_meta`](../reference/40-schema.md#archive_meta)): eine zufällige ID, die jede Kopie behält, und den Host aus der Konfiguration. Das Analyse-Tool lädt jedes Archiv als eigene Quelle und gibt jedem seiner Events diesen Host (`dim_host`); eine Session gehört so immer zu dem Rechner, auf dem sie lief. Der Ordnername im Pool ist nur der Ort, die Kennung im Archiv entscheidet.
 
+**Zentrales Archiv (Live-Abgleich, experimentell).** Ein zentrales Archiv, in das die Hosts eines Pools mit `push` liefern ([#442](https://github.com/seletz/total-recall/issues/442)), hält Sessions vieler Rechner und kennt die Herkunft je Session (`sessions.host`, Schema v13). `build` auf diesem Archiv lädt es als eine Quelle und gibt jedem Event den Host seiner Session; nur Sessions, die die Zentrale selbst eingelesen hat, bekommen den Host der Quelle. `usage --by host` und `--host` trennen die Hosts dann wie beim Pool aus Backups. Events sind über ihre ID verknüpft: Lädt man das zentrale Archiv und dazu die Backups der Hosts, ersetzt eine Ladung die andere, nichts zählt doppelt.
+
 **Jedes Archiv zählt einmal.** Vor dem Laden wählt das Tool die Kopien aus: Kopien desselben Archivs (gleiche ID, etwa nach dem Umbenennen eines Rechners) zählen einmal, die neueste; zwei verschiedene Archive mit demselben Host-Namen werden beide übersprungen, statt unter einem Namen zu verschmelzen; ein Archiv ohne Kennung wird übersprungen, bis es migriert ist. Der Wasserstand je Quelle merkt sich die Archiv-ID (siehe [Laden](#laden)).
 
 ## Aufbewahrung

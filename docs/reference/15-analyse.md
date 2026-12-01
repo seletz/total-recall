@@ -41,7 +41,7 @@ Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen
 
 | Option | Bedeutung |
 |---|---|
-| `--host NAME` | Host, zu dem das Archiv gehört; Standard: der Host, den das Archiv gespeichert hat ([`host`](20-konfiguration.md#host), ab Schema v11), sonst der kurze Name dieses Rechners |
+| `--host NAME` | Host, zu dem das Archiv gehört; Standard: der Host, den das Archiv gespeichert hat ([`host`](20-konfiguration.md#host), ab Schema v11), sonst der kurze Name dieses Rechners. Ein zentrales Archiv des Live-Abgleichs (experimentell) behält je Session den Host, von dem sie kam; dieser gilt dann nur für Sessions, die es selbst eingelesen hat |
 | `--source NAME` | Name der Quelle für den Wasserstand; Standard: der Host |
 | `--full` | alle Events der Quelle neu laden statt nur der neuen |
 | `--extra-tz ZONE` | weitere Zone für `analytics_time_slot_v1` (mehrfach) |
