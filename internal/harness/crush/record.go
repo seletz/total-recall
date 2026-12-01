@@ -275,8 +275,10 @@ func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row,
 			if d.MIMEType != "" && d.Data != "" {
 				text = strings.TrimSpace(text + "\n" + placeholder("file", d.MIMEType, i))
 			}
+			// tool_name is for tool calls only (search --json contract);
+			// the result's tool stays in raw.
 			e := model.Event{Kind: model.KindToolResult, Role: model.RoleTool, Actor: model.ActorTool,
-				ToolName: d.Name, Text: cut(text, a.toolResultMax)}
+				Text: cut(text, a.toolResultMax)}
 			if d.FinishedAtMs > 0 {
 				e.TS = time.UnixMilli(d.FinishedAtMs).UTC()
 			}

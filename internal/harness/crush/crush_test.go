@@ -169,7 +169,7 @@ func TestMapping(t *testing.T) {
 		{"crush:m1#0", model.KindMessage, "user", model.ActorHuman, model.InputTyped, "", "Cache die Kartenkacheln lokal", ""},
 		{"crush:m2#1", model.KindMessage, "assistant", model.ActorAgent, "", "", "Ich sehe mir den Loader an.", "glm-5"},
 		{"crush:m2#2", model.KindToolUse, "assistant", model.ActorAgent, "", "view", `{"file_path":"tiles/loader.go"}`, "glm-5"},
-		{"crush:m3#0", model.KindToolResult, "tool", model.ActorTool, "", "view", "package tiles", ""},
+		{"crush:m3#0", model.KindToolResult, "tool", model.ActorTool, "", "", "package tiles", ""}, // tool_name only on tool calls
 		{"crush:m4#0", model.KindMessage, "assistant", model.ActorAgent, "", "", "Erledigt: Kacheln liegen jetzt unter ~/.cache.", "glm-5"},
 		{"crush:m5#0", model.KindMessage, "user", model.ActorPeer, "", "", "Finde die Tests des Loaders", ""},
 	}
