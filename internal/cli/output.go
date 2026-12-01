@@ -76,7 +76,23 @@ type ErrorJSON struct {
 type ErrorBody struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+	// Backup and Written are set when backup failed after its local copy:
+	// a pool conflict (#422). Backup is the local copy, Written false when
+	// --if-older kept the existing one; both are left out otherwise.
+	Backup  string `json:"backup,omitempty"`
+	Written *bool  `json:"written,omitempty"`
 }
+
+// localBackupError is an error of backup after the local copy exists:
+// the error object names the copy (ErrorBody.Backup).
+type localBackupError struct {
+	err     error
+	backup  string
+	written bool
+}
+
+func (e localBackupError) Error() string { return e.err.Error() }
+func (e localBackupError) Unwrap() error { return e.err }
 
 // The error kinds. They are stable; scripts may switch on them.
 const (
@@ -132,7 +148,11 @@ func errorKind(err error) string {
 
 // writeJSONError writes the error object for err as one line.
 func writeJSONError(w io.Writer, err error) {
-	b, _ := jsonMarshal(ErrorJSON{Error: ErrorBody{Kind: errorKind(err), Message: err.Error()}})
+	body := ErrorBody{Kind: errorKind(err), Message: err.Error()}
+	if le := (localBackupError{}); errors.As(err, &le) {
+		body.Backup, body.Written = le.backup, &le.written
+	}
+	b, _ := jsonMarshal(ErrorJSON{Error: body})
 	_, _ = fmt.Fprintln(w, string(b))
 }
 

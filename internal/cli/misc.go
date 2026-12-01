@@ -126,6 +126,10 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 		pub, err := publishPool(cmd.Context(), text, cfg, log, replacePool)
 		res.Pool = pub
 		res.DurationMS = time.Since(start).Milliseconds()
+		if err != nil {
+			// the local copy is there: the error object names it
+			err = localBackupError{err: err, backup: p, written: res.Written}
+		}
 		return res, err
 	}
 	if ifOlder != "" {

@@ -62,7 +62,9 @@ func TestBackupJSON(t *testing.T) {
 	}
 
 	// errors as JSON; --detach cannot report
-	if r := e.run(t, "", "backup", "--if-older", "soon", "--json"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage {
+	// Before a local copy exists, the error object has no backup fields.
+	if r := e.run(t, "", "backup", "--if-older", "soon", "--json"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage ||
+		strings.Contains(r.stdout, `"backup"`) || strings.Contains(r.stdout, `"written"`) {
 		t.Errorf("invalid duration: %+v", r)
 	}
 	if r := e.run(t, "", "backup", "--detach", "--json"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage {
@@ -98,8 +100,18 @@ func TestBackupPoolForeignArchive(t *testing.T) {
 			t.Errorf("message %q lacks %q", ej.Error.Message, w)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(b.backups, "archive-2026-10-20.db.zst")); err != nil {
+	local := filepath.Join(b.backups, "archive-2026-10-20.db.zst")
+	if _, err := os.Stat(local); err != nil {
 		t.Errorf("local backup of the second archive: %v", err)
+	}
+	// The error object names the local copy that was written (#422).
+	if ej.Error.Backup != local || ej.Error.Written == nil || !*ej.Error.Written {
+		t.Errorf("error object: backup %q, written %v; want %q, true", ej.Error.Backup, ej.Error.Written, local)
+	}
+	// With --if-older the local copy is the existing one, not written now.
+	r = b.run(t, "", "backup", "--if-older", "24h", "--json")
+	if ej := decode[ErrorJSON](t, r.stdout); ej.Error.Kind != ErrKindConflict || ej.Error.Backup != local || ej.Error.Written == nil || *ej.Error.Written {
+		t.Errorf("--if-older: exit %d, %s", r.code, r.stdout)
 	}
 	if fi, err := os.Stat(first.Pool.Path); err != nil || fi.Size() != first.SizeBytes {
 		t.Errorf("pool copy of the first archive changed: %v", err)
