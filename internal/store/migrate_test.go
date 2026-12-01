@@ -154,6 +154,27 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 					t.Fatalf("v%d: %s: %v", k, e.q, err)
 				}
 			}
+			// Project memory (v8 on): a project with a file and a version.
+			// From v12 on the rows carry a revision; migration 13 rebuilds
+			// memory_projects and must keep ids, rows and revisions.
+			if k >= 8 {
+				for _, q := range []string{
+					`INSERT INTO memory_projects (id, harness, key, cwd) VALUES (7, 'claude', '-w', '/w')`,
+					`INSERT INTO memory_files (id, project_id, path, sha256, size, mtime) VALUES (5, 7, 'MEMORY.md', NULL, 0, NULL)`,
+					`INSERT INTO memory_versions (file_id, ts, observed_at, sha256, bytes) VALUES (5, '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', NULL, 0)`,
+				} {
+					if _, err := db.ExecContext(ctx, q); err != nil {
+						t.Fatalf("v%d: %s: %v", k, q, err)
+					}
+				}
+			}
+			// A source of a database harness (cursor, not a byte offset) on
+			// the same path name as nothing else: id and cursor survive.
+			if k >= 5 {
+				if _, err := db.ExecContext(ctx, `INSERT INTO sources (id, path, harness, "offset") VALUES (40, '/p/crush.db', 'crush', 123456789)`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			// Token counts: e2 has usage in its raw line, e3 has counts but no
 			// raw, x1 has counts and a raw line without usage. Migration 9
 			// fills the cache columns of e2 only.
@@ -243,7 +264,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				"SELECT count(*) FROM events WHERE id = 'claude:e3' AND raw IS NULL AND raw_truncated = " + fmt.Sprint(max(min(k, 3)-2, 0)):            1,
 				"SELECT count(*) FROM events WHERE raw IS NOT NULL AND typeof(raw) <> 'blob'":                                                          0,
 				// source_path became source_id; the unknown source got a bare row.
-				"SELECT count(*) FROM sources": 3,
+				"SELECT count(*) FROM sources": 3 + min(max(k-4, 0), 1),
 				"SELECT count(*) FROM sources WHERE path = '/p/gone.jsonl' AND harness = 'claude' AND \"offset\" = 0":                      1,
 				"SELECT count(*) FROM sources WHERE path = '/q/x.log' AND harness = 'other'":                                               1,
 				"SELECT count(*) FROM events e JOIN sources s ON s.id = e.source_id WHERE e.id = 'claude:e2' AND s.path = '/p/gone.jsonl'": 1,
@@ -265,7 +286,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				// Migration 8: the memory tables exist, empty, with their indexes.
 				"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('memory_projects', 'memory_files', 'memory_versions', 'memory_fts')": 4,
 				"SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('memory_versions_file', 'memory_versions_sha256')":                   2,
-				"SELECT count(*) FROM memory_versions": 0,
+				"SELECT count(*) FROM memory_versions": min(max(k-7, 0), 1),
 				// Migration 9: the cache columns are filled from raw where it
 				// has a usage, tokens_in is untouched, the rest stays NULL.
 				"SELECT count(*) FROM events WHERE id = 'claude:e2' AND tokens_in = 100 AND tokens_cache_read IS " + wantCache("70") + " AND tokens_cache_write IS " + wantCache("20"): 1,
@@ -311,6 +332,34 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '"+tb+"' AND name GLOB '*_revision_*'"] = 3
 				checks["SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = '"+tb+"_changed_rev'"] = 1
 			}
+			// Migration 13: sources and memory_projects are unique per host
+			// now, rebuilt with their ids, offsets, cursors and the
+			// revisions of the rows that point at them; every session is
+			// this machine's (host ''); push_state and pool_hosts exist.
+			if k >= 5 {
+				checks["SELECT count(*) FROM sources WHERE id = 40 AND host = '' AND harness = 'crush' AND \"offset\" = 123456789"] = 1
+			}
+			checks["SELECT count(*) FROM sources WHERE host <> ''"] = 0
+			checks["SELECT count(*) FROM sessions WHERE host <> ''"] = 0
+			checks["SELECT count(*) FROM pragma_index_list('sources') WHERE \"unique\" = 1"] = 1
+			checks["SELECT count(*) FROM pragma_index_list('memory_projects') WHERE \"unique\" = 1"] = 1
+			checks["SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('push_state', 'pool_hosts')"] = 2
+			checks["SELECT count(*) FROM sqlite_master WHERE name IN ('sources_v13', 'memory_projects_v13')"] = 0
+			if k >= 8 {
+				checks["SELECT count(*) FROM memory_projects WHERE id = 7 AND host = '' AND key = '-w' AND cwd = '/w'"] = 1
+				checks["SELECT count(*) FROM memory_files f JOIN memory_projects p ON p.id = f.project_id WHERE f.id = 5 AND p.id = 7"] = 1
+				checks["SELECT count(*) FROM memory_versions WHERE file_id = 5"] = 1
+				stamped := "IS NULL"
+				if k >= 12 {
+					stamped = "IS NOT NULL"
+				}
+				checks["SELECT count(*) FROM memory_files WHERE id = 5 AND changed_rev "+stamped] = 1
+				checks["SELECT count(*) FROM memory_versions WHERE file_id = 5 AND changed_rev "+stamped] = 1
+			}
+			if k >= 12 {
+				// Revisions from before the rebuild are kept.
+				checks["SELECT count(*) FROM events WHERE changed_rev IS NULL"] = 0
+			}
 			for q, want := range checks {
 				if got := countRows(t, s, q); got != want {
 					t.Errorf("%s = %d, want %d", q, got, want)
@@ -333,6 +382,40 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			}
 			if n := countRows(t, s, fmt.Sprintf("SELECT count(*) FROM events WHERE id = 'claude:e1' AND changed_rev = %d", r.Revision)); n != 1 {
 				t.Errorf("claude:e1 not stamped with revision %d", r.Revision)
+			}
+			// The triggers act on the rebuilt and extended tables: a
+			// session's new host column stamps it; the memory file of the
+			// rebuilt project stamps on change; the ingest finds its
+			// source again and a central import adds a second row for the
+			// same path of another host.
+			for _, q := range []struct {
+				q, check string
+			}{
+				{"UPDATE sessions SET host = 'host-b' WHERE id = 'claude:s0'", "SELECT count(*) FROM sessions WHERE id = 'claude:s0' AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')"},
+				{"UPDATE sessions SET host = '' WHERE id = 'claude:s0'", "SELECT count(*) FROM sessions WHERE id = 'claude:s0' AND host = ''"},
+				{"INSERT INTO sources (host, path, harness) VALUES ('host-b', '/p/a.jsonl', 'claude')", "SELECT count(*) FROM sources WHERE path = '/p/a.jsonl'"},
+			} {
+				if _, err := s.db().ExecContext(ctx, q.q); err != nil {
+					t.Fatalf("%s: %v", q.q, err)
+				}
+				want := 1
+				if strings.HasPrefix(q.q, "INSERT INTO sources") {
+					want = 2
+				}
+				if got := countRows(t, s, q.check); got != want {
+					t.Errorf("after %s: %s = %d, want %d", q.q, q.check, got, want)
+				}
+			}
+			if k >= 8 {
+				if _, err := s.db().ExecContext(ctx, "UPDATE memory_files SET size = 9 WHERE id = 5"); err != nil {
+					t.Fatal(err)
+				}
+				if got := countRows(t, s, "SELECT count(*) FROM memory_files WHERE id = 5 AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')"); got != 1 {
+					t.Error("memory_files of the rebuilt project not stamped")
+				}
+			}
+			if src, ok, err := s.Source(ctx, "/p/a.jsonl"); err != nil || !ok || src.Offset != 90 {
+				t.Errorf("Source after migration = %+v, %v, %v", src, ok, err)
 			}
 			// The read path resolves the source path through the join.
 			evs, err := s.Events(ctx, "claude:s1", true)

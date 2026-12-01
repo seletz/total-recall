@@ -195,6 +195,7 @@ total-recall sql --json "SELECT name, sql FROM sqlite_master WHERE type IN ('tab
 | `continued_in` | full id of the session this one was continued in, else NULL (the target may be missing) |
 | `account_id` | account the session ran on (Claude: `accountUuid`), else NULL |
 | `organization_id` | organization of that account, else NULL |
+| `host` | host of a pool the session came from in a central archive (live sync, schema v13); `''` = ingested on this machine (the archive's own host is `archive_meta` key `host`) |
 | `changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
 
 #### `events`

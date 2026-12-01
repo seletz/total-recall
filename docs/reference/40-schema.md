@@ -17,11 +17,12 @@ Das Wichtigste zum Schema der Datenbank für eigene Abfragen mit [`sql`](10-befe
 | `daily_activity` | je Tag (lokale Zeit) und Session: Repo, Anzahl human-/agent-Events |
 | `session_meta` | Harness-Records, die keine Nachricht sind, aber zur Session gehören (seit Schema v7): von der Harness eingefügter Kontext (Claude Code: `attachment` mit den `CLAUDE.md`-Dateien, @-erwähnten Dateien, Hook-Ausgaben, System-Prompt, …), während der Arbeit des Agenten getippter Text (`queue-operation`), Modus, Pull Request (`pr-link`), Kosten (`cost-state`), System-Prompt und Tool-Definitionen je Request-Form (`api-request-shape`), Datei-Historie, Workflow-Journal und unbekannte Typen; siehe [unten](#session_meta) |
 | `meta_blobs` | welche Meta-Records welche Blobs tragen (`meta_id`, `position`, `sha256`), wie `event_blobs`; seit Schema v7 |
-| `sources` | eingelesene Dateien und Lesestand; `events.source_id` verweist auf `id` (seit Schema v5) |
+| `sources` | eingelesene Dateien und Lesestand; `events.source_id` verweist auf `id` (seit Schema v5); eindeutig je `host` und `path` (seit Schema v13, siehe [Herkunft im Pool](#herkunft)) |
 | `dirs` | Cache: Verzeichnis → Git-Root und Remote |
 | `blobs` | Bilder und Dokumente aus den Transkripten und die großen JSON-Werte der Meta-Records (System-Prompts, Tool-Definitionen), einmal je Inhalt (SHA-256), seit Schema v6; siehe [unten](#blobs) |
 | `event_blobs` | welche Events welche Blobs tragen, in welcher Reihenfolge |
 | `memory_projects`, `memory_files`, `memory_versions`, `memory_fts` | das Projekt-Gedächtnis der Harness, versioniert, seit Schema v8; siehe [unten](#memory) |
+| `push_state`, `pool_hosts` | Stand des Live-Abgleichs (experimentell, seit Schema v13): je Ziel, was ein Host bestätigt bekam; auf der Zentrale je Host, was sie von ihm bekam; siehe [Herkunft im Pool](#herkunft) |
 | `archive_meta` | Kennung des Archivs: `archive_id` und `host`, seit Schema v11; Änderungszähler `revision` und `deleted_rev` seit Schema v12; siehe [unten](#archive_meta) und [Änderungszähler](#changed_rev) |
 
 Wichtige Spalten in `events`: `seq` (Einfügereihenfolge, Primärschlüssel), `id`, `session_id`, `ts` (UTC) und `ts_local` (Ortszeit mit Offset, für Tagesgrenzen), `kind` (`message`, `tool_use`, `tool_result`, `system`, `meta`), `role`, `actor`, `input_kind`, `text`, `tool_name`, `model`, `tokens_in`, `tokens_cache_read`, `tokens_cache_write`, `tokens_out`. `tokens_in` ist die Summe aus frischer Eingabe, Cache-Schreiben und Cache-Lesen; die beiden Cache-Spalten (seit Schema v9, [#185](https://github.com/seletz/total-recall/issues/185)) sind deren Teile, die frische Eingabe ist `tokens_in - tokens_cache_read - tokens_cache_write`. `NULL` heißt unbekannt (Event ohne Token-Zahlen, oder ohne `raw`, aus dem sich die Zahlen nachfüllen ließen), `0` heißt gemessen null.
@@ -132,13 +133,35 @@ count(DISTINCT session_id)
 102
 ```
 
+## Herkunft im Pool { #herkunft }
+
+Seit Schema v13 ([#432](https://github.com/seletz/total-recall/issues/432)) kann ein Archiv Sessions mehrerer Hosts halten: das zentrale Archiv eines Pools, in das die Hosts mit dem Live-Abgleich liefern (experimentell, [#369](https://github.com/seletz/total-recall/issues/369)).
+
+- `sessions.host`: der Host, von dem die Session kam. Leer (`''`) heißt: auf diesem Rechner eingelesen; dessen Name steht in `archive_meta` unter `host`. Events, Meta-Records und Anhänge gehören über ihre Session zum Host.
+- `sources` und `memory_projects` haben die Spalte `host` und sind je Host eindeutig: Auf jedem Host eines Pools heißen die Transkripte und Projektschlüssel gleich. Die Migration baut beide Tabellen um und behält IDs, Lesestände und Cursor.
+- `push_state` (auf einem Host): je Ziel der bestätigte Stand des Pushs mit letztem Erfolg, letztem Versuch, letztem Fehler und Zahl der Fehlschläge.
+- `pool_hosts` (auf der Zentrale): je Host erstes und letztes Auftauchen, letzte Lieferung, Zahl der Lieferungen und Events, umbenannte IDs, Konflikte und die zuletzt gemessene Uhrenabweichung (`clock_skew_ms`).
+
+Ein lokales Archiv hat nur leere Hosts:
+
+```sh
+total-recall sql "SELECT host, count(*) AS sessions FROM sessions GROUP BY host"
+```
+
+Im Demo-Archiv:
+
+```text
+host  sessions
+      944
+```
+
 ## Projekt-Gedächtnis { #memory }
 
 Die Gedächtnis-Dateien, die eine Harness je Projekt außerhalb der Transkripte führt (Claude Code: `memory/*.md` in jedem Projektverzeichnis), seit Schema v8 ([#192](https://github.com/seletz/total-recall/issues/192)). Sie sind kein Event, stehen nicht in `events_fts` und zählen in keiner Statistik. Lesen über [`memory`](10-befehle.md#memory); die Tabellen sind für SQL da.
 
 | Tabelle | Spalten |
 |---|---|
-| `memory_projects` | `id`, `harness`, `key` (Projektschlüssel der Harness, bei Claude Code der Verzeichnisname: das Arbeitsverzeichnis mit `-` für jedes Zeichen außer Buchstaben und Ziffern), `cwd` (Arbeitsverzeichnis des Projekts, NULL solange unbekannt; Git-Root über `dirs`) |
+| `memory_projects` | `id`, `host` (seit Schema v13, siehe [Herkunft im Pool](#herkunft)), `harness`, `key` (Projektschlüssel der Harness, bei Claude Code der Verzeichnisname: das Arbeitsverzeichnis mit `-` für jedes Zeichen außer Buchstaben und Ziffern), `cwd` (Arbeitsverzeichnis des Projekts, NULL solange unbekannt; Git-Root über `dirs`) |
 | `memory_files` | `id`, `project_id`, `path` (relativ zum Gedächtnis-Verzeichnis), `sha256` (aktueller Inhalt in `blobs`, NULL wenn gelöscht), `size` und `mtime` (Stand auf der Platte beim letzten Lauf, damit nur geänderte Dateien gelesen werden) |
 | `memory_versions` | `seq`, `file_id`, `ts` (Änderungszeit der Datei, bei einer Löschung die Zeit des Laufs), `observed_at` (der Lauf, der die Fassung aufnahm), `sha256` (Inhalt in `blobs`, NULL bei einer Löschung), `bytes` |
 | `memory_fts` | Volltextindex (FTS5) über den aktuellen Inhalt jeder vorhandenen Datei, `rowid` = `memory_files.id`; getrennt von `events_fts` |

@@ -337,7 +337,7 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 				id, ok := sources[e.SourcePath]
 				if !ok {
 					h, _ := splitID(e.SessionID)
-					if id, err = sourceID(ctx, tx, e.SourcePath, h); err != nil {
+					if id, err = sourceID(ctx, tx, "", e.SourcePath, h); err != nil {
 						return res, err
 					}
 					sources[e.SourcePath] = id
@@ -386,7 +386,8 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 	return res, nil
 }
 
-// putSource upserts the ingest state of src.Path.
+// putSource upserts the ingest state of src.Path, a source of this
+// machine (host '').
 func putSource(ctx context.Context, tx *sql.Tx, src SourceState, now func() time.Time) error {
 	at := src.IngestedAt
 	if at.IsZero() {
@@ -394,7 +395,7 @@ func putSource(ctx context.Context, tx *sql.Tx, src SourceState, now func() time
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO sources (path, harness, size, mtime, "offset", ingested_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(path) DO UPDATE SET harness = excluded.harness, size = excluded.size,
+		ON CONFLICT(host, path) DO UPDATE SET harness = excluded.harness, size = excluded.size,
 			mtime = excluded.mtime, "offset" = excluded."offset", ingested_at = excluded.ingested_at`,
 		src.Path, src.Harness, src.Size, formatTime(src.MTime), src.Offset, formatTime(at)); err != nil {
 		return fmt.Errorf("store: update source: %w", err)
@@ -402,14 +403,15 @@ func putSource(ctx context.Context, tx *sql.Tx, src SourceState, now func() time
 	return nil
 }
 
-// sourceID returns the id of the sources row for path, creating a bare row
-// (harness, offset 0) for a path that is not an ingested source yet.
-func sourceID(ctx context.Context, tx *sql.Tx, path, harness string) (int64, error) {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO sources (path, harness) VALUES (?, ?) ON CONFLICT(path) DO NOTHING`, path, harness); err != nil {
+// sourceID returns the id of the sources row for path on host ('' = this
+// machine), creating a bare row (harness, offset 0) for a path that is not
+// an ingested source yet.
+func sourceID(ctx context.Context, tx *sql.Tx, host, path, harness string) (int64, error) {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO sources (host, path, harness) VALUES (?, ?, ?) ON CONFLICT(host, path) DO NOTHING`, host, path, harness); err != nil {
 		return 0, fmt.Errorf("store: source %s: %w", path, err)
 	}
 	var id int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM sources WHERE path = ?`, path).Scan(&id); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM sources WHERE host = ? AND path = ?`, host, path).Scan(&id); err != nil {
 		return 0, fmt.Errorf("store: source %s: %w", path, err)
 	}
 	return id, nil
@@ -476,11 +478,12 @@ func putSession(ctx context.Context, tx *sql.Tx, m model.Session) error {
 	return nil
 }
 
-// Source returns the stored ingest state of path; ok is false if unknown.
+// Source returns the stored ingest state of path on this machine; ok is
+// false if unknown.
 func (s *Store) Source(ctx context.Context, path string) (SourceState, bool, error) {
 	st := SourceState{Path: path}
 	var mtime, at sql.NullString
-	err := s.db().QueryRowContext(ctx, `SELECT harness, size, mtime, "offset", ingested_at FROM sources WHERE path = ?`, path).
+	err := s.db().QueryRowContext(ctx, `SELECT harness, size, mtime, "offset", ingested_at FROM sources WHERE host = '' AND path = ?`, path).
 		Scan(&st.Harness, &st.Size, &mtime, &st.Offset, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SourceState{}, false, nil

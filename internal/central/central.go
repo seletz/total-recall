@@ -287,6 +287,14 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 	if err == nil && res.Events+res.Updated > 0 && s.AfterImport != nil {
 		reclassified, aerr = s.AfterImport(r.Context(), host, res)
 	}
+	var nerr error
+	if err == nil {
+		var sk *time.Duration
+		if hasSkew {
+			sk = &skew
+		}
+		nerr = s.Store.NoteDelivery(r.Context(), host, now, sk, res)
+	}
 	s.mu.Unlock()
 	if err != nil {
 		code := http.StatusUnprocessableEntity
@@ -296,8 +304,14 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 		s.refuse(w, host, "import", err, code)
 		return
 	}
-	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d renamed, %d reclassified, %d redacted, %d blobs refused in %s",
-		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Renamed, reclassified, res.Redacted, res.BlobsRefused, time.Since(start).Round(time.Millisecond))
+	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d updated, %d renamed, %d reclassified, %d redacted, %d blobs refused in %s",
+		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Updated, res.Renamed, reclassified, res.Redacted, res.BlobsRefused, time.Since(start).Round(time.Millisecond))
+	if nerr != nil {
+		s.logf("receive: %s: %v", host, nerr)
+	}
+	if res.Conflicts > 0 {
+		s.logf("receive: %s: WARNING: %d sessions belong to another host or to this archive; their rows were not written", host, res.Conflicts)
+	}
 	if aerr != nil {
 		// The rows are in; a failed reclassification is repaired by the
 		// next delivery or reindex --actors.

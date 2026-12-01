@@ -356,12 +356,38 @@ func (s *Store) applyMigration(ctx context.Context, version int) error {
 		_ = tx.Rollback()
 		return fmt.Errorf("store: migration %d: %w", version, err)
 	}
-	tx, err := s.db().BeginTx(ctx, nil)
+	// A migration that rebuilds a referenced table runs on its own
+	// connection with the foreign keys off (they cannot change inside a
+	// transaction) and checks them before the commit.
+	var begin interface {
+		BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+	} = s.db()
+	if migrationNoFK[version] {
+		conn, err := s.db().Conn(ctx)
+		if err != nil {
+			return fmt.Errorf("store: migrate: %w", err)
+		}
+		if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+			_ = conn.Close()
+			return fmt.Errorf("store: migrate: %w", err)
+		}
+		defer func() {
+			_, _ = conn.ExecContext(context.Background(), "PRAGMA foreign_keys = ON")
+			_ = conn.Close()
+		}()
+		begin = conn
+	}
+	tx, err := begin.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: migrate: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, migrations[version-1]); err != nil {
 		return fail(tx, err)
+	}
+	if migrationNoFK[version] {
+		if err := foreignKeyCheck(ctx, tx); err != nil {
+			return fail(tx, err)
+		}
 	}
 	if mk, ok := migrationSteps[version]; ok {
 		report := func(done, total int64) { s.report(Progress{Version: version, Done: done, Total: total}) }
@@ -384,6 +410,25 @@ func (s *Store) applyMigration(ctx context.Context, version int) error {
 	_ = s.db().QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &done)
 	s.logf("store: migration v%d applied (%s)", version, time.Since(start).Round(time.Millisecond))
 	return nil
+}
+
+// foreignKeyCheck fails when a row refers to a missing parent row.
+func foreignKeyCheck(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	if rows.Next() {
+		var table, parent string
+		var rowid sql.NullInt64
+		var fk int
+		if err := rows.Scan(&table, &rowid, &parent, &fk); err != nil {
+			return err
+		}
+		return fmt.Errorf("foreign key check: %s row %d refers to a missing %s row", table, rowid.Int64, parent)
+	}
+	return rows.Err()
 }
 
 // report passes p to the progress receiver, if any.

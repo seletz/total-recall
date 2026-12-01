@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"net/http"
@@ -225,6 +227,9 @@ func TestHookPush(t *testing.T) {
 			if n.Load() != 0 || len(pushFiles(e)) != 0 {
 				t.Errorf("%d requests, files %v; want none", n.Load(), pushFiles(e))
 			}
+			if c := e.count(t, "SELECT count(*) FROM push_state"); c != 0 {
+				t.Errorf("%d push_state rows; want none", c)
+			}
 		})
 	}
 
@@ -287,5 +292,76 @@ func TestReceiveImportCentralRules(t *testing.T) {
 	hits, err := cs.Search(context.Background(), `"release notes"`, store.SearchFilter{})
 	if err != nil || len(hits) != 0 {
 		t.Errorf("search after central redaction = %d hits, %v", len(hits), err)
+	}
+}
+
+// TestPushTakesOverLegacyState: the state file of a push before schema
+// v13 is taken over into the archive; a failed push leaves the file, the
+// first successful one removes it, and nothing is delivered twice.
+func TestPushTakesOverLegacyState(t *testing.T) {
+	e := newTestEnv(t)
+	e.mustRun(t, "ingest", "--all")
+	ts, cs, n := centralFor(t)
+	e.withCentral(t, ts, "manual", 0o600)
+	if r := e.runCtx(context.Background(), "sync", "push"); r.code != 0 {
+		t.Fatalf("push: %+v", r)
+	}
+	// Move the position out of the archive into a file, as a push before
+	// v13 kept it.
+	st, err := store.OpenReadOnly(e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := st.Archive(context.Background())
+	rec, ok, err := st.PushState(context.Background(), ts.URL)
+	_ = st.Close()
+	if err != nil || !ok || rec.Sync.Events == 0 {
+		t.Fatalf("push state = %+v, %v, %v", rec, ok, err)
+	}
+	legacy := central.StatePath(filepath.Dir(e.db), a.ID, ts.URL)
+	b, _ := json.Marshal(rec)
+	if err := os.WriteFile(legacy, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DELETE FROM push_state"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	before := centralEvents(t, cs)
+
+	// The receiver refuses the token: the file stays.
+	tok := filepath.Join(e.dir, "central.token")
+	if err := os.WriteFile(tok, []byte("wrong-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.runCtx(context.Background(), "sync", "push"); r.code == 0 {
+		t.Fatal("push with a wrong token succeeded")
+	}
+	if _, err := os.Stat(legacy); err != nil {
+		t.Fatalf("legacy file gone after a failed push: %v", err)
+	}
+	if err := os.WriteFile(tok, []byte(testToken+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requests := n.Load()
+	r := e.runCtx(context.Background(), "sync", "push", "--json")
+	if r.code != 0 {
+		t.Fatalf("push: %+v", r)
+	}
+	if out := decode[PushJSON](t, r.stdout); out.Summary.Events != 0 || out.AckedEvents != rec.Sync.Events {
+		t.Errorf("summary = %+v, want nothing sent again from position %d", out, rec.Sync.Events)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Errorf("legacy file still there: %v", err)
+	}
+	if got := centralEvents(t, cs); got != before || n.Load() == requests {
+		t.Errorf("central events %d -> %d, %d requests", before, got, n.Load()-requests)
+	}
+	if c := e.count(t, "SELECT count(*) FROM push_state"); c != 1 {
+		t.Errorf("push_state rows = %d", c)
 	}
 }

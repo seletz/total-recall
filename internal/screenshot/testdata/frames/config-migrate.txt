@@ -12,12 +12,12 @@
   ingest all                read every transcript of every harness from the stored offset · migrate first
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- migrate: migrate from schema v11 to v12 after a copy (archive.db.pre-v11.bak)
+ migrate: migrate from schema v12 to v13 after a copy (archive.db.pre-v12.bak)
  y confirms, esc cancels
-   schema    v11 -> v12, 1 pending migration:
-     v12   change tracking: a revision counter in archive_meta and changed_rev in sessions, events, session_meta, memor…
-   backup    ~/.local/share/total-recall/archive.db.pre-v11.bak
-   space     about 0.2 MiB free needed next to the database (copy and migration)
+   schema    v12 -> v13, 1 pending migration:
+     v13   live sync of a pool: sessions.host, sources and memory_projects unique per host (rebuilt, ids and offsets ke…
+   backup    ~/.local/share/total-recall/archive.db.pre-v12.bak
+   space     about 0.3 MiB free needed next to the database (copy and migration)
 
 
 

@@ -130,12 +130,22 @@ func (p pushRun) run(ctx context.Context) (PushJSON, error) {
 		return out, errPushBusy
 	}
 	defer unlock()
-	path := central.StatePath(dir, a.ID, p.target)
-	state, err := central.LoadState(path)
+	// The state lives in the archive (push_state). A push before schema
+	// v13 kept it in a file next to the archive: take it over, and remove
+	// the file only once a push succeeded, so nothing is lost.
+	legacy := central.StatePath(dir, a.ID, p.target)
+	state, ok, err := p.st.PushState(ctx, p.target)
 	if err != nil {
-		return out, err
+		return out, errKind(ErrKindDB, err)
 	}
-	if p.hook && !state.Due(p.now()) {
+	if !ok {
+		if st, found, err := central.LoadLegacyState(legacy); err != nil {
+			return out, err
+		} else if found {
+			state = st
+		}
+	}
+	if p.hook && !central.Due(state, p.now()) {
 		out.Skipped = errPushBackoff.Error()
 		return out, errPushBackoff
 	}
@@ -145,7 +155,7 @@ func (p pushRun) run(ctx context.Context) (PushJSON, error) {
 		return out, err
 	}
 	state.Target, state.ArchiveID, state.LastAttempt = p.target, a.ID, p.now()
-	save := func(s central.State) error { return central.SaveState(path, s) }
+	save := func(s central.State) error { return p.st.SavePushState(ctx, s) }
 	sum, perr := central.Push(ctx, p.st, tr, &state, central.PushOptions{Batch: p.batch, Heartbeat: !p.hook, Save: save})
 	out.Summary = sum
 	if perr != nil {
@@ -157,6 +167,13 @@ func (p pushRun) run(ctx context.Context) (PushJSON, error) {
 	out.AckedEvents, out.AckedMeta, out.AckedMemory = state.Sync.Events, state.Sync.Meta, state.Sync.Memory
 	if err := save(state); err != nil && perr == nil {
 		return out, err
+	}
+	// The state is in the archive now (taken over from the file on the
+	// first attempt); the file goes once a push succeeded.
+	if perr == nil {
+		if err := os.Remove(legacy); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return out, err
+		}
 	}
 	return out, perr
 }
@@ -200,12 +217,13 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 		if to == "" {
 			return usagef("no target: set [central] url or pass --to")
 		}
-		st, err := e.openRead(cfg)
+		log := logfile.New(cfg.LogPath(), e.app.Now)
+		// Read-write: the acknowledged position is kept in the archive.
+		st, err := ops.OpenWrite(cfg, log)
 		if err != nil {
-			return err
+			return errKind(ErrKindDB, err)
 		}
 		defer func() { _ = st.Close() }()
-		log := logfile.New(cfg.LogPath(), e.app.Now)
 		res, err := pushRun{cfg: cfg, st: st, target: to, batch: batch, now: e.app.Now}.run(cmd.Context())
 		logPush(log, "push", res, err)
 		if err != nil {

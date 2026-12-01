@@ -370,8 +370,85 @@ CREATE INDEX events_changed_rev ON events(changed_rev) WHERE changed_rev IS NOT 
 CREATE INDEX session_meta_changed_rev ON session_meta(changed_rev) WHERE changed_rev IS NOT NULL;
 CREATE INDEX memory_files_changed_rev ON memory_files(changed_rev) WHERE changed_rev IS NOT NULL;
 CREATE INDEX memory_versions_changed_rev ON memory_versions(changed_rev) WHERE changed_rev IS NOT NULL;
-` + revisionTriggersSQL,
+` + revisionTriggersFor(revisionTablesV12),
+	// 13: the live sync of a pool (#432, #369). sessions.host is the host
+	// a central archive received a session from ('' = ingested on this
+	// machine); sources and memory_projects are rebuilt to be unique per
+	// host (the same transcript path and project key exist on every host
+	// of a pool), keeping their ids, offsets and cursors. push_state holds
+	// the acknowledged position of push per target (it replaces the
+	// push-*.json file next to the database, read once by the next push),
+	// pool_hosts what a receiver knows about each host. The tables are
+	// rebuilt with the foreign keys off (migrationNoFK), checked before
+	// the commit. sessions gets a column: its revision triggers are
+	// recreated with it.
+	`
+ALTER TABLE sessions ADD COLUMN host TEXT NOT NULL DEFAULT '';
+CREATE INDEX sessions_host ON sessions(host) WHERE host <> '';
+
+CREATE TABLE sources_v13 (
+	id          INTEGER PRIMARY KEY,
+	host        TEXT NOT NULL DEFAULT '',
+	path        TEXT NOT NULL,
+	harness     TEXT NOT NULL,
+	size        INTEGER NOT NULL DEFAULT 0,
+	mtime       TEXT,
+	"offset"    INTEGER NOT NULL DEFAULT 0,
+	ingested_at TEXT,
+	UNIQUE (host, path)
+);
+INSERT INTO sources_v13 (id, path, harness, size, mtime, "offset", ingested_at)
+	SELECT id, path, harness, size, mtime, "offset", ingested_at FROM sources ORDER BY id;
+DROP TABLE sources;
+ALTER TABLE sources_v13 RENAME TO sources;
+
+CREATE TABLE memory_projects_v13 (
+	id      INTEGER PRIMARY KEY,
+	host    TEXT NOT NULL DEFAULT '',
+	harness TEXT NOT NULL,
+	key     TEXT NOT NULL,
+	cwd     TEXT,
+	UNIQUE (host, harness, key)
+);
+INSERT INTO memory_projects_v13 (id, harness, key, cwd)
+	SELECT id, harness, key, cwd FROM memory_projects ORDER BY id;
+DROP TABLE memory_projects;
+ALTER TABLE memory_projects_v13 RENAME TO memory_projects;
+
+CREATE TABLE push_state (
+	target       TEXT PRIMARY KEY,
+	archive_id   TEXT NOT NULL,
+	state        TEXT NOT NULL,
+	last_push    TEXT,
+	last_attempt TEXT,
+	last_error   TEXT,
+	failures     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE pool_hosts (
+	host          TEXT PRIMARY KEY,
+	first_seen    TEXT NOT NULL,
+	last_seen     TEXT NOT NULL,
+	last_delivery TEXT,
+	deliveries    INTEGER NOT NULL DEFAULT 0,
+	events        INTEGER NOT NULL DEFAULT 0,
+	renamed       INTEGER NOT NULL DEFAULT 0,
+	conflicts     INTEGER NOT NULL DEFAULT 0,
+	clock_skew_ms INTEGER
+);
+
+DROP TRIGGER sessions_revision_ai;
+DROP TRIGGER sessions_revision_au;
+DROP TRIGGER sessions_revision_ad;
+` + revisionTriggersFor([]revisionTable{revisionSessionsV13}),
 }
+
+// migrationNoFK are the migrations that rebuild a table other tables
+// refer to (events.source_id → sources, memory_files.project_id →
+// memory_projects): they run with the foreign keys off on their own
+// connection, and PRAGMA foreign_key_check must find nothing before the
+// commit.
+var migrationNoFK = map[int]bool{13: true}
 
 // migrationNotes describe the migrations for `total-recall migrate`, one
 // entry per entry of migrations (index+1 = version; a test checks that both
@@ -398,6 +475,8 @@ var migrationNotes = []migrationNote{
 		"fills it from text and raw for the human messages of the claude harness, seconds even on a large archive; events without raw stay NULL (bash and pasted are told from the text)"},
 	{Summary: "archive_meta: a random archive_id and the host name (config key host) that identify the archive in a pool of hosts; moves no data, migrate records the host right away"},
 	{Summary: "change tracking: a revision counter in archive_meta and changed_rev in sessions, events, session_meta, memory_files and memory_versions, kept by triggers, so an incremental analytics build (and push) sees changed rows (reindex --actors); moves no data"},
+	{Summary: "live sync of a pool: sessions.host, sources and memory_projects unique per host (rebuilt, ids and offsets kept), push_state and pool_hosts; " +
+		"copies the sources and memory_projects rows only, seconds even on a large archive"},
 }
 
 // migrationNote is the description of one migration.
@@ -449,13 +528,16 @@ CREATE TRIGGER events_fts_au AFTER UPDATE OF text ON events BEGIN
 END;
 `
 
-// revisionTables are the tables with change tracking (schema v12) and
-// their columns: a change of any of them stamps the row. The generated
-// display_name of sessions follows its inputs and is left out.
-var revisionTables = []struct {
+// revisionTable is a table with change tracking (schema v12) and its
+// columns: a change of any of them stamps the row.
+type revisionTable struct {
 	name string
 	cols []string
-}{
+}
+
+// revisionTablesV12 are the tracked tables as migration 12 created their
+// triggers. Frozen: migration 12 must keep creating exactly these.
+var revisionTablesV12 = []revisionTable{
 	{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
 		"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id"}},
 	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
@@ -465,7 +547,26 @@ var revisionTables = []struct {
 	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}},
 }
 
-// revisionTriggersSQL keeps the change tracking of schema v12: per table
+// revisionSessionsV13 is sessions with host, as migration 13 recreated
+// its triggers. Frozen like revisionTablesV12.
+var revisionSessionsV13 = revisionTable{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
+	"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id", "host"}}
+
+// revisionTables are the tracked tables of the latest schema with their
+// columns (TestRevisionColumns keeps the lists complete). The generated
+// display_name of sessions follows its inputs and is left out. Migration
+// 13 added sessions.host and recreated the session triggers; sessions
+// stays first.
+var revisionTables = []revisionTable{
+	revisionSessionsV13,
+	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
+		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}},
+	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}},
+	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}},
+	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}},
+}
+
+// revisionTriggersFor creates the change tracking of schema v12 for tables: per table
 // an AFTER INSERT trigger and an AFTER UPDATE trigger that raise the
 // revision and stamp the row. An INSERT that brings its own changed_rev
 // (WriteBatchOpts: one revision per batch, batchRevision) skips the
@@ -473,11 +574,11 @@ var revisionTables = []struct {
 // changed (ingest upserts every session it touches, --rewrite-raw writes
 // raw back as it often was) and never for its own stamp (changed_rev
 // differs then); a deletion records the revision in deleted_rev.
-var revisionTriggersSQL = func() string {
+func revisionTriggersFor(tables []revisionTable) string {
 	const bump = `UPDATE archive_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision';`
 	const rev = `(SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')`
 	var b strings.Builder
-	for _, t := range revisionTables {
+	for _, t := range tables {
 		changed := make([]string, len(t.cols))
 		for i, c := range t.cols {
 			changed[i] = "old." + c + " IS NOT new." + c
@@ -500,4 +601,4 @@ END;
 `, t.name, bump, rev, strings.Join(changed, " OR "))
 	}
 	return b.String()
-}()
+}
