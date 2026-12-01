@@ -153,12 +153,12 @@ func (e *env) runBackup(cmd *cobra.Command, cfg *config.Config, ifOlder string, 
 		}
 	}
 	if _, err := os.Stat(cfg.DB); errors.Is(err, fs.ErrNotExist) {
-		return res, fmt.Errorf("no archive at %s", cfg.DB)
+		return res, errNoArchive(cfg.DB)
 	}
 	// backup is the step before a migration, so it accepts an older schema.
 	st, err := ops.OpenWrite(cfg, log, store.AllowOutdated())
 	if err != nil {
-		return res, err
+		return res, errKind(ErrKindDB, err)
 	}
 	defer func() { _ = st.Close() }()
 	p, err := st.Backup(cmd.Context(), cfg.Backup.Dir, now.In(cfg.Location()), cfg.Backup.KeepDaily, cfg.Backup.KeepMonthly)

@@ -113,12 +113,17 @@ func parseTimeArg(flag, s string, loc *time.Location, endOfDay bool) (time.Time,
 	return time.Time{}, usagef("--%s: invalid time %q (use YYYY-MM-DD, YYYY-MM-DDTHH:MM or RFC 3339)", flag, s)
 }
 
+// errNoArchive is the error of kind db for a missing archive at path.
+func errNoArchive(path string) error {
+	return errKind(ErrKindDB, fmt.Errorf("no archive at %s (run `total-recall ingest --all` to create it)", path))
+}
+
 // openRead opens the archive read-only and prints a schema warning to stderr.
 // Its errors are of kind db.
 func (e *env) openRead(cfg *config.Config) (*store.Store, error) {
 	st, err := store.OpenReadOnly(cfg.DB, store.WithLocation(cfg.Location()))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errKind(ErrKindDB, fmt.Errorf("no archive at %s (run `total-recall ingest --all` to create it)", cfg.DB))
+		return nil, errNoArchive(cfg.DB)
 	}
 	if err != nil {
 		return nil, errKind(ErrKindDB, err)

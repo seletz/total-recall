@@ -28,6 +28,7 @@ Noch nicht freigegeben und nur mit `TOTAL_RECALL_EXPERIMENTAL=sync` nutzbar. Anl
 
 ### Behoben
 
+- **`backup` ohne Archiv** ([#468](https://github.com/seletz/total-recall/issues/468)): Fehlt das Archiv, meldet `backup` jetzt wie `status` einen Fehler der Art `db` statt `internal`, mit derselben Meldung samt Hinweis auf `total-recall ingest --all`; ebenso, wenn sich das Archiv nicht öffnen lässt.
 - **`push` zählte Sessions mehrfach:** Eine Session, deren Events in mehreren Changesets reisten, zählte in der Zusammenfassung von `push` (Zeile `sessions`, `--json` `summary.sessions`) einmal je Changeset; beim ersten Push eines großen Archivs standen dort etwa 1 246 statt 643 Sessions. Jetzt zählt jede Session einmal. Was die Zentrale empfängt, war nie betroffen.
 
 ## v1.14.0
