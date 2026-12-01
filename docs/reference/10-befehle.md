@@ -1560,9 +1560,9 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 
 *Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt*
 
-![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
+![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
 
-*Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
+*Seite setup mit eingeschaltetem Crush, dessen Konfiguration eine `crushrc` ist: `hooks crush` ist markiert und meldet, dass dort `TurnEnd` und `SessionEnd` fehlen; darunter die Zeilen in `crushrc`-Syntax, die ++c++ kopiert (mit einer `crush.json` der JSON-Block). `data crush` zählt die Projekte und Datenbanken von Crush*
 
 ![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
 
@@ -1582,6 +1582,7 @@ total-recall hooks print --binary "$(command -v total-recall)"   # mit absolutem
 | Option | Bedeutung |
 |---|---|
 | `--harness NAME` | `claude` (Default), `crush` oder `opencode` |
+| `--crushrc` | nur mit `--harness crush`: die Hooks als Zeilen für Crushs Shell-Konfiguration `~/.config/crush/crushrc` (`hook add <Event> --command '…'`) statt des Blocks für `crush.json` |
 | `--binary BEFEHL` | Befehl in den Hooks, Default `total-recall` |
 
 Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen), das Plugin für OpenCode [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen).

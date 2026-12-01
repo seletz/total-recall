@@ -75,48 +75,96 @@ func CrushConfigDir(home string, getenv func(string) string) string {
 }
 
 // crushHooksCheck looks for the total-recall hooks in Crush's global
-// configuration: crush.json, else the shell config crushrc next to it.
+// configuration. Crush merges crush.json and the shell config crushrc of
+// that directory, so the hooks may be in either or split over both. A
+// crushrc alone gets the hook lines in its own syntax as the block, else
+// the crush.json block.
 func crushHooksCheck(opts SetupEnv) Check {
 	tilde := func(p string) string { return tildeHome(p, opts.Home) }
 	dir := CrushConfigDir(opts.Home, opts.Getenv)
 	jsonPath, rcPath := filepath.Join(dir, "crush.json"), filepath.Join(dir, "crushrc")
+	fromJSON, jerr := crushJSONHooks(jsonPath)
+	fromRC, rerr := crushRCHooks(rcPath)
+	hasJSON, hasRC := !errors.Is(jerr, fs.ErrNotExist), !errors.Is(rerr, fs.ErrNotExist)
+
 	c := Check{Name: "hooks crush", Block: jsonBlock(CrushHooks("total-recall")),
 		BlockTitle: "hook block for " + tilde(jsonPath) + " (crush)"}
-	path := jsonPath
-	present, err := crushJSONHooks(jsonPath)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && !allPresent(present, CrushHookEvents) {
-		if rc, rerr := crushRCHooks(rcPath); rerr == nil && allPresent(rc, CrushHookEvents) {
-			present, err, path = rc, nil, rcPath
-		}
+	what, add := "the hook block (c copies it)", "add"
+	if hasRC && !hasJSON {
+		c.Block, c.BlockTitle = CrushRCHooks("total-recall"), "hook lines for "+tilde(rcPath)+" (crush)"
+		what = "the hook lines (c copies them)"
+	}
+	var where string
+	switch {
+	case hasJSON && hasRC:
+		where = tilde(jsonPath) + " + crushrc"
+	case hasRC:
+		where = tilde(rcPath)
+	default:
+		where = tilde(jsonPath)
 	}
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		c.Text = tilde(jsonPath) + " not found; add the hook block (c copies it)"
-	case err != nil:
-		c.Text = tilde(jsonPath) + ": " + err.Error()
-	default:
-		var missing []string
-		for _, ev := range CrushHookEvents {
-			if !present[ev] {
-				missing = append(missing, ev)
-			}
+	case !hasJSON && !hasRC:
+		c.Text = tilde(jsonPath) + " not found; " + add + " " + what
+		return c
+	case hasJSON && jerr != nil:
+		c.Text = tilde(jsonPath) + ": " + jerr.Error()
+		return c
+	case hasRC && rerr != nil:
+		c.Text = tilde(rcPath) + ": " + rerr.Error()
+		return c
+	}
+	present := map[string]bool{}
+	for _, m := range []map[string]bool{fromJSON, fromRC} {
+		for ev, ok := range m {
+			present[ev] = present[ev] || ok
 		}
-		if len(missing) == 0 {
-			c.OK, c.Text = true, tilde(path)+": "+strings.Join(CrushHookEvents, ", ")
-		} else {
-			c.Text = tilde(path) + " lacks " + strings.Join(missing, ", ") + "; add the hook block (c copies it)"
+	}
+	var missing []string
+	for _, ev := range CrushHookEvents {
+		if !present[ev] {
+			missing = append(missing, ev)
 		}
+	}
+	if len(missing) == 0 {
+		c.OK, c.Text = true, where+": "+strings.Join(CrushHookEvents, ", ")
+	} else {
+		c.Text = where + " lacks " + strings.Join(missing, ", ") + "; " + add + " " + what
 	}
 	return c
 }
 
-func allPresent(m map[string]bool, events []string) bool {
-	for _, ev := range events {
-		if !m[ev] {
-			return false
+// crushEvent folds an event name the way Crush does (case-insensitive,
+// underscores ignored: session_start, SESSIONSTART) to its canonical form
+// among CrushHookEvents; other events stay as they are.
+func crushEvent(name string) string {
+	fold := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "_", "")) }
+	for _, ev := range CrushHookEvents {
+		if fold(ev) == fold(name) {
+			return ev
 		}
 	}
-	return true
+	return name
+}
+
+// CrushRCHooks are the hook lines of CrushHooks in the syntax of Crush's
+// shell config crushrc (hook add <event> --command '…').
+func CrushRCHooks(binary string) string {
+	ingest := "total-recall ingest --hook --detach"
+	backup := "total-recall backup --if-older 24h --detach"
+	if binary != "total-recall" {
+		ingest = binary + " ingest --hook --detach"
+		backup = binary + " backup --if-older 24h --detach"
+	}
+	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	lines := []string{
+		"# total-recall: archive the sessions (total-recall hooks print --harness crush --crushrc)",
+		"hook add SessionStart --command " + q(ingest),
+		"hook add TurnEnd --command " + q(ingest),
+		"hook add SessionEnd --command " + q(ingest),
+		"hook add SessionEnd --command " + q(backup),
+	}
+	return strings.Join(lines, "\n")
 }
 
 // hookCommands reduces the commands per event to the events that run
@@ -156,7 +204,7 @@ func crushJSONHooks(path string) (map[string]bool, error) {
 	cmds := map[string][]string{}
 	for ev, hs := range s.Hooks {
 		for _, h := range hs {
-			cmds[ev] = append(cmds[ev], h.Command)
+			cmds[crushEvent(ev)] = append(cmds[crushEvent(ev)], h.Command)
 		}
 	}
 	return hookCommands(cmds), nil
@@ -176,7 +224,7 @@ func crushRCHooks(path string) (map[string]bool, error) {
 		if len(f) < 3 || f[0] != "hook" || f[1] != "add" {
 			continue
 		}
-		cmds[f[2]] = append(cmds[f[2]], strings.Join(f[3:], " "))
+		cmds[crushEvent(f[2])] = append(cmds[crushEvent(f[2])], strings.Join(f[3:], " "))
 	}
 	return hookCommands(cmds), nil
 }

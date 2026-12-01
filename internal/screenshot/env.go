@@ -40,7 +40,7 @@ type Env struct {
 	// conflict runs a real backup against it. nil in Pool itself.
 	Pool *Env
 	// Crush is a home whose config enables [harness.crush]: Crush's
-	// global config ~/.config/crush/crush.json runs total-recall on
+	// shell config ~/.config/crush/crushrc runs total-recall on
 	// SessionStart only, its data directory lists one project with a
 	// database. The setup shot of Crush renders against it. nil in Crush
 	// itself.
@@ -178,7 +178,7 @@ func newOpenCodeHome(home, dbPath string) (*Env, error) {
 }
 
 // newCrushHome lays out the home of the Crush setup shot: the demo
-// archive, [harness.crush] enabled, a crush.json whose hooks run
+// archive, [harness.crush] enabled, a crushrc whose hooks run
 // total-recall on SessionStart only, and projects.json with the project
 // wetterwarte and its database (an empty file: the check only looks
 // whether it is there).
@@ -207,14 +207,10 @@ func newCrushHome(home, dbPath string) (*Env, error) {
 	if !e.Config.Harness.Crush.Enabled {
 		return fail(errors.New("harness.crush not enabled in the Crush home"))
 	}
-	hooks := map[string]any{"hooks": map[string][]map[string]string{
-		"SessionStart": {{"command": "total-recall ingest --hook --detach"}},
-	}}
-	b, err := json.MarshalIndent(hooks, "", "  ")
-	if err != nil {
-		return fail(err)
-	}
-	cfgFile := filepath.Join(ops.CrushConfigDir(home, func(string) string { return "" }), "crush.json")
+	// Crush's shell config, as most installations have it: an option and
+	// the total-recall hook of SessionStart only.
+	b := []byte("# Crush\nset_option tui.compact true\nhook add SessionStart --command 'total-recall ingest --hook --detach'\n")
+	cfgFile := filepath.Join(ops.CrushConfigDir(home, func(string) string { return "" }), "crushrc")
 	project := filepath.Join(home, "src", "wetterwarte")
 	files := map[string][]byte{
 		cfgFile: b,
