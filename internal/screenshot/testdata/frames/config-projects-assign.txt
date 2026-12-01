@@ -4,7 +4,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    NAME                DESCRIPTION                      SESSIONS  MATCH
 ▸ ■ kompass             Wanderkarten, alle Repositories       326  https://git.invalid/mara/kompass*, ~/src/kompass*
-  ■ wetterwarte         Messstation und Auswertung            218  https://git.invalid/mara/wetterwarte
+  ■ wetterwarte         Messstation und Auswertung            221  https://git.invalid/mara/wetterwarte
   ■ fahrtenbuch                                                88  https://git.invalid/mara/fahrtenbuch
 
    UNMATCHED           SESSIONS  LAST         PATH

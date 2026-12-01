@@ -39,15 +39,15 @@ total-recall stats --workday --since 2026-10-01 --until 2026-10-15
 2026-10-26 04:00 – 2026-11-02 03:59 (Europe/Berlin, day starts 04:00, human events only)
 core hours 09:00-17:00, target 8h00m per workday, holidays Baden-Württemberg
 
-DATE        DAY  FIRST  LAST        SPAN    DIFF    HOLIDAY
-2026-10-26  Mon  08:12  18:40       10h28m  +2h28m  -
-2026-10-27  Tue  09:03  01:30 (+1)  16h27m  +8h27m  -
-2026-10-28  Wed  -      -           -       -       -
-2026-10-29  Thu  07:55  17:10       9h15m   +1h15m  -
+DATE        DAY  FIRST  LAST   SPAN    DIFF     HOLIDAY
+2026-10-26  Mon  09:39  17:57  8h18m   +0h18m   -
+2026-10-27  Tue  09:41  20:15  10h34m  +2h34m   -
+2026-10-28  Wed  09:02  21:53  12h51m  +4h51m   -
+2026-10-29  Thu  21:20  21:46  26m     -7h34m   -
 …
-2026-11-01  Sun  21:00  21:05       5m      +0h05m  Allerheiligen
+2026-11-01  Sun  -      -      -       -        Allerheiligen
 
-total: 5 days with activity, 41h40m · target 40h00m (5 workdays × 8h00m) · balance +1h40m · 1 holiday
+total: 6 days with activity, 56h40m · target 40h00m (5 workdays × 8h00m) · balance +16h40m · 1 holiday
 ```
 
 Die Summenzeile rechnet das Soll als Tagessoll × Arbeitstage des Zeitraums: Montag bis Freitag ohne Feiertage, bis heute. Ein Arbeitstag ohne Aktivität drückt den Saldo also um ein Tagessoll; Urlaub und ein vergessener Tag sind nicht zu unterscheiden.

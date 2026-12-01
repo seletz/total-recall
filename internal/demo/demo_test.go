@@ -100,11 +100,18 @@ func TestSynthetic(t *testing.T) {
 	} else if hit != "" {
 		t.Errorf("archive holds a real path in %s", hit)
 	}
-	if n := count(t, db, "SELECT count(*) FROM sources WHERE path NOT LIKE ?", demo.Projects+"/%"); n != 0 {
-		t.Errorf("%d sources outside %s", n, demo.Projects)
+	// Claude transcripts below the projects directory, Crush databases in
+	// the project directories.
+	const outside = "(path NOT LIKE ? AND path NOT LIKE ?)"
+	crushDB := demo.Home + "/src/%/.crush/crush.db"
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB); n != 0 {
+		t.Errorf("%d sources outside %s and the Crush databases", n, demo.Projects)
 	}
-	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR s.path NOT LIKE ?", demo.Projects+"/%"); n != 0 {
-		t.Errorf("%d events without a source or with one outside %s", n, demo.Projects)
+	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ?)", demo.Projects+"/%", crushDB); n != 0 {
+		t.Errorf("%d events without a source or with one outside %s and the Crush databases", n, demo.Projects)
+	}
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'crush'"); n != 1 {
+		t.Errorf("%d Crush databases, want 1", n)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE display_name IS NULL"); n != 0 {
 		t.Errorf("%d sessions without a title", n)
@@ -283,7 +290,8 @@ func TestProjectsAndAgents(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE parent_id IS NOT NULL"); n < 10 {
 		t.Errorf("%d subagent sessions, want at least 10", n)
 	}
-	if n := count(t, db, "SELECT count(*) FROM sessions WHERE parent_id IS NOT NULL AND (agent_name IS NULL OR agent_name = '')"); n != 0 {
+	// Claude Code names its subagents; Crush does not.
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE harness = 'claude' AND parent_id IS NOT NULL AND (agent_name IS NULL OR agent_name = '')"); n != 0 {
 		t.Errorf("%d subagents without a name", n)
 	}
 	if n := count(t, db, "SELECT count(DISTINCT agent_name) FROM sessions WHERE parent_id IS NOT NULL"); n < 3 {
@@ -318,7 +326,8 @@ func TestAccountsAndContinuations(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE account_id IS NOT NULL AND started_at < ?", since); n != 0 {
 		t.Errorf("%d sessions with an account before %s", n, since)
 	}
-	if n := count(t, db, "SELECT count(*) FROM sessions WHERE account_id IS NULL AND parent_id IS NULL AND started_at >= ?", since); n != 0 {
+	// Crush knows no accounts.
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE harness = 'claude' AND account_id IS NULL AND parent_id IS NULL AND started_at >= ?", since); n != 0 {
 		t.Errorf("%d main sessions without an account since %s", n, since)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE continued_in IS NOT NULL"); n < 5 {

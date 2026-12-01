@@ -99,7 +99,7 @@ func TestConfigProjectsPreview(t *testing.T) {
 		{"new definition on a path", []string{"--name", "notizen", "--match", "~/notizen"}, 1, 58, false, "", "matches 1 path · 58 sessions: ~/notizen"},
 		{"nothing matches", []string{"--match", "~/nirgends"}, 0, 0, false, "", "matches nothing in the archive"},
 		{"taken by an earlier definition", []string{"--name", "src", "--match", "~/src/*"}, 0, 0, false, "kompass", "goes to kompass (earlier)"},
-		{"edit replaces the definition of that name", []string{"--name", "wetterwarte", "--match", "~/src/wetterwarte"}, 1, 218, true, "", "matches 1 path · 218 sessions"},
+		{"edit replaces the definition of that name", []string{"--name", "wetterwarte", "--match", "~/src/wetterwarte"}, 1, 221, true, "", "matches 1 path · 221 sessions"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

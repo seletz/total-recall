@@ -40,7 +40,7 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.8 MiB    host-a        de00000000000000000000000000b00a  v11     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     297       6884    ok
+host-b  archive-2026-11-28.db.zst  0s ago  888.5 KiB  host-b        de00000000000000000000000000b00b  v11     301       6912    ok
 ```
 
 In der TUI zeigt die Seite Status der Ansicht Config die Zeile `pool` mit der Kopie dieses Rechners. Einzelheiten mit Screenshots: [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md).
@@ -73,7 +73,7 @@ total-recall-analytics build --pool
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
   batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.334s
-  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions (0 without human or agent events), 39 models, 9 tests passed, 450ms
+  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 39 models, 9 tests passed, 450ms
 ```
 
 Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; liegt dieselbe Kopie zweimal im Pool, zählt sie einmal ([Pool](../reference/15-analyse.md#pool)). `build --pool` gehört deshalb gut in einen täglichen Lauf auf dem auswertenden Rechner.
@@ -84,12 +84,12 @@ Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; li
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  host-a       639   2068   7528        5315   99166013     1232133
-total  host-b       297   1033   3442        2354   45018319      563130
+total  host-b       301   1039   3457        2360   45018319      563130
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:18
-total  host-b    91  140:24
+total  host-a   120  299:01
+total  host-b    94  140:59
 ```
 
 Weiter mit `--by project|model|tool`, `--period day|week|month`, `--host`, `tokens` für die Aufteilung des Caches, `query` für eigenes SQL über die Views und `export` für Parquet oder CSV: [Befehle](../reference/15-analyse.md#befehle). Die Zahlen je Rechner sind dieselben wie `total-recall stats --json` auf dessen Archiv; die Arbeitszeit rechnet über alle Rechner zusammen, weil eine Lücke der Person gehört.

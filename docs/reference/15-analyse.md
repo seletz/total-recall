@@ -52,7 +52,7 @@ Lädt das Archiv in die Analyse-Datenbank (legt sie beim ersten Mal an). Geladen
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.557s
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.557s
 ```
 
 Ein vollständiger Lauf (der erste, oder mit `--full`) nennt alle geladenen Events und Sessions. Ein inkrementeller Lauf nennt die neuen Events und die Sessions, die er dafür neu lädt (siehe [Neu geladene Sessions](#neu-geladene-sessions)). Der zweite Lauf findet nichts Neues:
@@ -70,8 +70,8 @@ $ total-recall-analytics build --host host-a --json
   "tz": "Europe/Berlin",
   "batch_id": 2,
   "mode": "incremental",
-  "seq_from": 21942,
-  "seq_to": 21942,
+  "seq_from": 21970,
+  "seq_to": 21970,
   "events": 0,
   "sessions": 0,
   "new_events": 0,
@@ -96,13 +96,13 @@ Die Arbeit eines Laufs richtet sich deshalb nach der Größe der berührten Sess
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21930 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 356ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21958 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 356ms
 
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 2 (incremental) from host-a (host host-a), seq 21942..21954: 12 new events, 3 sessions reloaded (300 events, 0 without human or agent events), 39 models, 9 tests passed, 187ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 2 (incremental) from host-a (host host-a), seq 21970..21982: 12 new events, 3 sessions reloaded (300 events, 0 without human or agent events), 39 models, 9 tests passed, 187ms
 ```
 
-In `--json` steht das als `"new_events": 12`, `"sessions": 3` und `"events": 300`. Danach stehen 21 942 Events in `analytics_events_v1`, so viele wie im Archiv. Mehr dazu unter [Analyse-Schema, Laden](../explanation/analyse-schema.md#laden).
+In `--json` steht das als `"new_events": 12`, `"sessions": 3` und `"events": 300`. Danach stehen 21 970 Events in `analytics_events_v1`, so viele wie im Archiv. Mehr dazu unter [Analyse-Schema, Laden](../explanation/analyse-schema.md#laden).
 
 #### Sessions zählen { #sessions-zahlen }
 
@@ -116,19 +116,19 @@ Ausgabe gegen eine Kopie des Demo-Archivs, in der eine Session nur Automation-Ev
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21936 events in 934 sessions (1 without human or agent events), 39 models, 9 tests passed, 354ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21964 events in 938 sessions (1 without human or agent events), 39 models, 9 tests passed, 354ms
   archive: 2 sessions without events, not loaded
 
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total  host-a       933   3097  10966        7669          0           0
+total  host-a       937   3103  10981        7675          0           0
 
 $ total-recall-analytics query "SELECT count(*) AS sessions, count(*) FILTER (WHERE human_events + agent_events = 0) AS without_human_or_agent FROM analytics_sessions_v1"
 sessions  without_human_or_agent
-934       1
+938       1
 ```
 
-`total-recall stats --json` auf derselben Kopie meldet `"sessions": 933`, wie `usage`. In `--json` stehen die Zahlen in `sessions`, `sessions_acted` und `archive_sessions_without_events`.
+`total-recall stats --json` auf derselben Kopie meldet `"sessions": 937`, wie `usage`. In `--json` stehen die Zahlen in `sessions`, `sessions_acted` und `archive_sessions_without_events`.
 
 In der [TUI](#tui) zählt `show` → `sessions` wie `usage` (Zeile `all` der Tabelle, für den gezeigten Zeitraum). Die Sessions ohne human- oder agent-Event erscheinen dort nicht; `build` hat in der TUI kein Gegenstück, seine Zahlen stehen nur in seiner Ausgabe und, für die geladenen Sessions, in `analytics_sessions_v1` (Abfrage oben).
 
@@ -138,7 +138,7 @@ Die Spalten `kind`, `actor` und `input_kind` der Events haben einen festen Werte
 
 ```console
 $ total-recall-analytics build --host host-a
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21942: 21942 events in 936 sessions (0 without human or agent events), 39 models, 9 tests passed, 358ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 1 (full) from host-a (host host-a), seq 0..21970: 21970 events in 940 sessions (0 without human or agent events), 39 models, 9 tests passed, 358ms
   warning: 3 events with kind "checkpoint", loaded as unknown
 ```
 
@@ -161,7 +161,7 @@ Gegen den Demo-Pool (zwei Hosts, siehe [Pool-Verzeichnis einrichten](../how-to/6
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
   batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 39 models, 9 tests passed, 1.399s
-  batch 2 (full) from host-b (host host-b), seq 0..6884: 6884 events in 297 sessions (0 without human or agent events), 39 models, 9 tests passed, 468ms
+  batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 39 models, 9 tests passed, 468ms
 ```
 
 Der zweite Lauf mit `--json` (gekürzt auf den ersten Host):
@@ -196,7 +196,7 @@ Die Auswertungen trennen nach Host mit `--by host`:
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  host-a       639   2068   7528        5315   99166013     1232133
-total  host-b       297   1033   3442        2354   45018319      563130
+total  host-b       301   1039   3457        2360   45018319      563130
 
 $ total-recall-analytics tokens --by host
 TOTAL  HOST    EVENTS     INPUT  FRESH  CACHE READ  CACHE WRITE  UNSPLIT   OUTPUT
@@ -205,8 +205,8 @@ total  host-b    3442  45018319  10326    41321787      3686206        0   56313
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:18
-total  host-b    91  140:24
+total  host-a   120  299:01
+total  host-b    94  140:59
 ```
 
 Liegt dasselbe Backup ein zweites Mal im Pool, hier im Ordner `host-c`, zählt es nicht doppelt:
@@ -215,7 +215,7 @@ Liegt dasselbe Backup ein zweites Mal im Pool, hier im Ordner `host-c`, zählt e
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
   batch 5 (incremental) from host-a (host host-a), seq 15058..15058: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 955ms
-  batch 6 (incremental) from host-b (host host-b), seq 6884..6884: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 345ms
+  batch 6 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 39 models, 9 tests passed, 345ms
 skipped host-c: another copy of the archive of host-b, an older or equally new one
 ```
 
@@ -223,9 +223,9 @@ skipped host-c: another copy of the archive of host-b, an older or equally new o
 
 | Pool | Events | Pool-Verzeichnis | Analyse-Datenbank | `build --pool` (alles) | `build --pool` (nichts Neues) | `usage --by host --period month` | `tokens --by model` | `worktime` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Demo | 21 942 | 2,7 MiB | 15 MiB | 1,2 s | 0,4 s | 51 ms | 48 ms | 43 ms |
-| × 10 | 219 420 | 8,3 MiB | 27 MiB | 2,4 s | 1,1 s | 79 ms | 59 ms | 47 ms |
-| × 100 | 2 194 200 | 62 MiB | 227 MiB | 13,1 s | 5,5 s | 113 ms | 72 ms | 45 ms |
+| Demo | 21 970 | 2,7 MiB | 15 MiB | 1,2 s | 0,4 s | 51 ms | 48 ms | 43 ms |
+| × 10 | 219 700 | 8,3 MiB | 27 MiB | 2,4 s | 1,1 s | 79 ms | 59 ms | 47 ms |
+| × 100 | 2 197 000 | 62 MiB | 227 MiB | 13,1 s | 5,5 s | 113 ms | 72 ms | 45 ms |
 
 Ein Lauf ohne neue Events kostet vor allem die Marts und die Arbeitszeit, die jeder Lauf je Host neu berechnet; die Abfragen bleiben auch bei 2,2 Millionen Events unter einer Fünftelsekunde.
 
@@ -239,10 +239,10 @@ Zeigt die Analyse-Datenbank (Größe, Views, Zonen) und je Quelle Host, geladene
 
 ```console
 $ total-recall-analytics status
-/home/mara/.local/share/total-recall/analytics.duckdb: 14.8 MiB, 11 views, zone Europe/Berlin
+/home/mara/.local/share/total-recall/analytics.duckdb: 10.5 MiB, 11 views, zone Europe/Berlin
 
 SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  LAST BATCH                          ARCHIVE
-host-a  host-a  21942   936       21942     0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
+host-a  host-a  21970   940       21970     0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
 ```
 
 JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
@@ -307,7 +307,7 @@ Führt eine SQL-Abfrage auf der Analyse-Datenbank aus. Die Datenbank ist dabei n
 $ total-recall-analytics query "SELECT project, sum(calls) AS calls FROM analytics_tool_month_v1 WHERE month = '2026-10' GROUP BY project ORDER BY calls DESC"
 project      calls
 kompass      825
-wetterwarte  419
+wetterwarte  425
 fahrtenbuch  130
 ~/notizen    38
 dotfiles     13
@@ -317,10 +317,10 @@ dotfiles     13
 $ total-recall-analytics query --format csv "SELECT iso_weekday, sum(human_events) AS human, sum(agent_events) AS agent FROM analytics_weekhour_v1 GROUP BY iso_weekday ORDER BY iso_weekday"
 iso_weekday,human,agent
 1,613,2265
-2,665,2434
+2,668,2442
 3,627,2184
-4,576,1910
-5,529,1830
+4,578,1914
+5,530,1833
 6,76,271
 7,15,76
 ```
@@ -344,17 +344,17 @@ Schreibt Views als Dateien `DIR/<view>.parquet` (Standard) oder `.csv`, für Not
 ```console
 $ total-recall-analytics export --out /home/mara/analyse
 VIEW                        ROWS   FILE
-analytics_daily_v1          304    /home/mara/analyse/analytics_daily_v1.parquet
-analytics_events_v1         21942  /home/mara/analyse/analytics_events_v1.parquet
+analytics_daily_v1          307    /home/mara/analyse/analytics_daily_v1.parquet
+analytics_events_v1         21970  /home/mara/analyse/analytics_events_v1.parquet
 analytics_project_week_v1   101    /home/mara/analyse/analytics_project_week_v1.parquet
 analytics_session_month_v1  30     /home/mara/analyse/analytics_session_month_v1.parquet
-analytics_sessions_v1       936    /home/mara/analyse/analytics_sessions_v1.parquet
+analytics_sessions_v1       940    /home/mara/analyse/analytics_sessions_v1.parquet
 analytics_time_slot_v1      17338  /home/mara/analyse/analytics_time_slot_v1.parquet
 analytics_tokens_day_v1     0      /home/mara/analyse/analytics_tokens_day_v1.parquet
-analytics_tool_month_v1     104    /home/mara/analyse/analytics_tool_month_v1.parquet
+analytics_tool_month_v1     109    /home/mara/analyse/analytics_tool_month_v1.parquet
 analytics_weekhour_v1       94     /home/mara/analyse/analytics_weekhour_v1.parquet
-analytics_worktime_day_v1   297    /home/mara/analyse/analytics_worktime_day_v1.parquet
-analytics_worktime_v1       739    /home/mara/analyse/analytics_worktime_v1.parquet
+analytics_worktime_day_v1   300    /home/mara/analyse/analytics_worktime_day_v1.parquet
+analytics_worktime_v1       742    /home/mara/analyse/analytics_worktime_v1.parquet
 ```
 
 JSON: eine Liste mit je `view`, `path` und `rows`.
@@ -372,17 +372,19 @@ Nutzung über die Zeit: Sessions, eigene Prompts (`human`), Agent-Events, Tool-A
 ```console
 $ total-recall-analytics usage --by model
 TOTAL  MODEL         SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total  -                  739   3101      0           0          0           0
+total  -                  742   3107      0           0          0           0
 total  demo-large-4       422      0   5933        4136   80746096      971772
 total  demo-large-5       319      0   4445        3136   60944216      727910
 total  demo-small-4       195      0    592         397    2494020       95581
+total  glm-5                3      0     12           5          0           0
+total  qwen3-coder          1      0      3           1          0           0
 
 $ total-recall-analytics usage --by none
 TOTAL  SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total       936   3101  10970        7669  144184332     1795263
+total       940   3107  10985        7675  144184332     1795263
 ```
 
-Die Sessions der Zeilen ergeben 1675, insgesamt sind es 936; `HUMAN`, `AGENT`, `TOOL CALLS` und die Tokens ergeben das Gesamt. In der TUI gilt dasselbe für `sessions` nach `model` oder `tool`: Die Zeile `all` der Tabelle ist das Gesamt, nicht die Summe der Zeilen.
+Die Sessions der Zeilen ergeben 1682, insgesamt sind es 940; `HUMAN`, `AGENT`, `TOOL CALLS` und die Tokens ergeben das Gesamt. In der TUI gilt dasselbe für `sessions` nach `model` oder `tool`: Die Zeile `all` der Tabelle ist das Gesamt, nicht die Summe der Zeilen.
 
 `--host HOST` (mehrfach) beschränkt `usage`, `tokens` und `worktime` auf diese Hosts; im Pool zum Beispiel host-b allein:
 
@@ -390,7 +392,7 @@ Die Sessions der Zeilen ergeben 1675, insgesamt sind es 936; `HUMAN`, `AGENT`, `
 $ total-recall-analytics usage --by project --host host-b
 TOTAL  PROJECT      SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  kompass            27    106    358         249    4850364       58899
-total  wetterwarte       270    927   3084        2105   40167955      504231
+total  wetterwarte       274    933   3099        2111   40167955      504231
 ```
 
 ```console
@@ -399,7 +401,7 @@ TOTAL  PROJECT      SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  dotfiles           61    209    773         554          0           0
 total  fahrtenbuch       116    389   1375         958          0           0
 total  kompass           414   1335   4872        3444          0           0
-total  wetterwarte       270    927   3084        2105          0           0
+total  wetterwarte       274    933   3099        2111          0           0
 total  ~/notizen          75    241    866         608          0           0
 ```
 
@@ -407,7 +409,7 @@ total  ~/notizen          75    241    866         608          0           0
 $ total-recall-analytics usage --by none --period month --since 2026-09-01
 MONTH    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 2026-09       175    589   2142        1517          0           0
-2026-10       178    585   2045        1425          0           0
+2026-10       182    591   2060        1431          0           0
 ```
 
 ```console
@@ -495,9 +497,9 @@ Arbeitszeit, geschätzt wie bei [`total-recall stats --worktime`](../how-to/40-a
 $ total-recall-analytics worktime
 TOTAL  CATEGORY     DAYS   HOURS  BOOKED
 total  dotfiles       24   28:58   31:45
-total  fahrtenbuch    53   57:34   62:15
-total  kompass       106  192:03  206:15
-total  wetterwarte    88  125:21  135:00
+total  fahrtenbuch    53   57:20   62:00
+total  kompass       106  192:00  206:15
+total  wetterwarte    91  125:56  135:45
 total  ~/notizen      26   35:45   39:00
 ```
 
@@ -505,9 +507,9 @@ total  ~/notizen      26   35:45   39:00
 $ total-recall-analytics worktime --by project --period month --since 2026-10-01
 MONTH    PROJECT      DAYS  HOURS
 2026-10  dotfiles        3   1:01
-2026-10  fahrtenbuch     9   7:30
-2026-10  kompass        26  45:06
-2026-10  wetterwarte    16  20:28
+2026-10  fahrtenbuch     9   7:16
+2026-10  kompass        26  45:03
+2026-10  wetterwarte    19  21:04
 2026-10  ~/notizen       4   3:39
 ```
 

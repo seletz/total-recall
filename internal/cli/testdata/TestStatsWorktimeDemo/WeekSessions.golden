@@ -13,7 +13,7 @@ a lower bound: meetings and work without an agent leave no messages
   wetterwarte: 26m raw, 30m rounded
        26m  7d1e02be  Frostwarnung
 
-2026-10-27 Tue: 4h08m raw, 4h15m rounded
+2026-10-27 Tue: 4h17m raw, 4h30m rounded
   fahrtenbuch: 55m raw, 1h00m rounded
        55m  7d1e02c3  Adressen vervollständigen
   kompass: 3h13m raw, 3h15m rounded
@@ -22,9 +22,11 @@ a lower bound: meetings and work without an agent leave no messages
        26m  7d1e02c4  Neue Lint-Regeln (#40)
        22m  7d1e02c5  Kartenkacheln offline
        38m  7d1e02c6  Rennrad-Profil
+  wetterwarte: 8m raw, 15m rounded
+        8m  c4a10000  Regensensor kalibrieren
 
 CATEGORY     RAW    ROUNDED  DAYS
 fahrtenbuch  1h40m  1h45m    2
 kompass      5h46m  6h00m    2
-wetterwarte  26m    30m      1
-total        7h52m  8h15m    2
+wetterwarte  34m    45m      2
+total        8h00m  8h30m    2

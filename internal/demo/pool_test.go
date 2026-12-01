@@ -138,7 +138,8 @@ func TestPoolTokensAndModels(t *testing.T) {
 	if n := count(t, all, "SELECT count(*) FROM events WHERE actor = 'agent' AND model = 'test-model'"); n != 0 {
 		t.Errorf("%d agent events with the fixture model", n)
 	}
-	if n := count(t, all, "SELECT count(*) FROM events WHERE actor = 'agent' AND (tokens_in IS NULL OR tokens_out IS NULL OR tokens_out = 0)"); n != 0 {
+	// Crush keeps tokens per session only: its events carry none.
+	if n := count(t, all, "SELECT count(*) FROM events WHERE actor = 'agent' AND session_id LIKE 'claude:%' AND (tokens_in IS NULL OR tokens_out IS NULL OR tokens_out = 0)"); n != 0 {
 		t.Errorf("%d agent events without tokens", n)
 	}
 	if n := count(t, all, "SELECT count(*) FROM events WHERE tokens_in IS NOT NULL AND (tokens_cache_read IS NULL OR tokens_cache_write IS NULL OR tokens_in < tokens_cache_read + tokens_cache_write)"); n != 0 {
@@ -147,7 +148,13 @@ func TestPoolTokensAndModels(t *testing.T) {
 	if n := count(t, all, "SELECT count(*) FROM events WHERE tokens_cache_read > 0"); n == 0 {
 		t.Error("no cache reads")
 	}
-	models := column(t, all, "SELECT DISTINCT model FROM events WHERE model IS NOT NULL ORDER BY model")
+	if n := count(t, all, "SELECT count(*) FROM events WHERE session_id LIKE 'crush:%' AND tokens_in IS NOT NULL"); n != 0 {
+		t.Errorf("%d Crush events with tokens", n)
+	}
+	if got := column(t, all, "SELECT DISTINCT model FROM events WHERE session_id LIKE 'crush:%' AND model IS NOT NULL ORDER BY model"); len(got) != 2 {
+		t.Errorf("Crush models = %v, want 2", got)
+	}
+	models := column(t, all, "SELECT DISTINCT model FROM events WHERE model IS NOT NULL AND session_id LIKE 'claude:%' ORDER BY model")
 	want := []string{demo.ModelLarge, demo.ModelNext, demo.ModelSmall}
 	if len(models) != len(want) {
 		t.Fatalf("models = %v, want %v", models, want)
@@ -158,14 +165,14 @@ func TestPoolTokensAndModels(t *testing.T) {
 	}{
 		{"large model after the switch", "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.parent_id IS NULL AND e.model = '" + demo.ModelLarge + "' AND e.ts >= '" + switchAt + "'"},
 		{"next model before the switch", "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.parent_id IS NULL AND e.model = '" + demo.ModelNext + "' AND e.ts < '" + switchAt + "'"},
-		{"subagent not on the small model", "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.parent_id IS NOT NULL AND e.actor = 'agent' AND e.model <> '" + demo.ModelSmall + "'"},
+		{"subagent not on the small model", "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.harness = 'claude' AND s.parent_id IS NOT NULL AND e.actor = 'agent' AND e.model <> '" + demo.ModelSmall + "'"},
 		{"main session on the small model", "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.parent_id IS NULL AND e.model = '" + demo.ModelSmall + "'"},
 	} {
 		if n := count(t, all, tc.q); n != 0 {
 			t.Errorf("%s: %d events", tc.name, n)
 		}
 	}
-	const byModel = "SELECT model, sum(tokens_in), sum(tokens_out), sum(tokens_cache_read), sum(tokens_cache_write) FROM events WHERE model IS NOT NULL GROUP BY model"
+	const byModel = "SELECT model, coalesce(sum(tokens_in), 0), coalesce(sum(tokens_out), 0), coalesce(sum(tokens_cache_read), 0), coalesce(sum(tokens_cache_write), 0) FROM events WHERE model IS NOT NULL GROUP BY model"
 	want4 := tokenSums(t, all, byModel)
 	got4 := map[string][4]int64{}
 	for _, h := range p.Hosts {

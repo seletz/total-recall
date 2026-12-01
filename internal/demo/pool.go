@@ -10,6 +10,7 @@ import (
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -99,7 +100,12 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 	if err != nil {
 		return p, err
 	}
-	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, filepath.Join(tmp, "locks-all")); err != nil {
+	// The Crush sessions ran on host-b, the agent box.
+	crushAll, err := writeCrush(filepath.Join(tmp, "all"))
+	if err != nil {
+		return p, err
+	}
+	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, filepath.Join(tmp, "locks-all")); err != nil {
 		return p, err
 	}
 	for _, h := range PoolHosts {
@@ -107,8 +113,14 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 		if err != nil {
 			return p, err
 		}
+		crushData := ""
+		if h == "host-b" {
+			if crushData, err = writeCrush(filepath.Join(tmp, h)); err != nil {
+				return p, err
+			}
+		}
 		a := PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")}
-		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, filepath.Join(tmp, "locks-"+h)); err != nil {
+		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, filepath.Join(tmp, "locks-"+h)); err != nil {
 			return p, err
 		}
 		p.Hosts = append(p.Hosts, a)
@@ -118,8 +130,9 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 
 // ingestPool ingests the transcripts below projects into a new archive at
 // path the way Build does, without the project memory and the file
-// history, as the archive id of host ("": none).
-func ingestPool(ctx context.Context, path, host, id, projects, locks string) (Summary, error) {
+// history, as the archive id of host ("": none); with crushData also the
+// Crush databases written by writeCrush there.
+func ingestPool(ctx context.Context, path, host, id, projects, crushData, locks string) (Summary, error) {
 	for _, f := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 			return Summary{}, fmt.Errorf("demo: %w", err)
@@ -145,6 +158,11 @@ func ingestPool(ctx context.Context, path, host, id, projects, locks string) (Su
 		},
 		LockDir: locks,
 	}
+	moves := [][2]string{{projects, Projects}}
+	if crushData != "" {
+		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now })))
+		moves = append(moves, [2]string{filepath.Join(filepath.Dir(crushData), "crush"), Home + "/src"})
+	}
 	sum, err := ingest.All(ctx, deps)
 	if err != nil {
 		return Summary{}, fmt.Errorf("demo: ingest: %w", err)
@@ -155,5 +173,5 @@ func ingestPool(ctx context.Context, path, host, id, projects, locks string) (Su
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	return relocate(ctx, path, projects, Projects, id)
+	return relocate(ctx, path, id, moves...)
 }
