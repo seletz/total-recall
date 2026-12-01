@@ -48,6 +48,11 @@ With --json the hint is the field "hints" of every report, apart from the
 findings: project, key, missing ("project" and/or "category") and
 last_active.
 
+Findings of the live sync of a pool (experimental) come before the harness
+report: pushes that fail, rows not delivered for a day, and on a central
+archive hosts with sessions in conflict or a clock off by more than 30 s
+(field "sync_findings" with --json).
+
 Exit code 0: nothing unknown. 2: findings (run it after a harness update).
 Hints are no findings and never change the exit code.
 
@@ -140,6 +145,19 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 			_, _ = fmt.Fprintf(w, "%s\n\n", note)
 		}
+		sync := syncFindings(cmd.Context(), cfg, e.app.Now())
+		if len(sync) > 0 {
+			clean = false
+			w := o.w
+			if o.format.IsJSON() {
+				w = o.errw
+			}
+			_, _ = fmt.Fprintln(w, "live sync:")
+			for _, f := range sync {
+				_, _ = fmt.Fprintf(w, "  %s\n", f)
+			}
+			_, _ = fmt.Fprintln(w)
+		}
 		for _, fc := range checkers {
 			r, err := fc.CheckFormat(cmd.Context())
 			if err != nil {
@@ -151,7 +169,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		if o.format.IsJSON() {
 			out := make([]DoctorReportJSON, len(reports))
 			for i, r := range reports {
-				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints)}
+				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync)}
 			}
 			if err := writeList(o, out); err != nil {
 				return err
@@ -176,6 +194,24 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 // schemaNote returns a loud note when the archive exists and needs a
 // migration (or was written by a newer binary), else "". doctor does not
 // open the archive otherwise; the note is read-only.
+// syncFindings are the findings of the live sync of the archive at now
+// (ops.SyncInfo.Findings); none without an archive or the live sync.
+func syncFindings(ctx context.Context, cfg *config.Config, now time.Time) []string {
+	if _, err := os.Stat(cfg.DB); err != nil {
+		return nil
+	}
+	st, err := store.OpenReadOnly(cfg.DB)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = st.Close() }()
+	si, err := ops.ReadSyncInfo(ctx, st)
+	if err != nil {
+		return nil
+	}
+	return si.Findings(now)
+}
+
 func schemaNote(cfg *config.Config) string {
 	if _, err := os.Stat(cfg.DB); err != nil {
 		return ""
@@ -217,6 +253,10 @@ type DoctorReportJSON struct {
 	// or collide without the pick rule deciding (see account_registry); []
 	// without any. No finding either.
 	AccountHints []string `json:"account_hints"`
+	// SyncFindings are the problems of the live sync (failing or stale
+	// pushes, conflicts and clocks of the hosts of a central archive);
+	// they are findings (since v1.15.0).
+	SyncFindings []string `json:"sync_findings"`
 }
 
 func nonNil(l []string) []string {

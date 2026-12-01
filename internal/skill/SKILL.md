@@ -649,6 +649,9 @@ One object per memory file whose current content matches, best first.
 | `recent_errors` | error lines of the window, oldest first, at most `--errors N` (default 5): `at` (UTC, `null` without timestamp), `message`. Lines about transcripts that did not exist yet are never included |
 | `recent_errors_total` | count of errors in the window, including lines beyond the cap |
 | `older_errors` | count of errors before the window (0 with `--all-errors`) |
+| `pushes` | live sync of a pool (experimental): one object per target this host pushes to: `target`, `last_push`, `last_attempt` (UTC or `null`), `failures`, `last_error`, `acked` (acknowledged position: `events`, `meta`, `memory`, `rev`, `pass`), `backlog` (`events`, `meta`, `memory`, `changed`: rows still to deliver); `[]` without the live sync |
+| `pool_hosts` | on a central archive: one object per host that delivers: `host`, `first_seen`, `last_seen`, `last_delivery`, `deliveries`, `events`, `renamed`, `conflicts`, `clock_skew_ms` (the host's clock against the receiver's; missing when unknown); `[]` otherwise |
+| `sync_findings` | the problems `doctor` reports about the live sync (failing or stale pushes, conflicts, clocks off by more than 30 s); `[]` without |
 
 #### `pool --json`
 
