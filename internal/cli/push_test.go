@@ -252,3 +252,40 @@ func TestHookPush(t *testing.T) {
 		_ = n
 	})
 }
+
+// TestReceiveImportCentralRules: --redact applies the central [redact]
+// rules on top of the host's, --refuse-binary is accepted; the counts
+// come out in --json.
+func TestReceiveImportCentralRules(t *testing.T) {
+	e := newTestEnv(t)
+	e.mustRun(t, "ingest", "--all")
+	dir := filepath.Join(e.dir, "outbox")
+	if r := e.runCtx(context.Background(), "sync", "push", "--to", dir); r.code != 0 {
+		t.Fatalf("push --to: %+v", r)
+	}
+	// The central host's rules mask what the sender let through.
+	f, err := os.OpenFile(e.configPath, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString("\n[redact]\nextra_patterns = [\"(?i)release notes\"]\n")
+	_ = f.Close()
+	cdb := filepath.Join(e.dir, "central", "archive.db")
+	r := e.runCtx(context.Background(), "sync", "--db", cdb, "receive", "import", "--redact", "--refuse-binary", "--json", dir)
+	if r.code != 0 {
+		t.Fatalf("receive import: %+v", r)
+	}
+	out := decode[ReceiveImportJSON](t, r.stdout)
+	if out.Received.Redacted == 0 {
+		t.Errorf("nothing redacted: %+v", out.Received)
+	}
+	cs, err := store.OpenReadOnly(cdb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cs.Close() }()
+	hits, err := cs.Search(context.Background(), `"release notes"`, store.SearchFilter{})
+	if err != nil || len(hits) != 0 {
+		t.Errorf("search after central redaction = %d hits, %v", len(hits), err)
+	}
+}

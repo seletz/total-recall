@@ -84,6 +84,16 @@ Wer mehrere Rechner auswertet, legt ihre Backups in ein [Pool-Verzeichnis](../ho
 
 Das [Analyse-Tool](../reference/15-analyse.md) entpackt jede Kopie in einen Cache (Standard `~/.cache/total-recall/pool`, auf macOS `~/Library/Caches/total-recall/pool`); auch dort liegen vollständige Archive. Die Analyse-Datenbank selbst enthält **keinen Text**: keine Nachrichten, Titel, Tool-Argumente, Rohzeilen oder Anhänge, nur IDs, Namen aus der Konfiguration, Modell- und Tool-Namen, Branch, Remote-URL und Pfade mit `~`. Sie lässt sich deshalb eher weitergeben als ein Archiv; Projektnamen, Hostnamen und Arbeitszeiten verrät sie trotzdem.
 
+## Live-Abgleich mit einer Zentrale (experimentell) { #live-abgleich }
+
+Mit dem Live-Abgleich ([#369](https://github.com/seletz/total-recall/issues/369), noch nicht freigegeben) **verlassen die Daten den Rechner**: `total-recall push` schickt die neuen Zeilen des Archivs an die Zentrale eines Pools, mit Text, Rohzeilen, Meta-Records, Gedächtnis und Anhängen. Wer die Zentrale betreibt, sieht alles, was die Agenten aller Hosts im Archiv haben.
+
+- **Was reist**: die gespeicherten Zeilen, also so, wie die Maskierung des Hosts sie hinterlassen hat. Unmaskiertes verlässt den Host nicht. Anhänge (Bilder, PDFs, Binärdateien der Datei-Historie) werden nie maskiert und reisen als Daten.
+- **Transport**: HTTPS; das Token des Hosts steht in einer Datei, die nur der Besitzer lesen darf (`chmod 600`), und erscheint nie im Log. Die Zentrale speichert nur seinen SHA-256 und nimmt den Namen des Hosts daraus, nie aus der Anfrage.
+- **Zweite Maskierung auf der Zentrale**: Die Regeln können je Host verschieden sein; ohne Zweitprüfung ist die Zentrale nur so gut wie der schwächste Host. `receive --redact` (auch `receive import --redact`) wendet die `[redact]`-Regeln der Zentrale beim Import zusätzlich auf Text und Rohzeilen der Events und auf die Rohzeilen der Meta-Records an. Anhänge und die JSON-Werte der Meta-Records (Blobs) bleiben davon unberührt.
+- **Anhänge ablehnen**: `receive --refuse-binary` nimmt keine Binärdaten an, die keine Maskierung prüfen kann (alles außer Text und JSON). Die Zentrale fragt sie gar nicht erst an; der Verweis in der Rohzeile bleibt, die Daten fehlen dort, wie mit `store_blobs = false` auf einem Host.
+- **Löschen**: Was ein Host geliefert hat, bleibt in der Zentrale, auch wenn der Host mit `receive host rm` widerrufen wird.
+
 ## Löschen
 
 Es gibt keinen Löschbefehl. Willst du alles entfernen, lösche die Datenbank, das Log und die Backups, mit Pool auch die Kopie des Rechners im Pool-Verzeichnis (`<pool_dir>/<host>/`), den Cache des Analyse-Tools und die Analyse-Datenbank (`analytics.duckdb`). Das gilt auch für das Projekt-Gedächtnis: Eine Datei, die du oder der Agent löschst, bleibt mit allen Fassungen im Archiv. `sql` ist nur lesend und kann nichts löschen.

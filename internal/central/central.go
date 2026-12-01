@@ -139,6 +139,9 @@ type Server struct {
 	// the inputs of the imported time range across hosts (a coordinator
 	// on one host, its workers on another). It returns what it changed.
 	AfterImport func(ctx context.Context, host string, res store.ImportResult) (changed int, err error)
+	// Import are the central archive's own rules for every delivery
+	// (optional redaction, refusing binary blobs).
+	Import store.ImportOptions
 	// MaxSkew is how far a host's clock may be off before a delivery is
 	// logged with a warning (default DefaultMaxSkew).
 	MaxSkew time.Duration
@@ -163,8 +166,12 @@ type Health struct {
 	Schema   int    `json:"schema"`
 }
 
+// missingRequest lists blobs by hash; MediaTypes, when given, run in
+// parallel to Hashes, so a receiver that refuses binary blobs does not ask
+// for them.
 type missingRequest struct {
-	Hashes []string `json:"hashes"`
+	Hashes     []string `json:"hashes"`
+	MediaTypes []string `json:"media_types,omitempty"`
 }
 
 type missingResponse struct {
@@ -235,7 +242,16 @@ func (s *Server) missing(w http.ResponseWriter, r *http.Request, host string) {
 		s.refuse(w, host, "too many hashes", fmt.Errorf("%d, at most %d", len(req.Hashes), maxMissing), http.StatusRequestEntityTooLarge)
 		return
 	}
-	miss, err := s.Store.MissingBlobs(r.Context(), req.Hashes)
+	ask := req.Hashes
+	if s.Import.RefuseBinary && len(req.MediaTypes) == len(req.Hashes) {
+		ask = nil
+		for i, h := range req.Hashes {
+			if !store.BinaryBlob(req.MediaTypes[i]) {
+				ask = append(ask, h)
+			}
+		}
+	}
+	miss, err := s.Store.MissingBlobs(r.Context(), ask)
 	if err != nil {
 		s.refuse(w, host, "missing blobs", err, http.StatusInternalServerError)
 		return
@@ -265,7 +281,7 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 	skew, hasSkew := Skew(r.Header.Get(SentHeader), now)
 	start := time.Now()
 	s.mu.Lock()
-	res, err := s.Store.Import(r.Context(), host, cs)
+	res, err := s.Store.ImportWith(r.Context(), host, cs, s.Import)
 	reclassified := 0
 	var aerr error
 	if err == nil && res.Events+res.Updated > 0 && s.AfterImport != nil {
@@ -280,8 +296,8 @@ func (s *Server) push(w http.ResponseWriter, r *http.Request, host string) {
 		s.refuse(w, host, "import", err, code)
 		return
 	}
-	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d renamed, %d reclassified in %s",
-		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Renamed, reclassified, time.Since(start).Round(time.Millisecond))
+	s.logf("receive: %s: %d bytes, %d sessions, %d events, %d meta records, %d memory versions, %d blobs new, %d renamed, %d reclassified, %d redacted, %d blobs refused in %s",
+		host, len(body), res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs, res.Renamed, reclassified, res.Redacted, res.BlobsRefused, time.Since(start).Round(time.Millisecond))
 	if aerr != nil {
 		// The rows are in; a failed reclassification is repaired by the
 		// next delivery or reindex --actors.
@@ -391,12 +407,18 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 	return h, err
 }
 
-// Missing returns the hashes of hashes the central archive lacks.
-func (c *Client) Missing(ctx context.Context, hashes []string) ([]string, error) {
-	if len(hashes) == 0 {
+// Missing returns the hashes of the blobs the central archive lacks and
+// wants.
+func (c *Client) Missing(ctx context.Context, blobs []store.SyncBlob) ([]string, error) {
+	if len(blobs) == 0 {
 		return nil, nil
 	}
-	b, err := json.Marshal(missingRequest{Hashes: hashes})
+	req := missingRequest{}
+	for _, b := range blobs {
+		req.Hashes = append(req.Hashes, b.SHA256)
+		req.MediaTypes = append(req.MediaTypes, b.MediaType)
+	}
+	b, err := json.Marshal(req)
 	if err != nil {
 		return nil, err
 	}

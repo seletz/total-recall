@@ -143,12 +143,12 @@ func TestDirTransport(t *testing.T) {
 		t.Fatalf("files = %v", files)
 	}
 	central := openStore(t)
-	if _, _, err := ImportFile(ctx, central, files[0], "host-b", 0); err == nil {
+	if _, _, err := ImportFile(ctx, central, files[0], "host-b", 0, store.ImportOptions{}); err == nil {
 		t.Error("a file of host-a imported as host-b")
 	}
 	for range 2 {
 		for _, f := range files {
-			h, _, err := ImportFile(ctx, central, f, "", 0)
+			h, _, err := ImportFile(ctx, central, f, "", 0, store.ImportOptions{})
 			if err != nil || h != "host-a" {
 				t.Fatalf("%s: %s, %v", f, h, err)
 			}

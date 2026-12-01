@@ -478,3 +478,78 @@ func TestExportNeedsRevision(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// fakeRedactor masks the word "hello" (the synthetic secret of fillHost)
+// and "normal".
+type fakeRedactor struct{}
+
+func (fakeRedactor) Text(s string) string {
+	return strings.NewReplacer("hello", "«redacted»", "normal", "«redacted»").Replace(s)
+}
+func (r fakeRedactor) JSON(line string) (string, error) {
+	if !json.Valid([]byte(line)) {
+		return "", errors.New("not JSON")
+	}
+	return r.Text(line), nil
+}
+
+// TestImportCentralRules: the central rules mask text and raw lines of
+// events and meta records on top of the host's; binary blobs are left
+// out on request, with their links, while JSON and text blobs stay.
+func TestImportCentralRules(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		opts        ImportOptions
+		redacted    int
+		refused     int
+		blobs, imgs int
+	}{
+		{"none", ImportOptions{}, 0, 0, 5, 1},
+		{"redact", ImportOptions{Redact: fakeRedactor{}}, 2, 0, 5, 1},
+		{"refuse binary", ImportOptions{RefuseBinary: true}, 0, 1, 4, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host, _ := openTestStore(t)
+			fillHost(t, host, "a")
+			cs, err := host.Export(ctx, SyncState{}, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := host.FillBlobs(ctx, &cs, nil); err != nil {
+				t.Fatal(err)
+			}
+			central, _ := openTestStore(t)
+			res, err := central.ImportWith(ctx, "host-a", cs, tc.opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Redacted != tc.redacted || res.BlobsRefused != tc.refused || res.Blobs != tc.blobs || res.Events != 3 {
+				t.Errorf("result = %+v", res)
+			}
+			hello := countRows(t, central, "SELECT count(*) FROM events WHERE text LIKE '%hello%' OR raw_text(raw) LIKE '%hello%'")
+			normal := countRows(t, central, "SELECT count(*) FROM session_meta WHERE raw_text(raw) LIKE '%normal%'")
+			if masked := tc.opts.Redact != nil; masked != (hello == 0 && normal == 0) {
+				t.Errorf("hello in %d events, normal in %d meta records", hello, normal)
+			}
+			if n := countRows(t, central, "SELECT count(*) FROM event_blobs"); n != tc.imgs {
+				t.Errorf("image links = %d, want %d", n, tc.imgs)
+			}
+			if n := countRows(t, central, "SELECT count(*) FROM meta_blobs"); n != 1 {
+				t.Errorf("JSON blob links = %d", n)
+			}
+			again, err := central.ImportWith(ctx, "host-a", cs, tc.opts)
+			if err != nil || again.Events != 0 || again.Blobs != 0 {
+				t.Errorf("second import = %+v, %v", again, err)
+			}
+		})
+	}
+}
+
+func TestBinaryBlob(t *testing.T) {
+	for mt, want := range map[string]bool{"image/png": true, "application/pdf": true, "application/octet-stream": true,
+		"text/plain": false, "text/markdown": false, "application/json": false} {
+		if BinaryBlob(mt) != want {
+			t.Errorf("BinaryBlob(%s) = %v", mt, !want)
+		}
+	}
+}

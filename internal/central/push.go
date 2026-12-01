@@ -24,8 +24,9 @@ import (
 // Transport delivers changesets: over HTTPS (Client) or as files into a
 // directory (Dir) for a host without a network path to the central.
 type Transport interface {
-	// Missing returns the hashes of hashes the central archive lacks.
-	Missing(ctx context.Context, hashes []string) ([]string, error)
+	// Missing returns the hashes of the blobs the central archive lacks
+	// and wants.
+	Missing(ctx context.Context, blobs []store.SyncBlob) ([]string, error)
 	// Send delivers one changeset; it returns when the central archive
 	// has it (HTTPS) or the file is complete (Dir).
 	Send(ctx context.Context, cs store.Changeset) (store.ImportResult, error)
@@ -205,7 +206,7 @@ func Push(ctx context.Context, a *store.Store, tr Transport, st *State, opts Pus
 			}
 			continue
 		}
-		need, err := tr.Missing(ctx, cs.BlobHashes())
+		need, err := tr.Missing(ctx, cs.Blobs)
 		if err != nil {
 			return sum, err
 		}
@@ -301,7 +302,13 @@ type fileEnvelope struct {
 }
 
 // Missing returns all hashes.
-func (d *Dir) Missing(_ context.Context, hashes []string) ([]string, error) { return hashes, nil }
+func (d *Dir) Missing(_ context.Context, blobs []store.SyncBlob) ([]string, error) {
+	out := make([]string, len(blobs))
+	for i, b := range blobs {
+		out[i] = b.SHA256
+	}
+	return out, nil
+}
 
 // Send writes cs as a new file, complete or not at all; an empty
 // changeset is not written.
@@ -357,8 +364,9 @@ func ChangesetFiles(dir string) ([]string, error) {
 }
 
 // ImportFile reads a changeset file and imports it into the central
-// archive under the host it names; host, when not empty, must match.
-func ImportFile(ctx context.Context, central *store.Store, path, host string, maxBytes int64) (string, store.ImportResult, error) {
+// archive under the host it names, with the central rules opts; host,
+// when not empty, must match.
+func ImportFile(ctx context.Context, central *store.Store, path, host string, maxBytes int64, opts store.ImportOptions) (string, store.ImportResult, error) {
 	var res store.ImportResult
 	f, err := os.Open(path)
 	if err != nil {
@@ -383,6 +391,6 @@ func ImportFile(ctx context.Context, central *store.Store, path, host string, ma
 	if host != "" && env.Host != host {
 		return env.Host, res, fmt.Errorf("central: %s comes from host %q, not %q", path, env.Host, host)
 	}
-	res, err = central.Import(ctx, env.Host, env.Changeset)
+	res, err = central.ImportWith(ctx, env.Host, env.Changeset, opts)
 	return env.Host, res, err
 }
