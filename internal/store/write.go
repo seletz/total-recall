@@ -354,8 +354,12 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 			if err != nil {
 				return res, fmt.Errorf("store: insert event %s: %w", e.ID, err)
 			}
-			if n, err := r.RowsAffected(); err == nil && n > 0 {
+			n, err := r.RowsAffected()
+			if err != nil || n > 0 {
+				// Without a count the row may be written: keep the revision.
 				rev.stamped()
+			}
+			if err == nil && n > 0 {
 				res.Inserted += int(n)
 				eventRows.first(e.ID)
 				if err := blobs.add(e.ID, e.Attachments, &res); err != nil {
