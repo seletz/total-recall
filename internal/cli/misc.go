@@ -235,21 +235,30 @@ The restored data is checked before the target is touched.`,
 func (e *env) hooksCmd() *cobra.Command {
 	c := &cobra.Command{Use: "hooks", Short: "Hook configuration for harnesses"}
 	var h, binary string
+	var crushrc bool
 	p := &cobra.Command{
 		Use:   "print",
 		Short: "Print the hook configuration (JSON) for a harness",
 		Long: `Print the hooks block for the harness settings. For Claude Code, merge it
 into ~/.claude/settings.json; for Crush, into ~/.config/crush/crush.json
-(do not replace existing hooks). OpenCode has no shell hooks: for it, the
+(do not replace existing hooks), or with --crushrc as lines for Crush's
+shell config ~/.config/crush/crushrc. OpenCode has no shell hooks: for it, the
 command prints a plugin (JavaScript) to save as
 ~/.config/opencode/plugins/total-recall.js; it names the database of
 [harness.opencode].`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if crushrc && h != "crush" {
+				return usagef("hooks print: --crushrc is for --harness crush")
+			}
 			switch h {
 			case "claude":
 				return writeJSON(cmd.OutOrStdout(), ops.ClaudeHooks(binary))
 			case "crush":
+				if crushrc {
+					_, err := fmt.Fprintln(cmd.OutOrStdout(), ops.CrushRCHooks(binary))
+					return err
+				}
 				return writeJSON(cmd.OutOrStdout(), ops.CrushHooks(binary))
 			case "opencode":
 				cfg, err := e.loadConfig()
@@ -264,6 +273,7 @@ command prints a plugin (JavaScript) to save as
 	}
 	p.Flags().StringVar(&h, "harness", "claude", "harness: claude, crush or opencode")
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the hooks, e.g. an absolute path")
+	p.Flags().BoolVar(&crushrc, "crushrc", false, "with --harness crush: hook lines for Crush's shell config crushrc instead of the crush.json block")
 	c.AddCommand(p)
 	return c
 }

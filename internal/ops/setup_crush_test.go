@@ -46,6 +46,16 @@ func TestSetupChecksCrush(t *testing.T) {
 		{"invalid JSON", map[string]string{".config/crush/crush.json": `{`}, nil, false, false, "~/.config/crush/crush.json: invalid JSON", "", true},
 		{"CRUSH_GLOBAL_CONFIG", map[string]string{"cg/crush.json": crushAllHooks}, map[string]string{"CRUSH_GLOBAL_CONFIG": "cg"}, true, false, "~/cg/crush.json: SessionStart", "", true},
 		{"XDG_CONFIG_HOME", map[string]string{"xdg/crush/crush.json": crushAllHooks}, map[string]string{"XDG_CONFIG_HOME": "xdg"}, true, false, "~/xdg/crush/crush.json: SessionStart", "", true},
+		{"crushrc without our hooks", map[string]string{".config/crush/crushrc": "set_option tui.compact true\n"}, nil,
+			false, false, "~/.config/crush/crushrc lacks SessionStart, TurnEnd, SessionEnd; add the hook lines (c copies them)", "", true},
+		{"event names as Crush folds them", map[string]string{".config/crush/crushrc": strings.NewReplacer("SessionStart", "session_start", "TurnEnd", "TURNEND", "SessionEnd", "sessionend").Replace(crushRC)}, nil,
+			true, false, "~/.config/crush/crushrc: SessionStart, TurnEnd, SessionEnd", "", true},
+		{"lower case keys in crush.json", map[string]string{".config/crush/crush.json": strings.NewReplacer(`"SessionStart"`, `"session_start"`, `"TurnEnd"`, `"turnend"`).Replace(crushAllHooks)}, nil,
+			true, false, "~/.config/crush/crush.json: SessionStart, TurnEnd, SessionEnd", "", true},
+		{"hooks split over both files", map[string]string{
+			".config/crush/crush.json": `{"hooks":{"SessionStart":[{"command":"total-recall ingest --hook --detach"}]}}`,
+			".config/crush/crushrc":    "hook add TurnEnd --command 'total-recall ingest --hook --detach'\nhook add SessionEnd --command 'total-recall ingest --hook --detach'\nhook add SessionEnd --command 'total-recall backup --if-older 24h --detach'\n"}, nil,
+			true, false, "~/.config/crush/crush.json + crushrc: SessionStart, TurnEnd, SessionEnd", "", true},
 		{"projects with a database", map[string]string{
 			".local/share/crush/projects.json": `{"projects":[{"path":"/p/a","data_dir":"HOME/a/.crush"},{"path":"/p/b","data_dir":"HOME/b/.crush"}]}`,
 			"a/.crush/crush.db":                "x"}, nil, false, false, "", "~/.local/share/crush/projects.json: 2 projects, 1 database", true},
@@ -72,8 +82,18 @@ func TestSetupChecksCrush(t *testing.T) {
 			if tt.wantText != "" && (c.OK != tt.wantOK || c.Warn != tt.wantWarn || !strings.Contains(c.Text, tt.wantText)) {
 				t.Errorf("hooks crush = %+v, want ok %v warn %v text %q", c, tt.wantOK, tt.wantWarn, tt.wantText)
 			}
-			if !strings.Contains(c.Block, `"TurnEnd"`) || !strings.Contains(c.BlockTitle, "crush") {
-				t.Errorf("hooks crush block = %q / %q", c.BlockTitle, c.Block)
+			// A crushrc alone gets the lines in its syntax, else the JSON block.
+			_, hasJSON := tt.files[".config/crush/crush.json"]
+			_, hasRC := tt.files[".config/crush/crushrc"]
+			switch {
+			case hasRC && !hasJSON:
+				if !strings.Contains(c.Block, "hook add TurnEnd --command 'total-recall ingest --hook --detach'") || !strings.Contains(c.BlockTitle, "crushrc") {
+					t.Errorf("hooks crush block for a crushrc = %q / %q", c.BlockTitle, c.Block)
+				}
+			default:
+				if !strings.Contains(c.Block, `"TurnEnd"`) || !strings.Contains(c.BlockTitle, "crush.json") {
+					t.Errorf("hooks crush block = %q / %q", c.BlockTitle, c.Block)
+				}
 			}
 			d := cs["data crush"]
 			if tt.data != "" && (!strings.Contains(d.Text, tt.data) || d.OK != tt.dataOK) {
@@ -102,4 +122,3 @@ func TestSetupChecksCrushDisabled(t *testing.T) {
 		t.Errorf("mcp block = %q", m.Block)
 	}
 }
-

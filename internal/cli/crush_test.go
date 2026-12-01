@@ -129,3 +129,24 @@ func TestCrushHooksPrint(t *testing.T) {
 		t.Errorf("unknown harness: exit %d, stderr %q", r.code, r.stderr)
 	}
 }
+
+// TestCrushHooksPrintCrushrc: --crushrc prints the hook lines for Crush's
+// shell config instead of the crush.json block; only with --harness crush.
+func TestCrushHooksPrintCrushrc(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	out := e.mustRun(t, "hooks", "print", "--harness", "crush", "--crushrc", "--binary", "/opt/bin/total-recall")
+	for _, want := range []string{
+		"hook add SessionStart --command '/opt/bin/total-recall ingest --hook --detach'",
+		"hook add TurnEnd --command '/opt/bin/total-recall ingest --hook --detach'",
+		"hook add SessionEnd --command '/opt/bin/total-recall ingest --hook --detach'",
+		"hook add SessionEnd --command '/opt/bin/total-recall backup --if-older 24h --detach'",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("lacks %q:\n%s", want, out)
+		}
+	}
+	if r := e.run(t, "", "hooks", "print", "--harness", "claude", "--crushrc"); r.code == 0 {
+		t.Errorf("--crushrc with claude: exit 0")
+	}
+}

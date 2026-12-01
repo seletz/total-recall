@@ -277,10 +277,26 @@ func (a *Adapter) projectDir(db string) string {
 	return ""
 }
 
-// openRO opens a database read-only. Crush may be writing it (WAL); the
-// adapter never writes.
+// openRO opens a database read-only without leaving anything in Crush's
+// data directory. Crush keeps its database in WAL mode; SQLite creates
+// crush.db-wal and crush.db-shm for such a database even when it opens it
+// read-only, and a reader without write access cannot remove them again
+// (live test of #429). So:
+//   - no crush.db-wal next to it (no Crush has it open, everything is in
+//     the main file): open it immutable, which reads the file alone and
+//     creates nothing;
+//   - a crush.db-wal (Crush is running): open it mode=ro and join the WAL,
+//     so rows not checkpointed yet are read; the side files are Crush's.
+//
+// A Crush that starts during an immutable read can checkpoint under it; the
+// read may then fail or miss rows, and the next run reads them (events are
+// idempotent).
 func openRO(path string) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(5000)&_pragma=query_only(1)"}
+	query := "mode=ro&_pragma=busy_timeout(5000)&_pragma=query_only(1)"
+	if _, err := os.Stat(path + "-wal"); errors.Is(err, os.ErrNotExist) {
+		query = "immutable=1&_pragma=query_only(1)"
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: query}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err

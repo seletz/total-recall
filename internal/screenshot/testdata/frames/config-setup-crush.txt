@@ -5,7 +5,7 @@
  CHECK        STATE
   config      √ ~/.config/total-recall/config.toml loaded
   hooks       √ ~/.claude/settings.json: SessionStart, Stop, SubagentStop, SessionEnd
-▸ hooks crush × ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
+▸ hooks crush × ~/.config/crush/crushrc lacks TurnEnd, SessionEnd; add the hook lines (c copies them)
   mcp         √ ~/.claude.json: total-recall mcp
   binary      √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
   backups     √ ~/Documents/total-recall exists, last backup 7h00m ago
@@ -13,24 +13,24 @@
   data crush  √ ~/.local/share/crush/projects.json: 1 project, 1 database
   archive     √ ~/.local/share/total-recall/archive.db
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- hook block for ~/.config/crush/crush.json (crush); c copies it, enter offers a fix where there is one
-   {
-     "hooks": {
-       "SessionEnd": [
-         {
-           "command": "total-recall ingest --hook --detach"
-         },
-         {
-           "command": "total-recall backup --if-older 24h --detach"
-         }
-       ],
-       "SessionStart": [
-         {
-           "command": "total-recall ingest --hook --detach"
-         }
-       ],
-       "TurnEnd": [
-         {
-           "command": "total-recall ingest --hook --detach"
+ hook lines for ~/.config/crush/crushrc (crush); c copies it, enter offers a fix where there is one
+   # total-recall: archive the sessions (total-recall hooks print --harness crush --crushrc)
+   hook add SessionStart --command 'total-recall ingest --hook --detach'
+   hook add TurnEnd --command 'total-recall ingest --hook --detach'
+   hook add SessionEnd --command 'total-recall ingest --hook --detach'
+   hook add SessionEnd --command 'total-recall backup --if-older 24h --detach'
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  tab page • ↑/↓ move • enter edit / run • c copy hook or MCP block • 1 search • 2 stats • 3 activity • ? help • q quit

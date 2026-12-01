@@ -10,7 +10,7 @@ icon: lucide/sparkles
 
 Crush schreibt kein Transkript, sondern je Projekt eine SQLite-Datenbank `<projekt>/.crush/crush.db`. Welche Projekte es gibt, steht in `projects.json` im globalen Datenverzeichnis von Crush (`~/.local/share/crush`, mit `$XDG_DATA_HOME` bzw. `$CRUSH_GLOBAL_DATA` woanders). `total-recall` liest `projects.json` und von jedem Projekt die `crush.db`.
 
-Gelesen wird nur: Jede Datenbank wird schreibgeschützt geöffnet (`mode=ro`), auch während Crush läuft. In die Daten von Crush schreibt `total-recall` nie. Eine Nachricht, die Crush gerade noch streamt, wartet bis zum nächsten Lauf; nur fertige Nachrichten kommen ins Archiv (siehe [Datenbanken als Quelle](../explanation/design.md#cursor-quellen)).
+Gelesen wird nur, und im Verzeichnis von Crush entsteht keine Datei: Läuft Crush nicht (keine `crush.db-wal`), öffnet `total-recall` die Datenbank als unveränderlich (`immutable=1`); läuft Crush, liest es schreibgeschützt (`mode=ro`) mit, auch was Crush noch nicht in die Hauptdatei übernommen hat. In die Daten von Crush schreibt `total-recall` nie. Eine Nachricht, die Crush gerade noch streamt, wartet bis zum nächsten Lauf; nur fertige Nachrichten kommen ins Archiv (siehe [Datenbanken als Quelle](../explanation/design.md#cursor-quellen)).
 
 ## 1. Einschalten
 
@@ -95,6 +95,22 @@ total-recall hooks print --harness crush
 
 Er gehört in die globale Konfiguration von Crush, `~/.config/crush/crush.json` (bei bestehenden Hooks die Einträge ergänzen, nicht die ganze `hooks`-Sektion ersetzen). Findet Crush `total-recall` nicht im `PATH`, setze einen absoluten Pfad: `total-recall hooks print --harness crush --binary "$(command -v total-recall)"`.
 
+Führst du Crushs Konfiguration als Shell-Datei `~/.config/crush/crushrc`, gibt `--crushrc` dieselben Hooks als Zeilen in deren Syntax aus. Crush führt `crush.json` und `crushrc` zusammen; leg die Hooks in eine der beiden (beide Dateien im selben Verzeichnis gehen auch, Crush warnt dann aber beim Start):
+
+```sh
+total-recall hooks print --harness crush --crushrc
+```
+
+```text
+# total-recall: archive the sessions (total-recall hooks print --harness crush --crushrc)
+hook add SessionStart --command 'total-recall ingest --hook --detach'
+hook add TurnEnd --command 'total-recall ingest --hook --detach'
+hook add SessionEnd --command 'total-recall ingest --hook --detach'
+hook add SessionEnd --command 'total-recall backup --if-older 24h --detach'
+```
+
+Crush schreibt Event-Namen auch klein oder mit Unterstrich (`session_start`); `total-recall` erkennt sie so wie Crush.
+
 Was die Hooks tun:
 
 | Ereignis | Wirkung |
@@ -130,11 +146,13 @@ hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add th
 data crush   ok     ~/.local/share/crush/projects.json: 1 project, 1 database
 ```
 
+Die Prüfung liest `crush.json` und `crushrc` zusammen wie Crush; ist nur eine `crushrc` da, nennt sie diese (`~/.config/crush/crushrc lacks …; add the hook lines (c copies them)`) und bietet die Zeilen in deren Syntax an.
+
 In der TUI ist das die Seite **setup** der Ansicht **4 config** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`): ++down++ markiert `hooks crush`, darunter erscheint der Block für `crush.json`, und ++c++ kopiert ihn in die Zwischenablage. Eintragen musst du ihn selbst; danach zeigt die Zeile einen Haken.
 
-![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
+![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
 
-*Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
+*Seite setup mit eingeschaltetem Crush, dessen Konfiguration eine `crushrc` ist: `hooks crush` ist markiert und meldet, dass dort `TurnEnd` und `SessionEnd` fehlen; darunter die Zeilen in `crushrc`-Syntax, die ++c++ kopiert (mit einer `crush.json` der JSON-Block). `data crush` zählt die Projekte und Datenbanken von Crush*
 
 ## 5. In der TUI
 

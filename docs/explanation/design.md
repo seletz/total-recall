@@ -574,7 +574,7 @@ Manche Harnesses schreiben kein Transkript, an das nur angehängt wird, sondern 
 
 Für `Parse` einer Cursor-Quelle gilt:
 
-- Die Datenbank wird nur lesend geöffnet (`mode=ro`), die Harness darf gleichzeitig schreiben (WAL). In die Daten der Harness wird nie geschrieben.
+- Die Datenbank wird nur lesend geöffnet (`mode=ro`), die Harness darf gleichzeitig schreiben (WAL). In die Daten der Harness wird nie geschrieben, auch keine Datei angelegt: SQLite legt für eine WAL-Datenbank selbst beim schreibgeschützten Öffnen `-wal` und `-shm` an und kann sie danach nicht entfernen. Ohne `-wal` (die Harness hat die Datenbank nicht offen) öffnet der Adapter sie deshalb mit `immutable=1`, mit `-wal` mit `mode=ro` (Crush: `crush.openRO`, gefunden im Live-Test von #429).
 - Es kommen nur fertige Einträge (vollständige Nachrichten, Tool-Ergebnisse). Der Cursor überholt keinen unfertigen Eintrag, damit der fertig geschrieben gelesen wird.
 - Jeder Record trägt als `SourceOffset` seines ersten Events den Cursor, an dem sein Lesen beginnt (`model.Record.Offset`); `ingest` speichert vor einem Record diesen Cursor und setzt dort wieder auf. `events.source_offset` ist damit die Position des Eintrags in der Quelle.
 - Passt der Cursor nicht mehr zur Quelle (Datenbank ersetzt), beginnt der Adapter selbst wieder bei 0; Events sind idempotent.
