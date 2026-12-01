@@ -72,7 +72,7 @@ description = "Build the synthetic demo archive (build/demo.db): the shared fixt
 run = "go run ./tools/demo -out build/demo.db"
 
 [tasks."demo:pool"]
-description = "Build the synthetic demo pool (build/demo-pool/): one archive per host with models and tokens, plus all.db with every host"
+description = "Build the synthetic demo pool (build/demo-pool/): one archive per host with models and tokens, all.db with every host and central.db, the central archive the hosts pushed to"
 run = "go run ./tools/demo -pool build/demo-pool"
 
 [tasks."dict:train"]

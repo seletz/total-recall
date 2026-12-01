@@ -372,6 +372,8 @@ type Client struct {
 	// HTTP is the client to use; nil = a client with a 60 s timeout and
 	// the system's CAs.
 	HTTP *http.Client
+	// Now is the sender's clock for SentHeader; nil = time.Now.
+	Now func() time.Time
 }
 
 func (c *Client) http() *http.Client {
@@ -412,6 +414,13 @@ func (c *Client) do(ctx context.Context, method, path string, body io.Reader, hd
 		return fmt.Errorf("central: %s %s: %w", method, path, err)
 	}
 	return nil
+}
+
+func (c *Client) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
 }
 
 // Health asks the receiver whether it is up and which schema it has.
@@ -467,6 +476,6 @@ func (c *Client) Send(ctx context.Context, cs store.Changeset) (store.ImportResu
 		return res, err
 	}
 	err = c.do(ctx, http.MethodPost, PushPath, bytes.NewReader(body),
-		map[string]string{"Content-Type": "application/zstd", SentHeader: time.Now().UTC().Format(time.RFC3339Nano)}, &res)
+		map[string]string{"Content-Type": "application/zstd", SentHeader: c.now().UTC().Format(time.RFC3339Nano)}, &res)
 	return res, err
 }

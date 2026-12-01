@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/seletz/total-recall/internal/central"
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
@@ -25,11 +26,20 @@ import (
 // archive.
 var PoolHosts = []string{"host-a", "host-b"}
 
+// CentralHost is the host name of the demo pool's central archive; it
+// ingests nothing itself.
+const CentralHost = "central"
+
 // Pool is a built demo pool.
 type Pool struct {
 	// All is the archive of every transcript of the pool on one machine:
 	// the reference the hosts add up to.
 	All string
+	// Central is the central archive of the live sync: the archives of
+	// the hosts delivered to it with push and receive (in process, the
+	// whole protocol without a network), with the reclassification across
+	// hosts. Its numbers are those of All; its own host is CentralHost.
+	Central string
 	// Hosts are the archives of the hosts, in the order of PoolHosts.
 	Hosts []PoolArchive
 }
@@ -48,6 +58,8 @@ func PoolArchiveID(name string) string {
 		return "de00000000000000000000000000b00a"
 	case "host-b":
 		return "de00000000000000000000000000b00b"
+	case CentralHost:
+		return "de00000000000000000000000000b0cc"
 	}
 	return "de00000000000000000000000000b0ff"
 }
@@ -61,14 +73,15 @@ func hostOf(s session) string {
 }
 
 // BuildPool writes the demo pool to dir: one archive per host
-// (dir/<host>.db) and the reference archive dir/all.db, replacing
-// existing ones. The pool holds the sessions of the demo archive, split by
+// (dir/<host>.db), the reference archive dir/all.db and the central
+// archive dir/central.db the hosts deliver to (see Pool.Central),
+// replacing existing ones. The pool holds the sessions of the demo archive, split by
 // hostOf (see PoolHosts), with models and tokens on every agent record (see ModelLarge);
 // the project memory and the file history are left out. A session is
 // continued only on its own host, so a continuation to the other host is
 // dropped there. The build is deterministic.
 func BuildPool(ctx context.Context, dir string) (Pool, error) {
-	p := Pool{All: filepath.Join(dir, "all.db")}
+	p := Pool{All: filepath.Join(dir, "all.db"), Central: filepath.Join(dir, "central.db")}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return p, fmt.Errorf("demo: %w", err)
 	}
@@ -137,7 +150,66 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 		}
 		p.Hosts = append(p.Hosts, a)
 	}
+	if err := buildCentral(ctx, p); err != nil {
+		return p, err
+	}
 	return p, nil
+}
+
+// buildCentral writes the central archive of the pool: every host pushes
+// its archive to a receiver in this process, which imports it and
+// reclassifies across hosts after each changeset, as `receive` does.
+// The receiver's clock and the senders' are Now, so the archive is
+// deterministic.
+func buildCentral(ctx context.Context, p Pool) error {
+	for _, f := range []string{p.Central, p.Central + "-wal", p.Central + "-shm"} {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("demo: %w", err)
+		}
+	}
+	now := func() time.Time { return Now }
+	cs, err := store.Open(p.Central, store.WithClock(now), store.WithHost(CentralHost))
+	if err != nil {
+		return fmt.Errorf("demo: %w", err)
+	}
+	closed := false
+	defer func() {
+		if !closed {
+			_ = cs.Close()
+		}
+	}()
+	deps := ingest.Deps{Store: cs, Adapters: []harness.Adapter{claude.New("")}}
+	hosts := central.Hosts{}
+	for _, h := range PoolHosts {
+		hosts[central.HashToken("demo-token-"+h)] = h
+	}
+	srv := &central.Server{Store: cs, Hosts: func() central.Hosts { return hosts }, Now: now,
+		AfterImport: func(ctx context.Context, _ string, res store.ImportResult) (int, error) {
+			from, _ := time.Parse(time.RFC3339Nano, res.From)
+			to, _ := time.Parse(time.RFC3339Nano, res.To)
+			return ingest.MarkDispatched(ctx, deps, from, to)
+		}}
+	for _, a := range p.Hosts {
+		hs, err := store.Open(a.Path, store.WithClock(now))
+		if err != nil {
+			return fmt.Errorf("demo: %w", err)
+		}
+		c := central.InProcess(srv, "https://central.example:8787", "demo-token-"+a.Host)
+		c.Now = now
+		var st central.State
+		_, err = central.Push(ctx, hs, c, &st, central.PushOptions{})
+		_ = hs.Close()
+		if err != nil {
+			return fmt.Errorf("demo: push %s: %w", a.Host, err)
+		}
+	}
+	closed = true
+	if err := cs.Close(); err != nil {
+		return fmt.Errorf("demo: %w", err)
+	}
+	// The fixed archive id and a vacuum, as for the other archives.
+	_, err = relocate(ctx, p.Central, PoolArchiveID(CentralHost))
+	return err
 }
 
 // ingestPool ingests the transcripts below projects into a new archive at
