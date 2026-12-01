@@ -78,8 +78,8 @@ $ total-recall-analytics build --host host-a --json
   "sessions_acted": 0,
   "archive_sessions_without_events": 0,
   "full_reason": "",
-  "rev_from": 1906,
-  "rev_to": 1906,
+  "rev_from": 1911,
+  "rev_to": 1911,
   "changed_sessions": 0,
   "models": 40,
   "tests": 9,
@@ -122,10 +122,10 @@ $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 14.8 MiB, 11 views, zone Europe/Berlin
 
 SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  CHANGED  LAST BATCH                          ARCHIVE
-host-a  host-a  21942   936       21942     0        102      2 incremental 2026-12-01T10:41:26Z  /home/mara/.local/share/total-recall/archive.db
+host-a  host-a  21970   940       21970     0        102      2 incremental 2026-12-01T10:59:16Z  /home/mara/.local/share/total-recall/archive.db
 
 $ total-recall-analytics build
-/home/mara/.local/share/total-recall/analytics.duckdb: batch 3 (incremental) from host-a (host host-a), seq 21942..21942: 0 new events, 102 sessions reloaded (3254 events, 0 without human or agent events), 40 models, 9 tests passed, 278ms
+/home/mara/.local/share/total-recall/analytics.duckdb: batch 3 (incremental) from host-a (host host-a), seq 21970..21970: 0 new events, 102 sessions reloaded (3254 events, 0 without human or agent events), 40 models, 9 tests passed, 287ms
   archive changes: 102 sessions reloaded for changed rows (revision 0..108)
 ```
 

@@ -134,8 +134,8 @@ schema    v11 -> v12, 1 pending migration:
 backup    /home/mara/.local/share/total-recall/archive.db.pre-v11.bak
 space     about 13.3 MiB free needed next to the database (copy and migration)
 store: schema v11 -> v12: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v11.bak
-store: migration v12 applied (5ms)
-migrated v11 -> v12 (44ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v11.bak can be removed once everything works
+store: migration v12 applied (6ms)
+migrated v11 -> v12 (61ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v11.bak can be removed once everything works
 ```
 
 **v1.11.0 (Schema v11)** legt nur die kleine Tabelle [`archive_meta`](../reference/40-schema.md#archive_meta) an. Sie hält eine zufällige ID des Archivs und den Host aus [`host`](../reference/20-konfiguration.md#host). `migrate` dauert Millisekunden und speichert den Host gleich mit; Schritt 3 und 4 entfallen. Danach zeigt `status` die Zeile `host` mit Name und ID ([Rechner im Pool benennen](68-host-benennen.md)). Gegen eine Kopie des Demo-Archivs (10,7 MiB):
