@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,6 +23,7 @@ import (
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/ops"
+	"github.com/seletz/total-recall/internal/store"
 )
 
 // ExperimentalEnv names the environment variable that switches on
@@ -201,5 +203,89 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 	c.Flags().StringVar(&key, "tls-key", "", "TLS key (PEM)")
 	c.Flags().BoolVar(&noTLS, "no-tls", false, "serve plain HTTP (only behind a TLS proxy)")
 	c.Flags().Int64Var(&maxBody, "max-body", central.DefaultMaxBody, "largest compressed delivery in bytes")
+	c.AddCommand(e.receiveImportCmd())
+	return c
+}
+
+// ReceiveImportJSON is the output of `receive import --json`.
+type ReceiveImportJSON struct {
+	Files    []ReceiveImportFile `json:"files"`
+	Received store.ImportResult  `json:"received"`
+}
+
+// ReceiveImportFile is one changeset file read by `receive import`.
+type ReceiveImportFile struct {
+	File     string             `json:"file"`
+	Host     string             `json:"host"`
+	Received store.ImportResult `json:"received"`
+}
+
+func (e *env) receiveImportCmd() *cobra.Command {
+	var of outputFlags
+	var host string
+	c := &cobra.Command{
+		Use:   "import PATH...",
+		Short: "Read changeset files of the file transport into this (central) archive (experimental)",
+		Long: `Read the changeset files a host wrote with push --to DIR (file transport)
+into the archive, in the order of their names; a directory stands for the
+changeset files in it. Each file names its host; --host refuses files of
+another host. Reading a file twice changes nothing.
+
+Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
+		Args: usageArgs(cobra.MinimumNArgs(1)),
+	}
+	c.RunE = e.readRun(&of, func(cmd *cobra.Command, args []string, o *output) error {
+		if err := e.requireSync(); err != nil {
+			return err
+		}
+		cfg, err := e.loadConfig()
+		if err != nil {
+			return err
+		}
+		var files []string
+		for _, a := range args {
+			fi, err := os.Stat(a)
+			if err != nil {
+				return err
+			}
+			if !fi.IsDir() {
+				files = append(files, a)
+				continue
+			}
+			fs, err := central.ChangesetFiles(a)
+			if err != nil {
+				return err
+			}
+			files = append(files, fs...)
+		}
+		log := logfile.New(cfg.LogPath(), e.app.Now)
+		st, err := ops.OpenWrite(cfg, log)
+		if err != nil {
+			return errKind(ErrKindDB, err)
+		}
+		defer func() { _ = st.Close() }()
+		out := ReceiveImportJSON{Files: []ReceiveImportFile{}}
+		for _, f := range files {
+			h, res, err := central.ImportFile(cmd.Context(), st, f, host, 0)
+			if err != nil {
+				log.Errorf("receive import %s: %v", f, err)
+				return err
+			}
+			log.Infof("receive import %s: %s: %d sessions, %d events, %d meta records, %d memory versions, %d blobs new",
+				f, h, res.Sessions, res.Events, res.Meta, res.Memory, res.Blobs)
+			out.Files = append(out.Files, ReceiveImportFile{File: f, Host: h, Received: res})
+			out.Received.Add(res)
+		}
+		if o.format.IsJSON() {
+			return o.object(out)
+		}
+		rows := make([][]string, 0, len(out.Files))
+		for _, f := range out.Files {
+			rows = append(rows, []string{filepath.Base(f.File), f.Host, strconv.Itoa(f.Received.Sessions), strconv.Itoa(f.Received.Events), strconv.Itoa(f.Received.Blobs)})
+		}
+		return o.table([]string{"FILE", "HOST", "NEW SESSIONS", "NEW EVENTS", "NEW BLOBS"}, rows)
+	})
+	of.register(c)
+	c.Flags().StringVar(&host, "host", "", "only accept files of this host")
 	return c
 }
