@@ -24,6 +24,10 @@
 //
 // Token counts (TokensIn/TokensOut) are not compared between split and
 // whole-file parses: adapters may attribute usage per Parse call.
+//
+// Adapters whose sources are databases (harness.CursorSource) run
+// RunCursor instead: the test builds the sources (CursorFixture), and the
+// line checks are replaced by cursor checks.
 package harnesstest
 
 import (

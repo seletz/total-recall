@@ -223,10 +223,10 @@ Eine Zeile je eingelesener Datei.
 | `harness` | TEXT | `claude` |
 | `size` | INTEGER | Größe beim letzten Lesen |
 | `mtime` | TEXT | |
-| `offset` | INTEGER | bis hierhin gelesen (Ende der letzten vollständigen Zeile) |
+| `offset` | INTEGER | bis hierhin gelesen (Ende der letzten vollständigen Zeile); bei einer [Datenbank als Quelle](#cursor-quellen) der Cursor des Adapters |
 | `ingested_at` | TEXT | |
 
-Ist eine Datei kleiner als `offset` (ersetzt/gekürzt), wird ab 0 neu gelesen; Events sind idempotent. Ein Event, dessen Datei noch keine Zeile hat (Tests, Altbestand aus der Zeit vor Migration 5), legt eine Zeile nur mit `path` und `harness` an (`offset` 0); der nächste Ingest dieser Datei füllt sie.
+Ist eine Datei kleiner als `offset` (ersetzt/gekürzt), wird ab 0 neu gelesen; Events sind idempotent. Für eine [Cursor-Quelle](#cursor-quellen) gilt der Vergleich mit der Größe nicht. Ein Event, dessen Datei noch keine Zeile hat (Tests, Altbestand aus der Zeit vor Migration 5), legt eine Zeile nur mit `path` und `harness` an (`offset` 0); der nächste Ingest dieser Datei füllt sie.
 
 ### `sessions`
 
@@ -492,6 +492,21 @@ Token-Zahlen werden beim Hälften-Vergleich nicht verglichen: Claude Code wieder
 Die Fixtures brauchen mindestens eine Quelle mit zwei Records, die Events erzeugen, und jede Quelle endet mit einem Zeilenumbruch. Die Suite testet sich selbst an einem Spielzeug-Adapter mit absichtlich eingebauten Fehlern.
 
 Für die Format-Drift-Prüfung (`total-recall doctor`) implementiert ein Adapter zusätzlich `harness.FormatChecker`; die bekannten Record- und Block-Typen exportiert er, damit Parser und Prüfung dieselben Listen benutzen.
+
+### Datenbanken als Quelle (Cursor) { #cursor-quellen }
+
+Manche Harnesses schreiben kein Transkript, an das nur angehängt wird, sondern eine SQLite-Datenbank, deren Zeilen sie beim Streamen an Ort und Stelle aktualisieren (Crush: eine `crush.db` je Projekt, OpenCode: eine zentrale Datenbank). Ein Byte-Offset ergibt dort keinen Sinn. Ein solcher Adapter erfüllt zusätzlich `harness.CursorSource` (Markierungsmethode `OffsetIsCursor`). Dann ist der Offset von `Parse` ein undurchsichtiger, monotoner Cursor des Adapters (etwa die Position einer Zeile), und `ingest` vergleicht ihn nie mit der Dateigröße: Es speichert den Cursor, den `Parse` liefert, in `sources.offset` und gibt ihn beim nächsten Lauf zurück; ab 0 („von vorn“) liest nur `--reread`. Bewegt sich der Cursor nicht und kommt nichts Neues, zählt die Quelle als unverändert, und ihre Zeile in `sources` bleibt, wie sie ist. `sources.size` ist dann die Größe der Datei, nur zur Anzeige.
+
+Für `Parse` einer Cursor-Quelle gilt:
+
+- Die Datenbank wird nur lesend geöffnet (`mode=ro`), die Harness darf gleichzeitig schreiben (WAL). In die Daten der Harness wird nie geschrieben.
+- Es kommen nur fertige Einträge (vollständige Nachrichten, Tool-Ergebnisse). Der Cursor überholt keinen unfertigen Eintrag, damit der fertig geschrieben gelesen wird.
+- Jeder Record trägt als `SourceOffset` seines ersten Events den Cursor, an dem sein Lesen beginnt (`model.Record.Offset`); `ingest` speichert vor einem Record diesen Cursor und setzt dort wieder auf. `events.source_offset` ist damit die Position des Eintrags in der Quelle.
+- Passt der Cursor nicht mehr zur Quelle (Datenbank ersetzt), beginnt der Adapter selbst wieder bei 0; Events sind idempotent.
+
+Die Konformitäts-Suite hat dafür `harnesstest.RunCursor`. Weil sich eine Datenbank nicht als Text einchecken lässt, baut der Test die Quellen selbst (`harnesstest.CursorFixture`: `Build` legt sie an, `Grow` schreibt weiter wie die Harness, mit einem fertigen und einem noch unfertigen Eintrag, `Finish` schließt den unfertigen ab). Geprüft werden Quellen, Felder, stabile IDs, Abbruch und Fehler von `emit` wie bei `Run`; statt der Zeilen-Prüfungen: Ein erneutes `Parse` ab dem Cursor liefert nichts und denselben Cursor; nach `Grow` liefert `Parse` ab dem alten Cursor genau das Neue (alt plus neu gleich ein Lauf ab 0); nach `Finish` kommt der zuvor unfertige Eintrag vollständig, der Cursor hat ihn nicht übersprungen.
+
+Wo die Datenbanken liegen, weiß der Adapter (`Sources`); einzelne Pfade für `ingest PATH…` beansprucht er über `ingest.PathOwner`.
 
 ## Redaction
 
