@@ -407,3 +407,22 @@ func WriteProjects(dir string, projects []Project) error {
 	}
 	return os.WriteFile(filepath.Join(dir, "projects.json"), b, 0o600)
 }
+
+// File is a row of files: a version of a file the agent touched in a
+// session (Crush keeps the content of every version). Times are Unix
+// seconds; zero UpdatedAt means CreatedAt.
+type File struct {
+	ID, SessionID, Path, Content string
+	Version                      int64
+	CreatedAt, UpdatedAt         int64
+}
+
+// AddFile inserts a file version.
+func (d *DB) AddFile(f File) error {
+	if f.UpdatedAt == 0 {
+		f.UpdatedAt = f.CreatedAt
+	}
+	_, err := d.db.Exec(`INSERT INTO files (id, session_id, path, content, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?)`,
+		f.ID, f.SessionID, f.Path, f.Content, f.Version, f.CreatedAt, f.UpdatedAt)
+	return err
+}

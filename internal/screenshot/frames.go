@@ -111,6 +111,8 @@ var Shots = []Shot{
 		Keys: []string{"tab", "I", "D", "e"}, Caption: "Typen Bild (I) und Dokument (D) ohne Suchwort: die neuesten Events mit einem Bild oder einem Dokument, Markierung ▣ mit der Zahl der Anhänge"},
 	{Name: "search-file", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "smoothed", Now: searchNow,
 		Keys: []string{"tab", "f", "e"}, Caption: "Typ Datei (f): die Sicherungskopien bearbeiteter Dateien, gesucht nach Inhalt; rechts die Kopie, Enter öffnet die Session"},
+	{Name: "search-file-crush", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CrushFileQuery, Now: searchNow,
+		Keys: []string{"tab", "f", "e"}, Caption: "Typ Datei (f) mit einer Version aus Crush: die Dateien, die Crush je Session festhält, gesucht nach Inhalt wie die Sicherungskopien von Claude Code"},
 	{Name: "search-help", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.Query, Now: searchNow,
 		Keys: []string{"tab", "?"}, Caption: "Hilfe der Suche (?): die Tasten der Typen stehen in einer eigenen Spalte, jede mit ihrem Typ"},
 	{Name: "search-memory", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.Query, Now: searchNow,

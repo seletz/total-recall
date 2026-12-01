@@ -160,7 +160,7 @@ func ingestPool(ctx context.Context, path, host, id, projects, crushData, locks 
 	}
 	moves := [][2]string{{projects, Projects}}
 	if crushData != "" {
-		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now })))
+		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)))
 		moves = append(moves, [2]string{filepath.Join(filepath.Dir(crushData), "crush"), Home + "/src"})
 	}
 	sum, err := ingest.All(ctx, deps)

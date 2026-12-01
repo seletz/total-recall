@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -52,6 +53,8 @@ type Adapter struct {
 	toolResultMax int
 	toolInputMax  int
 	staleAfter    time.Duration
+	fileHistory   bool
+	fileMax       int
 	now           func() time.Time
 	logf          func(format string, args ...any)
 }
@@ -68,6 +71,27 @@ func WithToolResultMaxBytes(n int) Option {
 		}
 	}
 }
+
+// WithFileHistory makes the adapter keep the content of the file versions
+// Crush stores (table files) as blobs, the meta records keep the index
+// (path, version, time) either way; ingest.store_file_history.
+func WithFileHistory(on bool) Option {
+	return func(a *Adapter) { a.fileHistory = on }
+}
+
+// WithFileHistoryMaxBytes caps the size of a file version kept as a blob
+// (default DefaultFileHistoryMaxBytes); n <= 0 keeps the default.
+func WithFileHistoryMaxBytes(n int) Option {
+	return func(a *Adapter) {
+		if n > 0 {
+			a.fileMax = n
+		}
+	}
+}
+
+// DefaultFileHistoryMaxBytes is the size above which a file version is not
+// kept, as for Claude Code's file history.
+const DefaultFileHistoryMaxBytes = 16 << 20
 
 // WithStaleAfter sets how long an unfinished message blocks the cursor
 // (DefaultStaleAfter). d <= 0 keeps the default.
@@ -103,7 +127,7 @@ func WithLogf(logf func(string, ...any)) Option {
 // means DefaultDataDir().
 func New(dataDir string, opts ...Option) *Adapter {
 	a := &Adapter{dataDir: dataDir, toolResultMax: DefaultToolResultMaxBytes, toolInputMax: DefaultToolInputMaxBytes,
-		staleAfter: DefaultStaleAfter, now: time.Now, logf: func(string, ...any) {}}
+		staleAfter: DefaultStaleAfter, fileMax: DefaultFileHistoryMaxBytes, now: time.Now, logf: func(string, ...any) {}}
 	for _, o := range opts {
 		o(a)
 	}
@@ -320,15 +344,15 @@ func scanRows(rs *sql.Rows) ([]row, error) {
 }
 
 // rawJSON renders a row as a JSON object in column order, leaving out the
-// columns in skip; a column in embed whose text is valid JSON is embedded
+// column skip and the columns in more; a column in embed whose text is valid JSON is embedded
 // as JSON (messages.parts), so redaction and attachment extraction see its
 // strings.
-func rawJSON(r row, skip, embed string) string {
+func rawJSON(r row, skip, embed string, more ...string) string {
 	var b strings.Builder
 	b.WriteByte('{')
 	first := true
 	for _, c := range r.cols {
-		if c == skip {
+		if c == skip || slices.Contains(more, c) {
 			continue
 		}
 		if !first {
@@ -356,12 +380,15 @@ func rawJSON(r row, skip, embed string) string {
 	return b.String()
 }
 
-// Parse implements harness.Adapter for a cursor source: offset is the
-// rowid of the next message to read (0: from the start). It emits the
-// finished messages from there in rowid order and returns the rowid of the
-// first unfinished one, or the rowid after the last one read. A cursor
-// beyond the last rowid + 1 cannot belong to this database (replaced):
-// Parse then starts at 0.
+// Parse implements harness.Adapter for a cursor source. The cursor holds
+// the rowid of the next message and of the next file version (cursor.go;
+// 0: from the start). Parse emits, in this order: the finished messages
+// from there in rowid order, stopping before the first unfinished one;
+// every file version from there (MetaFileHistory); and the session facts
+// and session row of every session Crush changed at or after the last
+// message read (a title or the cost that came after it, #455). It returns
+// the cursor after what it read. A position beyond the last rowid + 1
+// cannot belong to this database (replaced): Parse then starts at 0.
 func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit func(model.Record) error) (int64, error) {
 	if err := ctx.Err(); err != nil {
 		return offset, err
@@ -372,19 +399,27 @@ func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit fun
 	}
 	defer func() { _ = db.Close() }()
 
-	var maxRow int64
-	if err := db.QueryRowContext(ctx, `SELECT coalesce(max(rowid), 0) FROM messages`).Scan(&maxRow); err != nil {
+	msgPos, filePos := unpackCursor(offset)
+	var maxMsg, maxFile int64
+	if err := db.QueryRowContext(ctx, `SELECT coalesce(max(rowid), 0) FROM messages`).Scan(&maxMsg); err != nil {
 		return offset, fmt.Errorf("crush: %s: %w", path, err)
 	}
-	if offset > maxRow+1 {
-		a.logf("crush %s: cursor %d beyond the last message %d, re-reading from 0", path, offset, maxRow)
-		offset = 0
+	if err := db.QueryRowContext(ctx, `SELECT coalesce(max(rowid), 0) FROM files`).Scan(&maxFile); err != nil {
+		return offset, fmt.Errorf("crush: %s: %w", path, err)
+	}
+	if msgPos > maxMsg+1 || filePos > maxFile+1 {
+		a.logf("crush %s: cursor %d/%d beyond the last message %d or file %d, re-reading from 0", path, msgPos, filePos, maxMsg, maxFile)
+		msgPos, filePos = 0, 0
 	}
 	sessions, err := a.sessions(ctx, db)
 	if err != nil {
 		return offset, fmt.Errorf("crush: %s: %w", path, err)
 	}
-	rs, err := db.QueryContext(ctx, `SELECT rowid AS "_rowid_", * FROM messages WHERE rowid >= ? ORDER BY rowid`, offset)
+	cwd := a.projectDir(path)
+	metaDone := map[string]bool{}
+
+	// Messages: the cursor stops before the first unfinished one.
+	rs, err := db.QueryContext(ctx, `SELECT rowid AS "_rowid_", * FROM messages WHERE rowid >= ? ORDER BY rowid`, msgPos)
 	if err != nil {
 		return offset, fmt.Errorf("crush: %s: %w", path, err)
 	}
@@ -392,24 +427,68 @@ func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit fun
 	if err != nil {
 		return offset, fmt.Errorf("crush: %s: %w", path, err)
 	}
-	cwd := a.projectDir(path)
-	metaDone := map[string]bool{}
 	now := a.now()
 	for _, m := range msgs {
 		if err := ctx.Err(); err != nil {
-			return offset, err
+			return packCursor(msgPos, filePos), err
 		}
 		pos := m.int("_rowid_")
 		if !a.finished(m, now) {
-			return pos, nil
+			break
 		}
-		rec := a.record(path, pos, m, sessions, cwd, metaDone)
+		rec := a.record(path, packCursor(pos, filePos), m, sessions, cwd, metaDone)
 		if err := emit(rec); err != nil {
-			return pos, err
+			return packCursor(pos, filePos), err
 		}
-		offset = pos + 1
+		msgPos = pos + 1
 	}
-	return offset, nil
+
+	// File versions: Crush writes them whole, never changes them.
+	rs, err = db.QueryContext(ctx, `SELECT rowid AS "_rowid_", * FROM files WHERE rowid >= ? ORDER BY rowid`, filePos)
+	if err != nil {
+		return packCursor(msgPos, filePos), fmt.Errorf("crush: %s: %w", path, err)
+	}
+	files, err := scanRows(rs)
+	if err != nil {
+		return packCursor(msgPos, filePos), fmt.Errorf("crush: %s: %w", path, err)
+	}
+	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return packCursor(msgPos, filePos), err
+		}
+		pos := f.int("_rowid_")
+		if err := emit(a.fileRecord(path, packCursor(msgPos, pos), f, sessions, cwd)); err != nil {
+			return packCursor(msgPos, pos), err
+		}
+		filePos = pos + 1
+	}
+
+	// Sessions changed at or after the last message read: what Crush
+	// wrote into the session row afterwards (the title, the cost) has no
+	// message of its own to come with.
+	end := packCursor(msgPos, filePos)
+	if msgPos > 0 {
+		var last int64
+		if err := db.QueryRowContext(ctx, `SELECT coalesce(max(created_at), 0) FROM messages WHERE rowid < ?`, msgPos).Scan(&last); err != nil {
+			return end, fmt.Errorf("crush: %s: %w", path, err)
+		}
+		ids := make([]string, 0, len(sessions))
+		for id, r := range sessions {
+			if !metaDone[id] && max(r.int("updated_at"), r.int("created_at")) >= last {
+				ids = append(ids, id)
+			}
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			if err := ctx.Err(); err != nil {
+				return end, err
+			}
+			if err := emit(a.sessionRecord(path, end, sessions[id], cwd)); err != nil {
+				return end, err
+			}
+		}
+	}
+	return end, nil
 }
 
 // sessions reads every session row by ID.

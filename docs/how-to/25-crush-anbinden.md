@@ -160,6 +160,27 @@ Sessions von Crush stehen in der TUI (`total-recall tui`) neben denen von Claude
 
 Einschalten lässt sich Crush auch in der TUI: Ansicht **4 config**, Seite **settings**, Zeile `harness.crush.enabled`, ++enter++, `true` ([Einstellungen in der TUI ändern](65-einstellungen-tui.md)).
 
+## Bearbeitete Dateien { #dateien }
+
+Crush hält je Session die Fassungen der Dateien fest, die der Agent bearbeitet hat (Tabelle `files`), jede Fassung ganz. `total-recall` archiviert sie wie die Sicherungskopien von Claude Code: je Fassung ein Meta-Record mit Pfad, Version und Zeit, der Inhalt einmal je Inhalt als Blob, Text maskiert. Das folgt [`ingest.store_file_history`](../reference/20-konfiguration.md#ingest) (Default `true`); mit `false` bleiben Pfad, Version und Zeit ohne Inhalt.
+
+Gefunden werden die Fassungen über den Typ `file` der Suche, nach ihrem Inhalt:
+
+```sh
+total-recall search RainOffset --type file
+```
+
+```text
+file  2026-10-27 20:11  /home/mara/src/wetterwarte/sensor/rain.go  Regensensor kalibrieren  crush:c4a10000-0001-4000-8000-000000000001
+    …tMM is subtracted from every reading. var offsetMM = config.[RainOffset]()
+```
+
+In der TUI: Ansicht **1 search**, Suchbegriff tippen, ++tab++ in die Typ-Zeile, `f` wählt `file` (und `e` nimmt `event` heraus); rechts steht die Fassung, ++enter++ öffnet die Session.
+
+![Typ Datei (f) mit einer Version aus Crush: die Dateien, die Crush je Session festhält, gesucht nach Inhalt wie die Sicherungskopien von Claude Code](../assets/screenshots/search-file-crush.png)
+
+*Typ Datei mit einer Version aus Crush: `sensor/rain.go` nach dem Edit der Session „Regensensor kalibrieren“, gefunden über `RainOffset`*
+
 ## Kosten und Tokens { #kosten-und-tokens }
 
 Crush speichert keine Tokens je Nachricht. Je Session hält es drei Zahlen fest: die **Kosten** als Summe über alle Schritte der Session, dazu den **Kontext** (die Eingabe des letzten Schritts, mit Cache) und die **Ausgabe** des letzten Schritts; diese beiden überschreibt Crush bei jedem Schritt, sie sind keine Summen. Wie viele Tokens eine Crush-Session insgesamt verbraucht hat, weiß deshalb niemand, auch Crush nicht.
@@ -190,6 +211,6 @@ Dasselbe tun `usage` und `tokens` des [Analyse-Tools](../reference/15-analyse.md
 ## Was anders ist als bei Claude Code
 
 - **Tokens:** Crush speichert keine Tokens je Nachricht, nur die Kosten der Session und die Tokens des letzten Schritts; siehe [Kosten und Tokens](#kosten-und-tokens).
-- **Kein Projekt-Gedächtnis, keine Datei-Historie:** Crush führt beides nicht außerhalb der Sessions.
+- **Kein Projekt-Gedächtnis:** Crush führt keins außerhalb der Sessions.
 - **Denkblöcke** (`reasoning`) werden wie bei Claude Code nicht als Events gezeigt; sie stehen in `raw`.
-- **Titeländerung ohne neue Nachricht:** Den Titel übernimmt `total-recall` mit der nächsten Nachricht der Session. `ingest --all --reread` liest alles neu.
+- **Titel und Kosten nach der letzten Nachricht:** Was Crush danach noch in die Session schreibt (den erzeugten Titel, die Kosten des letzten Schritts), übernimmt der nächste Lauf auch ohne neue Nachricht.

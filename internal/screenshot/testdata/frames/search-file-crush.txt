@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > RainOffset                                                                           actor: all  since: all  repo: *
+─ e event u input g answer c tool_call o tool_result I image D document [f file] s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-10-27 20:11  …/wetterwarte/sensor/rain.go  Regensenso│ /home/mara/src/wetterwarte/sensor/rain.go
+  …tMM is subtracted from every reading. var offsetMM = co…│ Regensensor kalibrieren
+                                                           │ 2026-10-27 20:11
+                                                           │────────────────────────────────────────────────────────────
+                                                           │   package sensor
+                                                           │
+                                                           │   import "wetterwarte/config"
+                                                           │
+                                                           │   // offsetMM is subtracted from every reading.
+                                                           │   var offsetMM = config.RainOffset()
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 1 hit (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open • a actor • i attached • t time • r repo • ^r raw fts • tab/esc input • 2 stats • ? help • q quit

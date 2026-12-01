@@ -156,8 +156,8 @@ sessions              940
 events                21970
 sources               937
 raw                   1.7 MiB in 21970 events, compressed 4.2x (estimated from 2000 rows)
-blobs                 18 blobs, 4.7 KiB (3.7 KiB stored): 16 attachments 3.3 KiB, 2 files 420 B
-meta records          0.0 MiB in 6 records
+blobs                 21 blobs, 5.1 KiB (4.0 KiB stored): 16 attachments 3.3 KiB, 5 files 735 B
+meta records          0.0 MiB in 9 records
 memory                8 files in 6 projects (1 deleted), 15 versions, 2.9 KiB (2.2 KiB stored)
 last ingest (claude)  2026-11-02 10:00  (25d17h ago)
 last ingest (crush)   2026-11-02 10:00  (25d17h ago)
@@ -483,7 +483,7 @@ Die Namen sind dieselben in CLI, JSON, TUI und MCP und gelten für jede Harness.
 | `tool_result` | Ergebnisse von Tool-Aufrufen (`kind` `tool_result`) | beste zuerst | wie `event` ohne `--actor` |
 | `image` | Events mit einem Bild im Anhang (Medientyp `image/…`), gefunden über ihren Text; **ohne Suchwort** die neuesten | beste zuerst, ohne Suchwort neueste zuerst | wie `event` ohne `--has-attachment` |
 | `document` | Events mit einem Dokument im Anhang (PDF und alles, was kein Bild ist); sonst wie `image` | wie `image` | wie `image` |
-| `file` | Sicherungskopien bearbeiteter Dateien (Datei-Historie, Textdateien) nach ihrem Inhalt: alle Wörter müssen vorkommen, Groß-/Kleinschreibung egal | neueste zuerst | `--since`, `--until`, `--repo`, `--harness`, `--name`, `--account`, `--account-group`, `--project`, `--session` |
+| `file` | Sicherungskopien bearbeiteter Dateien (Datei-Historie von Claude Code, die Dateifassungen von Crush; Textdateien) nach ihrem Inhalt: alle Wörter müssen vorkommen, Groß-/Kleinschreibung egal | neueste zuerst | `--since`, `--until`, `--repo`, `--harness`, `--name`, `--account`, `--account-group`, `--project`, `--session` |
 | `session` | Sessions, deren Name, Titel oder Agentenname alle Wörter enthält (Groß-/Kleinschreibung egal) | neueste zuerst | `--since`, `--until`, `--repo`, `--harness`, `--name`, `--account`, `--project`, `--session`, `--has-attachment` |
 | `memory` | Dateien des [Projekt-Gedächtnisses](#memory) nach ihrem aktuellen Inhalt | beste zuerst | `--since`, `--until`, `--repo`, `--harness`, `--project`, `--raw` |
 

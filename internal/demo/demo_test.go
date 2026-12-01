@@ -420,3 +420,33 @@ func TestAttachments(t *testing.T) {
 		}
 	}
 }
+
+// TestCrushFileHistory: every file version of the Crush sessions is one
+// meta record file-history with its content as one blob, and the file
+// search finds it (#455); records, blobs and versions add up.
+func TestCrushFileHistory(t *testing.T) {
+	st, path := fixturedb.Demo(t)
+	db := rawDB(t, path)
+	versions := 0
+	for _, s := range demo.CrushFileVersions() {
+		versions += s
+	}
+	if n := count(t, db, "SELECT count(*) FROM session_meta WHERE type = 'file-history' AND session_id LIKE 'crush:%'"); n != versions || n == 0 {
+		t.Errorf("%d file-history records, the Crush demo has %d versions", n, versions)
+	}
+	if n := count(t, db, `SELECT count(*) FROM session_meta m JOIN meta_blobs mb ON mb.meta_id = m.id
+		WHERE m.type = 'file-history' AND m.session_id LIKE 'crush:%'`); n != versions {
+		t.Errorf("%d blob references, want one per version (%d)", n, versions)
+	}
+	groups, err := st.SearchTyped(ctx, store.TypedQuery{Text: demo.CrushFileQuery, Types: []store.HitType{store.TypeFile}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, h := range groups[0].Hits {
+		found = found || strings.HasPrefix(h.File.SessionID, "crush:") && strings.HasSuffix(h.File.Path, "sensor/rain.go")
+	}
+	if !found {
+		t.Errorf("search %q --type file finds no Crush version: %+v", demo.CrushFileQuery, groups[0].Hits)
+	}
+}

@@ -49,7 +49,22 @@ type crushSession struct {
 	completionTokens  int64
 	cost              float64
 	messages          []crushMessage
+	// files are the file versions Crush kept in the session (table files),
+	// at an offset in seconds from the start.
+	files []crushFile
 }
+
+// crushFile is one version of a file in a Crush session.
+type crushFile struct {
+	at      int
+	path    string
+	version int64
+	content string
+}
+
+// CrushFileQuery finds a file version of the Crush demo sessions by its
+// content (search --type file): the rain sensor's configured offset.
+const CrushFileQuery = "RainOffset"
 
 func crushAt(month time.Month, day, h, m int) time.Time {
 	return time.Date(2026, month, day, h, m, 0, 0, Location)
@@ -76,6 +91,10 @@ func crushPlan() []crushSession {
 				{"assistant", 334, 340, []crushdb.Part{crushdb.ToolCall("call-rain-3", "agent", `{"prompt":"Prüfe alle Sensoren in sensor/ auf feste Nullpunkte."}`), crushdb.Finish("tool_use", 340)}},
 				{"tool", 520, 520, []crushdb.Part{crushdb.ToolResult("call-rain-3", "agent", "Nur der Windmesser hat ebenfalls einen festen Nullpunkt (sensor/wind.go)."), crushdb.Finish("stop", 520)}},
 				{"assistant", 522, 560, []crushdb.Part{crushdb.Text("Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"), crushdb.Finish("end_turn", 560)}},
+			},
+			files: []crushFile{
+				{13, Home + "/src/wetterwarte/sensor/rain.go", 0, "package sensor\n\n// offsetMM is subtracted from every reading.\nconst offsetMM = 0.0\n"},
+				{72, Home + "/src/wetterwarte/sensor/rain.go", 1, "package sensor\n\nimport \"wetterwarte/config\"\n\n// offsetMM is subtracted from every reading.\nvar offsetMM = config.RainOffset()\n"},
 			}},
 		{id: "call-rain-3", parent: CrushSessions[0], title: "Sensoren prüfen", project: wetterwarte, start: t1.Add(341 * time.Second), model: "glm-5",
 			messages: []crushMessage{
@@ -103,6 +122,9 @@ func crushPlan() []crushSession {
 					crushdb.ToolCall("call-graf-1", "edit", `{"file_path":"grafana/wetter.json"}`), crushdb.Finish("tool_use", 80)}},
 				{"tool", 81, 81, []crushdb.Part{crushdb.ToolResult("call-graf-1", "edit", "Edited grafana/wetter.json"), crushdb.Finish("stop", 81)}},
 				{"assistant", 83, 120, []crushdb.Part{crushdb.Text("Das Panel ist drin; der Regensensor vom Dach steht jetzt bei 0,0 mm, wenn es trocken ist."), crushdb.Finish("end_turn", 120)}},
+			},
+			files: []crushFile{
+				{81, Home + "/src/wetterwarte/grafana/wetter.json", 0, "{\n  \"title\": \"Wetter\",\n  \"panels\": [{\"title\": \"Niederschlag 24h\", \"type\": \"barchart\", \"targets\": [{\"expr\": \"sum by (sensor) (rain_mm)\"}]}]\n}\n"},
 			}},
 	}
 }
@@ -178,5 +200,23 @@ func writeCrushSession(db *crushdb.DB, s crushSession) error {
 			return fmt.Errorf("demo: crush message %s: %w", msg.ID, err)
 		}
 	}
+	for i, f := range s.files {
+		if err := db.AddFile(crushdb.File{ID: fmt.Sprintf("%s-f%02d", s.id, i+1), SessionID: s.id, Path: f.path, Content: f.content,
+			Version: f.version, CreatedAt: start + int64(f.at)}); err != nil {
+			return fmt.Errorf("demo: crush file %s: %w", f.path, err)
+		}
+	}
 	return nil
+}
+
+// CrushFileVersions returns the number of file versions per Crush session
+// of the demo, by session ID.
+func CrushFileVersions() map[string]int {
+	out := map[string]int{}
+	for _, s := range crushPlan() {
+		if len(s.files) > 0 {
+			out[s.id] = len(s.files)
+		}
+	}
+	return out
 }

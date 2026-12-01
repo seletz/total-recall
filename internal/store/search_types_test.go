@@ -215,3 +215,25 @@ func TestSearchKindLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestSearchFileHistoryRecord: a file-history record (one version per
+// record, Crush #455) is found by the file search, with the path of the
+// record.
+func TestSearchFileHistoryRecord(t *testing.T) {
+	s := kindFixture(t)
+	data := []byte("package tiles\n\nfunc Haystack() {}\n")
+	h := blobref.Hash(data)
+	m := model.Meta{ID: "crush:file-f1", SessionID: "claude:s1", TS: ts("2026-10-31T22:09:00Z"), Type: "file-history",
+		Raw:         `{"id":"f1","session_id":"s1","path":"/w/app/tiles.go","version":0,"blob":"` + blobref.Prefix + h + `"}`,
+		Attachments: []model.Attachment{{SHA256: h, MediaType: "text/plain", Data: data}}}
+	if _, err := s.WriteBatchOpts(ctx, SourceState{}, nil, nil, WriteOptions{Meta: []model.Meta{m}}); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := s.SearchTyped(ctx, TypedQuery{Text: "haystack", Types: []HitType{TypeFile}})
+	if err != nil || len(groups[0].Hits) != 1 {
+		t.Fatalf("%v, %v", groups, err)
+	}
+	if f := groups[0].Hits[0].File; f.Path != "/w/app/tiles.go" || f.MetaID != "crush:file-f1" || f.SHA256 != h {
+		t.Errorf("file hit %+v", f)
+	}
+}

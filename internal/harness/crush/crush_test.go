@@ -154,8 +154,8 @@ func TestMapping(t *testing.T) {
 	l := layout{t.TempDir()}
 	buildFixture(t, l.dir)
 	recs, end := parseAll(t, l.adapter(), l.db("kompass"), 0)
-	if end != 6 {
-		t.Errorf("cursor = %d, want 6 (after rowid 5)", end)
+	if m, _ := unpackCursor(end); m != 6 {
+		t.Errorf("cursor = %d, want message 6 (after rowid 5)", m)
 	}
 	evs := events(recs)
 	tests := []struct {
@@ -190,7 +190,7 @@ func TestMapping(t *testing.T) {
 			t.Errorf("%s: raw lacks the embedded parts: %s", tt.id, e.Raw)
 		}
 	}
-	if e := evs["crush:m1#0"]; e.SessionID != "crush:s1" || !e.TS.Equal(time.Unix(t0, 0)) || e.SourceOffset != 1 {
+	if e := evs["crush:m1#0"]; e.SessionID != "crush:s1" || !e.TS.Equal(time.Unix(t0, 0)) || e.SourceOffset != packCursor(1, 0) {
 		t.Errorf("m1: session %s ts %v offset %d", e.SessionID, e.TS, e.SourceOffset)
 	}
 	// An assistant message counts when it finished, not when it started.
@@ -319,8 +319,8 @@ func TestUnfinished(t *testing.T) {
 				Parts: []crushdb.Part{crushdb.Text("halb")}})
 			add(t, db, crushdb.Message{ID: "m3", SessionID: "s1", Role: "tool", CreatedAt: t0, Parts: []crushdb.Part{crushdb.ToolResult("c", "bash", "ok")}})
 			recs, end := parseAll(t, l.adapter(), l.db("kompass"), 0)
-			if end != tt.want || len(events(recs)) != tt.events {
-				t.Errorf("cursor %d, %d events; want %d, %d", end, len(events(recs)), tt.want, tt.events)
+			if m, _ := unpackCursor(end); m != tt.want || len(events(recs)) != tt.events {
+				t.Errorf("cursor %d, %d events; want %d, %d", m, len(events(recs)), tt.want, tt.events)
 			}
 		})
 	}
@@ -330,8 +330,8 @@ func TestCursorBeyondDatabaseRestarts(t *testing.T) {
 	l := layout{t.TempDir()}
 	buildFixture(t, l.dir)
 	recs, end := parseAll(t, l.adapter(), l.db("kompass"), 999)
-	if len(events(recs)) != 6 || end != 6 {
-		t.Errorf("from a cursor beyond the database: %d events, cursor %d; want 6, 6", len(events(recs)), end)
+	if m, _ := unpackCursor(end); len(events(recs)) != 6 || m != 6 {
+		t.Errorf("from a cursor beyond the database: %d events, cursor %d; want 6, 6", len(events(recs)), m)
 	}
 }
 
@@ -398,7 +398,7 @@ func TestCrushV0104Schema(t *testing.T) {
 	must(t, db.Exec(`ALTER TABLE messages DROP COLUMN prism_model_effort_id`))
 	must(t, db.Exec(`ALTER TABLE messages DROP COLUMN prism_model_effort_name`))
 	recs, end := parseAll(t, l.adapter(), l.db("kompass"), 0)
-	if len(events(recs)) != 6 || end != 6 {
-		t.Errorf("%d events, cursor %d; want 6, 6", len(events(recs)), end)
+	if m, _ := unpackCursor(end); len(events(recs)) != 6 || m != 6 {
+		t.Errorf("%d events, cursor %d; want 6, 6", len(events(recs)), m)
 	}
 }

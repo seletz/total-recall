@@ -77,8 +77,8 @@ store_blobs = true
 # files of every project), versioned and redacted (`total-recall memory`).
 store_memory = true
 # Keep the backup copies of edited files the harness writes next to its
-# transcripts (Claude Code: file-history, deleted with the transcripts) as
-# blobs, once per content. Text is redacted; binary files follow
+# transcripts (Claude Code: file-history, deleted with the transcripts;
+# Crush: the file versions in its database) as blobs, once per content. Text is redacted; binary files follow
 # store_blobs.
 store_file_history = true
 

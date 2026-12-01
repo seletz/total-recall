@@ -70,7 +70,7 @@ var Catalog = []Key{
 	{"ingest.store_raw", KindBool, nil, "Keep the (redacted) original JSON line of every event"},
 	{"ingest.store_blobs", KindBool, nil, "Keep images and documents of the lines as blobs (once per hash); they cannot be redacted"},
 	{"ingest.store_memory", KindBool, nil, "Archive the project memory of the harness (Claude Code: memory/*.md), versioned and redacted"},
-	{"ingest.store_file_history", KindBool, nil, "Keep the backup copies of edited files the harness writes (Claude Code: file-history) as blobs; text is redacted"},
+	{"ingest.store_file_history", KindBool, nil, "Keep the backup copies of edited files the harness writes (Claude Code: file-history, Crush: its files table) as blobs; text is redacted"},
 	{"harness.claude.enabled", KindBool, nil, "Read Claude Code transcripts"},
 	{"harness.claude.projects_dir", KindPath, nil, "Transcript directory; default $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects"},
 	{"harness.crush.enabled", KindBool, nil, "Read Crush sessions (the crush.db of every project in projects.json)"},

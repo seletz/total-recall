@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/seletz/total-recall/internal/blobref"
 	"github.com/seletz/total-recall/internal/model"
@@ -170,7 +171,9 @@ func userActor(sessionID string, parent bool, hidden bool) (model.Actor, model.I
 
 // record maps one finished message (and, the first time a session comes up
 // in this Parse, its session row as a meta record) to a model.Record.
-func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row, cwd string, metaDone map[string]bool) model.Record {
+// at is the cursor at which reading the message starts: the source offset
+// of its events and meta records.
+func (a *Adapter) record(path string, at int64, m row, sessions map[string]row, cwd string, metaDone map[string]bool) model.Record {
 	native := m.str("session_id")
 	sid := prefixed(native)
 	srow, known := sessions[native]
@@ -184,13 +187,8 @@ func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row,
 	}
 	msgModel := m.str("model")
 
-	sess := model.Session{ID: sid, Harness: HarnessName, NativeID: native, Cwd: cwd, StartedAt: ts, EndedAt: ts}
-	if known {
-		sess.ParentID = prefixed(srow.str("parent_session_id"))
-		if t := srow.str("title"); t != "" && !strings.HasPrefix(native, "title-") {
-			sess.AITitle = t
-		}
-	}
+	sess := sessionFacts(native, srow, known, cwd)
+	sess.StartedAt, sess.EndedAt = ts, ts
 	if role == "assistant" {
 		sess.Model = msgModel
 	}
@@ -231,7 +229,7 @@ func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row,
 		if e.TS.IsZero() {
 			e.TS = ts
 		}
-		e.SourcePath, e.SourceOffset, e.Raw = path, pos, raw
+		e.SourcePath, e.SourceOffset, e.Raw = path, at, raw
 		for _, x := range attOf[i] {
 			e.Attachments = append(e.Attachments, model.Attachment{SHA256: x.SHA256, MediaType: x.MediaType, Data: x.Data})
 		}
@@ -334,10 +332,72 @@ func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row,
 	rec := model.Record{Session: sess, Events: events}
 	if known && !metaDone[native] {
 		metaDone[native] = true
-		sraw := rawJSON(srow, "", "")
-		h := sha256.Sum256([]byte(native + "\x00session\x00" + sraw))
-		rec.Meta = append(rec.Meta, model.Meta{ID: HarnessName + ":" + hex.EncodeToString(h[:16]), SessionID: sid,
-			TS: time.Unix(srow.int("updated_at"), 0).UTC(), Type: MetaSession, SourcePath: path, SourceOffset: pos, Raw: sraw})
+		rec.Meta = append(rec.Meta, sessionMeta(path, at, srow))
 	}
 	return rec
+}
+
+// sessionFacts are the session facts of the session native: ID, parent,
+// title (Crush generates it), working directory.
+func sessionFacts(native string, srow row, known bool, cwd string) model.Session {
+	sess := model.Session{ID: prefixed(native), Harness: HarnessName, NativeID: native, Cwd: cwd}
+	if known {
+		sess.ParentID = prefixed(srow.str("parent_session_id"))
+		if t := srow.str("title"); t != "" && !strings.HasPrefix(native, "title-") {
+			sess.AITitle = t
+		}
+	}
+	return sess
+}
+
+// sessionMeta is the session row as a meta record; its ID hashes the row,
+// so the same state is stored once.
+func sessionMeta(path string, at int64, srow row) model.Meta {
+	native := srow.str("id")
+	sraw := rawJSON(srow, "", "")
+	h := sha256.Sum256([]byte(native + "\x00session\x00" + sraw))
+	return model.Meta{ID: HarnessName + ":" + hex.EncodeToString(h[:16]), SessionID: prefixed(native),
+		TS: time.Unix(srow.int("updated_at"), 0).UTC(), Type: MetaSession, SourcePath: path, SourceOffset: at, Raw: sraw}
+}
+
+// sessionRecord carries what Crush changed in a session row without a new
+// message (#455): the session facts (title) and the row as a meta record.
+func (a *Adapter) sessionRecord(path string, at int64, srow row, cwd string) model.Record {
+	return model.Record{Session: sessionFacts(srow.str("id"), srow, true, cwd), Meta: []model.Meta{sessionMeta(path, at, srow)}}
+}
+
+// MetaFileHistory is the meta record type of a file version (Crush's
+// table files): the row without its content, plus the member "blob" with
+// the reference to the content when it is kept. The name is the neutral
+// one the store's file search knows (store.FileHistoryTypes).
+const MetaFileHistory = "file-history"
+
+// fileRecord is one file version as a meta record of its session. The
+// content is an attachment (text/plain, redacted by ingest, or
+// application/octet-stream for binary data) when the adapter keeps file
+// history and it is within the size cap.
+func (a *Adapter) fileRecord(path string, at int64, f row, sessions map[string]row, cwd string) model.Record {
+	native := f.str("session_id")
+	srow, known := sessions[native]
+	raw := rawJSON(f, "_rowid_", "", "content")
+	var atts []model.Attachment
+	content := f.str("content")
+	switch {
+	case !a.fileHistory:
+	case len(content) > a.fileMax:
+		a.logf("crush %s: file %s (%s) left out: %d bytes over %d", path, f.str("path"), f.str("id"), len(content), a.fileMax)
+	default:
+		media := "text/plain"
+		if !utf8.ValidString(content) {
+			media = "application/octet-stream"
+		}
+		data := []byte(content)
+		sha := blobref.Hash(data)
+		atts = append(atts, model.Attachment{SHA256: sha, MediaType: media, Data: data})
+		raw = strings.TrimSuffix(raw, "}") + `,"blob":` + strconv.Quote(blobref.Ref{SHA256: sha}.String()) + "}"
+	}
+	m := model.Meta{ID: HarnessName + ":file-" + f.str("id"), SessionID: prefixed(native),
+		TS: time.Unix(f.int("created_at"), 0).UTC(), Type: MetaFileHistory, SourcePath: path, SourceOffset: at,
+		Raw: raw, Attachments: atts}
+	return model.Record{Session: sessionFacts(native, srow, known, cwd), Meta: []model.Meta{m}}
 }
