@@ -100,6 +100,7 @@ type Config struct {
 	Ingest  Ingest `toml:"ingest"`
 	Harness struct {
 		Claude Claude `toml:"claude"`
+		Crush  Crush  `toml:"crush"`
 	} `toml:"harness"`
 	Git Git `toml:"git"`
 	// Work is the normal working time the activity per day is measured
@@ -483,6 +484,14 @@ type Claude struct {
 	Actors          Actors   `toml:"actors"`
 }
 
+// Crush configures the Crush adapter (off by default).
+type Crush struct {
+	Enabled bool `toml:"enabled"`
+	// DataDir is Crush's global data directory, the one with
+	// projects.json that lists the projects and their crush.db.
+	DataDir string `toml:"data_dir"`
+}
+
 // Actors holds extra prefixes for actor classification.
 type Actors struct {
 	PeerPrefixes       []string `toml:"peer_prefixes"`
@@ -564,6 +573,8 @@ var fields = []struct {
 	{"ingest.store_file_history", func(c *Config) string { return strconv.FormatBool(c.Ingest.StoreFileHistory) }},
 	{"harness.claude.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Claude.Enabled) }},
 	{"harness.claude.projects_dir", func(c *Config) string { return c.Harness.Claude.ProjectsDir }},
+	{"harness.crush.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Crush.Enabled) }},
+	{"harness.crush.data_dir", func(c *Config) string { return c.Harness.Crush.DataDir }},
 	{"harness.claude.skip_record_types", func(c *Config) string { return formatList(c.Harness.Claude.SkipRecordTypes) }},
 	{"harness.claude.actors.peer_prefixes", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPrefixes) }},
 	{"harness.claude.actors.peer_paste_headers", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPasteHeaders) }},
@@ -711,6 +722,16 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		Actors: Actors{PeerPrefixes: []string{}, PeerPasteHeaders: []string{}, AutomationPrefixes: []string{"Hourly ", "Weekend watch"},
 			PromptCommands: []string{"herdr agent prompt", "tmux send-keys", "hc send"}, SpawnCommands: []string{"herdr agent start", "hc run"}, PromptWindow: Duration{120 * time.Second}},
 	}
+	// Crush resolves its global data directory the same way.
+	crushDir := getenv("CRUSH_GLOBAL_DATA")
+	switch {
+	case crushDir != "":
+	case getenv("XDG_DATA_HOME") != "":
+		crushDir = filepath.Join(getenv("XDG_DATA_HOME"), "crush")
+	default:
+		crushDir = filepath.Join(home, ".local", "share", "crush")
+	}
+	c.Harness.Crush = Crush{DataDir: crushDir}
 	c.Git.Resolve = true
 	c.Work = Work{
 		Hours: DefaultWorkHours, Target: Duration{DefaultWorkTarget},
@@ -895,7 +916,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.AccountRegistry} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.AccountRegistry} {
 		*p = expand(*p)
 	}
 	return nil

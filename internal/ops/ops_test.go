@@ -53,6 +53,21 @@ func TestAdapters(t *testing.T) {
 	if got := Adapters(cfg); len(got) != 0 {
 		t.Errorf("Adapters with claude disabled = %v", got)
 	}
+	cfg.Harness.Crush.Enabled = true
+	if got := Adapters(cfg); len(got) != 1 || got[0].Name() != "crush" {
+		t.Errorf("Adapters with crush enabled = %v", got)
+	}
+}
+
+func TestCrushHooks(t *testing.T) {
+	b, err := json.Marshal(CrushHooks("tr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"hooks":{"SessionEnd":[{"command":"tr ingest --hook --detach"},{"command":"tr backup --if-older 24h --detach"}],"SessionStart":[{"command":"tr ingest --hook --detach"}],"TurnEnd":[{"command":"tr ingest --hook --detach"}]}}`
+	if string(b) != want {
+		t.Errorf("CrushHooks = %s", b)
+	}
 }
 
 func TestClaudeHooks(t *testing.T) {

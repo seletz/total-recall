@@ -108,6 +108,14 @@ prompt_commands = ["herdr agent prompt", "tmux send-keys", "hc send"]
 spawn_commands = ["herdr agent start", "hc run"]
 prompt_window = "120s"
 
+[harness.crush]
+# Crush (github.com/charmbracelet/crush) keeps the sessions of a project in
+# <project>/.crush/crush.db and lists the projects in projects.json in its
+# global data directory. total-recall reads the databases read-only.
+enabled = false
+# Default: $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush or ~/.local/share/crush.
+# data_dir = "~/.local/share/crush"
+
 [work]
 # Normal working time for the activity per day (`stats --workday`, TUI view
 # "activity"). Core hours as HH:MM-HH:MM (local time, not before day_start):

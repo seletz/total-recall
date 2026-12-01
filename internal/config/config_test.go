@@ -26,6 +26,51 @@ func baseOpts(t *testing.T, goos string, e map[string]string) Options {
 	return Options{GOOS: goos, Home: "/home/u", Getenv: env(e)}
 }
 
+func TestCrushDefaults(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		file string
+		want string
+		on   bool
+	}{
+		{"default", nil, "", "/home/u/.local/share/crush", false},
+		{"xdg data home", map[string]string{"XDG_DATA_HOME": "/x/data"}, "", "/x/data/crush", false},
+		{"crush global data", map[string]string{"CRUSH_GLOBAL_DATA": "/g", "XDG_DATA_HOME": "/x/data"}, "", "/g", false},
+		{"file", nil, "[harness.crush]\nenabled = true\ndata_dir = \"~/crush-data\"\n", "/home/u/crush-data", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := baseOpts(t, "darwin", tt.env)
+			if tt.file != "" {
+				o.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+				if err := os.WriteFile(o.ConfigFile, []byte(tt.file), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, err := Load(o)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if c.Harness.Crush.DataDir != tt.want || c.Harness.Crush.Enabled != tt.on {
+				t.Errorf("crush = %+v, want data_dir %q enabled %v", c.Harness.Crush, tt.want, tt.on)
+			}
+			shown := map[string]bool{}
+			for _, e := range c.Entries() {
+				shown[e.Key] = true
+			}
+			for _, k := range []string{"harness.crush.enabled", "harness.crush.data_dir"} {
+				if !shown[k] {
+					t.Errorf("config show lacks %s", k)
+				}
+				if _, ok := Lookup(k); !ok {
+					t.Errorf("catalog lacks %s", k)
+				}
+			}
+		})
+	}
+}
+
 func TestDefaults(t *testing.T) {
 	tests := []struct {
 		name       string

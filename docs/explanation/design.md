@@ -41,6 +41,7 @@ icon: lucide/drafting-compass
 | Logs (Hook-Fehler) | neben der DB, `total-recall.log`; über 5 MiB wird es nach `total-recall.log.1` rotiert (eine alte Generation) | `log` |
 | Claude-Code-Transkripte | `~/.claude/projects/**/*.jsonl` (inkl. `<session>/subagents/**`) | `CLAUDE_CONFIG_DIR` |
 | Claude-Code-Datei-Historie | `~/.claude/file-history/<session>/<hash>@v<N>` (nur gelesen) | neben `projects_dir`, also `CLAUDE_CONFIG_DIR` |
+| Crush-Sessions | je Projekt `<projekt>/.crush/crush.db` (SQLite, nur lesend geöffnet), die Projekte aus `~/.local/share/crush/projects.json` | `harness.crush.data_dir`, `CRUSH_GLOBAL_DATA`, `XDG_DATA_HOME` |
 
 Die laufende DB liegt bewusst **nicht** in iCloud: SQLite-WAL-Dateien und iCloud-Sync vertragen sich nicht. `backup` schreibt per `VACUUM INTO` eine konsistente Kopie in eine Temporärdatei neben der DB, komprimiert sie mit zstd (`klauspost/compress`, Stufe `SpeedBetterCompression`, höchstens 4 Threads) nach `~/Documents/total-recall/archive-YYYY-MM-DD.db.zst` (erst `.tmp`, dann atomar unter den endgültigen Namen, ohne eine vorhandene Datei zu ersetzen: harter Link, ohne harte Links eine reservierte leere Datei und `rename`). Ein neues Backup ersetzt nie ein vorhandenes. Hat der Tag schon eine Kopie in irgendeinem Format, heißt die neue `archive-YYYY-MM-DD-HHMM.db.zst`, in derselben Minute `archive-YYYY-MM-DD-HHMM-2.db.zst`; ein Backup, das parallel denselben Namen nimmt, weicht auf den nächsten aus. Der Zeitpunkt einer Kopie steht an genau einer Stelle (`store.backupTime`, [#209](https://github.com/seletz/total-recall/issues/209)): Datum und Uhrzeit aus dem Namen in der konfigurierten Zeitzone, bei einem reinen Tagesnamen die Änderungszeit der Datei. Liegt die Änderungszeit nicht auf dem Tag des Namens, wurde die Datei später kopiert oder wiederhergestellt; dann zählt der Beginn dieses Tages, eine Kopie verlässt ihren Tag also nie. `status`, Config-Seite, Setup, `--if-older` und die Aufbewahrung ordnen danach (`backupFiles`), auf die Minute genau, der Genauigkeit der Namen; innerhalb einer Minute gilt der Tagesname als erste Kopie, dann die Nummer. Der Tagesname hat Vorrang nur bei der Vergabe (`store.NextBackupName`): Neue Kopien bekommen ihn nur als erste des Tages, in älteren Ordnern kann er aber auch die späteste sein. Namen, die kein gültiges Datum tragen, gelten nicht als Kopie. Gelöscht wird nur über die Aufbewahrung, die ältesten zuerst, jede Kopie mit einer Zeile im Log: alle Kopien der letzten 7 Tage mit einer Kopie plus die jeweils letzte Kopie jedes Monats. `keep_daily` zählt Tage, nicht Dateien, sonst würden mehrere Backups an einem Tag die Vortage verdrängen. Die gzip-Kopien `archive-YYYY-MM-DD.db.gz` von bis v1.2 und unkomprimierte `archive-YYYY-MM-DD.db` noch älterer Versionen zählen mit. zstd statt gzip seit v1.3.0: Auf einer Kopie eines echten Archivs (444 MiB nach `VACUUM INTO`) schrieb gzip 245 MiB in 6,3 s, zstd in dieser Stufe 220 MiB in 1,7 bis 2,5 s; das Entpacken ging von 2,0 s auf 0,4 s. `restore BACKUP_FILE [--to PATH] [--force]` entpackt eine Kopie in eine Datenbankdatei (Default: die konfigurierte DB), prüft sie (Schema-Version, `PRAGMA quick_check`) und überschreibt ein bestehendes Ziel nur mit `--force`.
 
@@ -105,6 +106,10 @@ store_raw = true
 enabled = true
 projects_dir = "~/.claude/projects"   # Default: $CLAUDE_CONFIG_DIR/projects bzw. ~/.claude/projects
 skip_record_types = []                # zusätzlich zu den Standard-Ausschlüssen; "attachment/<subtyp>" für einen Attachment-Subtyp
+
+[harness.crush]
+enabled = false                       # Crush (#429), standardmäßig aus
+data_dir = "~/.local/share/crush"     # Default: $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush, ~/.local/share/crush
 
 [harness.claude.actors]
 # zusätzliche Präfixe für die Actor-Klassifikation
@@ -171,6 +176,7 @@ cmd/total-recall          CLI (cobra), dünn
 internal/model            gemeinsame Typen: Session, Event, Record
 internal/harness          Adapter-Interface + Registry
 internal/harness/claude   Adapter Claude Code (JSONL)
+internal/harness/crush    Adapter Crush (SQLite je Projekt, Cursor-Quelle); crushdb schreibt synthetische Crush-Datenbanken für Tests und Demo
 internal/gitinfo          cwd -> git root, remote URL, branch (mit Cache)
 internal/redact           Maskieren von Geheimnissen
 internal/store            SQLite: Schema, Migrationen, Upserts, Abfragen, Backup
@@ -431,6 +437,37 @@ Nicht gebaut wurden zwei Signale, die auf dem Archiv nichts beitrugen: der Abgle
 
 Eingelesen: `user`, `assistant`, `system`, `custom-title`, `ai-title`, `agent-name`, `summary`, `session-owner`, `continued-in`. Von den Content-Blöcken einer User-Nachricht werden `text`, `tool_result`, `image` und `document` verarbeitet; `image` und `document` werden zu einem `message`-Event mit Platzhalter (`[image image/png 34,2 KiB]`), ihre Daten zu Anhängen (siehe [`raw`](#raw), [`blobs`](#blobs)), auch innerhalb eines `tool_result`. Bewusst übersprungen (`claude.SkippedRecordTypes`): `api-request`, `api-request-blob`, `last-prompt`, dazu sieben Attachment-Subtypen (`claude.SkippedAttachmentTypes`); der Offset läuft trotzdem weiter. Alle anderen Typen, bekannte (`claude.MetaRecordTypes`: `attachment`, `api-request-shape`, `queue-operation`, `file-history-*`, `pr-link`, `mode`, `permission-mode`, `cost-state`, …) wie unbekannte, werden als [Meta-Records](#session_meta) aufbewahrt; `doctor` meldet Typen, die in keiner der drei Listen stehen. `custom-title`/`ai-title`/`agent-name`/`summary`/`session-owner`/`continued-in` erzeugen kein Event, sondern setzen Felder der Session (`summary` und `ai-title` → `ai_title`, damit ein eigener Titel nie überschrieben wird; `session-owner` → `account_id`, `organization_id`; `continued-in` → `continued_in` als `claude:<continuedInSessionId>`, ohne den Zeitstempel des Records zu übernehmen, denn er stammt vom Zeitpunkt der Fortsetzung und würde `ended_at` verfälschen).
 
+
+### Crush { #crush }
+
+Der Adapter `internal/harness/crush` liest Crush ab v0.104.0 (geprüft gegen den Quellcode von `charmbracelet/crush` bei v0.104.0, Commit `cb76d94`, und `9bf5585` vom 2026-11-30; Migrationen bis `20261109000000` bzw. `20261130000000`). Quellen sind die `crush.db` der Projekte aus `projects.json` im globalen Datenverzeichnis; er ist eine [Cursor-Quelle](#cursor-quellen): Der Cursor ist die `rowid` der nächsten Nachricht. Eine Assistant-Nachricht ohne `finish`-Teil und ohne `finished_at` streamt noch, der Cursor wartet davor; hat sie sich eine Stunde nicht geändert (`crush.DefaultStaleAfter`, Crush abgestürzt), wird sie gelesen, wie sie ist. Nachrichten anderer Rollen legt Crush fertig an.
+
+| Crush | Archiv |
+|---|---|
+| `sessions.id` | Session `crush:<id>`; `parent_session_id` → `parent_id` (Subagenten: ID des Tool-Aufrufs oder `<nachricht>$$<aufruf>`, Titel-Sessions `title-<id>`) |
+| `sessions.title` | `ai_title` (Crush erzeugt ihn) |
+| Projekt aus `projects.json` | `cwd`, daraus Git-Root und Branch |
+| `messages.parts[i]` | Event `crush:<nachricht>#<i>`; `source_offset` ist die `rowid` |
+| `text` (user) | `message`, Actor `human` (`typed`); in einer Kind-Session `peer`, in einer Titel-Session oder mit `hidden` `automation` |
+| `text` (assistant) | `message`, `agent`; Zusammenfassung (`is_summary_message`) `automation` |
+| `tool_call` / `tool_result` | `tool_use` (`agent`) / `tool_result` (`tool`), gekürzt wie bei Claude Code |
+| `shell_command` | `message`, `human`, `input_kind = bash`: `!befehl` und Ausgabe |
+| `sub_agent_report` | `message`, `automation` |
+| `binary`, Daten eines `tool_result` | Anhang (Blob) mit Platzhalter `[image image/png 1.2 KiB]` |
+| `finish` mit Grund `error` | `system`, `automation` |
+| `reasoning`, übrige `finish` | kein Event, nur in `raw` |
+| Session-Zeile | [Meta-Record](#session_meta) `session` (ganze Zeile mit Tokens, Kosten, Todos), je Inhalt einmal |
+
+Zeitstempel: Nachricht des Nutzers und Tool-Ergebnis zu `created_at` bzw. `finished_at_ms`, Assistant-Text zu `finished_at`, Tool-Aufruf zu `started_at_ms`. `raw` ist die ganze Zeile der Nachricht als JSON-Objekt, `parts` darin als JSON eingebettet, damit Redaction und Anhänge die Strings sehen.
+
+**Lücken (Prüfung aus [#186](https://github.com/seletz/total-recall/issues/186)).** Das Schema bleibt ohne Änderung; was nicht passt:
+
+- **Tokens:** Crush speichert Tokens und Kosten nur als Summe je Session, nicht je Nachricht. `events.tokens_*` bleiben bei Crush leer, `stats` zählt für Crush keine Tokens; die Summen stehen im Meta-Record `session`. Eine Spalte für Session-Summen wäre eine eigene Migration.
+- **Harness-Version:** Die Datenbank nennt keine Version von Crush, nur den Stand ihres Schemas; `harness_version` bleibt leer, `doctor` zeigt die Migration.
+- **Titel ohne neue Nachricht:** Session-Fakten kommen mit den Nachrichten; ändert Crush nur den Titel, sieht ihn das Archiv mit der nächsten Nachricht oder `ingest --all --reread`.
+- `account_id`, `organization_id`, `continued_in`: kennt Crush nicht, bleiben leer. Projekt-Gedächtnis und Datei-Historie (`files`: Kopien bearbeiteter Dateien) werden nicht gelesen.
+- Hooks: Crush übergibt `session_id` und `cwd`, kein Transkript; der Adapter erfüllt `harness.HookSourcer` und findet zur `cwd` die Datenbank.
+
 ## Analyse über einen Pool { #analyse }
 
 Ab v1.11.0 ([#357](https://github.com/seletz/total-recall/issues/357)) wertet ein eigenes Programm, `total-recall-analytics`, die Archive mehrerer Rechner zusammen aus. Erklärung des Schemas: [Analyse-Schema](analyse-schema.md); Bedienung: [Analyse-Tool](../reference/15-analyse.md), Rezept: [Agenten-Pool auswerten](../how-to/70-pool-auswerten.md).
@@ -533,6 +570,8 @@ Reparatur eines Archivs, dessen `raw` so beschnitten wurde, oder das vor v1.3.0 
 - Im Hook-Modus schreibt `ingest` nichts auf stdout (bei `SessionStart` landete das im Kontext der Session).
 - Nur vollständige Zeilen lesen; eine halb geschriebene letzte Zeile bleibt für den nächsten Lauf.
 - **Wartung und Dateitausch.** `maintenance` baut die Datei mit neuer Seitengröße auf einer Kopie neu auf (`PRAGMA page_size` + `VACUUM INTO`, geht auch aus dem WAL-Modus) und tauscht sie per `rename` aus. Ein Prozess, der die alte Datei schon offen hat, würde nach dem Tausch in deren Inode weiterschreiben; deshalb hält jedes schreibende Öffnen über die CLI (`store.WithLockDir`: `ingest`, `backup`, `reindex`) ein geteiltes `flock` auf `locks/maintenance.lock` bis zum Schließen, und `maintenance` nimmt dasselbe Lock exklusiv (Polling bis `--wait`, sonst `ErrWritersActive`); `migrate` nimmt es auf demselben Weg. Weil `flock` Schreiber nicht nachrangig behandelt und laufend neu öffnende Hooks die Wartung aushungern könnten, kündigt sie sich vorher mit einem exklusiven `flock` auf `locks/maintenance.pending` an, das sie bis zum Ende hält; ein Schreiber nimmt sein geteiltes Lock nur, wenn er die Ankündigung frei vorfindet. Sobald die Wartung wartet, startet also kein neuer Schreiber mehr, sie muss nur die schon offenen überdauern. Ein Schreiber, der auf die Ankündigung oder das exklusive Lock trifft, wartet nicht, sondern scheitert sofort mit `ErrMaintenance`; im Hook-Modus ist das eine `INFO`-Zeile und Exit 0, der nächste Hook liest ab dem gespeicherten Offset weiter. Lesende Befehle brauchen kein Lock. Unter dem Lock: `PRAGMA wal_checkpoint(TRUNCATE)` (Abbruch mit `ErrReadersActive`, wenn Leser es verhindern, sonst würde die alte `-wal` zur neuen Datei gepaart), Kopie bauen, `PRAGMA integrity_check` und Zeilenzahlen vergleichen, `-wal`/`-shm` entfernen, `rename`. Vorher: Platzprüfung (etwa 2× Dateigröße neben der DB, halbe im Backup-Ordner, `syscall.Statfs`), Backup wie `backup`, Reste `archive.db.maint-*` früherer Läufe entfernen. Jeder Fehler vor dem `rename` lässt das Original unverändert und löscht die Kopie (auch bei `SIGINT`, der Befehl bricht über den Kontext ab). `--dry-run` baut und misst die Kopie ohne Lock und Backup. `status` zeigt `page_size` und einen Hinweis unter 16384.
+
+Nennt ein Hook keine Datei (`transcript_path`), sondern nur `cwd` (Crush), fragt `ingest --hook` die Adapter, die `harness.HookSourcer` erfüllen, nach den Quellen zu diesem Verzeichnis.
 
 Hooks für Claude Code (`total-recall hooks print --harness claude` gibt diesen Block aus, eingetragen wird er manuell bzw. über die dotfiles):
 

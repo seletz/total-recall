@@ -17,6 +17,7 @@ import (
 	"github.com/seletz/total-recall/internal/dispatch"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/redact"
@@ -96,6 +97,9 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 		}
 		out = append(out, claude.New(c.ProjectsDir, opts...))
 	}
+	if c := cfg.Harness.Crush; c.Enabled {
+		out = append(out, crush.New(c.DataDir, crush.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes), crush.WithLogf(logf)))
+	}
 	return out
 }
 
@@ -174,6 +178,20 @@ func ClaudeHooks(binary string) map[string]any {
 		"Stop":         one(ingest),
 		"SubagentStop": one(ingest),
 		"SessionEnd":   one(ingest, backup),
+	}}
+}
+
+// CrushHooks returns the "hooks" block for Crush's crush.json (global
+// ~/.config/crush/crush.json or a project's): SessionStart reads
+// everything, TurnEnd the project's database, SessionEnd that and a
+// backup. Crush's hooks are a list of {"command": …} per event.
+func CrushHooks(binary string) map[string]any {
+	ingest := map[string]string{"command": binary + " ingest --hook --detach"}
+	backup := map[string]string{"command": binary + " backup --if-older 24h --detach"}
+	return map[string]any{"hooks": map[string][]map[string]string{
+		"SessionStart": {ingest},
+		"TurnEnd":      {ingest},
+		"SessionEnd":   {ingest, backup},
 	}}
 }
 

@@ -234,16 +234,20 @@ func (e *env) hooksCmd() *cobra.Command {
 		Use:   "print",
 		Short: "Print the hook configuration (JSON) for a harness",
 		Long: `Print the hooks block for the harness settings. For Claude Code, merge it
-into ~/.claude/settings.json (do not replace existing hooks).`,
+into ~/.claude/settings.json; for Crush, into ~/.config/crush/crush.json
+(do not replace existing hooks).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if h != "claude" {
-				return fmt.Errorf("unknown harness %q (supported: claude)", h)
+			switch h {
+			case "claude":
+				return writeJSON(cmd.OutOrStdout(), ops.ClaudeHooks(binary))
+			case "crush":
+				return writeJSON(cmd.OutOrStdout(), ops.CrushHooks(binary))
 			}
-			return writeJSON(cmd.OutOrStdout(), ops.ClaudeHooks(binary))
+			return fmt.Errorf("unknown harness %q (supported: claude, crush)", h)
 		},
 	}
-	p.Flags().StringVar(&h, "harness", "claude", "harness: claude")
+	p.Flags().StringVar(&h, "harness", "claude", "harness: claude or crush")
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the hooks, e.g. an absolute path")
 	c.AddCommand(p)
 	return c
