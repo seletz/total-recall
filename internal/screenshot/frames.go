@@ -37,6 +37,9 @@ type Shot struct {
 	// Outdated renders against the home with the outdated archive
 	// (Env.Outdated) instead of the demo archive.
 	Outdated bool
+	// Crush renders against the home with [harness.crush] enabled
+	// (Env.Crush).
+	Crush bool
 	// Pool renders against the home whose pool folder holds the copy of
 	// another archive (Env.Pool).
 	Pool bool
@@ -222,6 +225,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts"},
 	{Name: "config-setup", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab"},
 		Caption: "Config, Seite Setup: Prüfungen der Installation und der Hook-Block"},
+	{Name: "config-setup-crush", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Crush: true,
+		Caption: "Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
 		Caption: "Config, Seite Setup: die Zeile mcp markiert; darunter der Eintrag für den MCP-Server von Claude Code"},
 }
@@ -241,6 +246,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 	switch {
 	case s.Outdated && env != nil:
 		env = env.Outdated
+	case s.Crush && env != nil:
+		env = env.Crush
 	case s.Pool && env != nil:
 		env = env.Pool
 	}

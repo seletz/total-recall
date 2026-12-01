@@ -1501,7 +1501,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {
@@ -1513,9 +1513,24 @@ Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-t
 }
 ```
 
+Mit eingeschaltetem Crush (Ausgabe in einem synthetischen Home):
+
+```text
+CHECK        STATE  TEXT
+config       ok     ~/.config/total-recall/config.toml loaded
+hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
+hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
+mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
+backups      warn   ~/Documents/total-recall exists, no backup yet (actions: backup)
+transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
+data crush   ok     ~/.local/share/crush/projects.json: 1 project, 1 database
+archive      fail   ~/Library/Application Support/total-recall/archive.db missing; run ingest all (actions) or wait for the first hook
+```
+
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Hook-Block bzw. den `claude mcp add`-Befehl in die Zwischenablage; die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code oder Crush, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -1524,6 +1539,10 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 ![Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt](../assets/screenshots/config-setup-mcp.png)
 
 *Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt*
+
+![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crush.json, darunter der Block zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
+
+*Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
 
 ## `hooks print` { #hooks-print }
 

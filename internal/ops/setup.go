@@ -30,6 +30,11 @@ type Check struct {
 	Fix          string
 	FixFn        func() error
 	ReloadConfig bool
+	// Block is the text to set the line up by hand (a hook block, a
+	// command); the TUI shows it under the checks while the line is
+	// marked and copies it with c. BlockTitle says where it goes. Empty
+	// for lines without one.
+	Block, BlockTitle string
 }
 
 // SetupEnv is what the setup checks look at. Zero fields take their
@@ -194,7 +199,9 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 			c.Text = tilde(opts.SettingsFile) + " lacks " + strings.Join(missing, ", ") + "; add the hook block (c copies it)"
 		}
 	}
+	c.Block, c.BlockTitle = jsonBlock(ClaudeHooks("total-recall")), "hook block for "+tilde(opts.SettingsFile)
 	out = append(out, c)
+	out = append(out, setupHarnessChecks(opts, harnessHooks)...)
 
 	// MCP server
 	c = Check{Name: "mcp", MCP: true}
@@ -210,6 +217,8 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 	} else {
 		c.Text = "not registered with Claude Code (optional); c copies the claude mcp add command"
 	}
+	mcpJSON := jsonBlock(ClaudeMCPConfig("total-recall"))
+	c.Block, c.BlockTitle = ClaudeMCPAddCommand("total-recall")+"\n\nor in .mcp.json:\n"+mcpJSON, "MCP server entry for Claude Code, nothing is written"
 	out = append(out, c)
 
 	// binary
@@ -273,6 +282,7 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 		}
 	}
 	out = append(out, c)
+	out = append(out, setupHarnessChecks(opts, harnessData)...)
 
 	// archive
 	c = Check{Name: "archive"}

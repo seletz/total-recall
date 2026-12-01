@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/seletz/total-recall/internal/config"
@@ -29,7 +30,7 @@ type SetupCheckJSON struct {
 
 // doctorSetup runs the setup checks of the config page and reports them.
 func (e *env) doctorSetup(cfg *config.Config, o *output) error {
-	checks := ops.SetupChecks(ops.SetupEnv{Config: cfg, Home: e.app.Home, Version: version.Version, Getenv: e.app.Getenv}, e.app.Now())
+	checks := ops.SetupChecks(ops.SetupEnv{Config: cfg, Home: cmp.Or(e.app.Home, cfg.Home), Version: version.Version, Getenv: e.app.Getenv}, e.app.Now())
 	out := DoctorSetupJSON{OK: true, Checks: make([]SetupCheckJSON, 0, len(checks))}
 	for _, c := range checks {
 		out.OK = out.OK && c.OK

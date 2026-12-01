@@ -53,7 +53,9 @@ Hints are no findings and never change the exit code.
 
 --setup runs instead the checks of the setup page of the TUI (config file,
 hooks in the Claude Code settings, MCP entry, binary on PATH, backup
-directory, transcripts, archive), with the same texts, and only reads. With
+directory, transcripts, archive; for every other enabled harness its hook-up
+and its data, e.g. "hooks crush" and "data crush"), with the same texts, and
+only reads. With
 --json: {"ok", "checks":[{"name","ok","warn","text","fix"}]}; fix names what
 the TUI would offer. The exit code is 0, whatever the checks say.`,
 		Args: usageArgs(cobra.NoArgs),

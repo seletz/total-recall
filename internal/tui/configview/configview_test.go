@@ -470,6 +470,33 @@ func TestSetup(t *testing.T) {
 		"binary      ! ~/bin/total-recall on PATH is 1.1.0, this is 1.2.0")
 }
 
+// TestSetupCrush: with harness.crush enabled the page has the lines hooks
+// crush and data crush; marking hooks crush shows the block for crush.json,
+// and c copies it (#454).
+func TestSetupCrush(t *testing.T) {
+	h := newTestEnv(t, "")
+	h.writeSettings(t, "SessionStart", "Stop", "SubagentStop", "SessionEnd")
+	h.cfg.Harness.Crush.Enabled = true
+	h.cfg.Harness.Crush.DataDir = filepath.Join(h.home, ".local", "share", "crush")
+	if err := os.MkdirAll(filepath.Join(h.home, ".config", "crush"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.home, ".config", "crush", "crush.json"), []byte(`{"hooks":{"SessionStart":[{"command":"total-recall ingest --hook"}]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := drive(t, New(h.options(t)), "shift+tab")
+	requireContains(t, frame(m),
+		"hooks crush × ~/.config/crush/crush.json lacks TurnEnd, SessionEnd",
+		"data crush  ! ~/.local/share/crush: no projects yet",
+		"hook block for ~/.claude/settings.json; c copies it")
+	m = press(t, m, "down", "down")
+	f := frame(m)
+	requireContains(t, f, "hook block for ~/.config/crush/crush.json (crush); c copies it", `"command": "total-recall ingest --hook --detach"`)
+	requireLacks(t, f, `"type": "command"`) // the shape of Claude Code's block
+	m = press(t, m, "c")
+	requireContains(t, frame(m), "hook block copied to the clipboard (hooks crush)")
+}
+
 // TestSetupWritesTemplate: without a config file the setup offers the
 // template and the view reloads the configuration.
 func TestSetupWritesTemplate(t *testing.T) {
