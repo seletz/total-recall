@@ -59,16 +59,18 @@ type Options struct {
 
 // Pending is what the next build would load: the events above the
 // watermarks and the sessions changed in the archives since (status
-// BACKLOG and CHANGED, summed over the sources).
+// BACKLOG and CHANGED, summed over the sources), and the pool copies
+// newer than the ones loaded, which build --pool unpacks first.
 type Pending struct {
-	Events  int64
-	Changed int
+	Events    int64
+	Changed   int
+	NewCopies int
 }
 
-func (p Pending) any() bool { return p.Events > 0 || p.Changed > 0 }
+func (p Pending) any() bool { return p.Events > 0 || p.Changed > 0 || p.NewCopies > 0 }
 
-// String is "12 new events, 102 sessions changed" without the zero parts
-// ("0 new events" when both are zero).
+// String is "12 new events, 102 sessions changed, 1 new pool copy"
+// without the zero parts ("0 new events" when all are zero).
 func (p Pending) String() string {
 	if !p.any() {
 		return "0 new events"
@@ -79,6 +81,13 @@ func (p Pending) String() string {
 	}
 	if p.Changed > 0 {
 		parts = append(parts, fmt.Sprintf("%d %s changed", p.Changed, plural(p.Changed, "session")))
+	}
+	if p.NewCopies > 0 {
+		word := "copy"
+		if p.NewCopies != 1 {
+			word = "copies"
+		}
+		parts = append(parts, fmt.Sprintf("%d new pool %s", p.NewCopies, word))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -203,7 +212,8 @@ type Model struct {
 
 // New returns the view.
 func New(opts Options) Model {
-	m := Model{opts: opts, th: theme.New(true), keys: defaultKeys(), colors: &chart.Colors{}, follow: true}
+	// Init loads first: until then the view says so instead of "no data".
+	m := Model{opts: opts, th: theme.New(true), keys: defaultKeys(), colors: &chart.Colors{}, follow: true, loading: true}
 	m.metric = max(slices.IndexFunc(metrics, func(x metric) bool { return x.name == opts.Metric }), 0)
 	m.period = max(slices.Index(periods, opts.Period), 0)
 	if opts.Period == "" {
@@ -854,6 +864,10 @@ func (m Model) headerSpan() (string, zone.Span) {
 		hosts = "host"
 	}
 	info := fmt.Sprintf("%s · %d %s · %s", path, len(m.hosts), hosts, m.opts.TZ)
+	if m.hosts == nil && m.loading {
+		// Not loaded yet: the number of hosts is unknown.
+		info = fmt.Sprintf("%s · %s", path, m.opts.TZ)
+	}
 	if m.loading {
 		info += " · loading…"
 	}
@@ -876,7 +890,7 @@ func (m Model) headerSpan() (string, zone.Span) {
 		}
 		head += m.th.Muted.Render(" · ")
 	case m.built != "":
-		head += m.th.Muted.Render("built: "+m.built+" · ")
+		head += m.th.Muted.Render("built: " + m.built + " · ")
 	}
 	head += m.th.Muted.Render(info)
 	return m.line(head), span
@@ -928,6 +942,8 @@ func (m Model) controls() []control {
 			text += m.th.Muted.Render(fmt.Sprintf("  %d of %d %ss", hi-lo, len(m.buckets), m.periodName()))
 		}
 		out = append(out, control{text: text, spans: []zone.Span{{Start: x, End: x + 1}, {Start: x + 1 + lipgloss.Width(span), End: x + 2 + lipgloss.Width(span)}}})
+	} else if m.loading {
+		out = append(out, control{text: text + m.th.Muted.Render("loading…")})
 	} else {
 		out = append(out, control{text: text + m.th.Muted.Render("no data")})
 	}
@@ -940,6 +956,8 @@ func (m Model) body(h int) []string {
 	switch {
 	case m.err != nil:
 		out = append(out, " "+m.th.Error.Render(m.err.Error()))
+	case len(m.buckets) == 0 && m.loading:
+		out = append(out, " "+m.th.Muted.Render("loading…"))
 	case len(m.buckets) == 0:
 		out = append(out, " "+m.th.Muted.Render("no data: run total-recall-analytics build first"))
 	default:

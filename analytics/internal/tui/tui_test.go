@@ -22,7 +22,7 @@ func TestHeaderCountsHosts(t *testing.T) {
 		{[]string{"host-a", "host-b"}, " · 2 hosts · "},
 	} {
 		m := New(Options{Path: "/x/analytics.duckdb", TZ: "UTC"})
-		m.width, m.hosts = 120, tc.hosts
+		m.width, m.hosts, m.loading = 120, tc.hosts, false
 		if got := m.header(); !strings.Contains(got, tc.want) {
 			t.Errorf("%d hosts: header %q lacks %q", len(tc.hosts), got, tc.want)
 		}
@@ -58,6 +58,8 @@ func TestHeaderNamesPending(t *testing.T) {
 		{name: "new events", pending: &Pending{Events: 12}, want: []string{"12 new events", "B build"}, not: []string{"changed"}},
 		{name: "changed", pending: &Pending{Changed: 102}, want: []string{"102 sessions changed", "B build"}, not: []string{"new events"}},
 		{name: "both", pending: &Pending{Events: 1, Changed: 1}, want: []string{"1 new event, 1 session changed", "B build"}},
+		{name: "new pool copy", pending: &Pending{NewCopies: 1}, want: []string{"1 new pool copy", "B build"}, not: []string{"new event", "changed"}},
+		{name: "all", pending: &Pending{Events: 2, Changed: 3, NewCopies: 2}, want: []string{"2 new events, 3 sessions changed, 2 new pool copies", "B build"}},
 	} {
 		m := New(Options{Path: "/x/analytics.duckdb", TZ: "UTC", Build: func(context.Context) (string, error) { return "", nil }})
 		m.width, m.hosts = 160, []string{"host-a"}
@@ -161,4 +163,26 @@ func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	}
 	t.Fatal("commands do not end")
 	return m
+}
+
+// TestStartsLoading: before the first load the view says it is loading,
+// not that the database has no data or no hosts.
+func TestStartsLoading(t *testing.T) {
+	m := New(Options{Path: "/x/analytics.duckdb", TZ: "UTC"})
+	m.width, m.height = 160, 36
+	v := ansi.Strip(m.View().Content)
+	for _, w := range []string{"loading…"} {
+		if !strings.Contains(v, w) {
+			t.Errorf("view lacks %q:\n%s", w, v)
+		}
+	}
+	for _, w := range []string{"no data", "0 hosts"} {
+		if strings.Contains(v, w) {
+			t.Errorf("view has %q before loading:\n%s", w, v)
+		}
+	}
+	m, _ = updated(t, m, loadedMsg{})
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "no data") || !strings.Contains(v, "0 hosts") {
+		t.Errorf("after an empty load the view lacks no data / 0 hosts:\n%s", v)
+	}
 }

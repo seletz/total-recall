@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -13,6 +14,8 @@ import (
 	"github.com/seletz/total-recall/analytics/internal/duck"
 	"github.com/seletz/total-recall/analytics/internal/star"
 	"github.com/seletz/total-recall/analytics/internal/tui"
+	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/pool"
 )
 
 // StatusJSON is the output of `status --json`.
@@ -39,11 +42,17 @@ type SourceJSON struct {
 	// sessions the next build reloads for changed rows (reindex
 	// --actors), null when the archive has no change tracking or is not
 	// found.
-	ArchiveRev *int64    `json:"archive_rev"`
-	Changed    *int      `json:"changed_sessions"`
-	Events     int64     `json:"events"`
-	Sessions   int64     `json:"sessions"`
-	LastBatch  BatchJSON `json:"last_batch"`
+	ArchiveRev *int64 `json:"archive_rev"`
+	Changed    *int   `json:"changed_sessions"`
+	// NewerCopy is the copy in the pool folder of the source's host that
+	// is newer than the one the last build --pool unpacked (null
+	// otherwise, and for a source that is no pool copy): the next build
+	// --pool unpacks and loads it. Backlog and Changed are those of the
+	// unpacked copy, so they do not count what is new in it.
+	NewerCopy *string   `json:"newer_copy"`
+	Events    int64     `json:"events"`
+	Sessions  int64     `json:"sessions"`
+	LastBatch BatchJSON `json:"last_batch"`
 }
 
 // BatchJSON is one run.
@@ -67,7 +76,10 @@ func newStatusCmd(a *App) *cobra.Command {
 loaded events and sessions, the last batch, and the backlog: events of the
 archive above the watermark that the next build would load, and the sessions
 it would reload for rows changed since (CHANGED; "?" for an archive without
-change tracking or a source whose next build loads in full).`,
+change tracking or a source whose next build loads in full). For a source
+from the pool, BACKLOG says "new copy" when the pool folder of its host has
+a newer backup than the one the last build --pool unpacked ([backup]
+pool_dir of the config); a line below the table names it.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -96,7 +108,11 @@ change tracking or a source whose next build loads in full).`,
 			} else if z != "" {
 				out.Zones = strings.Split(z, ",")
 			}
-			if out.Sources, err = sourceStates(ctx, db, srcs); err != nil {
+			pc, err := poolCheckOf(cfg)
+			if err != nil {
+				return err
+			}
+			if out.Sources, err = sourceStates(ctx, db, srcs, pc); err != nil {
 				return errKind(ErrKindDB, err)
 			}
 			if asJSON {
@@ -107,8 +123,11 @@ change tracking or a source whose next build loads in full).`,
 			_, _ = fmt.Fprintln(tw, "SOURCE\tHOST\tEVENTS\tSESSIONS\tLAST SEQ\tBACKLOG\tCHANGED\tLAST BATCH\tARCHIVE")
 			for _, s := range out.Sources {
 				bl := fmt.Sprint(s.Backlog)
-				if !s.ArchiveFound {
+				switch {
+				case !s.ArchiveFound:
 					bl = "?"
+				case s.NewerCopy != nil:
+					bl = "new copy"
 				}
 				ch := "?"
 				if s.Changed != nil {
@@ -117,7 +136,15 @@ change tracking or a source whose next build loads in full).`,
 				_, _ = fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%d\t%s\t%s\t%d %s %s\t%s\n", s.Source, s.Host, s.Events, s.Sessions, s.LastSeq, bl, ch,
 					s.LastBatch.BatchID, s.LastBatch.Mode, s.LastBatch.FinishedAt.Format(time.RFC3339), s.Archive)
 			}
-			return tw.Flush()
+			if err := tw.Flush(); err != nil {
+				return err
+			}
+			for _, s := range out.Sources {
+				if s.NewerCopy != nil {
+					_, _ = fmt.Fprintf(a.Stdout, "\n%s: new copy in the pool, %s: run total-recall-analytics build --pool\n", s.Source, filepath.Base(*s.NewerCopy))
+				}
+			}
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output as JSON")
@@ -143,9 +170,23 @@ func humanBytes(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-// sourceStates are the loaded sources with their backlog and changed
-// sessions: status, and the header of the TUI (pendingOf).
-func sourceStates(ctx context.Context, db *duck.DB, srcs []star.Source) ([]SourceJSON, error) {
+// poolCheck is where sourceStates looks for newer pool copies: the pool
+// directory of the config (none: no check) and the time zone of build,
+// which orders the copies.
+type poolCheck struct {
+	Dir string
+	Loc *time.Location
+}
+
+func poolCheckOf(cfg *config.Config) (poolCheck, error) {
+	loc, err := location(cfg)
+	return poolCheck{Dir: cfg.Backup.PoolDir, Loc: loc}, err
+}
+
+// sourceStates are the loaded sources with their backlog, changed
+// sessions and newer pool copy: status, and the header of the TUI
+// (pendingOf).
+func sourceStates(ctx context.Context, db *duck.DB, srcs []star.Source, pc poolCheck) ([]SourceJSON, error) {
 	out := []SourceJSON{}
 	for _, s := range srcs {
 		j := SourceJSON{Source: s.Name, Host: s.Host, Archive: s.Archive, LastSeq: s.LastSeq, Events: s.Events, Sessions: s.Sessions,
@@ -171,6 +212,13 @@ func sourceStates(ctx context.Context, db *duck.DB, srcs []star.Source) ([]Sourc
 			if tracked {
 				j.Changed = &n
 			}
+			e, newer, err := pool.Newer(s.Archive, pc.Dir, pc.Loc)
+			if err != nil {
+				return nil, err
+			}
+			if newer {
+				j.NewerCopy = &e.Path
+			}
 		}
 		out = append(out, j)
 	}
@@ -185,6 +233,9 @@ func pendingOf(states []SourceJSON) tui.Pending {
 		p.Events += s.Backlog
 		if s.Changed != nil {
 			p.Changed += *s.Changed
+		}
+		if s.NewerCopy != nil {
+			p.NewCopies++
 		}
 	}
 	return p

@@ -35,7 +35,7 @@ the range. --span chooses the range: fit (as many periods as fit, moved by
 half a window) or exactly one calendar week, month or year (moved by one). The numbers are those of usage and worktime. The
 database is opened only while a view loads, so build can run meanwhile;
 r reloads. The header names what the next build would load (new events,
-changed sessions, as status); B or a click on the hint runs it: the build
+changed sessions, newer pool copies, as status); B or a click on the hint runs it: the build
 of the archive, or build --pool when the sources came from the pool.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -68,20 +68,8 @@ of the archive, or build --pool when the sources came from the pool.`,
 					defer func() { _ = db.Close() }()
 					return run(db)
 				},
-				Pending: func(ctx context.Context) (tui.Pending, error) {
-					db, err := a.open(ctx, duck.Options{Path: path, ReadOnly: true})
-					if err != nil {
-						return tui.Pending{}, err
-					}
-					defer func() { _ = db.Close() }()
-					srcs, err := star.Sources(ctx, db)
-					if err != nil {
-						return tui.Pending{}, err
-					}
-					states, err := sourceStates(ctx, db, srcs)
-					return pendingOf(states), err
-				},
-				Build: func(ctx context.Context) (string, error) { return a.buildFromTUI(ctx, cfg, path) },
+				Pending: func(ctx context.Context) (tui.Pending, error) { return a.pending(ctx, cfg, path) },
+				Build:   func(ctx context.Context) (string, error) { return a.buildFromTUI(ctx, cfg, path) },
 			})
 			_, err = tea.NewProgram(m, tea.WithContext(cmd.Context()), tea.WithInput(a.Stdin), tea.WithOutput(a.Stdout)).Run()
 			return err
@@ -95,6 +83,26 @@ of the archive, or build --pool when the sources came from the pool.`,
 	f.StringVar(&host, "host", "", "only this host (default every host)")
 	f.BoolVar(&noMouse, "no-mouse", false, "leave the terminal's mouse reports off")
 	return cmd
+}
+
+// pending is what the next build would load, for the header of the TUI:
+// what status counts, summed over the sources.
+func (a *App) pending(ctx context.Context, cfg *config.Config, path string) (tui.Pending, error) {
+	pc, err := poolCheckOf(cfg)
+	if err != nil {
+		return tui.Pending{}, err
+	}
+	db, err := a.open(ctx, duck.Options{Path: path, ReadOnly: true})
+	if err != nil {
+		return tui.Pending{}, err
+	}
+	defer func() { _ = db.Close() }()
+	srcs, err := star.Sources(ctx, db)
+	if err != nil {
+		return tui.Pending{}, err
+	}
+	states, err := sourceStates(ctx, db, srcs, pc)
+	return pendingOf(states), err
 }
 
 // buildFromTUI runs the build the TUI offers: build --pool when a loaded

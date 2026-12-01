@@ -280,7 +280,7 @@ Ein Lauf ohne neue Events kostet vor allem die Marts und die Arbeitszeit, die je
 total-recall-analytics status [--json]
 ```
 
-Zeigt die Analyse-Datenbank (Größe, Views, Zonen) und je Quelle Host, geladene Events und Sessions, Wasserstand, Rückstand (Events des Archivs über dem Wasserstand, die der nächste `build` lädt; `?`, wenn das Archiv nicht da ist), die Sessions, die der nächste `build` wegen Änderungen im Archiv neu lädt (CHANGED, siehe [Geänderte Sessions](#geanderte-sessions); `?` für ein Archiv vor Schema v12 oder wenn der nächste Lauf ohnehin alles lädt), den letzten Lauf und das Archiv.
+Zeigt die Analyse-Datenbank (Größe, Views, Zonen) und je Quelle Host, geladene Events und Sessions, Wasserstand, Rückstand (Events des Archivs über dem Wasserstand, die der nächste `build` lädt; `?`, wenn das Archiv nicht da ist), die Sessions, die der nächste `build` wegen Änderungen im Archiv neu lädt (CHANGED, siehe [Geänderte Sessions](#geanderte-sessions); `?` für ein Archiv vor Schema v12 oder wenn der nächste Lauf ohnehin alles lädt), den letzten Lauf und das Archiv. Bei einer Quelle aus dem [Pool](#pool) steht in `BACKLOG` `new copy`, wenn im Pool-Verzeichnis (`pool_dir` der Konfiguration) für ihren Host ein neueres Backup liegt als das, das der letzte `build --pool` entpackt hat; eine Zeile unter der Tabelle nennt es. `status` vergleicht dafür nur Name, Größe und Zeit der Kopien und entpackt nichts.
 
 ```console
 $ total-recall-analytics status
@@ -290,7 +290,7 @@ SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  CHANGED  LAST BATCH        
 host-a  host-a  22000   944       22000     0        0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
 ```
 
-JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `archive_rev` (die Revision des Archivs beim letzten Lauf, `null` ohne), `changed_sessions` (`null` wie `?` oben), `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
+JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `archive_rev` (die Revision des Archivs beim letzten Lauf, `null` ohne), `changed_sessions` (`null` wie `?` oben), `newer_copy` (das neuere Backup im Pool, sonst `null`; `backlog` und `changed_sessions` gelten dann für die entpackte ältere Kopie), `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
 
 In der [TUI](#tui) steht dasselbe, über alle Quellen summiert, in der Kopfzeile, mit `B build` zum Starten.
 
@@ -966,11 +966,17 @@ Passen die Perioden der Einheit nicht in die Breite (ein Jahr nach Wochen), nimm
 
 Einen freien Zeitraum (von einem Tag bis zu einem anderen) gibt es in der Kommandozeile mit `usage`, `tokens` und `worktime` und `--since`/`--until`.
 
-**Was der nächste build laden würde.** Hat das Archiv neue Events über dem Wasserstand oder [geänderte Sessions](#geanderte-sessions), nennt die Kopfzeile das gleich hinter dem Programmnamen, gezählt wie die Spalten `BACKLOG` und `CHANGED` von [`status`](#status) über alle Quellen. Ein Klick auf `B build` oder die Taste `B` startet den build: für das Archiv der Konfiguration, oder `build --pool`, wenn die Quellen aus dem Pool kommen und `pool_dir` gesetzt ist. Während er läuft, steht dort `building…`; danach lädt die Ansicht neu, und die Kopfzeile nennt den Lauf. Ist nichts offen, steht dort nichts. Beim Pool zählen die zuletzt entpackten Kopien: Neue Backups im Pool-Verzeichnis sieht die Kopfzeile erst nach dem nächsten `build --pool`.
+**Was der nächste build laden würde.** Hat das Archiv neue Events über dem Wasserstand oder [geänderte Sessions](#geanderte-sessions), oder liegt im Pool eine neuere Kopie, nennt die Kopfzeile das gleich hinter dem Programmnamen, gezählt wie [`status`](#status) über alle Quellen (`12 new events, 102 sessions changed, 1 new pool copy`). Ein Klick auf `B build` oder die Taste `B` startet den build: für das Archiv der Konfiguration, oder `build --pool`, wenn die Quellen aus dem Pool kommen und `pool_dir` gesetzt ist. Während er läuft, steht dort `building…`; danach lädt die Ansicht neu, und die Kopfzeile nennt den Lauf. Ist nichts offen, steht dort nichts. Beim Start steht `loading…`, bis die Daten da sind.
 
 ![Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn](../assets/analytics-screenshots/analytics-pending.png)
 
 *Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn*
+
+Ein neues Backup im Pool zählt die Kopfzeile, ohne es zu entpacken; was darin neu ist, weiß sie erst nach dem `build --pool`:
+
+![Analyse-TUI: eine neue Kopie im Pool, die der nächste build --pool entpackt und lädt](../assets/analytics-screenshots/analytics-pending-pool.png)
+
+*Analyse-TUI: eine neue Kopie im Pool, die der nächste build --pool entpackt und lädt*
 
 ![Analyse-TUI: nach dem build aus der Kopfzeile; die Ansicht ist neu geladen](../assets/analytics-screenshots/analytics-built.png)
 

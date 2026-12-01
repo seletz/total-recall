@@ -326,3 +326,62 @@ func backups(t *testing.T, dir string) []string {
 	}
 	return out
 }
+
+// TestNewer: a cached copy knows when its host's pool folder has a newer
+// copy, without unpacking it; two copies one after the other.
+func TestNewer(t *testing.T) {
+	pool, cache := t.TempDir(), t.TempDir()
+	day := time.Date(2026, 11, 2, 14, 47, 0, 0, berlin)
+	st, _ := archiveOf(t, "host-a")
+	backupAt(t, st, filepath.Join(pool, "host-a"), day)
+	entries, err := Scan(pool, berlin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := Open(ctx, entries[0], cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := backupAt(t, st, filepath.Join(pool, "host-a"), day.Add(time.Minute))
+	plain := filepath.Join(t.TempDir(), "archive.db")
+	if err := os.WriteFile(plain, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name     string
+		path     string
+		pool     string
+		want     bool
+		wantPath string
+	}{
+		{"newer copy in the pool", first.Path, pool, true, second},
+		{"no pool directory", first.Path, "", false, ""},
+		{"pool without the host", first.Path, t.TempDir(), false, ""},
+		{"archive not from the pool", plain, pool, false, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e, ok, err := Newer(tt.path, tt.pool, berlin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok != tt.want || e.Path != tt.wantPath {
+				t.Errorf("Newer = %+v, %v; want %v, %q", e, ok, tt.want, tt.wantPath)
+			}
+		})
+	}
+
+	// Once the newer copy is unpacked, the cache is current again.
+	entries, err = Scan(pool, berlin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, err := Open(ctx, entries[0], cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, ok, err := Newer(now.Path, pool, berlin); err != nil || ok {
+		t.Errorf("Newer after unpacking = %+v, %v, %v; want current", e, ok, err)
+	}
+}

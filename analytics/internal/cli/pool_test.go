@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/seletz/total-recall/analytics/internal/tui"
 	trcli "github.com/seletz/total-recall/internal/cli"
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/store"
@@ -191,6 +193,79 @@ func TestBuildPoolErrors(t *testing.T) {
 		code, out, _ := e.run(args...)
 		if code == 0 || !strings.Contains(out, `"kind":"usage"`) {
 			t.Errorf("%v: exit %d, %s", args, code, out)
+		}
+	}
+}
+
+// TestStatusSeesNewPoolCopy: a new backup in the pool, after the last
+// build --pool, shows in status and in the header of the TUI before it is
+// unpacked; build --pool loads it, and then nothing is pending. Two
+// copies one after the other.
+func TestStatusSeesNewPoolCopy(t *testing.T) {
+	e := newPoolEnv(t)
+	e.mustRun("build", "--db", e.analytics, "--pool", "--cache", e.cache)
+	a := &App{Getenv: e.getenv, Home: demo.Home, dbPath: e.analytics,
+		Now:      func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) },
+		Hostname: func() (string, error) { return "host-a.example", nil }}
+	cfg, err := a.config()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := func() tui.Pending {
+		t.Helper()
+		p, err := a.pending(context.Background(), cfg, e.analytics)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if p := pending(); p != (tui.Pending{}) {
+		t.Fatalf("pending after build --pool = %+v", p)
+	}
+	at := time.Date(2026, 11, 2, 3, 0, 0, 0, demo.Location)
+	for i, n := range []int{5, 7} {
+		db, err := sql.Open("sqlite", e.hosts["host-a"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO events (id, session_id, ts, kind, role, actor)
+			SELECT 'copy`+fmt.Sprint(i)+`-' || seq, session_id, ts, kind, role, actor FROM events ORDER BY seq DESC LIMIT ?`, n); err != nil {
+			t.Fatal(err)
+		}
+		_ = db.Close()
+		st, err := store.Open(e.hosts["host-a"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		copyPath, err := st.Backup(context.Background(), filepath.Join(e.pool, "host-a"), at.Add(time.Duration(i+1)*time.Hour), 7, 0)
+		_ = st.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var s StatusJSON
+		e.json(&s, "status", "--db", e.analytics)
+		if len(s.Sources) != 2 || s.Sources[0].NewerCopy == nil || *s.Sources[0].NewerCopy != copyPath || s.Sources[1].NewerCopy != nil {
+			t.Fatalf("copy %d: status sources = %+v", i+1, s.Sources)
+		}
+		if out := e.mustRun("status", "--db", e.analytics); !strings.Contains(out, "new copy") || !strings.Contains(out, filepath.Base(copyPath)) {
+			t.Errorf("copy %d: status text lacks the new copy:\n%s", i+1, out)
+		}
+		if p := pending(); p != (tui.Pending{NewCopies: 1}) {
+			t.Errorf("copy %d: pending = %+v, want 1 new pool copy", i+1, p)
+		}
+
+		var b BuildPoolJSON
+		e.json(&b, "build", "--db", e.analytics, "--pool", "--cache", e.cache)
+		if len(b.Builds) != 2 || b.Builds[0].NewEvents != n || b.Builds[1].NewEvents != 0 {
+			t.Errorf("copy %d: build --pool = %+v, want %d new events of host-a", i+1, b.Builds, n)
+		}
+		e.json(&s, "status", "--db", e.analytics)
+		if s.Sources[0].NewerCopy != nil {
+			t.Errorf("copy %d: status after the build = %+v", i+1, s.Sources[0])
+		}
+		if p := pending(); p != (tui.Pending{}) {
+			t.Errorf("copy %d: pending after the build = %+v", i+1, p)
 		}
 	}
 }

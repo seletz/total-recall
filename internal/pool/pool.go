@@ -322,7 +322,7 @@ func Open(ctx context.Context, e Entry, cache string) (Archive, error) {
 	}
 	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(e.Path), ".zst"), ".gz")
 	a.Path = filepath.Join(dir, base)
-	stamp := fmt.Sprintf("%s %d %d\n", filepath.Base(e.Path), e.Size, e.At.UnixNano())
+	stamp := stampOf(e)
 	if b, err := os.ReadFile(a.Path + ".src"); err != nil || string(b) != stamp {
 		if err := store.Restore(ctx, e.Path, a.Path, true); err != nil {
 			return a, fmt.Errorf("pool: %s: %w", e.Host, err)
@@ -341,6 +341,46 @@ func Open(ctx context.Context, e Entry, cache string) (Archive, error) {
 		return a, fmt.Errorf("pool: %s: %w", e.Host, err)
 	}
 	return a, nil
+}
+
+// stampOf is the stamp file of a cached copy of e: the name, size and
+// time of the pool copy.
+func stampOf(e Entry) string {
+	return fmt.Sprintf("%s %d %d\n", filepath.Base(e.Path), e.Size, e.At.UnixNano())
+}
+
+// Newer reports whether the pool folder of the host whose cached copy is
+// at path (Open: <cache>/<host>/) has a copy other than the cached one,
+// and returns that copy, without unpacking it: status and the TUI see a
+// new backup in the pool before build --pool loads it. A path without a
+// stamp is no cached pool copy; an empty pool, a pool without the host's
+// folder or a folder without a copy has nothing newer. loc is the time
+// zone of the build (as in Scan): it orders the copies.
+func Newer(path, pool string, loc *time.Location) (Entry, bool, error) {
+	b, err := os.ReadFile(path + ".src")
+	if errors.Is(err, fs.ErrNotExist) || pool == "" {
+		return Entry{}, false, nil
+	}
+	if err != nil {
+		return Entry{}, false, fmt.Errorf("pool: %w", err)
+	}
+	host := filepath.Base(filepath.Dir(path))
+	p, at, err := store.LastBackup(filepath.Join(pool, host), loc)
+	if errors.Is(err, fs.ErrNotExist) || p == "" {
+		return Entry{}, false, nil
+	}
+	if err != nil {
+		return Entry{}, false, fmt.Errorf("pool: %w", err)
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		return Entry{}, false, fmt.Errorf("pool: %w", err)
+	}
+	e := Entry{Host: host, Path: p, At: at, Size: fi.Size()}
+	if string(b) == stampOf(e) {
+		return Entry{}, false, nil
+	}
+	return e, true, nil
 }
 
 // cleanCache removes everything in a host's cache folder but the database
