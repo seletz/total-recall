@@ -381,7 +381,7 @@ func TestImportLocalTime(t *testing.T) {
 func TestValidHost(t *testing.T) {
 	for name, want := range map[string]bool{
 		"host-a": true, "agent_01.pool": true, "": false, "a b": false, "a:b": false, "a/b": false,
-		strings.Repeat("x", 64): true, strings.Repeat("x", 65): false, "höst": false,
+		strings.Repeat("x", 63): true, strings.Repeat("x", 64): false, "höst": false, "-a": false, ".a": false,
 	} {
 		if got := ValidHost(name); got != want {
 			t.Errorf("ValidHost(%q) = %v, want %v", name, got, want)

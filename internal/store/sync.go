@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"time"
 
@@ -504,20 +505,12 @@ func (s *Store) MissingBlobs(ctx context.Context, hashes []string) ([]string, er
 	return out, nil
 }
 
-// ValidHost reports whether name can be the host of a delivery: not
-// empty, at most 64 characters of letters, digits, '.', '_' and '-'.
-func ValidHost(name string) bool {
-	if name == "" || len(name) > 64 {
-		return false
-	}
-	for _, r := range name {
-		ok := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-'
-		if !ok {
-			return false
-		}
-	}
-	return true
-}
+// ValidHost reports whether name can be the host of a delivery: the
+// rule of the config key host, 1 to 63 letters, digits, '.', '_' or '-',
+// starting with a letter or digit.
+func ValidHost(name string) bool { return hostPattern.MatchString(name) }
+
+var hostPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 
 // Import writes a changeset delivered by host into this archive in one
 // transaction. Session rows replace the stored ones (the host's row is
