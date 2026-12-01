@@ -71,8 +71,12 @@ func TestSyncPoolSumEqualsParts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if cs.Empty() {
+				if cs.Done(sync) {
 					break
+				}
+				if cs.Empty() {
+					sync.Commit(cs)
+					continue
 				}
 				need, err := central.MissingBlobs(ctx, cs.BlobHashes())
 				if err != nil {

@@ -20,14 +20,14 @@ package store
 
 import (
 	"context"
-	"crypto/sha1"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/seletz/total-recall/internal/blobref"
@@ -38,30 +38,54 @@ import (
 // receiving archive has: the central archive is updated first.
 var ErrChangesetTooNew = errors.New("store: changeset has a newer schema than this archive; update the central archive first")
 
+// ErrSyncNeedsRevision means the archive is older than the change
+// counter (schema v12) the sync follows.
+var ErrSyncNeedsRevision = fmt.Errorf("store: the live sync needs schema v%d or later; run `total-recall migrate`", RevisionVersion)
+
 // SyncState is what a sender has delivered to one central archive and
-// the central archive acknowledged: the highest seq of events, meta
-// records and memory versions, and a hash of each session row as it was
-// sent (session rows change without new events: a rename, a continuation,
-// git info).
+// the central archive acknowledged. New rows travel by seq (Events, Meta,
+// Memory: the highest delivered); rows that changed after they were
+// delivered (reindex --actors, --rewrite-raw, a renamed session) travel by
+// the change counter: Rev is the revision up to which every change is
+// delivered. Pass is the delivery of changes in progress.
 type SyncState struct {
-	Events   int64             `json:"events"`
-	Meta     int64             `json:"meta"`
-	Memory   int64             `json:"memory"`
-	Sessions map[string]string `json:"sessions,omitempty"`
+	Events int64     `json:"events"`
+	Meta   int64     `json:"meta"`
+	Memory int64     `json:"memory"`
+	Rev    int64     `json:"rev"`
+	Pass   *SyncPass `json:"pass,omitempty"`
 }
 
-// Commit advances the state past an acknowledged changeset.
-func (st *SyncState) Commit(cs Changeset) {
-	st.Events = max(st.Events, cs.NextEvents)
-	st.Meta = max(st.Meta, cs.NextMeta)
-	st.Memory = max(st.Memory, cs.NextMemory)
-	if len(cs.Sessions) > 0 && st.Sessions == nil {
-		st.Sessions = map[string]string{}
-	}
-	for _, s := range cs.Sessions {
-		st.Sessions[s.ID] = s.hash()
-	}
+// SyncPass is a delivery of changes in progress: it covers the changes up
+// to the revision Rev it started at, of the rows delivered before it
+// started (seq up to Events and Meta), in the order of changed_rev and seq
+// from the cursors on. Changes after Rev wait for the next pass.
+type SyncPass struct {
+	Rev      int64 `json:"rev"`
+	Events   int64 `json:"events"`
+	Meta     int64 `json:"meta"`
+	EventRev int64 `json:"event_rev"`
+	EventSeq int64 `json:"event_seq"`
+	MetaRev  int64 `json:"meta_rev"`
+	MetaSeq  int64 `json:"meta_seq"`
 }
+
+// Equal reports whether two states are the same position.
+func (st SyncState) Equal(o SyncState) bool {
+	if (st.Pass == nil) != (o.Pass == nil) || st.Pass != nil && *st.Pass != *o.Pass {
+		return false
+	}
+	return st.Events == o.Events && st.Meta == o.Meta && st.Memory == o.Memory && st.Rev == o.Rev
+}
+
+// Done reports whether an export from st found nothing to deliver and
+// nothing to advance: the sender is up to date. An empty changeset that
+// is not Done only moves the state (a pass ended): the sender commits it
+// without sending and exports again.
+func (cs Changeset) Done(st SyncState) bool { return cs.Empty() && cs.Next.Equal(st) }
+
+// Commit advances the state past an acknowledged changeset.
+func (st *SyncState) Commit(cs Changeset) { *st = cs.Next }
 
 // Changeset is one delivery: rows of the sender's archive, as stored.
 type Changeset struct {
@@ -77,14 +101,14 @@ type Changeset struct {
 	// Blobs are the blobs the rows reference; Data is empty until
 	// FillBlobs loaded it for the ones the receiver lacks.
 	Blobs []SyncBlob `json:"blobs,omitempty"`
-	// NextEvents, NextMeta and NextMemory are the highest seq in the
-	// changeset: the sender's state after acknowledgement.
-	NextEvents int64 `json:"next_events"`
-	NextMeta   int64 `json:"next_meta"`
-	NextMemory int64 `json:"next_memory"`
+	// Next is the sender's state once the changeset is acknowledged; it
+	// stays with the sender.
+	Next SyncState `json:"-"`
 }
 
-// Empty reports whether the changeset carries no rows.
+// Empty reports whether the changeset carries no rows. An empty
+// changeset may still advance the state (Next): the sender commits it
+// without sending.
 func (cs Changeset) Empty() bool {
 	return len(cs.Sessions) == 0 && len(cs.Events) == 0 && len(cs.Meta) == 0 && len(cs.Memory) == 0
 }
@@ -118,12 +142,6 @@ type SyncSession struct {
 	ContinuedIn    string `json:"continued_in,omitempty"`
 	AccountID      string `json:"account_id,omitempty"`
 	OrganizationID string `json:"organization_id,omitempty"`
-}
-
-func (s SyncSession) hash() string {
-	b, _ := json.Marshal(s)
-	h := sha1.Sum(b)
-	return hex.EncodeToString(h[:])
 }
 
 func syncSession(m model.Session) SyncSession {
@@ -173,6 +191,9 @@ type SyncEvent struct {
 	Raw              []byte   `json:"raw,omitempty"`
 	RawTruncated     int64    `json:"raw_truncated,omitempty"`
 	Blobs            []string `json:"blobs,omitempty"` // sha256 by position
+	// Changed marks a row delivered before that changed since: the
+	// receiver updates it in place.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // SyncMeta is a session_meta row with its blob links.
@@ -185,6 +206,8 @@ type SyncMeta struct {
 	SourceOffset *int64   `json:"source_offset,omitempty"`
 	Raw          []byte   `json:"raw"`
 	Blobs        []string `json:"blobs,omitempty"`
+	// Changed: see SyncEvent.Changed.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // SyncMemory is a memory_versions row with its project and file: the
@@ -236,6 +259,9 @@ type ImportResult struct {
 	// harness, made from path and offset, on two hosts); they are stored
 	// as "<id>@<host>".
 	Renamed int `json:"renamed"`
+	// Updated are events and meta records delivered before that changed
+	// on the host and were updated in place.
+	Updated int `json:"updated,omitempty"`
 }
 
 // Add sums o into r.
@@ -246,84 +272,158 @@ func (r *ImportResult) Add(o ImportResult) {
 	r.Memory += o.Memory
 	r.Blobs += o.Blobs
 	r.Renamed += o.Renamed
+	r.Updated += o.Updated
 }
 
-// Export returns the rows new since st: at most limit events, limit meta
-// records and limit memory versions (0 = all), in seq order; every session
-// row that changed since st or that a returned row belongs to; the dirs of
-// the working directories they name; and the blobs the rows reference,
-// without data (see FillBlobs). st is not changed; the caller commits it
-// after the receiver acknowledged.
+// syncQuerier is what Export reads through: the read transaction.
+type syncQuerier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	PrepareContext(ctx context.Context, query string) (*sql.Stmt, error)
+}
+
+const syncEventCols = `e.seq, e.changed_rev, e.id, e.session_id, e.ts, e.kind, e.role, e.actor, e.input_kind, e.text, e.tool_name, e.model,
+	e.tokens_in, e.tokens_out, e.tokens_cache_read, e.tokens_cache_write, src.path, e.source_offset, e.raw, e.raw_truncated
+	FROM events e LEFT JOIN sources src ON src.id = e.source_id`
+
+const syncMetaCols = `m.seq, m.changed_rev, m.id, m.session_id, m.ts, m.type, src.path, m.source_offset, m.raw
+	FROM session_meta m LEFT JOIN sources src ON src.id = m.source_id`
+
+// Export returns what is new and what changed since st, read in one
+// snapshot of the archive: at most limit new events, meta records and
+// memory versions (seq order) and limit changed events and meta records
+// (order of changed_rev and seq; 0 = all); the sessions the rows belong
+// to, and, once every change of the pass is in, the sessions that changed;
+// the dirs of the working directories they name; and the blobs the rows
+// reference, without data (see FillBlobs). cs.Next is the state after the
+// receiver acknowledged; st is not changed. Needs schema v12 (the change
+// counter). Deletions are not delivered: the central archive keeps what it
+// received.
 func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset, error) {
-	cs := Changeset{Schema: s.Version(), NextEvents: st.Events, NextMeta: st.Meta, NextMemory: st.Memory}
-	lim := ""
+	cs := Changeset{Schema: s.Version()}
+	if s.Version() < RevisionVersion {
+		return cs, ErrSyncNeedsRevision
+	}
+	tx, err := s.db().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return cs, fmt.Errorf("store: export: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var rev int64
+	if err := tx.QueryRowContext(ctx, `SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision'`).Scan(&rev); err != nil {
+		return cs, fmt.Errorf("store: export: revision: %w", err)
+	}
+	next := st
+	// The cursors start after every row of revision st.Rev.
+	pass := SyncPass{Rev: rev, Events: st.Events, Meta: st.Meta, EventRev: st.Rev, EventSeq: math.MaxInt64, MetaRev: st.Rev, MetaSeq: math.MaxInt64}
+	if st.Pass != nil {
+		pass = *st.Pass
+	}
+	lim, full := "", func(n int) bool { return false }
 	if limit > 0 {
 		lim = fmt.Sprintf(" LIMIT %d", limit)
+		full = func(n int) bool { return n >= limit }
 	}
-	db := s.db()
 	need := map[string]bool{}   // sessions the rows belong to
 	hashes := map[string]bool{} // blobs the rows reference
 	cwds := map[string]bool{}
+	complete := true
 
-	rows, err := db.QueryContext(ctx, `SELECT e.seq, e.id, e.session_id, e.ts, e.kind, e.role, e.actor, e.input_kind, e.text, e.tool_name, e.model,
-		e.tokens_in, e.tokens_out, e.tokens_cache_read, e.tokens_cache_write, src.path, e.source_offset, e.raw, e.raw_truncated
-		FROM events e LEFT JOIN sources src ON src.id = e.source_id WHERE e.seq > ? ORDER BY e.seq`+lim, st.Events)
-	if err != nil {
-		return cs, fmt.Errorf("store: export events: %w", err)
-	}
-	for rows.Next() {
-		var e SyncEvent
-		var path sql.NullString
-		if err := rows.Scan(&cs.NextEvents, &e.ID, &e.SessionID, &e.TS, &e.Kind, &e.Role, &e.Actor, &e.InputKind, &e.Text, &e.ToolName, &e.Model,
-			&e.TokensIn, &e.TokensOut, &e.TokensCacheRead, &e.TokensCacheWrite, &path, &e.SourceOffset, &e.Raw, &e.RawTruncated); err != nil {
-			_ = rows.Close()
-			return cs, fmt.Errorf("store: export events: %w", err)
+	events := func(q string, changed bool, args ...any) (n int, lastRev, lastSeq int64, err error) {
+		rows, err := tx.QueryContext(ctx, "SELECT "+syncEventCols+" "+q+lim, args...)
+		if err != nil {
+			return 0, 0, 0, fmt.Errorf("store: export events: %w", err)
 		}
-		e.SourcePath = path.String
-		cs.Events = append(cs.Events, e)
-		need[e.SessionID] = true
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return cs, fmt.Errorf("store: export events: %w", err)
-	}
-
-	rows, err = db.QueryContext(ctx, `SELECT m.seq, m.id, m.session_id, m.ts, m.type, src.path, m.source_offset, m.raw
-		FROM session_meta m LEFT JOIN sources src ON src.id = m.source_id WHERE m.seq > ? ORDER BY m.seq`+lim, st.Meta)
-	if err != nil {
-		return cs, fmt.Errorf("store: export meta: %w", err)
-	}
-	for rows.Next() {
-		var m SyncMeta
-		var path sql.NullString
-		if err := rows.Scan(&cs.NextMeta, &m.ID, &m.SessionID, &m.TS, &m.Type, &path, &m.SourceOffset, &m.Raw); err != nil {
-			_ = rows.Close()
-			return cs, fmt.Errorf("store: export meta: %w", err)
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var e SyncEvent
+			var path sql.NullString
+			var crev sql.NullInt64
+			if err := rows.Scan(&lastSeq, &crev, &e.ID, &e.SessionID, &e.TS, &e.Kind, &e.Role, &e.Actor, &e.InputKind, &e.Text, &e.ToolName, &e.Model,
+				&e.TokensIn, &e.TokensOut, &e.TokensCacheRead, &e.TokensCacheWrite, &path, &e.SourceOffset, &e.Raw, &e.RawTruncated); err != nil {
+				return 0, 0, 0, fmt.Errorf("store: export events: %w", err)
+			}
+			e.SourcePath, e.Changed, lastRev = path.String, changed, crev.Int64
+			cs.Events = append(cs.Events, e)
+			need[e.SessionID] = true
+			n++
 		}
-		m.SourcePath = path.String
-		cs.Meta = append(cs.Meta, m)
-		need[m.SessionID] = true
+		return n, lastRev, lastSeq, rows.Err()
 	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return cs, fmt.Errorf("store: export meta: %w", err)
+	meta := func(q string, changed bool, args ...any) (n int, lastRev, lastSeq int64, err error) {
+		rows, err := tx.QueryContext(ctx, "SELECT "+syncMetaCols+" "+q+lim, args...)
+		if err != nil {
+			return 0, 0, 0, fmt.Errorf("store: export meta: %w", err)
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var m SyncMeta
+			var path sql.NullString
+			var crev sql.NullInt64
+			if err := rows.Scan(&lastSeq, &crev, &m.ID, &m.SessionID, &m.TS, &m.Type, &path, &m.SourceOffset, &m.Raw); err != nil {
+				return 0, 0, 0, fmt.Errorf("store: export meta: %w", err)
+			}
+			m.SourcePath, m.Changed, lastRev = path.String, changed, crev.Int64
+			cs.Meta = append(cs.Meta, m)
+			need[m.SessionID] = true
+			n++
+		}
+		return n, lastRev, lastSeq, rows.Err()
 	}
 
-	if err := s.exportLinks(ctx, cs, hashes); err != nil {
+	// New rows.
+	n, _, last, err := events("WHERE e.seq > ? ORDER BY e.seq", false, st.Events)
+	if err != nil {
+		return cs, err
+	}
+	if n > 0 {
+		next.Events = last
+	}
+	complete = complete && !full(n)
+	n, _, last, err = meta("WHERE m.seq > ? ORDER BY m.seq", false, st.Meta)
+	if err != nil {
+		return cs, err
+	}
+	if n > 0 {
+		next.Meta = last
+	}
+	complete = complete && !full(n)
+
+	// Changed rows: delivered before the pass, changed up to its revision.
+	const changedAfter = ` <= ? AND %[1]s.changed_rev <= ? AND (%[1]s.changed_rev > ? OR (%[1]s.changed_rev = ? AND %[1]s.seq > ?)) ORDER BY %[1]s.changed_rev, %[1]s.seq`
+	n, lr, ls, err := events(fmt.Sprintf("WHERE e.seq"+changedAfter, "e"), true, pass.Events, pass.Rev, pass.EventRev, pass.EventRev, pass.EventSeq)
+	if err != nil {
+		return cs, err
+	}
+	if n > 0 {
+		pass.EventRev, pass.EventSeq = lr, ls
+	}
+	complete = complete && !full(n)
+	n, lr, ls, err = meta(fmt.Sprintf("WHERE m.seq"+changedAfter, "m"), true, pass.Meta, pass.Rev, pass.MetaRev, pass.MetaRev, pass.MetaSeq)
+	if err != nil {
+		return cs, err
+	}
+	if n > 0 {
+		pass.MetaRev, pass.MetaSeq = lr, ls
+	}
+	complete = complete && !full(n)
+
+	if err := exportLinks(ctx, tx, cs, hashes); err != nil {
 		return cs, err
 	}
 
-	rows, err = db.QueryContext(ctx, `SELECT v.seq, p.harness, p.key, COALESCE(p.cwd, ''), f.path, v.ts, v.observed_at, v.sha256, v.bytes,
+	rows, err := tx.QueryContext(ctx, `SELECT v.seq, p.harness, p.key, COALESCE(p.cwd, ''), f.path, v.ts, v.observed_at, v.sha256, v.bytes,
 		f.size, COALESCE(f.mtime, ''), f.sha256 IS v.sha256
 		FROM memory_versions v JOIN memory_files f ON f.id = v.file_id JOIN memory_projects p ON p.id = f.project_id
 		WHERE v.seq > ? ORDER BY v.seq`+lim, st.Memory)
 	if err != nil {
 		return cs, fmt.Errorf("store: export memory: %w", err)
 	}
+	n = 0
 	for rows.Next() {
 		var m SyncMemory
 		var current bool
-		if err := rows.Scan(&cs.NextMemory, &m.Harness, &m.Key, &m.Cwd, &m.Path, &m.TS, &m.ObservedAt, &m.SHA256, &m.Bytes,
+		if err := rows.Scan(&next.Memory, &m.Harness, &m.Key, &m.Cwd, &m.Path, &m.TS, &m.ObservedAt, &m.SHA256, &m.Bytes,
 			&m.Size, &m.MTime, &current); err != nil {
 			_ = rows.Close()
 			return cs, fmt.Errorf("store: export memory: %w", err)
@@ -338,41 +438,58 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 			cwds[m.Cwd] = true
 		}
 		cs.Memory = append(cs.Memory, m)
+		n++
 	}
 	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return cs, fmt.Errorf("store: export memory: %w", err)
 	}
+	complete = complete && !full(n)
 
-	// Sessions: the changed ones and the ones the rows belong to. A scan
-	// of the session rows; an archive holds thousands, not millions.
-	rows, err = db.QueryContext(ctx, "SELECT "+sessionCols+" FROM sessions ORDER BY id")
-	if err != nil {
-		return cs, fmt.Errorf("store: export sessions: %w", err)
+	// Sessions: the ones the rows belong to; at the end of the pass also
+	// the ones that changed in it (on the first delivery every session,
+	// also those unchanged since before the counter).
+	cond, args := "", []any{}
+	if complete {
+		cond = " OR (changed_rev > ? AND changed_rev <= ?)"
+		args = append(args, st.Rev, pass.Rev)
+		if st.Rev == 0 {
+			cond += " OR changed_rev IS NULL"
+		}
 	}
-	for rows.Next() {
-		m, err := scanSession(rows)
+	ids := sortedKeys(need)
+	if len(ids) > 0 {
+		cond += " OR id IN (SELECT value FROM json_each(?))"
+		b, _ := jsonStrings(ids)
+		args = append(args, b)
+	}
+	if cond != "" {
+		rows, err = tx.QueryContext(ctx, "SELECT "+sessionCols+" FROM sessions WHERE "+strings.TrimPrefix(cond, " OR ")+" ORDER BY id", args...)
 		if err != nil {
-			_ = rows.Close()
 			return cs, fmt.Errorf("store: export sessions: %w", err)
 		}
-		ss := syncSession(m)
-		if need[m.ID] || st.Sessions[m.ID] != ss.hash() {
+		for rows.Next() {
+			m, err := scanSession(rows)
+			if err != nil {
+				_ = rows.Close()
+				return cs, fmt.Errorf("store: export sessions: %w", err)
+			}
+			ss := syncSession(m)
 			cs.Sessions = append(cs.Sessions, ss)
 			if ss.Cwd != "" {
 				cwds[ss.Cwd] = true
 			}
 		}
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return cs, fmt.Errorf("store: export sessions: %w", err)
+		_ = rows.Close()
+		if err := rows.Err(); err != nil {
+			return cs, fmt.Errorf("store: export sessions: %w", err)
+		}
 	}
 
 	for _, c := range sortedKeys(cwds) {
 		var d SyncDir
 		var root, url, at sql.NullString
-		err := db.QueryRowContext(ctx, `SELECT cwd, git_root, git_remote_url, resolved_at FROM dirs WHERE cwd = ?`, c).Scan(&d.Cwd, &root, &url, &at)
+		err := tx.QueryRowContext(ctx, `SELECT cwd, git_root, git_remote_url, resolved_at FROM dirs WHERE cwd = ?`, c).Scan(&d.Cwd, &root, &url, &at)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -385,7 +502,7 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 
 	for _, h := range sortedKeys(hashes) {
 		var b SyncBlob
-		err := db.QueryRowContext(ctx, `SELECT sha256, media_type, bytes, encoding FROM blobs WHERE sha256 = ?`, h).
+		err := tx.QueryRowContext(ctx, `SELECT sha256, media_type, bytes, encoding FROM blobs WHERE sha256 = ?`, h).
 			Scan(&b.SHA256, &b.MediaType, &b.Bytes, &b.Encoding)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue // a link without data cannot happen; a memory version of a lost blob is sent without it
@@ -395,12 +512,24 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 		}
 		cs.Blobs = append(cs.Blobs, b)
 	}
+
+	if complete {
+		next.Rev, next.Pass = pass.Rev, nil
+	} else {
+		next.Pass = &pass
+	}
+	cs.Next = next
 	return cs, nil
+}
+
+func jsonStrings(v []string) (string, error) {
+	b, err := json.Marshal(v)
+	return string(b), err
 }
 
 // exportLinks fills the blob links of the events and meta records of cs
 // and adds their hashes to hashes.
-func (s *Store) exportLinks(ctx context.Context, cs Changeset, hashes map[string]bool) error {
+func exportLinks(ctx context.Context, q syncQuerier, cs Changeset, hashes map[string]bool) error {
 	for _, l := range []struct {
 		table, col string
 		ids        []string
@@ -412,7 +541,7 @@ func (s *Store) exportLinks(ctx context.Context, cs Changeset, hashes map[string
 		if len(l.ids) == 0 {
 			continue
 		}
-		stmt, err := s.db().PrepareContext(ctx, "SELECT sha256 FROM "+l.table+" WHERE "+l.col+" = ? ORDER BY position")
+		stmt, err := q.PrepareContext(ctx, "SELECT sha256 FROM "+l.table+" WHERE "+l.col+" = ? ORDER BY position")
 		if err != nil {
 			return fmt.Errorf("store: export %s: %w", l.table, err)
 		}
@@ -627,19 +756,31 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		sources[path] = id
 		return id, nil
 	}
-	// rowID returns the ID a row is stored under: its own, or
-	// "<id>@<host>" when the archive holds the ID for another session.
-	rowID := func(table, id, sessionID string) (string, error) {
-		var owner string
-		err := tx.QueryRowContext(ctx, "SELECT session_id FROM "+table+" WHERE id = ?", id).Scan(&owner)
-		if errors.Is(err, sql.ErrNoRows) || err == nil && owner == sessionID {
-			return id, nil
+	// rowID returns the ID a row is stored under and whether the archive
+	// has it: its own ID, or "<id>@<host>" when the archive holds the ID
+	// for another session.
+	rowID := func(table, id, sessionID string) (string, bool, error) {
+		owner := func(id string) (string, bool, error) {
+			var o string
+			err := tx.QueryRowContext(ctx, "SELECT session_id FROM "+table+" WHERE id = ?", id).Scan(&o)
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", false, nil
+			}
+			if err != nil {
+				return "", false, fmt.Errorf("store: import %s %s: %w", table, id, err)
+			}
+			return o, true, nil
 		}
-		if err != nil {
-			return "", fmt.Errorf("store: import %s %s: %w", table, id, err)
+		o, ok, err := owner(id)
+		if err != nil || !ok || o == sessionID {
+			return id, ok, err
 		}
-		res.Renamed++
-		return id + "@" + host, nil
+		alt := id + "@" + host
+		_, ok, err = owner(alt)
+		if err == nil && !ok {
+			res.Renamed++
+		}
+		return alt, ok, err
 	}
 	link := func(table, col, id string, hashes []string) error {
 		for i, h := range hashes {
@@ -653,6 +794,25 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		return nil
 	}
 
+	// relink replaces the blob links of a changed row.
+	relink := func(table, col, id string, hashes []string) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+col+" = ?", id); err != nil {
+			return fmt.Errorf("store: import %s of %s: %w", table, id, err)
+		}
+		return link(table, col, id, hashes)
+	}
+	// A changed event: the columns a host changes after the insert
+	// (reindex, --rewrite-raw, backfills); only when one really differs,
+	// so a repeated delivery stamps no new revision.
+	upd, err := tx.PrepareContext(ctx, `UPDATE events SET actor = ?, input_kind = ?, text = ?, tool_name = ?, model = ?,
+		tokens_in = ?, tokens_out = ?, tokens_cache_read = ?, tokens_cache_write = ?, raw = ?, raw_truncated = ?
+		WHERE id = ? AND (actor IS NOT ? OR input_kind IS NOT ? OR text IS NOT ? OR tool_name IS NOT ? OR model IS NOT ?
+			OR tokens_in IS NOT ? OR tokens_out IS NOT ? OR tokens_cache_read IS NOT ? OR tokens_cache_write IS NOT ?
+			OR raw IS NOT ? OR raw_truncated IS NOT ?)`)
+	if err != nil {
+		return res, fmt.Errorf("store: prepare: %w", err)
+	}
+	defer func() { _ = upd.Close() }()
 	ins, err := tx.PrepareContext(ctx, `INSERT INTO events
 		(id, session_id, ts, ts_local, kind, role, actor, text, tool_name, model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, source_id, source_offset, raw, raw_truncated, input_kind)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
@@ -667,9 +827,26 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		if err := ensureSession(e.SessionID); err != nil {
 			return res, err
 		}
-		id, err := rowID("events", e.ID, e.SessionID)
+		id, exists, err := rowID("events", e.ID, e.SessionID)
 		if err != nil {
 			return res, err
+		}
+		if exists {
+			if !e.Changed {
+				continue
+			}
+			vals := []any{e.Actor, e.InputKind, e.Text, e.ToolName, e.Model, e.TokensIn, e.TokensOut, e.TokensCacheRead, e.TokensCacheWrite, e.Raw, e.RawTruncated}
+			r, err := upd.ExecContext(ctx, append(append(append([]any{}, vals...), id), vals...)...)
+			if err != nil {
+				return res, fmt.Errorf("store: import changed event %s: %w", e.ID, err)
+			}
+			if n, _ := r.RowsAffected(); n > 0 {
+				res.Updated++
+				if err := relink("event_blobs", "event_id", id, e.Blobs); err != nil {
+					return res, err
+				}
+			}
+			continue
 		}
 		var local any
 		if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil {
@@ -698,9 +875,25 @@ func (s *Store) Import(ctx context.Context, host string, cs Changeset) (ImportRe
 		if err := ensureSession(m.SessionID); err != nil {
 			return res, err
 		}
-		id, err := rowID("session_meta", m.ID, m.SessionID)
+		id, exists, err := rowID("session_meta", m.ID, m.SessionID)
 		if err != nil {
 			return res, err
+		}
+		if exists {
+			if !m.Changed {
+				continue
+			}
+			r, err := tx.ExecContext(ctx, `UPDATE session_meta SET raw = ? WHERE id = ? AND raw IS NOT ?`, m.Raw, id, m.Raw)
+			if err != nil {
+				return res, fmt.Errorf("store: import changed meta record %s: %w", m.ID, err)
+			}
+			if n, _ := r.RowsAffected(); n > 0 {
+				res.Updated++
+				if err := relink("meta_blobs", "meta_id", id, m.Blobs); err != nil {
+					return res, err
+				}
+			}
+			continue
 		}
 		src, err := srcOf(m.SourcePath, m.SessionID)
 		if err != nil {

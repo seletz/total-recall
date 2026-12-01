@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -111,8 +112,12 @@ func deliver(t *testing.T, src, dst *Store, host string, st SyncState, limit int
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cs.Empty() {
+		if cs.Done(st) {
 			return st, sum
+		}
+		if cs.Empty() {
+			st.Commit(cs)
+			continue
 		}
 		need, err := dst.MissingBlobs(ctx, cs.BlobHashes())
 		if err != nil {
@@ -342,7 +347,7 @@ func TestImportTwoHosts(t *testing.T) {
 		_, r = deliver(t, host, central, "host-"+h, SyncState{}, 0) // again, lost acknowledgement
 		res.Add(r)
 	}
-	if res.Events != 8 || res.Sessions != 4 || res.Renamed != 2 {
+	if res.Events != 8 || res.Sessions != 4 || res.Renamed != 1 {
 		t.Errorf("result = %+v", res)
 	}
 	for q, want := range map[string]int{
@@ -386,5 +391,89 @@ func TestValidHost(t *testing.T) {
 		if got := ValidHost(name); got != want {
 			t.Errorf("ValidHost(%q) = %v, want %v", name, got, want)
 		}
+	}
+}
+
+// TestExportChangedRows: rows that change after their delivery (reindex
+// --actors, --rewrite-raw) travel again and are updated in place, with
+// their blob links; a second delivery changes nothing, and the central
+// archive ends equal to the host.
+func TestExportChangedRows(t *testing.T) {
+	for _, limit := range []int{0, 1} {
+		t.Run(fmt.Sprintf("limit=%d", limit), func(t *testing.T) {
+			host, _ := openTestStore(t)
+			fillHost(t, host, "a")
+			central, _ := openTestStore(t)
+			st, _ := deliver(t, host, central, "host-a", SyncState{}, limit)
+
+			if _, err := host.SetEventActors(ctx, []ActorChange{
+				{ID: "claude:a-e1", Actor: model.ActorAutomation},
+				{ID: "claude:a-e2", Actor: model.ActorPeer},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			m := metaRecord("claude:a-m2", "claude:a-s2", "mode", `{"mode":"plan"}`)
+			if _, err := host.WriteBatchOpts(ctx, SourceState{}, nil, nil, WriteOptions{Meta: []model.Meta{m}, RewriteRaw: true}); err != nil {
+				t.Fatal(err)
+			}
+			st, res := deliver(t, host, central, "host-a", st, limit)
+			if res.Updated != 3 || res.Events != 0 || res.Meta != 0 {
+				t.Errorf("result = %+v, want 3 updated", res)
+			}
+			a, b := dump(t, host), dump(t, central)
+			for _, name := range []string{"events", "meta", "sessions"} {
+				if strings.Join(a[name], "\n") != strings.Join(b[name], "\n") {
+					t.Errorf("%s differs:\nhost    %v\ncentral %v", name, a[name], b[name])
+				}
+			}
+			if _, res = deliver(t, host, central, "host-a", st, limit); res != (ImportResult{}) {
+				t.Errorf("third delivery = %+v", res)
+			}
+		})
+	}
+}
+
+// TestExportPassAcrossBatches: a change during a pass that runs over
+// several changesets is not lost: it comes with the next pass.
+func TestExportPassAcrossBatches(t *testing.T) {
+	host, _ := openTestStore(t)
+	fillHost(t, host, "a")
+	central, _ := openTestStore(t)
+	st, _ := deliver(t, host, central, "host-a", SyncState{}, 0)
+	if _, err := host.SetEventActors(ctx, []ActorChange{{ID: "claude:a-e1", Actor: model.ActorAutomation}, {ID: "claude:a-e2", Actor: model.ActorPeer}}); err != nil {
+		t.Fatal(err)
+	}
+	// First changeset of the pass, limit 1: one changed event.
+	cs, err := host.Export(ctx, st, 1)
+	if err != nil || len(cs.Events) != 1 || cs.Next.Pass == nil {
+		t.Fatalf("first batch = %d events, pass %+v, %v", len(cs.Events), cs.Next.Pass, err)
+	}
+	if _, err := central.Import(ctx, "host-a", cs); err != nil {
+		t.Fatal(err)
+	}
+	st.Commit(cs)
+	// A change during the pass, to the event just delivered.
+	if _, err := host.SetEventActors(ctx, []ActorChange{{ID: "claude:a-e1", Actor: model.ActorHuman}}); err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, host, central, "host-a", st, 1)
+	a, b := dump(t, host), dump(t, central)
+	if strings.Join(a["events"], "\n") != strings.Join(b["events"], "\n") {
+		t.Errorf("events differ:\nhost    %v\ncentral %v", a["events"], b["events"])
+	}
+}
+
+// TestExportNeedsRevision: an archive before the change counter cannot
+// be exported.
+func TestExportNeedsRevision(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "old.db")
+	openAtVersion(t, p, RevisionVersion-1)
+	s, err := OpenReadOnly(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if _, err := s.Export(ctx, SyncState{}, 0); !errors.Is(err, ErrSyncNeedsRevision) {
+		t.Errorf("err = %v", err)
 	}
 }
