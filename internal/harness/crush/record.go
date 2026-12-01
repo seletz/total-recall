@@ -335,7 +335,7 @@ func (a *Adapter) record(path string, pos int64, m row, sessions map[string]row,
 		sraw := rawJSON(srow, "", "")
 		h := sha256.Sum256([]byte(native + "\x00session\x00" + sraw))
 		rec.Meta = append(rec.Meta, model.Meta{ID: HarnessName + ":" + hex.EncodeToString(h[:16]), SessionID: sid,
-			TS: time.Unix(srow.int("updated_at"), 0).UTC(), Type: "session", SourcePath: path, SourceOffset: pos, Raw: sraw})
+			TS: time.Unix(srow.int("updated_at"), 0).UTC(), Type: MetaSession, SourcePath: path, SourceOffset: pos, Raw: sraw})
 	}
 	return rec
 }

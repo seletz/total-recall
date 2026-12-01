@@ -35,7 +35,7 @@ const withTokens = `UPDATE events SET
 	tokens_cache_read = CASE WHEN seq % 5 = 0 THEN NULL ELSE 400 + seq % 401 END,
 	tokens_cache_write = CASE WHEN seq % 5 = 0 THEN NULL ELSE seq % 97 END,
 	model = CASE seq % 3 WHEN 0 THEN 'kompass-model-opus-x' WHEN 1 THEN 'kompass-model-sonnet-y' ELSE 'kompass-model-haiku-z' END
- WHERE role = 'assistant' AND kind = 'message'`
+ WHERE role = 'assistant' AND kind = 'message' AND session_id LIKE 'claude:%'` // Crush keeps no tokens per event
 
 // env is a demo archive with a config pointing at it and an analytics
 // database path; run executes the analytics CLI in it.
@@ -658,6 +658,39 @@ func TestBuildSeesArchiveChanges(t *testing.T) {
 		}
 		if c.want != "" && !strings.Contains(text.String(), c.want) || c.not != "" && strings.Contains(text.String(), c.not) {
 			t.Errorf("%s: %q", c.name, text.String())
+		}
+	}
+}
+
+// TestTokensNoteMatchesStats: tokens and usage name the sessions whose
+// events carry no tokens per harness (#446), with the numbers of
+// total-recall stats --json (tokens.without_event_tokens); with --json the
+// note goes to stderr and the rows stay as they are.
+func TestTokensNoteMatchesStats(t *testing.T) {
+	e := newEnv(t)
+	e.mustRun("build", "--db", e.analytics)
+	want := e.stats()["tokens"].(map[string]any)["without_event_tokens"].([]any)
+	if len(want) == 0 {
+		t.Fatal("the demo archive has sessions without tokens per event")
+	}
+	var lines []string
+	for _, it := range want {
+		o := it.(map[string]any)
+		lines = append(lines, fmt.Sprintf("  %s: %d sessions", o["harness"], num(o["sessions"])))
+	}
+	for _, cmd := range []string{"tokens", "usage"} {
+		out := e.mustRun(cmd, "--db", e.analytics)
+		_, jsonOut, errOut := e.run(cmd, "--db", e.analytics, "--json")
+		for _, l := range lines {
+			if !strings.Contains(out, l) {
+				t.Errorf("%s lacks %q:\n%s", cmd, l, out)
+			}
+			if !strings.Contains(errOut, l) || strings.Contains(jsonOut, "sessions with agent events but no tokens") {
+				t.Errorf("%s --json: note not (only) on stderr: %q / %q", cmd, errOut, jsonOut)
+			}
+		}
+		if !strings.Contains(out, "Crush keeps no tokens per event") {
+			t.Errorf("%s lacks the Crush note:\n%s", cmd, out)
 		}
 	}
 }

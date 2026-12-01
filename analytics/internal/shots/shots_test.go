@@ -143,6 +143,8 @@ func TestKeysAndMouse(t *testing.T) {
 		{"span month first", []string{"click:span=month", "home"}, []string{"2026-05-01 … 2026-05-31"}, nil},
 		{"span year coarsens", []string{"click:span=year"}, []string{"range    ← 2026-01-01 … 2026-12-31 →  2026", "by month: weeks do not fit", "period   day week [month]"}, nil},
 		{"span back to fit", []string{"click:span=year", "click:span=fit"}, []string{"26 of 26 weeks", "period   day [week] month"}, nil},
+		{"tokens name the sessions without tokens", []string{"click:show=tokens", "click:by=model"}, []string{"not counted, no tokens per event: crush 4 sessions"}, nil},
+		{"other metrics do not", []string{"click:show=tool calls"}, nil, []string{"not counted"}},
 		{"help from the footer", []string{"click:? help"}, []string{"keys: usage", "esc back • q quit"}, []string{"m show •"}},
 		{"help closes", []string{"?", "esc"}, []string{"m show • b by"}, []string{"keys: usage"}},
 	} {

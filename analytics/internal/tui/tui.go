@@ -146,6 +146,9 @@ type Model struct {
 	// over all keys; only for hours where report.Booked holds.
 	booked      map[string]float64
 	bookedTotal float64
+	// without are the sessions not in the tokens metric because their
+	// events carry no tokens (Crush, #446), per harness.
+	without []report.HarnessSessions
 
 	colors  *chart.Colors
 	err     error
@@ -207,8 +210,11 @@ type totalsMsg struct {
 	// booked is nil unless the window has a time to book.
 	booked      map[string]float64
 	bookedTotal float64
-	err         error
-	window      [2]string
+	// without are the sessions not in the tokens metric because their
+	// events carry no tokens (Crush, #446), per harness.
+	without []report.HarnessSessions
+	err     error
+	window  [2]string
 }
 
 // load reads the series of the current choices (and the hosts and days
@@ -310,6 +316,11 @@ func (m Model) loadTotals() tea.Cmd {
 				return err
 			}
 			msg.total = all["total"][""]
+			if mt.name == "tokens" {
+				if msg.without, err = report.WithoutEventTokens(ctx, db, f); err != nil {
+					return err
+				}
+			}
 			f.By = metricBy
 			if mt.worktime && report.Booked(f) {
 				msg.booked = map[string]float64{}
@@ -368,6 +379,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.err = msg.err; m.err == nil {
 			m.totals, m.total = msg.totals, msg.total
 			m.booked, m.bookedTotal = msg.booked, msg.bookedTotal
+			m.without = msg.without
 		}
 		return m, nil
 	case tea.KeyPressMsg:
@@ -855,6 +867,13 @@ func (m Model) table(top []string, other bool) []string {
 		cols += fmt.Sprintf("  %10s", "BOOKED")
 	case mt.worktime:
 		note += " · booked: by category, all hosts"
+	}
+	if mt.name == "tokens" && len(m.without) > 0 {
+		var parts []string
+		for _, h := range m.without {
+			parts = append(parts, fmt.Sprintf("%s %d", h.Harness, h.Sessions))
+		}
+		note += " · not counted, no tokens per event: " + strings.Join(parts, ", ") + " sessions"
 	}
 	out := []string{m.line(" " + m.th.Label.Render(cols) + m.th.Muted.Render(note))}
 	cells := func(name string, v, b float64) string {

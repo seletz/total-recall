@@ -164,3 +164,24 @@ func (s *Store) metaOf(ctx context.Context, id string) (m model.Meta, ok bool, e
 	m.Raw, err = rawText(b)
 	return m, true, err
 }
+
+// LatestMeta returns the line of the meta record of type typ last written
+// for a session (the highest seq): the newest state of a record the
+// harness keeps changing (Crush: the session row). ok is false when the
+// session has none.
+func (s *Store) LatestMeta(ctx context.Context, sessionID, typ string) (raw string, ok bool, err error) {
+	var b []byte
+	err = s.db().QueryRowContext(ctx, `SELECT raw FROM session_meta WHERE session_id = ? AND type = ? ORDER BY seq DESC LIMIT 1`,
+		sessionID, typ).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("store: meta %s %s: %w", sessionID, typ, err)
+	}
+	raw, err = rawText(b)
+	if err != nil {
+		return "", false, fmt.Errorf("store: meta %s %s: %w", sessionID, typ, err)
+	}
+	return raw, true, nil
+}

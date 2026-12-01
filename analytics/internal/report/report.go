@@ -200,6 +200,41 @@ func TokensRows(ctx context.Context, db Querier, f Filter) ([]Tokens, error) {
 	return out, err
 }
 
+// HarnessSessions is a number of sessions of one harness.
+type HarnessSessions struct {
+	Harness  string `json:"harness"`
+	Sessions int64  `json:"sessions"`
+}
+
+// WithoutEventTokens counts per harness the sessions with agent events in
+// f's range and hosts none of which carries tokens: their use is missing
+// from every token sum (Crush keeps no tokens per event, #446). By and
+// Period of f do not matter. Sorted by harness.
+func WithoutEventTokens(ctx context.Context, db Querier, f Filter) ([]HarnessSessions, error) {
+	f.Period = "total"
+	_, where, args, err := f.where()
+	if err != nil {
+		return nil, err
+	}
+	q := `SELECT harness, count(*) FROM (
+		SELECT harness, session_id FROM analytics_events_v1 WHERE actor = 'agent' AND ` + where + `
+		GROUP BY harness, session_id
+		HAVING max(COALESCE(tokens_in, 0) + COALESCE(tokens_out, 0)) = 0
+	) GROUP BY harness ORDER BY harness`
+	out := []HarnessSessions{}
+	err = scanRows(ctx, db, q, args, func(rows *sql.Rows) error {
+		var h HarnessSessions
+		var name sql.NullString
+		if err := rows.Scan(&name, &h.Sessions); err != nil {
+			return err
+		}
+		h.Harness = name.String
+		out = append(out, h)
+		return nil
+	})
+	return out, err
+}
+
 // Worktime is one row of a work time report.
 type Worktime struct {
 	Period         string  `json:"period"`

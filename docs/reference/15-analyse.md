@@ -158,6 +158,10 @@ $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  host-a       937   3103  10981        7675          0           0
 
+not in these sums, sessions with agent events but no tokens per event:
+  claude: 933 sessions
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+
 $ total-recall-analytics query "SELECT count(*) AS sessions, count(*) FILTER (WHERE human_events + agent_events = 0) AS without_human_or_agent FROM analytics_sessions_v1"
 sessions  without_human_or_agent
 938       1
@@ -233,10 +237,16 @@ TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  host-a       639   2068   7528        5315   99166013     1232133
 total  host-b       301   1039   3457        2360   45018319      563130
 
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+
 $ total-recall-analytics tokens --by host
 TOTAL  HOST    EVENTS     INPUT  FRESH  CACHE READ  CACHE WRITE  UNSPLIT   OUTPUT
 total  host-a    7528  99166013  22584    91370456      7772973        0  1232133
 total  host-b    3442  45018319  10326    41321787      3686206        0   563130
+
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
@@ -414,9 +424,15 @@ total  demo-small-4       195      0    592         397    2494020       95581
 total  glm-5                3      0     12           5          0           0
 total  qwen3-coder          1      0      3           1          0           0
 
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+
 $ total-recall-analytics usage --by none
 TOTAL  SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total       940   3107  10985        7675  144184332     1795263
+
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 ```
 
 Die Sessions der Zeilen ergeben 1682, insgesamt sind es 940; `HUMAN`, `AGENT`, `TOOL CALLS` und die Tokens ergeben das Gesamt. In der TUI gilt dasselbe für `sessions` nach `model` oder `tool`: Die Zeile `all` der Tabelle ist das Gesamt, nicht die Summe der Zeilen.
@@ -428,6 +444,9 @@ $ total-recall-analytics usage --by project --host host-b
 TOTAL  PROJECT      SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  kompass            27    106    358         249    4850364       58899
 total  wetterwarte       274    933   3099        2111   40167955      504231
+
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 ```
 
 ```console
@@ -438,6 +457,10 @@ total  fahrtenbuch       116    389   1375         958          0           0
 total  kompass           414   1335   4872        3444          0           0
 total  wetterwarte       274    933   3099        2111          0           0
 total  ~/notizen          75    241    866         608          0           0
+
+not in these sums, sessions with agent events but no tokens per event:
+  claude: 936 sessions
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 ```
 
 ```console
@@ -445,6 +468,10 @@ $ total-recall-analytics usage --by none --period month --since 2026-09-01
 MONTH    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 2026-09       175    589   2142        1517          0           0
 2026-10       182    591   2060        1431          0           0
+
+not in these sums, sessions with agent events but no tokens per event:
+  claude: 353 sessions
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 ```
 
 ```console
@@ -511,14 +538,29 @@ JSON: eine Liste mit je `period`, `key` (`null` ohne Wert, etwa ein Event ohne M
 total-recall-analytics tokens [--by GRUPPE] [--period …] [--since …] [--until …] [--json]
 ```
 
-Events mit Token-Angaben und ihre Tokens, gruppiert wie bei `usage` (Standard `--by model`): Input mit seiner Aufteilung (frisch, Cache-Lesen, Cache-Schreiben, ohne Aufteilung; die vier ergeben zusammen den Input) und Output, mit denselben Schlüsseln wie `tokens` in `total-recall stats --json` und denselben Zahlen je Modell (Test). Auf dem Demo-Archiv ohne Token-Angaben ist die Liste leer:
+Events mit Token-Angaben und ihre Tokens, gruppiert wie bei `usage` (Standard `--by model`): Input mit seiner Aufteilung (frisch, Cache-Lesen, Cache-Schreiben, ohne Aufteilung; die vier ergeben zusammen den Input) und Output, mit denselben Schlüsseln wie `tokens` in `total-recall stats --json` und denselben Zahlen je Modell (Test). Auf dem Demo-Archiv ohne Token-Angaben ist die Liste leer, und der Hinweis darunter nennt alle Sessions (siehe [Sessions ohne Tokens je Event](#ohne-tokens)):
 
 ```console
 $ total-recall-analytics tokens --by model
 TOTAL  MODEL  EVENTS  INPUT  FRESH  CACHE READ  CACHE WRITE  UNSPLIT  OUTPUT
+
+not in these sums, sessions with agent events but no tokens per event:
+  claude: 936 sessions
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
 ```
 
 JSON: eine Liste mit je `period`, `key`, `events`, `input`, `fresh`, `cache_read`, `cache_write`, `unsplit`, `output`.
+
+#### Sessions ohne Tokens je Event { #ohne-tokens }
+
+[Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) speichert keine Tokens je Nachricht. Seine Sessions zählen in `usage` bei Sessions, Events und Tool-Aufrufen mit, fehlen aber in jeder Token-Summe. Deshalb nennen `usage` und `tokens` nach der Tabelle je Harness die Sessions im Zeitraum (und auf den Hosts von `--host`), die Agenten-Events, aber kein einziges Event mit Tokens haben; im Demo-Pool:
+
+```console
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+```
+
+Mit `--json` steht der Hinweis auf stderr, die Liste auf stdout bleibt, wie sie ist. Die Zahlen sind die von `tokens.without_event_tokens` in [`total-recall stats --json`](10-befehle.md#stats-tokens) auf demselben Archiv (Test). Was Crush selbst je Session festhält (Kosten der Session, Kontext und Ausgabe des letzten Schritts), zeigt [`total-recall show`](10-befehle.md#show). In der TUI steht der Hinweis bei der Kennzahl `tokens` im Kopf der Tabelle.
 
 ### worktime
 
@@ -882,11 +924,11 @@ Ein Klick auf `host` in der Zeile `by` teilt nach Host:
 
 *Analyse-TUI: Events je Host und Woche, per Klick in der Zeile by*
 
-`tokens` nach `model` und `month`; im Demo-Pool wechseln die Hauptsessions im August das Modell:
+`tokens` nach `model` und `month`; im Demo-Pool wechseln die Hauptsessions im August das Modell. Rechts im Kopf der Tabelle stehen die Sessions, die in den Tokens fehlen, weil ihre Events keine tragen (`not counted, no tokens per event: crush 4 sessions`, siehe [Sessions ohne Tokens je Event](#ohne-tokens)); bei den anderen Kennzahlen fehlt der Zusatz:
 
-![Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen](../assets/analytics-screenshots/analytics-tokens.png)
+![Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen, im Kopf der Tabelle die Crush-Sessions ohne Tokens je Event](../assets/analytics-screenshots/analytics-tokens.png)
 
-*Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen*
+*Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen, im Kopf der Tabelle die Crush-Sessions ohne Tokens je Event*
 
 `raw hours` zeigt die Arbeitszeit, über alle Hosts zusammen gerechnet wie bei `worktime`. Diagramm und Spalte `RAW HOURS` sind die **Rohzeit** (`raw_seconds`), in ganzen Minuten wie bei `worktime`. Die **gebuchte Zeit** (`rounded_seconds`, je Arbeitstag und Kategorie gerundet, wie `worktime --by category`) steht in der Spalte `BOOKED`, nach `category` und mit `all` in der Zeile `host`:
 

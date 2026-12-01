@@ -52,11 +52,22 @@ type ModelTokens struct {
 	Tokens
 }
 
+// HarnessSessions counts sessions of one harness.
+type HarnessSessions struct {
+	Harness  string
+	Sessions int
+}
+
 // TokenStats are the token counts of a period.
 type TokenStats struct {
 	Total   Tokens
 	ByDay   []DayTokens   // sorted by day
 	ByModel []ModelTokens // largest input first, then model
+	// WithoutEventTokens counts, per harness, the sessions with agent
+	// events in the range none of which carries token counts: their use is
+	// missing from the sums (Crush keeps no tokens per event). Sorted by
+	// harness; empty, not nil, without such sessions.
+	WithoutEventTokens []HarnessSessions
 }
 
 // TokenStats sums the token counts of the events in f's range, in total,
@@ -130,5 +141,46 @@ func (s *Store) TokenStats(ctx context.Context, f StatsFilter) (TokenStats, erro
 		}
 		return a.Model < b.Model
 	})
-	return out, nil
+	out.WithoutEventTokens, err = s.withoutEventTokens(ctx, f)
+	return out, err
+}
+
+// withoutEventTokens counts per harness the sessions with agent events in
+// f's range of which none carries token counts.
+func (s *Store) withoutEventTokens(ctx context.Context, f StatsFilter) ([]HarnessSessions, error) {
+	cond := []string{"e.actor = 'agent'"}
+	var args []any
+	if !f.Since.IsZero() {
+		cond = append(cond, "e.ts >= ?")
+		args = append(args, formatTime(f.Since))
+	}
+	if !f.Until.IsZero() {
+		cond = append(cond, "e.ts < ?")
+		args = append(args, formatTime(f.Until))
+	}
+	from := "events e JOIN sessions s ON s.id = e.session_id"
+	if f.Owners != nil {
+		c, a := f.Owners.cond("p")
+		cond, args = append(cond, c), append(args, a...)
+		from += " LEFT JOIN sessions p ON p.id = s.parent_id"
+	}
+	rows, err := s.db().QueryContext(ctx, `SELECT harness, count(*) FROM (
+		SELECT s.harness AS harness, e.session_id
+		FROM `+from+` WHERE `+strings.Join(cond, " AND ")+`
+		GROUP BY e.session_id
+		HAVING max(e.tokens_in IS NOT NULL OR e.tokens_out IS NOT NULL) = 0
+	) GROUP BY harness ORDER BY harness`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: token stats: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []HarnessSessions{}
+	for rows.Next() {
+		var h HarnessSessions
+		if err := rows.Scan(&h.Harness, &h.Sessions); err != nil {
+			return nil, fmt.Errorf("store: token stats: %w", err)
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }
