@@ -18,6 +18,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/harness/crush"
+	"github.com/seletz/total-recall/internal/harness/opencode"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/redact"
@@ -104,6 +105,9 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 		// record has).
 		out = append(out, crush.New(c.DataDir, crush.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes), crush.WithLogf(logf),
 			crush.WithFileHistory(cfg.Ingest.StoreFileHistory && cfg.Ingest.StoreRaw)))
+	}
+	if c := cfg.Harness.OpenCode; c.Enabled {
+		out = append(out, opencode.New(c.DB, opencode.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes)))
 	}
 	return out
 }

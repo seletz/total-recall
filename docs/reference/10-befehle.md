@@ -147,22 +147,23 @@ total-recall status --errors 20         # bis zu 20 Fehlerzeilen statt 5
 Ausgabe gegen das Demo-Archiv, gleich nach einem Backup:
 
 ```text
-database              /home/mara/.local/share/total-recall/archive.db
-host                  host-a  archive de00000000000000000000000000a001
-size                  11.0 MiB
-page size             4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                v12 (binary supports v12)
-sessions              940
-events                21970
-sources               937
-raw                   1.7 MiB in 21970 events, compressed 4.2x (estimated from 2000 rows)
-blobs                 21 blobs, 5.1 KiB (4.0 KiB stored): 16 attachments 3.3 KiB, 5 files 735 B
-meta records          0.0 MiB in 9 records
-memory                8 files in 6 projects (1 deleted), 15 versions, 2.9 KiB (2.2 KiB stored)
-last ingest (claude)  2026-11-02 10:00  (25d17h ago)
-last ingest (crush)   2026-11-02 10:00  (25d17h ago)
-last backup           /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
-log                   /home/mara/.local/share/total-recall/total-recall.log
+database                /home/mara/.local/share/total-recall/archive.db
+host                    host-a  archive de00000000000000000000000000a001
+size                    11.0 MiB
+page size               4096  (total-recall maintenance rebuilds with 16384 and saves space)
+schema                  v12 (binary supports v12)
+sessions                944
+events                  22000
+sources                 938
+raw                     1.7 MiB in 22000 events, compressed 4.2x (estimated from 2000 rows)
+blobs                   21 blobs, 5.1 KiB (4.0 KiB stored): 16 attachments 3.3 KiB, 5 files 735 B
+meta records            0.0 MiB in 19 records
+memory                  8 files in 6 projects (1 deleted), 15 versions, 2.9 KiB (2.2 KiB stored)
+last ingest (claude)    2026-11-02 10:00  (25d17h ago)
+last ingest (crush)     2026-11-02 10:00  (25d17h ago)
+last ingest (opencode)  2026-11-02 10:00  (25d17h ago)
+last backup             /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
+log                     /home/mara/.local/share/total-recall/total-recall.log
 
 recent errors (last 24h, since 2026-11-27 03:55): none
 ```
@@ -999,19 +1000,20 @@ DATE        DAY  CATEGORY     RAW    ROUNDED  HOLIDAY
 2026-10-27  Tue  fahrtenbuch  55m    1h00m    -
 2026-10-27  Tue  kompass      3h13m  3h15m    -
 2026-10-27  Tue  wetterwarte  8m     15m      -
+2026-10-28  Wed  fahrtenbuch  5m     15m      -
 2026-10-28  Wed  kompass      2h52m  3h00m    -
 2026-10-28  Wed  wetterwarte  53m    1h00m    -
 2026-10-29  Thu  kompass      26m    30m      -
 2026-10-29  Thu  wetterwarte  3m     15m      -
-2026-10-30  Fri  fahrtenbuch  1h11m  1h15m    -
+2026-10-30  Fri  fahrtenbuch  1h17m  1h30m    -
 2026-10-30  Fri  kompass      2h50m  3h00m    -
 2026-10-30  Fri  wetterwarte  13m    15m      -
 
 CATEGORY     RAW     ROUNDED  DAYS
-fahrtenbuch  2h51m   3h00m    3
+fahrtenbuch  3h03m   3h30m    4
 kompass      11h55m  12h30m   5
 wetterwarte  1h44m   2h15m    5
-total        16h31m  17h45m   5
+total        16h42m  18h15m   5
 ```
 
 **Methode.** Grundlage sind nur deine eigenen Nachrichten (`actor = 'human'`), über alle Sessions hinweg in einer Zeitlinie. Die Lücke zwischen zwei aufeinanderfolgenden Nachrichten zählt für das Projekt der späteren: bis `max_gap` (Default 20 min) voll, darüber (Pause, Meeting, erste Nachricht des Tages) nur `min_credit` (Default 3 min). Die Zeit nach der letzten Nachricht eines Tages zählt nicht. Die Summe je Kategorie und Tag wird auf `grid` gerundet (Default 15 min aufwärts). Alles kommt aus [`[worktime]`](20-konfiguration.md#worktime).
@@ -1297,17 +1299,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     643       15088   ok
+host-b  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     643       15088   ok
+host-b  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1438,6 +1440,7 @@ Prüft die Transkripte einer Harness auf Format-Drift: Hat Claude Code etwas Neu
 ```sh
 total-recall doctor                  # Claude Code
 total-recall doctor --harness crush  # Crush
+total-recall doctor --harness opencode  # OpenCode
 total-recall doctor --json
 ```
 
@@ -1487,7 +1490,7 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | zu prüfende Harness, Default `claude` |
+| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush` oder `opencode` |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
 | `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
@@ -1501,7 +1504,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {
@@ -1528,9 +1531,26 @@ data crush   ok     ~/.local/share/crush/projects.json: 1 project, 1 database
 archive      fail   ~/Library/Application Support/total-recall/archive.db missing; run ingest all (actions) or wait for the first hook
 ```
 
+Mit eingeschaltetem OpenCode, bevor das Plugin liegt (Ausgabe in einem synthetischen Home):
+
+```text
+CHECK            STATE  TEXT
+config           ok     ~/.config/total-recall/config.toml loaded
+hooks            fail   ~/.claude/settings.json not found; add the hook block (c copies it)
+plugin opencode  fail   ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
+mcp              fail   not registered with Claude Code (optional); c copies the claude mcp add command
+binary           fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
+backups          fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
+transcripts      fail   ~/.claude/projects not found; is Claude Code installed?
+data opencode    ok     ~/.local/share/opencode/opencode.db
+archive          fail   ~/Library/Application Support/total-recall/archive.db missing; run ingest all (actions) or wait for the first hook
+```
+
+Liegt das Plugin aus `hooks print --harness opencode`, heißt die Zeile `plugin opencode  ok     ~/.config/opencode/plugins/total-recall.js: after every turn`.
+
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code oder Crush, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code oder Crush, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -1544,22 +1564,27 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 
 *Seite setup mit eingeschaltetem Crush: `hooks crush` ist markiert und meldet, dass in `~/.config/crush/crush.json` `TurnEnd` und `SessionEnd` fehlen; darunter der Block für `crush.json`, den ++c++ kopiert. `data crush` zählt die Projekte und Datenbanken von Crush*
 
+![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
+
+*Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert. `data opencode` nennt die Datenbank*
+
 ## `hooks print` { #hooks-print }
 
-Gibt die Hook-Konfiguration einer Harness als JSON aus: für Claude Code den Block für `~/.claude/settings.json`, für Crush den für `~/.config/crush/crush.json`.
+Gibt die Hook-Konfiguration einer Harness als JSON aus: für Claude Code den Block für `~/.claude/settings.json`, für Crush den für `~/.config/crush/crush.json`. OpenCode hat keine Hooks; für `--harness opencode` gibt der Befehl stattdessen ein Plugin (JavaScript) für `~/.config/opencode/plugins/total-recall.js` aus, das die Datenbank aus [`[harness.opencode]`](20-konfiguration.md#harness-opencode) nennt.
 
 ```sh
 total-recall hooks print --harness claude
 total-recall hooks print --harness crush
+total-recall hooks print --harness opencode > ~/.config/opencode/plugins/total-recall.js
 total-recall hooks print --binary "$(command -v total-recall)"   # mit absolutem Pfad
 ```
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | `claude` (Default) oder `crush` |
+| `--harness NAME` | `claude` (Default), `crush` oder `opencode` |
 | `--binary BEFEHL` | Befehl in den Hooks, Default `total-recall` |
 
-Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen).
+Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen), das Plugin für OpenCode [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen).
 
 ## `mcp` { #mcp }
 
@@ -1701,7 +1726,7 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
   "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 326}],
   "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 326, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
   "unassigned": {"paths": 2, "sessions": 109},
-  "totals": {"paths": 5, "sessions": 744},
+  "totals": {"paths": 5, "sessions": 747},
   "problem": null,
   "preview": null
 }

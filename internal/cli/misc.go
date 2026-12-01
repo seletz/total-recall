@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -239,7 +240,10 @@ func (e *env) hooksCmd() *cobra.Command {
 		Short: "Print the hook configuration (JSON) for a harness",
 		Long: `Print the hooks block for the harness settings. For Claude Code, merge it
 into ~/.claude/settings.json; for Crush, into ~/.config/crush/crush.json
-(do not replace existing hooks).`,
+(do not replace existing hooks). OpenCode has no shell hooks: for it, the
+command prints a plugin (JavaScript) to save as
+~/.config/opencode/plugins/total-recall.js; it names the database of
+[harness.opencode].`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			switch h {
@@ -247,11 +251,18 @@ into ~/.claude/settings.json; for Crush, into ~/.config/crush/crush.json
 				return writeJSON(cmd.OutOrStdout(), ops.ClaudeHooks(binary))
 			case "crush":
 				return writeJSON(cmd.OutOrStdout(), ops.CrushHooks(binary))
+			case "opencode":
+				cfg, err := e.loadConfig()
+				if err != nil {
+					return err
+				}
+				_, err = io.WriteString(cmd.OutOrStdout(), ops.OpenCodePlugin(binary, ops.TildeHome(cfg.Harness.OpenCode.DB, cmp.Or(e.app.Home, cfg.Home))))
+				return err
 			}
-			return fmt.Errorf("unknown harness %q (supported: claude, crush)", h)
+			return fmt.Errorf("unknown harness %q (supported: claude, crush, opencode)", h)
 		},
 	}
-	p.Flags().StringVar(&h, "harness", "claude", "harness: claude or crush")
+	p.Flags().StringVar(&h, "harness", "claude", "harness: claude, crush or opencode")
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the hooks, e.g. an absolute path")
 	c.AddCommand(p)
 	return c

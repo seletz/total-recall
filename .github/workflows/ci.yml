@@ -24,6 +24,10 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Check for merge conflict markers
+        # Same command as the last step of `mise run lint`.
+        run: scripts/conflict-markers-check.sh
+
       - name: go vet
         run: go vet ./...
 

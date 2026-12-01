@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/seletz/total-recall/internal/harness"
+	"github.com/seletz/total-recall/internal/harness/opencode/opencodedb"
 )
 
 func TestCheckFormat(t *testing.T) {
@@ -116,5 +117,11 @@ func TestCheckFormatNoDatabase(t *testing.T) {
 	r, err := New(filepath.Join(t.TempDir(), "opencode.db")).CheckFormat(context.Background())
 	if err != nil || r.Sources != 0 || !r.Clean() {
 		t.Errorf("report %+v, err %v", r, err)
+	}
+}
+
+func TestLatestMigrationMatchesFixtures(t *testing.T) {
+	if LatestMigration != opencodedb.LatestMigration {
+		t.Errorf("LatestMigration %q, opencodedb writes %q", LatestMigration, opencodedb.LatestMigration)
 	}
 }

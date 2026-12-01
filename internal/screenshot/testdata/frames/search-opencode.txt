@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Kilometersprung                                                                      actor: all  since: all  repo: *
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-10-28 19:05  Kilometersprung beim Import        human│ Kilometersprung beim Import
+  Beim Import aus der Tacho-App gibt es einen Kilometerspr…│ opencode:ses_e7c502f1fffeKmSprungDemo01  mara/fahrtenbuch
+ 2026-10-28 19:05  Kilometersprung beim Import        agent│ 2026-10-28 19:05 – 19:10 (5m)
+  …Zwei Fahrten am selben Abend tauschen dadurch die Reihe…│────────────────────────────────────────────────────────────
+ 2026-10-28 19:10  Kilometersprung beim Import        agent│── 19:05  human ◄
+  Im März und im Juni gibt es je einen Kilometersprung der…│Beim Import aus der Tacho-App gibt es einen Kilometersprung
+                                                           │nach hinten. Finde die betroffenen Fahrten.
+                                                           │
+                                                           │── 19:05  agent
+                                                           │Ich suche die Fahrten, bei denen der Kilometerstand kleiner
+                                                           │wird.
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 3 hits [human 1, agent 2] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab list • enter open • ^r raw fts • ^c quit

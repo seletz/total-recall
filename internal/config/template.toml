@@ -116,6 +116,14 @@ enabled = false
 # Default: $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush or ~/.local/share/crush.
 # data_dir = "~/.local/share/crush"
 
+[harness.opencode]
+# OpenCode (opencode.ai) keeps all sessions in one SQLite database in its
+# data directory. total-recall reads it read-only. OpenCode has no shell
+# hooks: `total-recall hooks print --harness opencode` prints a plugin.
+enabled = false
+# Default: $XDG_DATA_HOME/opencode/opencode.db or ~/.local/share/opencode/opencode.db.
+# db = "~/.local/share/opencode/opencode.db"
+
 [work]
 # Normal working time for the activity per day (`stats --workday`, TUI view
 # "activity"). Core hours as HH:MM-HH:MM (local time, not before day_start):

@@ -62,6 +62,7 @@ type partRow struct {
 // reader reads one snapshot of the database.
 type reader struct {
 	a        *Adapter
+	path     string // the database, SourcePath of every event and meta record
 	tx       *sql.Tx
 	ctx      context.Context
 	sessions map[string]*sessionRow
@@ -212,7 +213,7 @@ func (r *reader) sessionRecord(it item) (model.Record, bool, error) {
 		raw, _ := json.Marshal(row)
 		rec.Meta = append(rec.Meta, model.Meta{
 			ID: contentID(s.ID, "session", ident), SessionID: prefixed(s.ID), TS: millis(s.Created), Type: "session",
-			SourceOffset: it.eff - 1, Raw: string(raw),
+			SourcePath: r.path, SourceOffset: it.eff - 1, Raw: string(raw),
 		})
 	}
 	return rec, true, nil
@@ -405,14 +406,14 @@ func rowRaw(table string, cols []kv, data json.RawMessage) string {
 
 // event returns an event of this message with the common fields set.
 func (b *builder) event(id string, ts time.Time) model.Event {
-	return model.Event{ID: prefixed(id), SessionID: prefixed(b.m.Session), TS: ts, SourceOffset: b.off}
+	return model.Event{ID: prefixed(id), SessionID: prefixed(b.m.Session), TS: ts, SourcePath: b.r.path, SourceOffset: b.off}
 }
 
 // meta adds a meta record of type typ with raw and attachments.
 func (b *builder) meta(typ, raw string, atts []model.Attachment) {
 	b.rec.Meta = append(b.rec.Meta, model.Meta{
 		ID: prefixed(b.m.ID), SessionID: prefixed(b.m.Session), TS: b.ts(), Type: typ,
-		SourceOffset: b.off, Raw: raw, Attachments: atts,
+		SourcePath: b.r.path, SourceOffset: b.off, Raw: raw, Attachments: atts,
 	})
 }
 
@@ -459,11 +460,11 @@ func (b *builder) build() (done bool, err error) {
 		}
 		raw := b.messageRaw()
 		e := b.event(b.m.ID, ts)
-		e.Kind, e.Role, e.Actor, e.InputKind, e.Text, e.Raw = model.KindMessage, model.RoleUser, model.ActorHuman, model.InputBash, b.d.Command, raw
+		e.Kind, e.Role, e.Actor, e.InputKind, e.Text, e.Raw = model.KindMessage, model.RoleUser, model.ActorHuman, model.InputBash, "!"+b.d.Command, raw
 		b.rec.Events = append(b.rec.Events, e)
 		if b.d.Output != nil {
 			res := b.event(b.m.ID+".result", tsOr(millis(b.d.Time.Completed), ts))
-			res.Kind, res.Role, res.Actor, res.ToolName, res.Raw = model.KindToolResult, model.RoleTool, model.ActorTool, "shell", raw
+			res.Kind, res.Role, res.Actor, res.Raw = model.KindToolResult, model.RoleTool, model.ActorTool, raw
 			res.Text = truncate(b.d.Output.Output, b.r.a.toolResultMax)
 			b.rec.Events = append(b.rec.Events, res)
 		}
@@ -527,7 +528,13 @@ func (b *builder) assistant() (bool, error) {
 			raw = partRaw(p)
 		}
 		id := fmt.Sprintf("%s#%d", b.m.ID, p.Ordinal)
-		base := b.event(id, ts)
+		// A part row was written when the part started: text parts,
+		// which carry no time of their own, are ordered by it.
+		pts := ts
+		if !p.inline && p.Created != 0 {
+			pts = millis(p.Created)
+		}
+		base := b.event(id, pts)
 		base.Role, base.Actor, base.Model, base.Raw = model.RoleAssistant, model.ActorAgent, model_, raw
 		switch d.Type {
 		case "text":
@@ -550,7 +557,7 @@ func (b *builder) assistant() (bool, error) {
 				continue
 			}
 			res := b.event(id+".result", tsOr(millis(d.Time.Completed), use.TS))
-			res.Kind, res.Role, res.Actor, res.ToolName, res.Raw, res.Attachments = model.KindToolResult, model.RoleTool, model.ActorTool, d.Name, raw, atts
+			res.Kind, res.Role, res.Actor, res.Raw, res.Attachments = model.KindToolResult, model.RoleTool, model.ActorTool, raw, atts
 			t := contentText(d.State.Content, atts)
 			if d.State.Status == "error" && d.State.Error != nil {
 				t = joinNonEmpty("\n", "[error] "+d.State.Error.Message, t)
@@ -563,7 +570,7 @@ func (b *builder) assistant() (bool, error) {
 			}
 			b.rec.Meta = append(b.rec.Meta, model.Meta{
 				ID: prefixed(id), SessionID: prefixed(b.m.Session), TS: ts, Type: "part/" + d.Type,
-				SourceOffset: b.off, Raw: raw,
+				SourcePath: b.r.path, SourceOffset: b.off, Raw: raw,
 			})
 		}
 	}

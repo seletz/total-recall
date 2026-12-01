@@ -36,6 +36,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/harness/crush"
+	"github.com/seletz/total-recall/internal/harness/opencode"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture"
@@ -102,6 +103,10 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
+	openCodeDB, err := writeOpenCode(tmp)
+	if err != nil {
+		return Summary{}, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
@@ -122,7 +127,8 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	deps := ingest.Deps{
 		Store: st,
 		Adapters: []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects))),
-			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true))},
+			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)),
+			opencode.New(openCodeDB, opencode.WithClock(func() time.Time { return Now }))},
 		StoreRaw:    true,
 		StoreBlobs:  true,
 		StoreMemory: true,
@@ -152,7 +158,8 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	return relocate(ctx, path, ArchiveID, [2]string{projects, Projects}, [2]string{filepath.Join(tmp, "crush"), Home + "/src"})
+	return relocate(ctx, path, ArchiveID, [2]string{projects, Projects}, [2]string{filepath.Join(tmp, "crush"), Home + "/src"},
+		openCodeMove(openCodeDB))
 }
 
 // relocate rewrites the transcript paths of the archive at dbPath from the

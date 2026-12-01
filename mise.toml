@@ -92,8 +92,8 @@ env = { CGO_ENABLED = "1", TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db
 run = "go test -race -timeout 20m ./..."
 
 [tasks.lint]
-description = "Run go vet and golangci-lint"
-run = ["go vet ./...", "golangci-lint run"]
+description = "Run go vet, golangci-lint and the check for merge conflict markers"
+run = ["go vet ./...", "golangci-lint run", "scripts/conflict-markers-check.sh"]
 
 [tasks."tools:check"]
 description = "Check that the workflows pin the goreleaser and cyclonedx-gomod versions of mise.toml and install cosign before goreleaser (CI runs this)"

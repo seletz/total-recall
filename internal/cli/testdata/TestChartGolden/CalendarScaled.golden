@@ -20,7 +20,7 @@
 <text x="44" y="234" font-size="10" text-anchor="middle" fill="#8b8b8b">3</text>
 <rect x="28" y="250" width="32" height="32" rx="4" fill="#7f7f7f" fill-opacity="0.18"><title>Sun 2026-10-04: 0 own messages</title></rect>
 <text x="44" y="270" font-size="10" text-anchor="middle" fill="#8b8b8b">4</text>
-<rect x="64" y="34" width="32" height="32" rx="4" fill="#a84f1c"><title>Mon 2026-10-05: 29 own messages</title></rect>
+<rect x="64" y="34" width="32" height="32" rx="4" fill="#d9733a"><title>Mon 2026-10-05: 29 own messages</title></rect>
 <text x="80" y="54" font-size="10" text-anchor="middle" fill="#ffffff">5</text>
 <rect x="64" y="70" width="32" height="32" rx="4" fill="#d9733a"><title>Tue 2026-10-06: 26 own messages</title></rect>
 <text x="80" y="90" font-size="10" text-anchor="middle" fill="#ffffff">6</text>
@@ -54,9 +54,9 @@
 <text x="152" y="90" font-size="10" text-anchor="middle" fill="#ffffff">20</text>
 <rect x="136" y="106" width="32" height="32" rx="4" fill="#d9733a"><title>Wed 2026-10-21: 25 own messages</title></rect>
 <text x="152" y="126" font-size="10" text-anchor="middle" fill="#ffffff">21</text>
-<rect x="136" y="142" width="32" height="32" rx="4" fill="#a84f1c"><title>Thu 2026-10-22: 29 own messages</title></rect>
+<rect x="136" y="142" width="32" height="32" rx="4" fill="#d9733a"><title>Thu 2026-10-22: 29 own messages</title></rect>
 <text x="152" y="162" font-size="10" text-anchor="middle" fill="#ffffff">22</text>
-<rect x="136" y="178" width="32" height="32" rx="4" fill="#a84f1c"><title>Fri 2026-10-23: 28 own messages</title></rect>
+<rect x="136" y="178" width="32" height="32" rx="4" fill="#d9733a"><title>Fri 2026-10-23: 28 own messages</title></rect>
 <text x="152" y="198" font-size="10" text-anchor="middle" fill="#ffffff">23</text>
 <rect x="136" y="214" width="32" height="32" rx="4" fill="#f6c9a8"><title>Sat 2026-10-24: 1 own messages</title></rect>
 <text x="152" y="234" font-size="10" text-anchor="middle" fill="#8b8b8b">24</text>
@@ -66,19 +66,19 @@
 <text x="188" y="54" font-size="10" text-anchor="middle" fill="#ffffff">26</text>
 <rect x="172" y="70" width="32" height="32" rx="4" fill="#d9733a"><title>Tue 2026-10-27: 27 own messages</title></rect>
 <text x="188" y="90" font-size="10" text-anchor="middle" fill="#ffffff">27</text>
-<rect x="172" y="106" width="32" height="32" rx="4" fill="#a84f1c"><title>Wed 2026-10-28: 36 own messages</title></rect>
+<rect x="172" y="106" width="32" height="32" rx="4" fill="#a84f1c"><title>Wed 2026-10-28: 39 own messages</title></rect>
 <text x="188" y="126" font-size="10" text-anchor="middle" fill="#ffffff">28</text>
 <rect x="172" y="142" width="32" height="32" rx="4" fill="#f6c9a8"><title>Thu 2026-10-29: 5 own messages</title></rect>
 <text x="188" y="162" font-size="10" text-anchor="middle" fill="#8b8b8b">29</text>
-<rect x="172" y="178" width="32" height="32" rx="4" fill="#a84f1c"><title>Fri 2026-10-30: 31 own messages</title></rect>
+<rect x="172" y="178" width="32" height="32" rx="4" fill="#a84f1c"><title>Fri 2026-10-30: 33 own messages</title></rect>
 <text x="188" y="198" font-size="10" text-anchor="middle" fill="#ffffff">30</text>
 <rect x="172" y="214" width="32" height="32" rx="4" fill="#f6c9a8"><title>Sat 2026-10-31: 9 own messages</title></rect>
 <text x="188" y="234" font-size="10" text-anchor="middle" fill="#8b8b8b">31</text>
-<text x="220" y="46" font-size="11" fill="#8b8b8b">max 36/day</text>
+<text x="220" y="46" font-size="11" fill="#8b8b8b">max 39/day</text>
 <rect x="220" y="56" width="14" height="14" rx="3" fill="#7f7f7f" fill-opacity="0.18"/>
 <rect x="238" y="56" width="14" height="14" rx="3" fill="#f6c9a8"/>
 <rect x="256" y="56" width="14" height="14" rx="3" fill="#ee9a5f"/>
 <rect x="274" y="56" width="14" height="14" rx="3" fill="#d9733a"/>
 <rect x="292" y="56" width="14" height="14" rx="3" fill="#a84f1c"/>
-<text x="220" y="88" font-size="11" fill="#8b8b8b">total 591</text>
+<text x="220" y="88" font-size="11" fill="#8b8b8b">total 596</text>
 </svg>

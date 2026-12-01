@@ -39,8 +39,8 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 ```text
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     639       15058   ok
-host-b  archive-2026-11-28.db.zst  0s ago  938.9 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     643       15088   ok
+host-b  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
 ```
 
 In der TUI zeigt die Seite Status der Ansicht Config die Zeile `pool` mit der Kopie dieses Rechners. Einzelheiten mit Screenshots: [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md).
@@ -72,7 +72,7 @@ total-recall-analytics build --pool
 
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15058: 15058 events in 639 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
+  batch 1 (full) from host-a (host host-a), seq 0..15088: 15088 events in 643 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
   batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 40 models, 9 tests passed, 450ms
 ```
 
@@ -83,7 +83,7 @@ Jeder Rechner ist eine eigene Quelle. Spätere Läufe laden nur, was neu ist; li
 ```text
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total  host-a       639   2068   7528        5315   99166013     1232133
+total  host-a       643   2073   7543        5323   99302613     1234673
 total  host-b       301   1039   3457        2360   45018319      563130
 
 not in these sums, sessions with agent events but no tokens per event:
@@ -91,7 +91,7 @@ not in these sums, sessions with agent events but no tokens per event:
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:01
+total  host-a   120  299:13
 total  host-b    94  140:59
 ```
 

@@ -6,44 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-)
 
-// fixtureDDL is the part of the OpenCode 2.4.3 schema the adapter reads,
-// as the harness creates it. Everything a test inserts is synthetic.
-const fixtureDDL = `
-CREATE TABLE "migration" (id TEXT PRIMARY KEY, time_completed INTEGER NOT NULL);
-CREATE TABLE project (
-  id text PRIMARY KEY, worktree text NOT NULL, vcs text, name text,
-  time_created integer NOT NULL, time_updated integer NOT NULL, sandboxes text NOT NULL);
-CREATE TABLE session_v2 (
-  id text PRIMARY KEY, project_id text NOT NULL, workspace_id text, parent_id text,
-  fork_session_id text, fork_boundary text, slug text NOT NULL, directory text NOT NULL,
-  path text, title text, version text NOT NULL, share_url text,
-  summary_additions integer, summary_deletions integer, summary_files integer, summary_diffs text,
-  metadata text, cost real DEFAULT 0 NOT NULL,
-  tokens_input integer DEFAULT 0 NOT NULL, tokens_output integer DEFAULT 0 NOT NULL,
-  tokens_reasoning integer DEFAULT 0 NOT NULL, tokens_cache_read integer DEFAULT 0 NOT NULL,
-  tokens_cache_write integer DEFAULT 0 NOT NULL,
-  revert text, permission text, agent text, model text,
-  time_created integer NOT NULL, time_updated integer NOT NULL,
-  time_busy integer, time_idle integer, time_viewed integer, idle_outcome text,
-  time_compacting integer, time_archived integer, time_suspended integer,
-  resume_attempts integer DEFAULT 0 NOT NULL);
-CREATE TABLE session_message (
-  id text PRIMARY KEY, session_id text NOT NULL, type text NOT NULL, seq integer NOT NULL,
-  time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL);
-CREATE UNIQUE INDEX session_message_session_seq_idx ON session_message (session_id, seq);
-CREATE TABLE session_part (
-  message_id text NOT NULL, session_id text NOT NULL, ordinal integer NOT NULL, type text NOT NULL,
-  call_id text, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL,
-  PRIMARY KEY (message_id, ordinal));
-CREATE TABLE blob (
-  hash text PRIMARY KEY, mime text NOT NULL, bytes integer NOT NULL, width integer, height integer,
-  data blob NOT NULL, time_created integer NOT NULL);
-CREATE TABLE blob_ref (
-  session_id text NOT NULL, message_id text NOT NULL, hash text NOT NULL, seq integer NOT NULL,
-  PRIMARY KEY (session_id, message_id, hash));
-`
+	"github.com/seletz/total-recall/internal/harness/opencode/opencodedb"
+)
 
 // t0 is the base time of the fixtures, in Unix milliseconds.
 var t0 = time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC).UnixMilli()
@@ -65,10 +30,14 @@ func newFixture(t testing.TB) *fixture {
 // createFixture creates the database at path.
 func createFixture(t testing.TB, path string) *fixture {
 	t.Helper()
+	d, err := opencodedb.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
 	f := openFixture(t, path)
-	f.exec("PRAGMA journal_mode=WAL")
-	f.exec(fixtureDDL)
-	f.exec(`INSERT INTO "migration" VALUES (?, ?)`, LatestMigration, t0)
 	f.exec(`INSERT INTO project VALUES ('prj_kompass', '/home/mara/src/kompass', 'git', 'kompass', ?, ?, '[]')`, t0, t0)
 	return f
 }

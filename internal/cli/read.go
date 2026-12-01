@@ -517,15 +517,25 @@ func sessionJSON(s store.SessionInfo, accounts *account.Resolver) SessionJSON {
 }
 
 // shortID is a reference accepted by show (unique prefix of the native ID).
-func shortID(s model.Session) string {
+func shortID(s model.Session) string { return shortNative(s.NativeID) }
+
+// shortNative is a prefix of a native session ID long enough to tell
+// sessions apart: 8 characters of a UUID, 14 of a Claude subagent
+// ("agent-" + 8), 16 of an OpenCode session ("ses_" + the 12 hex digits of
+// its creation time, unique per millisecond; the first 4 of them change
+// only every 17 minutes).
+func shortNative(id string) string {
 	n := 8
-	if strings.HasPrefix(s.NativeID, "agent-") {
+	switch {
+	case strings.HasPrefix(id, "agent-"):
 		n = 14
+	case strings.HasPrefix(id, "ses_"):
+		n = 16
 	}
-	if len(s.NativeID) <= n {
-		return s.NativeID
+	if len(id) <= n {
+		return id
 	}
-	return s.NativeID[:n]
+	return id[:n]
 }
 
 func (e *env) sessionsCmd() *cobra.Command {

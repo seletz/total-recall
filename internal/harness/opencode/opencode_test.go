@@ -107,7 +107,7 @@ func TestParseMessages(t *testing.T) {
 			want: []ev{
 				{"opencode:msg_a1#1", s, model.KindMessage, model.RoleAssistant, model.ActorAgent, "", "Ich lese die Karte.", ""},
 				{"opencode:msg_a1#2", s, model.KindToolUse, model.RoleAssistant, model.ActorAgent, "", "karte.md", "read"},
-				{"opencode:msg_a1#2.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "# Karte", "read"},
+				{"opencode:msg_a1#2.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "# Karte", ""},
 			},
 			metas: []string{"assistant", "part/reasoning"},
 		},
@@ -140,7 +140,7 @@ func TestParseMessages(t *testing.T) {
 			},
 			want: []ev{
 				{"opencode:msg_a4#0", s, model.KindToolUse, model.RoleAssistant, model.ActorAgent, "", "make wetter", "bash"},
-				{"opencode:msg_a4#0.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "[error] exit 2", "bash"},
+				{"opencode:msg_a4#0.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "[error] exit 2", ""},
 			},
 			metas: []string{"assistant"},
 		},
@@ -154,8 +154,8 @@ func TestParseMessages(t *testing.T) {
 				})
 			},
 			want: []ev{
-				{"opencode:msg_sh", s, model.KindMessage, model.RoleUser, model.ActorHuman, model.InputBash, "git status", ""},
-				{"opencode:msg_sh.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "nothing to commit", "shell"},
+				{"opencode:msg_sh", s, model.KindMessage, model.RoleUser, model.ActorHuman, model.InputBash, "!git status", ""},
+				{"opencode:msg_sh.result", s, model.KindToolResult, model.RoleTool, model.ActorTool, "", "nothing to commit", ""},
 			},
 		},
 		{
@@ -285,8 +285,12 @@ func TestParseTokensAndTimes(t *testing.T) {
 	if first.Model != "claude-sonnet-4-5" {
 		t.Errorf("model = %q", first.Model)
 	}
-	if want := time.UnixMilli(t0 + 20).UTC(); !first.TS.Equal(want) {
+	// A part row has its own creation time: text parts are ordered by it.
+	if want := time.UnixMilli(t0 + 22).UTC(); !first.TS.Equal(want) {
 		t.Errorf("ts = %v, want %v", first.TS, want)
+	}
+	if want := time.UnixMilli(t0 + 23).UTC(); !second.TS.Equal(want) {
+		t.Errorf("second ts = %v, want %v", second.TS, want)
 	}
 	if !strings.Contains(first.Raw, `"session_part"`) || !strings.Contains(first.Raw, `"eins"`) {
 		t.Errorf("raw = %s", first.Raw)
@@ -489,7 +493,7 @@ func TestCursorSameMillisecondWrittenLater(t *testing.T) {
 	ts := now.UnixMilli() - 500 // half a second before the read
 	f.session(fxSession{ID: "ses_a", Created: ts - 1000})
 	f.message("ses_a", "msg_1", "user", 1, ts, 0, userData(ts, "eins"))
-	a := New(f.path, withNow(func() time.Time { return now }))
+	a := New(f.path, WithClock(func() time.Time { return now }))
 	recs, c := collect(t, a, f.path, 0)
 	if len(events(recs)) != 1 {
 		t.Fatalf("first pass: %d events", len(events(recs)))
@@ -512,12 +516,62 @@ func TestCursorSameMillisecondWrittenLater(t *testing.T) {
 
 	// Once the rows are older than the settle time, the cursor reaches them
 	// and a re-parse emits nothing.
-	later := New(f.path, withNow(func() time.Time { return now.Add(SettleTime + time.Second) }))
+	later := New(f.path, WithClock(func() time.Time { return now.Add(SettleTime + time.Second) }))
 	_, c3 := collect(t, later, f.path, c2)
 	if c3 != ts {
 		t.Errorf("settled cursor = %d, want %d", c3, ts)
 	}
 	if again, _ := collect(t, later, f.path, c3); len(events(again)) != 0 {
 		t.Errorf("re-parse after settling emitted %d events", len(events(again)))
+	}
+}
+
+func TestSourcePath(t *testing.T) {
+	f := newFixture(t)
+	f.session(fxSession{ID: "ses_a", Created: t0})
+	f.message("ses_a", "msg_u", "user", 1, t0+10, 0, userData(t0+10, "eins"))
+	f.message("ses_a", "msg_i", "idle", 2, t0+20, 0, map[string]any{"time": map[string]any{"created": t0 + 20}, "outcome": "succeeded"})
+	recs, _ := collect(t, New(f.path), f.path, 0)
+	for _, e := range events(recs) {
+		if e.SourcePath != f.path {
+			t.Errorf("event %s: source path %q, want %q", e.ID, e.SourcePath, f.path)
+		}
+	}
+	for _, m := range metas(recs) {
+		if m.SourcePath != f.path {
+			t.Errorf("meta %s: source path %q, want %q", m.ID, m.SourcePath, f.path)
+		}
+	}
+}
+
+func TestCursorStandsInSettleWindow(t *testing.T) {
+	// Runs within the settle window that find no new rows return the same
+	// cursor (ingest counts the source as unchanged); they emit only rows
+	// already emitted, which the store ignores by ID.
+	f := newFixture(t)
+	now := time.UnixMilli(t0 + 3_600_000)
+	ts := now.UnixMilli() - 2000
+	f.session(fxSession{ID: "ses_a", Created: ts - 1000})
+	f.message("ses_a", "msg_1", "user", 1, ts, 0, userData(ts, "eins"))
+	clock := now
+	a := New(f.path, WithClock(func() time.Time { return clock }))
+	recs, c1 := collect(t, a, f.path, 0)
+	first := evs(events(recs))
+	for i := 1; i <= 3; i++ {
+		clock = now.Add(time.Duration(i) * 5 * time.Second)
+		again, c := collect(t, a, f.path, c1)
+		if c != c1 {
+			t.Errorf("run %d without new rows: cursor %d -> %d", i, c1, c)
+		}
+		for _, e := range evs(events(again)) {
+			if !slices.Contains(first, e) {
+				t.Errorf("run %d emitted a new event %+v", i, e)
+			}
+		}
+	}
+	// A new row moves the cursor.
+	f.message("ses_a", "msg_2", "user", 2, ts+3000, 0, userData(ts+3000, "zwei"))
+	if _, c := collect(t, a, f.path, c1); c <= c1 {
+		t.Errorf("new row: cursor %d -> %d", c1, c)
 	}
 }

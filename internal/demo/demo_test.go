@@ -101,17 +101,21 @@ func TestSynthetic(t *testing.T) {
 		t.Errorf("archive holds a real path in %s", hit)
 	}
 	// Claude transcripts below the projects directory, Crush databases in
-	// the project directories.
-	const outside = "(path NOT LIKE ? AND path NOT LIKE ?)"
+	// the project directories, OpenCode's one database in its data
+	// directory.
+	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ?)"
 	crushDB := demo.Home + "/src/%/.crush/crush.db"
-	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB); n != 0 {
-		t.Errorf("%d sources outside %s and the Crush databases", n, demo.Projects)
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB); n != 0 {
+		t.Errorf("%d sources outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
-	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ?)", demo.Projects+"/%", crushDB); n != 0 {
-		t.Errorf("%d events without a source or with one outside %s and the Crush databases", n, demo.Projects)
+	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB); n != 0 {
+		t.Errorf("%d events without a source or with one outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'crush'"); n != 1 {
 		t.Errorf("%d Crush databases, want 1", n)
+	}
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'opencode' AND path = ?", demo.OpenCodeDB); n != 1 {
+		t.Errorf("%d OpenCode databases at %s, want 1", n, demo.OpenCodeDB)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE display_name IS NULL"); n != 0 {
 		t.Errorf("%d sessions without a title", n)
@@ -394,6 +398,7 @@ func TestAttachments(t *testing.T) {
 	if n := count(t, db, "SELECT count(DISTINCT e.session_id) FROM event_blobs eb JOIN events e ON e.id = eb.event_id"); n != 1 {
 		t.Errorf("attachments in %d sessions, want 1", n)
 	}
+
 	var ids []string
 	rows, err := db.Query("SELECT DISTINCT event_id FROM event_blobs ORDER BY event_id")
 	if err != nil {
