@@ -355,6 +355,7 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 				return res, fmt.Errorf("store: insert event %s: %w", e.ID, err)
 			}
 			if n, err := r.RowsAffected(); err == nil && n > 0 {
+				rev.stamped()
 				res.Inserted += int(n)
 				eventRows.first(e.ID)
 				if err := blobs.add(e.ID, e.Attachments, &res); err != nil {
@@ -370,6 +371,9 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 		}
 	}
 
+	if err := rev.release(ctx); err != nil {
+		return res, err
+	}
 	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("store: commit: %w", err)
 	}

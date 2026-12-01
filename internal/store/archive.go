@@ -110,6 +110,28 @@ func (s *Store) Revision(ctx context.Context) (Revision, error) {
 type batchRevision struct {
 	tx  *sql.Tx
 	rev int64
+	// used is set once a row stamped with rev was written.
+	used bool
+}
+
+// stamped notes that a row with the batch's revision was written.
+func (b *batchRevision) stamped() { b.used = true }
+
+// release gives the revision back when no row of the batch was stamped
+// with it: an INSERT … ON CONFLICT DO NOTHING of rows that exist takes a
+// revision first and then writes nothing (a reread, a Crush session row
+// emitted again). The batch holds the write lock, so nothing else took a
+// revision in between.
+func (b *batchRevision) release(ctx context.Context) error {
+	if b.rev == 0 || b.used {
+		return nil
+	}
+	if _, err := b.tx.ExecContext(ctx, `UPDATE archive_meta SET value = CAST(value AS INTEGER) - 1
+		WHERE key = 'revision' AND CAST(value AS INTEGER) = ?`, b.rev); err != nil {
+		return fmt.Errorf("store: revision: %w", err)
+	}
+	b.rev = 0
+	return nil
 }
 
 func (b *batchRevision) get(ctx context.Context) (int64, error) {

@@ -23,9 +23,9 @@ const CrushData = Home + "/.local/share/crush"
 // CrushSessions are the native IDs of the Crush sessions of the demo
 // archive (main sessions; the subagent of the first is not listed).
 var CrushSessions = []string{
-	"c4a10000-0001-4000-8000-000000000001",
-	"c4a10000-0002-4000-8000-000000000002",
-	"c4a10000-0003-4000-8000-000000000003",
+	"c4a1a001-0001-4000-8000-000000000001",
+	"c4a1b002-0002-4000-8000-000000000002",
+	"c4a1c003-0003-4000-8000-000000000003",
 }
 
 // CrushQuery finds the Crush sessions in a search: the rain sensor.

@@ -161,4 +161,9 @@ func TestRevisionPerBatch(t *testing.T) {
 	if got := stampedAbove(t, s, after.Revision); len(got) != 0 {
 		t.Errorf("stamped by a repeated batch = %v", got)
 	}
+	// ... and the revision stays: a revision no row carries would make a
+	// reader (analytics build, push) look for changes that are not there.
+	if again, _ := s.Revision(ctx); again.Revision != after.Revision {
+		t.Errorf("repeated batch moved the revision %d -> %d", after.Revision, again.Revision)
+	}
 }

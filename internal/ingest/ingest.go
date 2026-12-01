@@ -139,6 +139,10 @@ type runner struct {
 	sum      Summary
 	lo, hi   time.Time // the time range of the events written so far
 	err      error     // the failure of the current file's add, if any
+	// fresh are the sessions the source being read marked first; an
+	// unchanged cursor source gives them back (they were only emitted
+	// again, #455).
+	fresh []string
 }
 
 func newRun(d Deps) *runner {
@@ -328,6 +332,7 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 
 	emitted := 0
 	before := r.sum // what this source adds to the summary
+	r.fresh = r.fresh[:0]
 	end, perr := a.Parse(ctx, path, offset, func(rec model.Record) error {
 		emitted++
 		// Flush before a record that starts a new line, so the stored offset
@@ -353,9 +358,20 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 	// stored, the source is unchanged all the same.
 	if cursor && perr == nil && known && !r.deps.Reread && end == prev.Offset &&
 		r.sum.Events == before.Events && r.sum.Meta == before.Meta && r.sum.Blobs == before.Blobs {
+		for _, id := range r.fresh {
+			delete(r.sessions, id) // emitted again, not touched
+		}
 		return false, nil
 	}
 	return true, perr
+}
+
+// mark counts a session as touched by this run.
+func (r *runner) mark(id string) {
+	if !r.sessions[id] {
+		r.sessions[id] = true
+		r.fresh = append(r.fresh, id)
+	}
 }
 
 // add prepares one record (git info, redaction) and appends it to the
@@ -366,7 +382,7 @@ func (r *runner) ingestFile(ctx context.Context, a harness.Adapter, path string)
 func (r *runner) add(ctx context.Context, rec model.Record, sessions *[]model.Session, events *[]model.Event, metas *[]model.Meta) int64 {
 	s := rec.Session
 	if s.ID != "" {
-		r.sessions[s.ID] = true
+		r.mark(s.ID)
 		if s.Cwd != "" && r.deps.ResolveGit {
 			d, err := r.dir(ctx, s.Cwd)
 			if err != nil {
@@ -381,7 +397,7 @@ func (r *runner) add(ctx context.Context, rec model.Record, sessions *[]model.Se
 	var rawIn, rawOut string
 	var added int64
 	for _, e := range rec.Events {
-		r.sessions[e.SessionID] = true
+		r.mark(e.SessionID)
 		if !e.TS.IsZero() {
 			if r.lo.IsZero() || e.TS.Before(r.lo) {
 				r.lo = e.TS
@@ -423,7 +439,7 @@ func (r *runner) add(ctx context.Context, rec model.Record, sessions *[]model.Se
 			r.deps.Logf("ingest %s: meta record %s (%s) dropped: %d bytes over raw_max_bytes", m.SourcePath, m.ID, m.Type, len(m.Raw))
 			continue
 		}
-		r.sessions[m.SessionID] = true
+		r.mark(m.SessionID)
 		// The attachments of a meta record are JSON (a system prompt, tool
 		// definitions) or text (a backup copy of an edited file), redacted
 		// like the line: they are kept whatever StoreBlobs says, else the

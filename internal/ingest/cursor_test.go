@@ -142,7 +142,7 @@ func TestCursorSourceRepeatedRecords(t *testing.T) {
 	if sum := run(t, e, p); sum.Changed != 1 || sum.Meta != 1 {
 		t.Fatalf("first run %+v", sum)
 	}
-	if sum := run(t, e, p); sum.Changed != 0 || sum.Unchanged != 1 || sum.Meta != 0 {
+	if sum := run(t, e, p); sum.Changed != 0 || sum.Unchanged != 1 || sum.Meta != 0 || sum.Sessions != 0 {
 		t.Errorf("same state again: %+v, want unchanged", sum)
 	}
 	fake.repeat = &model.Meta{ID: "cur:m2", SessionID: "cur:s1", Type: "session", Raw: `{"title":"two"}`}

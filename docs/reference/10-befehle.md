@@ -286,7 +286,7 @@ Der Kopf nennt, was bekannt ist: bei Subagent-Sessions `parent`, bei Fortsetzung
 
 ```text
 Regensensor kalibrieren
-crush:c4a10000-0001-4000-8000-000000000001
+crush:c4a1a001-0001-4000-8000-000000000001
 time         2026-10-27 20:10 – 2026-10-27 20:19  (9m)
 repo         https://git.invalid/mara/wetterwarte
 branch       

@@ -191,7 +191,7 @@ total-recall search RainOffset --type file
 ```
 
 ```text
-file  2026-10-27 20:11  /home/mara/src/wetterwarte/sensor/rain.go  Regensensor kalibrieren  crush:c4a10000-0001-4000-8000-000000000001
+file  2026-10-27 20:11  /home/mara/src/wetterwarte/sensor/rain.go  Regensensor kalibrieren  crush:c4a1a001-0001-4000-8000-000000000001
     …tMM is subtracted from every reading. var offsetMM = config.[RainOffset]()
 ```
 
@@ -208,7 +208,7 @@ Crush speichert keine Tokens je Nachricht. Je Session hält es drei Zahlen fest:
 `total-recall` ordnet keiner Nachricht Tokens zu, die Events einer Crush-Session haben keine. Die drei Zahlen zeigt `show` im Kopf, jeweils beschriftet:
 
 ```sh
-total-recall show crush:c4a10000-0001
+total-recall show crush:c4a1a001
 ```
 
 ```text
