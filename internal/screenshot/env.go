@@ -130,8 +130,20 @@ var backupAt = time.Date(2026, 11, 2, 3, 0, 0, 0, demo.Location)
 // archive linked in at the default place and the project definitions of
 // the demo, a settings file of Claude Code with the hooks, a backup copy
 // of the night before, a projects directory and the binary on PATH. A
-// second home with an outdated archive is Outdated. The caller removes dir.
+// second home with an outdated archive is Outdated. The homes of the pool
+// shots use a demo pool built below dir. The caller removes dir.
 func NewEnv(dbPath, dir string) (*Env, error) {
+	pool, err := demo.BuildPool(context.Background(), filepath.Join(dir, "demo-pool"))
+	if err != nil {
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	return NewEnvPool(dbPath, dir, pool)
+}
+
+// NewEnvPool is NewEnv on a demo pool built before (demo.BuildPool), which
+// it only reads: building one costs minutes under the race detector, so
+// the tests build it once for every environment.
+func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 	e, err := newHome(filepath.Join(dir, "home"), dbPath, 0)
 	if err != nil {
 		return nil, err
@@ -151,11 +163,6 @@ func NewEnv(dbPath, dir string) (*Env, error) {
 	if e.OpenCode, err = newOpenCodeHome(filepath.Join(dir, "home-opencode"), dbPath); err != nil {
 		_ = e.Close()
 		return nil, err
-	}
-	pool, err := demo.BuildPool(context.Background(), filepath.Join(dir, "demo-pool"))
-	if err != nil {
-		_ = e.Close()
-		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	if e.Central, err = newConfiguredHome(filepath.Join(dir, "home-central"), pool.Central,
 		"# host = \"host-a\"", "host = \""+demo.CentralHost+"\""); err != nil {

@@ -137,6 +137,11 @@ func DemoMain(m *testing.M) int {
 	return m.Run()
 }
 
+// PoolEnv names the environment variable that points the tests at a demo
+// pool built before (`mise run demo:pool`, demo.PoolAt): building one
+// costs minutes under the race detector.
+const PoolEnv = "TOTAL_RECALL_DEMO_POOL"
+
 // PoolHosts are the hosts of Pool.
 var PoolHosts = []string{"host-a", "host-b"}
 

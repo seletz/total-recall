@@ -54,6 +54,27 @@ type PoolArchive struct {
 	Summary
 }
 
+// PoolAt is the demo pool BuildPool built into dir before (`go run
+// ./tools/demo -pool DIR`), for readers that do not need its summaries:
+// the paths of All, Central and the hosts, each of which must exist. The
+// summaries of the hosts are zero.
+func PoolAt(dir string) (Pool, error) {
+	p := Pool{All: filepath.Join(dir, "all.db"), Central: filepath.Join(dir, "central.db")}
+	for _, h := range PoolHosts {
+		p.Hosts = append(p.Hosts, PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")})
+	}
+	paths := []string{p.All, p.Central}
+	for _, h := range p.Hosts {
+		paths = append(paths, h.Path)
+	}
+	for _, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			return p, fmt.Errorf("demo: pool %s: %w", dir, err)
+		}
+	}
+	return p, nil
+}
+
 // PoolArchiveID is the fixed archive ID of the pool archive name (a host
 // of PoolHosts, or "all").
 func PoolArchiveID(name string) string {

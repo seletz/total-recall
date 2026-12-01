@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,20 @@ func poolApp(t *testing.T, start, query string) *teatest.TestModel {
 	return tuitest.New(t, app)
 }
 
+// waitAll waits until the output since the last wait holds every string
+// of wants.
+func waitAll(t *testing.T, tm *teatest.TestModel, wants ...string) {
+	t.Helper()
+	teatest.WaitFor(t, tm.Output(), func(out []byte) bool {
+		for _, w := range wants {
+			if !bytes.Contains(out, []byte(w)) {
+				return false
+			}
+		}
+		return true
+	}, teatest.WithDuration(tuitest.Timeout), teatest.WithCheckInterval(10*time.Millisecond))
+}
+
 // TestPoolViews: on a central archive of a pool the views offer the host:
 // stats by host (key and switch), the host filter of the search (its
 // segment and key) with the session header naming the host, and the host
@@ -32,7 +47,8 @@ func TestPoolViews(t *testing.T) {
 		tm := poolApp(t, ViewStats, "")
 		tuitest.WaitFor(t, tm, "host")
 		tuitest.Press(tm, "o")
-		tuitest.WaitFor(t, tm, "[host]")
+		// The switch shows before the reload by host is in.
+		waitAll(t, tm, "[host]", "host-a", "host-b")
 		frame := tuitest.Frame(tuitest.Final(t, tm).(App))
 		for _, want := range []string{"[host]", "host-a", "host-b"} {
 			if !strings.Contains(frame, want) {
@@ -45,7 +61,9 @@ func TestPoolViews(t *testing.T) {
 		tuitest.WaitFor(t, tm, "host: *")
 		tuitest.Press(tm, "tab")
 		tuitest.Press(tm, "H")
-		tuitest.WaitFor(t, tm, "host: host-a")
+		// Wait for the reloaded hits, not just the segment: an enter
+		// during the reload opens nothing.
+		waitAll(t, tm, "host: host-a", "2 hits")
 		tuitest.Press(tm, "enter")
 		tuitest.WaitFor(t, tm, "host host-a")
 		frame := tuitest.Frame(tuitest.Final(t, tm).(App))

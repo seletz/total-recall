@@ -80,15 +80,15 @@ description = "Train the zstd dictionary for events.raw from synthetic lines (de
 run = "go run ./tools/rawdict train"
 
 [tasks.test]
-description = "Run all tests against the prebuilt demo archive"
-depends = ["demo:db"]
-env = { TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db" }
+description = "Run all tests against the prebuilt demo archive and demo pool"
+depends = ["demo:db", "demo:pool"]
+env = { TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db", TOTAL_RECALL_DEMO_POOL = "{{config_root}}/build/demo-pool" }
 run = "go test ./..."
 
 [tasks."test:race"]
 description = "Run all tests with the race detector (needs cgo on linux)"
-depends = ["demo:db"]
-env = { CGO_ENABLED = "1", TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db" }
+depends = ["demo:db", "demo:pool"]
+env = { CGO_ENABLED = "1", TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db", TOTAL_RECALL_DEMO_POOL = "{{config_root}}/build/demo-pool" }
 run = "go test -race -timeout 20m ./..."
 
 [tasks.lint]
