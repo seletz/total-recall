@@ -128,7 +128,7 @@ type PushSummary struct {
 	Events     int                `json:"events"`
 	Meta       int                `json:"meta"`
 	Memory     int                `json:"memory"`
-	Sessions   int                `json:"sessions"`
+	Sessions   int                `json:"sessions"` // distinct sessions sent
 	BlobsSent  int                `json:"blobs_sent"`
 	BlobBytes  int64              `json:"blob_bytes"`
 	Received   store.ImportResult `json:"received"`
@@ -141,6 +141,7 @@ type PushSummary struct {
 // nothing on the central archive.
 func Push(ctx context.Context, a *store.Store, tr Transport, st *State, opts PushOptions) (PushSummary, error) {
 	var sum PushSummary
+	sessions := map[string]bool{} // a session can travel in several changesets
 	if opts.Batch <= 0 {
 		opts.Batch = DefaultBatch
 	}
@@ -195,7 +196,12 @@ func Push(ctx context.Context, a *store.Store, tr Transport, st *State, opts Pus
 		sum.Events += len(cs.Events)
 		sum.Meta += len(cs.Meta)
 		sum.Memory += len(cs.Memory)
-		sum.Sessions += len(cs.Sessions)
+		for _, ss := range cs.Sessions {
+			if !sessions[ss.ID] {
+				sessions[ss.ID] = true
+				sum.Sessions++
+			}
+		}
 		sum.Received.Add(res)
 		st.Sync.Commit(cs)
 		if err := save(); err != nil {

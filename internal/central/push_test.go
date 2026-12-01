@@ -222,3 +222,19 @@ func TestLock(t *testing.T) {
 		u()
 	}
 }
+
+// TestPushCountsSessionsOnce: a session whose events travel in several
+// changesets counts once in the summary.
+func TestPushCountsSessionsOnce(t *testing.T) {
+	central := openStore(t)
+	ts, _ := newServer(t, central, map[string]string{"host-a": "token-a"}, 0)
+	host := hostArchive(t, "a", 10) // one session
+	var st State
+	sum, err := Push(ctx, host, client(ts, "token-a"), &st, PushOptions{Batch: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Sessions != 1 || sum.Events != 10 || sum.Changesets < 4 {
+		t.Errorf("summary = %+v, want 1 session in several changesets", sum)
+	}
+}
