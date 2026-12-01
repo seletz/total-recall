@@ -320,5 +320,6 @@ func (e *env) runHook(ctx context.Context, detach bool, payloadFile string) erro
 		// The agent may have changed its memory during the turn.
 		report(ingest.Memory(ctx, d))
 	}
+	e.hookPush(ctx, cfg, st, log, p.HookEventName)
 	return nil
 }

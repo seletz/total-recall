@@ -160,6 +160,7 @@ func newRoot(app *App) (*cobra.Command, *env) {
 		e.statusCmd(),
 		e.poolCmd(),
 		e.receiveCmd(),
+		e.pushCmd(),
 		e.sessionsCmd(),
 		e.showCmd(),
 		e.blobCmd(),

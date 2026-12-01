@@ -113,6 +113,9 @@ type Config struct {
 	TUI TUI `toml:"tui"`
 	// Chart holds the defaults of `total-recall chart`.
 	Chart Chart `toml:"chart"`
+	// Central configures the live sync of this host to the central
+	// archive of a pool (push, experimental).
+	Central Central `toml:"central"`
 	// Keys overrides key bindings of the TUI: action name → keys; see
 	// package keys for the names. Only listed actions change.
 	Keys map[string]KeyList `toml:"keys"`
@@ -444,6 +447,26 @@ const (
 	DefaultWorkBlockGap   = 30 * time.Minute
 )
 
+// Central configures `total-recall push`: where this host delivers its
+// archive in a pool (live sync, experimental).
+type Central struct {
+	// URL is the receiver, "https://host:port"; a directory ("/path" or
+	// "file:///path") writes changeset files instead (file transport).
+	URL string `toml:"url"`
+	// TokenFile holds the host's token (mode 0600); the receiver knows
+	// only its hash.
+	TokenFile string `toml:"token_file"`
+	// CA is a PEM file of the CA the receiver's certificate is checked
+	// against; empty = the system's CAs.
+	CA string `toml:"ca"`
+	// Push is when the host delivers: off, manual (only `push`) or hook
+	// (also after every hook, in the background).
+	Push string `toml:"push"`
+}
+
+// CentralPush lists the values of central.push.
+var CentralPush = []string{"off", "manual", "hook"}
+
 // Backup configures `total-recall backup`.
 type Backup struct {
 	Dir         string   `toml:"dir"`
@@ -622,6 +645,10 @@ var fields = []struct {
 	{"chart.scale_blue", func(c *Config) string { return formatList(c.Chart.ScaleBlue) }},
 	{"chart.palette", func(c *Config) string { return formatList(c.Chart.Palette) }},
 	{"chart.lang", func(c *Config) string { return c.Chart.Lang }},
+	{"central.url", func(c *Config) string { return c.Central.URL }},
+	{"central.token_file", func(c *Config) string { return c.Central.TokenFile }},
+	{"central.ca", func(c *Config) string { return c.Central.CA }},
+	{"central.push", func(c *Config) string { return c.Central.Push }},
 	{"accounts", func(c *Config) string { return formatAccounts(c.Accounts) }},
 	{"account", func(c *Config) string { return formatAccountEntries(c.AccountEntries) }},
 	{"account_registry", func(c *Config) string { return c.AccountRegistry }},
@@ -744,6 +771,7 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		Rounding: DefaultWorktimeRounding, Scope: DefaultWorktimeScope, SummaryMaxChars: DefaultWorktimeSummaryMaxChars, Categories: []Category{},
 	}
 	c.TUI = TUI{View: "search", Graphics: "auto", Images: "auto", Mouse: true, StatsPeriod: "day", StatsDimension: "project", ActivityWindow: "week", ActivityNewest: "bottom", Reload: Duration{DefaultReload}}
+	c.Central = Central{Push: "off"}
 	c.Chart = Chart{Format: DefaultChartFormat, Scale: DefaultChartScale, Title: true, Legend: true, Top: DefaultChartTop, Lang: DefaultChartLang,
 		Background: DefaultChartBackground, Text: figure.DefaultText, Heatmap: []string{},
 		ScaleOrange: slices.Clone(figure.DefaultOrange), ScaleBlue: slices.Clone(figure.DefaultBlue), Palette: slices.Clone(figure.DefaultPalette)}
@@ -916,7 +944,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.AccountRegistry} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
 		*p = expand(*p)
 	}
 	return nil
@@ -1139,6 +1167,28 @@ func (c *Config) DraftResolver(index int, draft Project) (project.Resolver, erro
 	return project.NewResolver(defs, c.Home)
 }
 
+// ValidateCentral checks the [central] table: a known push mode, and a
+// URL and token file when it pushes over HTTPS.
+func (c *Config) ValidateCentral() error {
+	if !slices.Contains(CentralPush, c.Central.Push) {
+		return fmt.Errorf("config: central.push %q: use %s", c.Central.Push, orList(CentralPush))
+	}
+	if c.Central.Push == "off" {
+		return nil
+	}
+	if c.Central.URL == "" {
+		return fmt.Errorf("config: central.push %q needs central.url", c.Central.Push)
+	}
+	if u := c.Central.URL; strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") {
+		if c.Central.TokenFile == "" {
+			return fmt.Errorf("config: central.url %s needs central.token_file", u)
+		}
+	} else if !strings.HasPrefix(u, "file://") && !filepath.IsAbs(u) {
+		return fmt.Errorf("config: central.url %q: use https://host:port or an absolute directory", u)
+	}
+	return nil
+}
+
 // ValidateTUI checks the values of the [tui] table.
 func (c *Config) ValidateTUI() error {
 	for _, v := range []struct {
@@ -1279,6 +1329,9 @@ func (c *Config) Problems() []error {
 		out = append(out, err)
 	}
 	if _, err := c.ChartSettings(); err != nil {
+		out = append(out, err)
+	}
+	if err := c.ValidateCentral(); err != nil {
 		out = append(out, err)
 	}
 	if _, err := c.KeyMap(); err != nil {

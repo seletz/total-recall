@@ -288,6 +288,20 @@ palette = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#e
 # formats): en or de (--lang). File names stay the same.
 lang = "en"
 
+[central]
+# Live sync of this host to the central archive of a pool (experimental:
+# needs TOTAL_RECALL_EXPERIMENTAL=sync). The receiver (total-recall receive)
+# runs on the central host; this host delivers with total-recall push.
+# url: https://host:port, or a directory for changeset files (file transport).
+# url = "https://archive.example:8787"
+# File with this host's token, mode 0600 (receive host add prints it once).
+# token_file = "~/.config/total-recall/central.token"
+# PEM file of the CA of the receiver's certificate; empty = system CAs.
+# ca = ""
+# off, manual (only total-recall push) or hook (also after every hook, in
+# the background; a failure is logged and retried with a backoff).
+push = "off"
+
 [keys]
 # Key bindings of the TUI: action = key or list of keys. Only listed
 # actions change; the docs (TUI, "Tastenbelegung anpassen") list every
