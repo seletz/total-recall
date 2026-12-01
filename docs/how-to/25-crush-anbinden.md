@@ -26,7 +26,7 @@ total-recall config show | grep crush
 
 ```text
 harness.crush.enabled                      true                           file
-harness.crush.data_dir                     /home/mara/.local/share/crush  file
+harness.crush.data_dir                     /home/mara/.local/share/crush  default
 ```
 
 In der TUI geht dasselbe in der Ansicht **4 config**, Seite **settings** (siehe [5. In der TUI](#5-in-der-tui)).
@@ -38,13 +38,13 @@ total-recall ingest --all
 ```
 
 ```text
-scanned 1 files: 1 changed, 0 unchanged, 0 locked; 5 new events, 1 meta records, 1 sessions touched (4ms)
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 28 new events, 7 meta records, 3 attachments (0.0 MiB), 4 sessions touched (11ms)
 ```
 
 Eine „Datei“ ist hier die `crush.db` eines Projekts. Ein zweiter Lauf liest nur, was neu ist:
 
 ```text
-scanned 1 files: 0 changed, 1 unchanged, 0 locked; 0 new events, 0 meta records, 0 sessions touched (1ms)
+scanned 1 files: 0 changed, 1 unchanged, 0 locked; 0 new events, 0 meta records, 1 sessions touched (6ms)
 ```
 
 Danach erscheinen die Sessions wie die von Claude Code:
@@ -54,8 +54,10 @@ total-recall sessions --harness crush
 ```
 
 ```text
-START             DUR  ID        NAME                        REPO     BRANCH  HUMAN  AGENT
-2026-11-30 10:00  1m   3f2a9c1e  Kartenkacheln lokal cachen  kompass          1      3
+START             DUR  ID        NAME                            REPO         BRANCH  HUMAN  AGENT
+2026-10-30 21:00  2m   c4a10000  Grafana-Panel für Niederschlag  wetterwarte          1      3
+2026-10-29 21:20  10m  c4a10000  CSV-Export der Messwerte        wetterwarte          2      4
+2026-10-27 20:10  9m   c4a10000  Regensensor kalibrieren         wetterwarte          3      6
 ```
 
 Der Titel ist der, den Crush für die Session erzeugt hat. Das Arbeitsverzeichnis einer Session ist das Projekt aus `projects.json`; daraus löst `total-recall` wie gewohnt Repo und Branch auf.
@@ -128,8 +130,8 @@ total-recall doctor --harness crush --days 0
 ```
 
 ```text
-harness crush: 1 sources, 4 lines
-versions (newest first): 20261130000000 (4)
+harness crush: 1 sources, 24 lines
+versions (newest first): 20261130000000 (24)
 no unknown record types, content blocks or missing fields
 ```
 
