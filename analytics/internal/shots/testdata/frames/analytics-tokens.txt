@@ -27,7 +27,7 @@
            May      Jun      Jul      Aug      Sep      Oct
  ██ demo-large-4  ██ demo-large-5  ██ demo-small-4
 
-   MODEL               TOKENS  2026-05 … 2026-10
+   MODEL               TOKENS  2026-05 … 2026-10 · not counted, no tokens per event: crush 4 sessions
  ■ demo-large-4      81717868
  ■ demo-large-5      61672126
  ■ demo-small-4       2589601

@@ -118,7 +118,7 @@ func TestRenderAll(t *testing.T) {
 		"config-pool-edit":         {"4 config]", "status [settings]", "▸ pool_dir", "Pool directory: every backup also puts the newest copy into <pool_dir>/<host>/", "> ~/pool"},
 		"config-pool-status":       {"4 config]", "[status] settings", "pool                  ~/pool/host-a/archive-2026-11-02.db.zst  7h00m ago"},
 		"search-crush":             {"> Regensensor", "Regensensor kalibrieren", "Grafana-Panel für Niederschlag", "crush:c4a10000-0001-4000-8000-0000000000", "mara/wetterwarte"},
-		"session-crush":            {"› session", "Regensensor kalibrieren", "crush:c4a10000-0001-4000-8000-000000000001", "mara/wetterwarte", "tool_use view", "!go test ./sensor/..."},
+		"session-crush":            {"› session", "Regensensor kalibrieren", "crush:c4a10000-0001-4000-8000-000000000001", "mara/wetterwarte", "cost $0.21 (sum of the session, Crush)", "context 48200 tokens, last output 5310 tokens (last step, Crush)", "tool_use view"},
 		"stats-agent":              {"2 stats]", "by: project [agent] directory", "claude main", "claude subagent", "crush main", "crush subagent"},
 		"config-host-edit":         {"4 config]", "status [settings]", "▸ host", "Name of this host in a pool of hosts", "> host-b", "enter saves, esc cancels"},
 		"config-host-status":       {"4 config]", "[status] settings", "host                  host-b  archive de00000000000000000000000000a001, recorded as host-a until the next write"},

@@ -410,6 +410,7 @@ One object per session.
 | field | meaning |
 |---|---|
 | `session` | the session as in `sessions --json` |
+| `session_usage` | what the harness itself keeps about the model use when its events carry no tokens (Crush), else `null`: `harness`, `cost` (sum of the session, `cost_scope` `"session"`), `context_tokens` and `last_output_tokens` (values of the last step, not sums; `tokens_scope` `"last_step"`) |
 | `events` | array of events, oldest first |
 
 #### `show --json` events[]
@@ -682,7 +683,7 @@ One object per memory file whose current content matches, best first.
 | `by_day` | per local day: `day`, `sessions`, `human`, `agent` |
 | `by_repo` | per repo: `repo`, `sessions`, `human`, `agent` |
 | `by_weekday_hour` | all 7x24 cells: `weekday` (0 = Monday), `day`, `hour`, `sessions`, `human`, `agent` |
-| `tokens` | token counts of the range: `events`, `input` (= `fresh` + `cache_read` + `cache_write` + `unsplit`), `output` (incl. thinking), and `by_day` / `by_model` with the same counts; `unsplit` is input of events archived without raw (split unknown). Cache reads cost a fraction of fresh input, so do not price `input` as one number |
+| `tokens` | token counts of the range: `events`, `input` (= `fresh` + `cache_read` + `cache_write` + `unsplit`), `output` (incl. thinking), and `by_day` / `by_model` with the same counts; `unsplit` is input of events archived without raw (split unknown). `without_event_tokens` lists per harness (`harness`, `sessions`) the sessions with agent events but no tokens per event (Crush): their use is missing from every token sum. Cache reads cost a fraction of fresh input, so do not price `input` as one number |
 
 #### `stats --json --period`
 

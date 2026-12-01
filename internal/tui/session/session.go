@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/seletz/total-recall/internal/model"
+	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/theme"
@@ -66,11 +67,14 @@ type loadedMsg struct {
 	// atts are the attachments of the session in transcript order; a
 	// failed lookup only leaves the marks out.
 	atts []store.SessionAttachment
+	// usage is the harness's own account of the session's model use
+	// (Crush, #446); nil for every other harness or a failed lookup.
+	usage *ops.SessionUsage
 }
 
 // chromeHeight is the number of chrome rows inside the body: two header
-// lines and the status rule; a session with a continuation link has a
-// third header line (see Model.chrome).
+// lines and the status rule; continuation links and a harness's own usage
+// account (Crush) add a header line each (see Model.chrome).
 const chromeHeight = 3
 
 // Model is the session view.
@@ -93,7 +97,9 @@ type Model struct {
 	loading bool
 	err     error
 	session store.SessionInfo
-	events  []model.Event
+	// usage is the harness's own account of the model use (#446), nil if none.
+	usage  *ops.SessionUsage
+	events []model.Event
 	// attached counts the attachments by event ID, for the events that
 	// are listed (with tools off, the events of tool results are not);
 	// attachedEvents lists those events in transcript order.
@@ -290,6 +296,7 @@ func (m Model) load() (tea.Model, tea.Cmd) {
 		res.events, res.err = st.Events(ctx, s.ID, all)
 		if res.err == nil {
 			res.atts, _ = st.SessionAttachmentList(ctx, s.ID)
+			res.usage, _ = ops.LoadSessionUsage(ctx, st, s.ID)
 		}
 		return res
 	}
@@ -306,6 +313,7 @@ func (m Model) loadedResult(msg loadedMsg) (tea.Model, tea.Cmd) {
 	m.err = msg.err
 	m.loaded = msg.err == nil
 	m.session, m.events, m.all = msg.session, msg.events, msg.all
+	m.usage = msg.usage
 	m.setAttached(msg.atts)
 	refresh := m.refresh.on
 	m.refresh.on = false
@@ -458,10 +466,10 @@ func (m Model) refreshed() (tea.Model, tea.Cmd) {
 // loaded session with a continuation link in either direction has a third
 // header line.
 func (m Model) chrome() int {
-	if m.loaded && (m.session.ContinuedIn != "" || m.session.ContinuedFrom != "") {
-		return chromeHeight + 1
+	if !m.loaded {
+		return chromeHeight
 	}
-	return chromeHeight
+	return chromeHeight + len(m.extraHeader())
 }
 
 // indexOf returns the index of the event with id, -1 if it is not listed.

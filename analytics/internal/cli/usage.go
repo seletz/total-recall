@@ -66,25 +66,38 @@ a human or agent event in the group, as stats does.
 session that uses two models counts in both rows, so the sessions of the
 rows add up to more than the total (--by none). Events without a value
 there, such as the prompts of the human (no model, no tool), are in the row
-"-". The other columns add up.`,
+"-". The other columns add up.
+
+Sessions with agent events but no tokens per event (Crush keeps none) count
+in every column but the tokens; a note after the table names them per
+harness (with --json on stderr).`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var out []UsageJSON
+			var without []report.HarnessSessions
 			err := a.withReport(cmd.Context(), func(db report.Querier) (err error) {
-				out, err = report.UsageRows(cmd.Context(), db, rf.Filter)
+				if out, err = report.UsageRows(cmd.Context(), db, rf.Filter); err != nil {
+					return err
+				}
+				without, err = report.WithoutEventTokens(cmd.Context(), db, rf.Filter)
 				return err
 			})
 			if err != nil {
 				return err
 			}
 			if rf.asJSON {
+				writeTokensNote(a.Stderr, without)
 				return writeJSON(a.Stdout, out)
 			}
 			t := newTable(a.Stdout, rf, "SESSIONS", "HUMAN", "AGENT", "TOOL CALLS", "TOKENS IN", "TOKENS OUT")
 			for _, u := range out {
 				t.row(u.Period, u.Key, u.Sessions, u.Human, u.Agent, u.ToolCalls, u.TokensIn, u.TokensOut)
 			}
-			return t.flush()
+			if err := t.flush(); err != nil {
+				return err
+			}
+			writeTokensNote(a.Stdout, without)
+			return nil
 		},
 	}
 	rf.add(cmd, "project", report.UsageByNames)
@@ -98,25 +111,38 @@ func newTokensCmd(a *App) *cobra.Command {
 		Short: "Tokens per model, project or host over time, with the cache split",
 		Long: `Events with token usage and their tokens, grouped by --by and --period: input
 (= fresh + cache read + cache write + unsplit) and output, the fields of
-total-recall stats --json.`,
+total-recall stats --json.
+
+Sessions with agent events but no tokens per event (Crush keeps none) are
+missing from the sums; a note after the table names them per harness (with
+--json on stderr), as total-recall stats --tokens does.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var out []TokensJSON
+			var without []report.HarnessSessions
 			err := a.withReport(cmd.Context(), func(db report.Querier) (err error) {
-				out, err = report.TokensRows(cmd.Context(), db, rf.Filter)
+				if out, err = report.TokensRows(cmd.Context(), db, rf.Filter); err != nil {
+					return err
+				}
+				without, err = report.WithoutEventTokens(cmd.Context(), db, rf.Filter)
 				return err
 			})
 			if err != nil {
 				return err
 			}
 			if rf.asJSON {
+				writeTokensNote(a.Stderr, without)
 				return writeJSON(a.Stdout, out)
 			}
 			tb := newTable(a.Stdout, rf, "EVENTS", "INPUT", "FRESH", "CACHE READ", "CACHE WRITE", "UNSPLIT", "OUTPUT")
 			for _, t := range out {
 				tb.row(t.Period, t.Key, t.Events, t.Input, t.Fresh, t.CacheRead, t.CacheWrite, t.Unsplit, t.Output)
 			}
-			return tb.flush()
+			if err := tb.flush(); err != nil {
+				return err
+			}
+			writeTokensNote(a.Stdout, without)
+			return nil
 		},
 	}
 	rf.add(cmd, "model", report.UsageByNames)
@@ -209,4 +235,21 @@ func (t *table) flush() error {
 		}
 	}
 	return nil
+}
+
+// writeTokensNote names the sessions whose use is missing from the token
+// sums because their events carry no tokens (#446), one line per harness,
+// in the words of total-recall stats --tokens.
+func writeTokensNote(w io.Writer, hs []report.HarnessSessions) {
+	if len(hs) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintln(w, "\nnot in these sums, sessions with agent events but no tokens per event:")
+	for _, h := range hs {
+		why := ""
+		if h.Harness == "crush" {
+			why = " (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)"
+		}
+		_, _ = fmt.Fprintf(w, "  %s: %d sessions%s\n", h.Harness, h.Sessions, why)
+	}
 }

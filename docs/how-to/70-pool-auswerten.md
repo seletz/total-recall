@@ -86,6 +86,9 @@ TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
 total  host-a       639   2068   7528        5315   99166013     1232133
 total  host-b       301   1039   3457        2360   45018319      563130
 
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
 total  host-a   120  299:01

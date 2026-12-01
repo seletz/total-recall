@@ -475,7 +475,7 @@ Zeitstempel: Nachricht des Nutzers und Tool-Ergebnis zu `created_at` bzw. `finis
 
 **Lücken (Prüfung aus [#186](https://github.com/seletz/total-recall/issues/186)).** Das Schema bleibt ohne Änderung; was nicht passt:
 
-- **Tokens:** Crush speichert Tokens und Kosten nur als Summe je Session, nicht je Nachricht. `events.tokens_*` bleiben bei Crush leer, `stats` zählt für Crush keine Tokens; die Summen stehen im Meta-Record `session`. Eine Spalte für Session-Summen wäre eine eigene Migration.
+- **Tokens** (Entscheidung [#446](https://github.com/seletz/total-recall/issues/446)): Crush speichert keine Tokens je Nachricht. Die Session-Zeile hat `cost` (Summe über alle Schritte) und `prompt_tokens`/`completion_tokens`, die jeder Schritt mit seiner Kontextgröße (Eingabe einschließlich Cache) und seiner Ausgabe **überschreibt** (Crush v0.104.0, `updateSessionTokenCounters`); die Nutzung je Schritt geht nur an Crushs Telemetrie. `events.tokens_*` bleiben bei Crush leer, nichts wird Events zugeordnet, keine Migration. `show` und der Session-Kopf der TUI zeigen die drei Zahlen aus dem neuesten Meta-Record `session` (`ops.LoadSessionUsage`, `crush.ParseSessionUsage`), beschriftet als Summe der Session bzw. Wert des letzten Schritts; `stats` (`TokenStats.WithoutEventTokens`) und das Analyse-Tool (`report.WithoutEventTokens`) nennen bei Token-Auswertungen je Harness die Sessions mit Agenten-Events ohne Tokens je Event.
 - **Harness-Version:** Die Datenbank nennt keine Version von Crush, nur den Stand ihres Schemas; `harness_version` bleibt leer, `doctor` zeigt die Migration.
 - **Titel ohne neue Nachricht:** Session-Fakten kommen mit den Nachrichten; ändert Crush nur den Titel, sieht ihn das Archiv mit der nächsten Nachricht oder `ingest --all --reread`.
 - `account_id`, `organization_id`, `continued_in`: kennt Crush nicht, bleiben leer. Projekt-Gedächtnis und Datei-Historie (`files`: Kopien bearbeiteter Dateien) werden nicht gelesen.
@@ -557,7 +557,7 @@ Für `Parse` einer Cursor-Quelle gilt:
 Die Konformitäts-Suite hat dafür `harnesstest.RunCursor`. Weil sich eine Datenbank nicht als Text einchecken lässt, baut der Test die Quellen selbst (`harnesstest.CursorFixture`: `Build` legt sie an, `Grow` schreibt weiter wie die Harness, mit einem fertigen und einem noch unfertigen Eintrag, `Finish` schließt den unfertigen ab). Geprüft werden Quellen, Felder, stabile IDs, Abbruch und Fehler von `emit` wie bei `Run`; statt der Zeilen-Prüfungen: Ein erneutes `Parse` ab dem Cursor liefert nichts und denselben Cursor; nach `Grow` liefert `Parse` ab dem alten Cursor genau das Neue (alt plus neu gleich ein Lauf ab 0); nach `Finish` kommt der zuvor unfertige Eintrag vollständig, der Cursor hat ihn nicht übersprungen.
 
 Wo die Datenbanken liegen, weiß der Adapter (`Sources`); einzelne Pfade für `ingest PATH…` beansprucht er über `ingest.PathOwner`.
-||||||| parent of 477df9e (feat(harness): OpenCode adapter reading its SQLite database)
+
 ### OpenCode { #opencode }
 
 OpenCode ([#428](https://github.com/seletz/total-recall/issues/428), gebaut gegen 2.4.3) schreibt keine Transkriptdateien, sondern hält alles in **einer SQLite-Datenbank**: `$XDG_DATA_HOME/opencode/opencode.db`, sonst `~/.local/share/opencode/opencode.db` (auch auf macOS). Die Datei entsteht mit der ersten Session. Tabellen, die der Adapter (`internal/harness/opencode`) liest:

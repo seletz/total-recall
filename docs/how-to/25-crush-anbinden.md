@@ -131,9 +131,9 @@ Sessions von Crush stehen in der TUI (`total-recall tui`) neben denen von Claude
 
 **Session lesen.** ++enter++ (oder ein Doppelklick) öffnet die Session; `T` blendet die Tool-Aufrufe ein und aus. Ein `!`-Befehl in Crush steht als Eingabe des Menschen mit Befehl und Ausgabe da. ++esc++ geht zurück zur Suche.
 
-![Eine Session von Crush: Prompt, Antworten und Tool-Aufrufe wie bei Claude Code, die ID mit Präfix crush:](../assets/screenshots/session-crush.png)
+![Eine Session von Crush: im Kopf die Kosten als Summe der Session, Kontext und letzte Ausgabe als Werte des letzten Schritts; Prompt, Antworten und Tool-Aufrufe wie bei Claude Code](../assets/screenshots/session-crush.png)
 
-*Die Crush-Session „Regensensor kalibrieren“ mit Tool-Aufrufen (`view`, `edit`) und dem `!go test` des Menschen*
+*Die Crush-Session „Regensensor kalibrieren“: im Kopf die Kosten der Session und die Tokens des letzten Schritts (siehe [Kosten und Tokens](#kosten-und-tokens)), darunter die Tool-Aufrufe (`view`, `edit`) und das `!go test` des Menschen*
 
 **Zählen je Harness.** In der Ansicht **2 stats** (++2++) wählt ++a++ (oder ein Klick auf `agent`) die Dimension Agent: je Harness eine Reihe für Hauptsessions und eine für Subagenten. Dieselben Zahlen auf der Kommandozeile: `total-recall stats --period day --by agent`.
 
@@ -143,9 +143,36 @@ Sessions von Crush stehen in der TUI (`total-recall tui`) neben denen von Claude
 
 Einschalten lässt sich Crush auch in der TUI: Ansicht **4 config**, Seite **settings**, Zeile `harness.crush.enabled`, ++enter++, `true` ([Einstellungen in der TUI ändern](65-einstellungen-tui.md)).
 
+## Kosten und Tokens { #kosten-und-tokens }
+
+Crush speichert keine Tokens je Nachricht. Je Session hält es drei Zahlen fest: die **Kosten** als Summe über alle Schritte der Session, dazu den **Kontext** (die Eingabe des letzten Schritts, mit Cache) und die **Ausgabe** des letzten Schritts; diese beiden überschreibt Crush bei jedem Schritt, sie sind keine Summen. Wie viele Tokens eine Crush-Session insgesamt verbraucht hat, weiß deshalb niemand, auch Crush nicht.
+
+`total-recall` ordnet keiner Nachricht Tokens zu, die Events einer Crush-Session haben keine. Die drei Zahlen zeigt `show` im Kopf, jeweils beschriftet:
+
+```sh
+total-recall show crush:c4a10000-0001
+```
+
+```text
+cost         $0.21  (sum of the session, Crush)
+context      48200 tokens  (last step, Crush)
+last output  5310 tokens  (last step, Crush)
+```
+
+Im JSON (`show --json`) steht dasselbe unter `session_usage` ([`show`](../reference/10-befehle.md#show)). In der TUI stehen sie im Kopf der Session, unter Repo und Zeit (Bild oben unter [5. In der TUI](#5-in-der-tui): ++enter++ auf einen Treffer einer Crush-Session).
+
+Token-Auswertungen sagen dazu, was fehlt: `stats --tokens` und `stats --json` (`tokens.without_event_tokens`) nennen je Harness die Sessions mit Agenten-Events, aber ohne Tokens je Event, hier die Crush-Sessions:
+
+```text
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; show names its cost and the last step's tokens)
+```
+
+Dasselbe tun `usage` und `tokens` des [Analyse-Tools](../reference/15-analyse.md#ohne-tokens) und dort die Kennzahl `tokens` der TUI im Kopf der Tabelle.
+
 ## Was anders ist als bei Claude Code
 
-- **Tokens:** Crush speichert Tokens und Kosten nur je Session (Summen), nicht je Nachricht. Die Events einer Crush-Session haben deshalb keine Token-Zahlen; die Summen stehen im Meta-Record `session` der Session (`total-recall sql`, Tabelle `session_meta`).
+- **Tokens:** Crush speichert keine Tokens je Nachricht, nur die Kosten der Session und die Tokens des letzten Schritts; siehe [Kosten und Tokens](#kosten-und-tokens).
 - **Kein Projekt-Gedächtnis, keine Datei-Historie:** Crush führt beides nicht außerhalb der Sessions.
 - **Denkblöcke** (`reasoning`) werden wie bei Claude Code nicht als Events gezeigt; sie stehen in `raw`.
 - **Titeländerung ohne neue Nachricht:** Den Titel übernimmt `total-recall` mit der nächsten Nachricht der Session. `ingest --all --reread` liest alles neu.

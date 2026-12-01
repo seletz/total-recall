@@ -50,7 +50,7 @@ var Shots = []Shot{
 	{Name: "analytics-by-host", Keys: []string{"click:by=host"},
 		Caption: "Analyse-TUI: Events je Host und Woche, per Klick in der Zeile by"},
 	{Name: "analytics-tokens", Keys: []string{"click:show=tokens", "click:by=model", "click:period=month"},
-		Caption: "Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen"},
+		Caption: "Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen, im Kopf der Tabelle die Crush-Sessions ohne Tokens je Event"},
 	{Name: "analytics-hours", Keys: []string{"click:show=raw hours", "click:by=category"},
 		Caption: "Analyse-TUI: Arbeitszeit je Kategorie und Woche über alle Hosts, roh und gebucht"},
 	{Name: "analytics-hours-project", Keys: []string{"click:show=raw hours", "click:by=project"},

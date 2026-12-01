@@ -1,8 +1,11 @@
 package store
 
 import (
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/seletz/total-recall/internal/model"
 )
 
 func TestTokenStats(t *testing.T) {
@@ -46,5 +49,52 @@ func TestTokenStats(t *testing.T) {
 	got, err = s.TokenStats(ctx, StatsFilter{Since: ts("2030-01-01T00:00:00Z")})
 	if err != nil || got.Total != (Tokens{}) || len(got.ByDay) != 0 {
 		t.Errorf("empty = %+v, %v", got, err)
+	}
+}
+
+// TestTokenStatsWithoutEventTokens: sessions with agent events but no token
+// counts in the range are counted per harness (Crush keeps no tokens per
+// event); sessions with counts, and sessions without agent events, are not.
+func TestTokenStatsWithoutEventTokens(t *testing.T) {
+	s, _ := openTestStore(t)
+	sess, evs := sampleBatch() // claude:s1 has agent events with tokens below
+	evs[4].TokensIn, evs[4].TokensOut = 10, 2
+	if err := s.WriteBatch(ctx, SourceState{Path: "/src/a.jsonl", Harness: "claude"}, sess, evs); err != nil {
+		t.Fatal(err)
+	}
+	agent := func(id, sid, at string) model.Event {
+		return model.Event{ID: id, SessionID: sid, TS: ts(at), Kind: model.KindMessage, Role: model.RoleAssistant, Actor: model.ActorAgent, Text: "x"}
+	}
+	human := func(id, sid, at string) model.Event {
+		return model.Event{ID: id, SessionID: sid, TS: ts(at), Kind: model.KindMessage, Role: model.RoleUser, Actor: model.ActorHuman, Text: "x"}
+	}
+	crushSess := []model.Session{{ID: "crush:a", Harness: "crush"}, {ID: "crush:b", Harness: "crush"}, {ID: "crush:c", Harness: "crush"}}
+	crushEvs := []model.Event{
+		agent("crush:a1", "crush:a", "2026-10-31T10:00:00Z"), agent("crush:a2", "crush:a", "2026-10-31T10:01:00Z"),
+		agent("crush:b1", "crush:b", "2026-11-05T10:00:00Z"),
+		human("crush:c1", "crush:c", "2026-10-31T11:00:00Z"), // no agent event: not counted
+	}
+	if err := s.WriteBatch(ctx, SourceState{Path: "/p/.crush/crush.db", Harness: "crush"}, crushSess, crushEvs); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		f    StatsFilter
+		want []HarnessSessions
+	}{
+		{"all", StatsFilter{}, []HarnessSessions{{"crush", 2}}},
+		{"range", StatsFilter{Until: ts("2026-11-01T00:00:00Z")}, []HarnessSessions{{"crush", 1}}},
+		{"none", StatsFilter{Since: ts("2030-01-01T00:00:00Z")}, []HarnessSessions{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.TokenStats(ctx, tt.f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got.WithoutEventTokens, tt.want) {
+				t.Errorf("WithoutEventTokens = %+v, want %+v", got.WithoutEventTokens, tt.want)
+			}
+		})
 	}
 }

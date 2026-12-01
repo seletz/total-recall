@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/seletz/total-recall/internal/model"
+	"github.com/seletz/total-recall/internal/ops"
 )
 
 // mark is appended to the separator of the marked event; it reads without
@@ -147,18 +148,35 @@ func (m Model) header() string {
 		parts = append(parts, "parent "+s.ParentID)
 	}
 	second := ansi.Truncate(" "+strings.Join(parts, "  "), m.width, "…")
-	var links []string
+	lines := []string{first, second}
+	for _, l := range m.extraHeader() {
+		lines = append(lines, ansi.Truncate(" "+l, m.width, "…"))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// extraHeader are the header lines after the second: the continuation
+// links, then what the harness keeps about the session's model use when
+// its events carry no tokens (Crush, #446): the cost as the sum of the
+// session, context and output as the values of the last step.
+func (m Model) extraHeader() []string {
+	s := m.session
+	var out, links []string
 	if s.ContinuedFrom != "" {
 		links = append(links, "continued from "+s.ContinuedFrom)
 	}
 	if s.ContinuedIn != "" {
 		links = append(links, "continued in "+s.ContinuedIn)
 	}
-	if len(links) == 0 {
-		return first + "\n" + second
+	if len(links) > 0 {
+		out = append(out, strings.Join(links, "  "))
 	}
-	third := ansi.Truncate(" "+strings.Join(links, "  "), m.width, "…")
-	return first + "\n" + second + "\n" + third
+	if u := m.usage; u != nil {
+		h := ops.HarnessLabel(u.Harness)
+		out = append(out, m.th.Muted.Render(fmt.Sprintf("cost $%.2f (sum of the session, %s)  ·  context %d tokens, last output %d tokens (last step, %s)",
+			u.Cost, h, u.ContextTokens, u.LastOutputTokens, h)))
+	}
+	return out
 }
 
 // rule is the line between header and transcript; it carries the status:

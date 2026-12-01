@@ -272,3 +272,33 @@ func TestWrittenRowsCountOncePerRun(t *testing.T) {
 		t.Errorf("retry = %+v, want the row counted", res)
 	}
 }
+
+// TestLatestMeta: the last written meta record of a type comes back as its
+// line; another type, session or none at all is ok = false.
+func TestLatestMeta(t *testing.T) {
+	s, _ := openTestStore(t)
+	metas := []model.Meta{
+		metaRecord("crush:a", "crush:s1", "session", `{"cost":0.1}`),
+		metaRecord("crush:b", "crush:s1", "session", `{"cost":0.2}`),
+		metaRecord("crush:c", "crush:s1", "other", `{"x":1}`),
+		metaRecord("crush:d", "crush:s2", "session", `{"cost":9}`),
+	}
+	if _, err := s.WriteBatchOpts(ctx, SourceState{}, nil, nil, WriteOptions{Meta: metas}); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		sid, typ, want string
+		ok             bool
+	}{
+		{"crush:s1", "session", `{"cost":0.2}`, true},
+		{"crush:s2", "session", `{"cost":9}`, true},
+		{"crush:s1", "nope", "", false},
+		{"crush:s9", "session", "", false},
+	}
+	for _, tt := range tests {
+		got, ok, err := s.LatestMeta(ctx, tt.sid, tt.typ)
+		if err != nil || ok != tt.ok || got != tt.want {
+			t.Errorf("LatestMeta(%s, %s) = %q, %v, %v", tt.sid, tt.typ, got, ok, err)
+		}
+	}
+}

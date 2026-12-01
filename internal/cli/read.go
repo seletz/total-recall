@@ -689,7 +689,45 @@ func eventJSON(ev model.Event, atts []store.EventAttachment) EventJSON {
 // jsonl only the events are written, one per line.
 type ShowJSON struct {
 	Session SessionJSON `json:"session"`
-	Events  []EventJSON `json:"events"`
+	// SessionUsage is what the harness itself keeps about the session's
+	// model use when its events carry no tokens (Crush); null otherwise.
+	SessionUsage *SessionUsageJSON `json:"session_usage"`
+	Events       []EventJSON       `json:"events"`
+}
+
+// SessionUsageJSON is a harness's own account of a session's model use
+// (#446). Cost is the sum over the session (cost_scope "session");
+// context_tokens (the input of the last step, cached tokens included) and
+// last_output_tokens are the values of the last step (tokens_scope
+// "last_step"), not sums.
+type SessionUsageJSON struct {
+	Harness          string  `json:"harness"`
+	Cost             float64 `json:"cost"`
+	CostScope        string  `json:"cost_scope"`
+	ContextTokens    int64   `json:"context_tokens"`
+	LastOutputTokens int64   `json:"last_output_tokens"`
+	TokensScope      string  `json:"tokens_scope"`
+}
+
+func sessionUsageJSON(u *ops.SessionUsage) *SessionUsageJSON {
+	if u == nil {
+		return nil
+	}
+	return &SessionUsageJSON{Harness: u.Harness, Cost: u.Cost, CostScope: "session", ContextTokens: u.ContextTokens,
+		LastOutputTokens: u.LastOutputTokens, TokensScope: "last_step"}
+}
+
+// sessionUsageRows are the header rows of show for a session usage.
+func sessionUsageRows(u *ops.SessionUsage) [][]string {
+	if u == nil {
+		return nil
+	}
+	h := ops.HarnessLabel(u.Harness)
+	return [][]string{
+		{"cost", fmt.Sprintf("$%.2f  (sum of the session, %s)", u.Cost, h)},
+		{"context", fmt.Sprintf("%d tokens  (last step, %s)", u.ContextTokens, h)},
+		{"last output", fmt.Sprintf("%d tokens  (last step, %s)", u.LastOutputTokens, h)},
+	}
 }
 
 // showHintEvents is the number of events above which an unbounded show
@@ -778,8 +816,12 @@ window.`,
 				s.Attachments += len(l)
 			}
 		}
+		usage, err := ops.LoadSessionUsage(cmd.Context(), st, s.ID)
+		if err != nil {
+			return err
+		}
 		if o.format.IsJSON() {
-			out := ShowJSON{Session: sessionJSON(s, accounts), Events: make([]EventJSON, 0, len(evs))}
+			out := ShowJSON{Session: sessionJSON(s, accounts), SessionUsage: sessionUsageJSON(usage), Events: make([]EventJSON, 0, len(evs))}
 			for _, ev := range evs {
 				out.Events = append(out.Events, eventJSON(ev, atts[ev.ID]))
 			}
@@ -824,6 +866,7 @@ window.`,
 		if ident.Group != "" {
 			hdr = append(hdr, []string{"account group", ident.Group})
 		}
+		hdr = append(hdr, sessionUsageRows(usage)...)
 		if err := table(w, nil, hdr); err != nil {
 			return err
 		}
@@ -1150,6 +1193,16 @@ type TokensJSON struct {
 		Model NullString `json:"model"`
 		TokensCountsJSON
 	} `json:"by_model"`
+	// WithoutEventTokens counts per harness the sessions with agent events
+	// in the range none of which carries tokens: their use is missing from
+	// the sums (Crush keeps no tokens per event; #446). [] without such.
+	WithoutEventTokens []HarnessSessionsJSON `json:"without_event_tokens"`
+}
+
+// HarnessSessionsJSON is a number of sessions of one harness.
+type HarnessSessionsJSON struct {
+	Harness  string `json:"harness"`
+	Sessions int    `json:"sessions"`
 }
 
 // TokensCountsJSON are the counts of TokensJSON without the breakdowns.
@@ -1189,6 +1242,10 @@ func tokensJSON(ts store.TokenStats) TokensJSON {
 			Model NullString `json:"model"`
 			TokensCountsJSON
 		}{NullString(m.Model), tokenCounts(m.Tokens)})
+	}
+	out.WithoutEventTokens = make([]HarnessSessionsJSON, 0, len(ts.WithoutEventTokens))
+	for _, h := range ts.WithoutEventTokens {
+		out.WithoutEventTokens = append(out.WithoutEventTokens, HarnessSessionsJSON{h.Harness, h.Sessions})
 	}
 	return out
 }
@@ -1260,6 +1317,9 @@ the range per day and per model: input split into fresh input, cache writes
 and cache reads (the prices differ by a factor of 10 to 20), and output. The
 JSON of the plain form always has them under "tokens". Events archived
 without their raw line have no split; their input shows as "unsplit".
+Sessions with agent events but no tokens per event (Crush keeps none) are
+missing from the sums: a note names them per harness ("without_event_tokens"
+in the JSON); show prints what Crush keeps instead.
 
 With --tools the output is the number of tool_use events per tool (Bash,
 Read, Edit, MCP tools, ...) in the range instead. --by day, session, repo or
@@ -1759,7 +1819,27 @@ func writeTokensTable(w io.Writer, ts store.TokenStats) error {
 		rows = append(rows, row(name, m.Tokens))
 	}
 	header[0] = "MODEL"
-	return table(w, header, rows)
+	if err := table(w, header, rows); err != nil {
+		return err
+	}
+	writeTokensNote(w, ts.WithoutEventTokens)
+	return nil
+}
+
+// writeTokensNote names the sessions whose use is missing from the token
+// sums because their events carry no tokens (#446), one line per harness.
+func writeTokensNote(w io.Writer, hs []store.HarnessSessions) {
+	if len(hs) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintln(w, "\nnot in these sums, sessions with agent events but no tokens per event:")
+	for _, h := range hs {
+		why := ""
+		if h.Harness == "crush" {
+			why = " (Crush keeps no tokens per event; show names its cost and the last step's tokens)"
+		}
+		_, _ = fmt.Fprintf(w, "  %s: %d sessions%s\n", h.Harness, h.Sessions, why)
+	}
 }
 
 // tokenCount formats a token count compactly: exact below 1000, else one

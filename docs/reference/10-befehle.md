@@ -281,6 +281,26 @@ Die Session kann über die volle ID (`claude:<uuid>`), die native ID oder ein ei
 
 Der Kopf nennt, was bekannt ist: bei Subagent-Sessions `parent`, bei Fortsetzungen `continued from` (die Session, die hier fortgesetzt wurde) und `continued in` (die Session, in der es weiterging), dazu `account`, `organization` und `account group` mit den Namen aus der [Konfiguration](20-konfiguration.md#accounts), sofern welche konfiguriert sind (`account` nennt den Namen des Logins, also des Paars aus Account und Organisation). Bei einer Subagent-Session steht hinter dem Account der Hinweis `(from the parent session)`: sie hat kein eigenes `session-owner`-Record und übernimmt das Login der Eltern-Session. Die JSON-Ausgabe hat dieselben Felder wie `sessions --json`.
 
+**Kosten und Tokens einer Crush-Session** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) speichert keine Tokens je Nachricht, nur drei Zahlen je Session. `show` zeigt sie im Kopf, jeweils mit ihrer Bedeutung: `cost` ist die **Summe der Session** (Crush addiert die Kosten jedes Schritts), `context` und `last output` sind die **Werte des letzten Schritts** (Crush überschreibt sie bei jedem Schritt; `context` ist die Eingabe dieses Schritts einschließlich Cache, also wie voll das Kontextfenster war). Summen der Tokens gibt es nicht. Demo-Archiv:
+
+```text
+Regensensor kalibrieren
+crush:c4a10000-0001-4000-8000-000000000001
+time         2026-10-27 20:10 – 2026-10-27 20:19  (9m)
+repo         https://git.invalid/mara/wetterwarte
+branch       
+cwd          /home/mara/src/wetterwarte
+cost         $0.21  (sum of the session, Crush)
+context      48200 tokens  (last step, Crush)
+last output  5310 tokens  (last step, Crush)
+```
+
+Im JSON steht dasselbe im Feld `session_usage` (immer vorhanden, `null` bei Sessions anderer Harnesses): `harness`, `cost`, `cost_scope` (`"session"`), `context_tokens`, `last_output_tokens` und `tokens_scope` (`"last_step"`). Die Zahlen stammen aus dem neuesten Meta-Record `session` der Session.
+
+```json
+"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "tokens_scope": "last_step"}
+```
+
 Bilder und Dokumente, die in der Session eingefügt oder von Tools geliefert wurden, erscheinen als Event mit Platzhalter (`[image image/png 84.3 KiB]`) und darunter je Anhang eine Zeile `attachment` mit Hash, Medientyp und Größe; [`blob HASH --out DATEI`](#blob) schreibt die Datei. Im JSON hat jedes Event `attachments` (immer vorhanden, `[]` ohne) mit `sha256`, `media_type`, `bytes` und `position`. Anhänge in Tool-Ergebnissen sind nur mit `--all` zu sehen.
 
 Die Filter wirken in dieser Reihenfolge: erst `--all`, dann das Zeitfenster und `--from-event`, dann `--offset` und `--limit`. Ohne Grenzen bleibt die Ausgabe vollständig; bei mehr als 2000 Events steht ein Hinweis auf stderr, wie sich die Ausgabe begrenzen lässt. Mit `--from-event` und einem Event, das ohne `--all` nicht sichtbar ist (etwa ein Tool-Ergebnis), beginnt die Ausgabe bei der nächsten Nachricht. Ein leeres Fenster liefert mit `--json` eine leere Liste `"events": []`.
@@ -690,6 +710,27 @@ Die JSON-Ausgabe ist die Grundlage für `monthly_stats.py` im Vault:
   "by_model": [{"model": "claude-opus-5-5", "events": 4000, "input": 9700000000, "fresh": 76200, "cache_read": 9500000000, "cache_write": 100300000, "unsplit": 57300000, "output": 24100000}]
 }
 ```
+
+**Sessions ohne Tokens je Event** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) speichert keine Tokens je Nachricht; seine Sessions fehlen in allen Token-Summen. `tokens.without_event_tokens` (immer vorhanden, `[]` ohne solche) zählt je Harness die Sessions im Zeitraum mit Agenten-Events, von denen keines Tokens trägt, und `--tokens` druckt sie nach den Tabellen. Demo-Pool, letzte Oktoberwoche:
+
+```sh
+total-recall stats --since 2026-10-26 --until 2026-10-31 --tokens
+```
+
+```text
+MODEL         INPUT  FRESH  CACHE WRITE  CACHE READ  UNSPLIT  OUTPUT
+demo-large-5  6.5M   1.4K   486.3K       6.1M        0        77.3K
+demo-small-4  63.2K  45     21.8K        41.4K       0        2.4K
+
+not in these sums, sessions with agent events but no tokens per event:
+  crush: 4 sessions (Crush keeps no tokens per event; show names its cost and the last step's tokens)
+```
+
+```json
+"without_event_tokens": [{"harness": "crush", "sessions": 4}]
+```
+
+Was Crush stattdessen festhält, zeigt [`show`](#show). Dieselbe Zahl nennt das [Analyse-Tool](15-analyse.md#ohne-tokens) bei `usage` und `tokens`.
 
 `input` ist immer `fresh + cache_read + cache_write + unsplit`. `unsplit` ist die Eingabe von Events, deren Aufteilung unbekannt ist, weil ihre Rohzeile fehlt (zu groß für `ingest.raw_max_bytes`, oder vor v1.3.0 gekürzt); `ingest --all --reread --rewrite-raw` holt sie aus den Transkripten nach, soweit die noch da sind. `output` enthält die Thinking-Tokens des Modells. Die Zahlen gelten für alle Events mit Token-Angaben, nicht nur für menschliche und Agenten-Events wie die Aktivitäts-Tabellen; `by_day` rechnet in lokaler Zeit, `by_model` zeigt `null` für Events ohne Modell. Eine Kostenschätzung gibt es nicht: Preise ändern sich je Modell und Vertrag.
 

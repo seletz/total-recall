@@ -153,7 +153,7 @@ var Shots = []Shot{
 	{Name: "search-crush", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CrushQuery, Now: searchNow,
 		Caption: "Suche über beide Harnesses: Treffer in Sessions von Crush neben denen von Claude Code"},
 	{Name: "session-crush", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CrushQuery, Now: searchNow,
-		Keys: []string{"enter", "T"}, Caption: "Eine Session von Crush: Prompt, Antworten und Tool-Aufrufe wie bei Claude Code, die ID mit Präfix crush:"},
+		Keys: []string{"enter", "T"}, Caption: "Eine Session von Crush: im Kopf die Kosten als Summe der Session, Kontext und letzte Ausgabe als Werte des letzten Schritts; Prompt, Antworten und Tool-Aufrufe wie bei Claude Code"},
 	{Name: "stats-agent", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"a"},
 		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude und crush getrennt"},
 	{Name: "stats", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow,
