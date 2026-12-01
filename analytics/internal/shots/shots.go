@@ -40,6 +40,11 @@ type Shot struct {
 	Name    string
 	Keys    []string
 	Caption string
+	// Pending is what the header says the next build would load (status
+	// BACKLOG and CHANGED); nil leaves it out. The build the header
+	// offers then reports Built and leaves nothing pending.
+	Pending *tui.Pending
+	Built   string
 }
 
 // Shots are the screenshots of the docs, one per view and state.
@@ -63,6 +68,11 @@ var Shots = []Shot{
 		Caption: "Analyse-TUI: das Kalenderjahr; Wochen passen nicht, deshalb nach Monaten"},
 	{Name: "analytics-help", Keys: []string{"?"},
 		Caption: "Analyse-TUI: die Hilfe mit allen Tasten"},
+	{Name: "analytics-pending", Pending: &tui.Pending{Events: 12, Changed: 102},
+		Caption: "Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn"},
+	{Name: "analytics-built", Pending: &tui.Pending{Events: 12, Changed: 102}, Keys: []string{"click:B build"},
+		Built:   "host-a batch 3 (incremental), 12 new events, 102 sessions changed",
+		Caption: "Analyse-TUI: nach dem build aus der Kopfzeile; die Ansicht ist neu geladen"},
 }
 
 // Demo builds the analytics database of the demo pool below dir, as
@@ -135,8 +145,17 @@ func Loader(path string) tui.Loader {
 // its final frame. The header names the database where the tui command
 // would find it on the demo machine.
 func Render(s Shot, path string) (screenshot.Frame, error) {
-	m := tea.Model(tui.New(tui.Options{Load: Loader(path), Home: demo.Home, TZ: "Europe/Berlin", NoMouse: true,
-		Path: demo.Home + "/.local/share/total-recall/analytics.duckdb"}))
+	opts := tui.Options{Load: Loader(path), Home: demo.Home, TZ: "Europe/Berlin", NoMouse: true,
+		Path: demo.Home + "/.local/share/total-recall/analytics.duckdb"}
+	if s.Pending != nil {
+		pending := *s.Pending
+		opts.Pending = func(context.Context) (tui.Pending, error) { return pending, nil }
+		opts.Build = func(context.Context) (string, error) {
+			pending = tui.Pending{}
+			return s.Built, nil
+		}
+	}
+	m := tea.Model(tui.New(opts))
 	m = run(m, m.Init())
 	m = send(m, tea.WindowSizeMsg{Width: Width, Height: Height})
 	for _, k := range s.Keys {

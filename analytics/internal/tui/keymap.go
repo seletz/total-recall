@@ -6,7 +6,7 @@ import "charm.land/bubbles/v2/key"
 type keyMap struct {
 	Metric, MetricBack, By, Period, Host, Span key.Binding
 	Earlier, Later, First, Last                key.Binding
-	Reload, Help, Back, Quit                   key.Binding
+	Reload, Build, Help, Back, Quit            key.Binding
 }
 
 func defaultKeys() keyMap {
@@ -22,6 +22,7 @@ func defaultKeys() keyMap {
 		First:      key.NewBinding(key.WithKeys("home"), key.WithHelp("home", "first")),
 		Last:       key.NewBinding(key.WithKeys("end"), key.WithHelp("end", "last")),
 		Reload:     key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "reload")),
+		Build:      key.NewBinding(key.WithKeys("B"), key.WithHelp("B", "build")),
 		Help:       key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 		Back:       key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 		Quit:       key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
@@ -38,6 +39,6 @@ func (k keyMap) full() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Metric, k.MetricBack, k.By, k.Period, k.Host, k.Span},
 		{k.Earlier, k.Later, k.First, k.Last},
-		{k.Reload, k.Help, k.Back, k.Quit},
+		{k.Reload, k.Build, k.Help, k.Back, k.Quit},
 	}
 }

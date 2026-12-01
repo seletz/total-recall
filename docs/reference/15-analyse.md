@@ -282,6 +282,8 @@ host-a  host-a  21970   940       21970     0        0        2 incremental 2026
 
 JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `archive_rev` (die Revision des Archivs beim letzten Lauf, `null` ohne), `changed_sessions` (`null` wie `?` oben), `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).
 
+In der [TUI](#tui) steht dasselbe, über alle Quellen summiert, in der Kopfzeile, mit `B build` zum Starten.
+
 ### check
 
 ```
@@ -919,6 +921,16 @@ Passen die Perioden der Einheit nicht in die Breite (ein Jahr nach Wochen), nimm
 *Analyse-TUI: das Kalenderjahr; Wochen passen nicht, deshalb nach Monaten*
 
 Einen freien Zeitraum (von einem Tag bis zu einem anderen) gibt es in der Kommandozeile mit `usage`, `tokens` und `worktime` und `--since`/`--until`.
+
+**Was der nächste build laden würde.** Hat das Archiv neue Events über dem Wasserstand oder [geänderte Sessions](#geanderte-sessions), nennt die Kopfzeile das gleich hinter dem Programmnamen, gezählt wie die Spalten `BACKLOG` und `CHANGED` von [`status`](#status) über alle Quellen. Ein Klick auf `B build` oder die Taste `B` startet den build: für das Archiv der Konfiguration, oder `build --pool`, wenn die Quellen aus dem Pool kommen und `pool_dir` gesetzt ist. Während er läuft, steht dort `building…`; danach lädt die Ansicht neu, und die Kopfzeile nennt den Lauf. Ist nichts offen, steht dort nichts. Beim Pool zählen die zuletzt entpackten Kopien: Neue Backups im Pool-Verzeichnis sieht die Kopfzeile erst nach dem nächsten `build --pool`.
+
+![Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn](../assets/analytics-screenshots/analytics-pending.png)
+
+*Analyse-TUI: die Kopfzeile nennt, was der nächste build laden würde; B oder ein Klick auf den Hinweis startet ihn*
+
+![Analyse-TUI: nach dem build aus der Kopfzeile; die Ansicht ist neu geladen](../assets/analytics-screenshots/analytics-built.png)
+
+*Analyse-TUI: nach dem build aus der Kopfzeile; die Ansicht ist neu geladen*
 
 ![Analyse-TUI: die Hilfe mit allen Tasten](../assets/analytics-screenshots/analytics-help.png)
 

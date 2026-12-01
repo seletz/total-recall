@@ -49,6 +49,45 @@ type Options struct {
 	Metric, By, Period, Span, Host string
 	// NoMouse leaves the terminal's mouse reports off.
 	NoMouse bool
+	// Pending reads what the next build would load (status: backlog and
+	// changed sessions); nil leaves the header without it.
+	Pending func(context.Context) (Pending, error)
+	// Build runs the build and returns a one-line summary; nil names the
+	// command in the header instead.
+	Build func(context.Context) (string, error)
+}
+
+// Pending is what the next build would load: the events above the
+// watermarks and the sessions changed in the archives since (status
+// BACKLOG and CHANGED, summed over the sources).
+type Pending struct {
+	Events  int64
+	Changed int
+}
+
+func (p Pending) any() bool { return p.Events > 0 || p.Changed > 0 }
+
+// String is "12 new events, 102 sessions changed" without the zero parts
+// ("0 new events" when both are zero).
+func (p Pending) String() string {
+	if !p.any() {
+		return "0 new events"
+	}
+	var parts []string
+	if p.Events > 0 {
+		parts = append(parts, fmt.Sprintf("%d new %s", p.Events, plural(int(p.Events), "event")))
+	}
+	if p.Changed > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s changed", p.Changed, plural(p.Changed, "session")))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
 }
 
 // metric is one choice of the show row.
@@ -151,6 +190,12 @@ type Model struct {
 	err     error
 	loading bool
 	help    bool
+
+	// pending is what the next build would load (nil: unknown); building
+	// runs one, built is the summary of the last.
+	pending  *Pending
+	building bool
+	built    string
 }
 
 // New returns the view.
@@ -189,7 +234,44 @@ func (m Model) filter() report.Filter {
 }
 
 // Init loads the data.
-func (m Model) Init() tea.Cmd { return m.load(true) }
+func (m Model) Init() tea.Cmd { return tea.Batch(m.load(true), m.readPending()) }
+
+// pendingMsg carries what the next build would load.
+type pendingMsg struct {
+	pending Pending
+	err     error
+}
+
+// builtMsg carries the end of a build.
+type builtMsg struct {
+	summary string
+	err     error
+}
+
+// readPending asks Options.Pending what the next build would load.
+func (m Model) readPending() tea.Cmd {
+	read := m.opts.Pending
+	if read == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		p, err := read(context.Background())
+		return pendingMsg{pending: p, err: err}
+	}
+}
+
+// build runs Options.Build; the view reloads afterwards.
+func (m Model) build() (tea.Model, tea.Cmd) {
+	run := m.opts.Build
+	if run == nil || m.building {
+		return m, nil
+	}
+	m.building = true
+	return m, func() tea.Msg {
+		summary, err := run(context.Background())
+		return builtMsg{summary: summary, err: err}
+	}
+}
 
 // loadedMsg carries the result of a load.
 type loadedMsg struct {
@@ -370,6 +452,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.booked, m.bookedTotal = msg.booked, msg.bookedTotal
 		}
 		return m, nil
+	case pendingMsg:
+		if msg.err != nil {
+			m.pending = nil
+			return m, nil
+		}
+		m.pending = &msg.pending
+		return m, nil
+	case builtMsg:
+		m.building = false
+		if m.err = msg.err; m.err != nil {
+			return m, nil
+		}
+		m.built = msg.summary
+		m.loading = true
+		return m, tea.Batch(m.load(true), m.readPending())
 	case tea.KeyPressMsg:
 		return m.key(msg.String())
 	case tea.MouseClickMsg:
@@ -421,7 +518,9 @@ func (m Model) key(k string) (tea.Model, tea.Cmd) {
 		return m.move(len(m.buckets))
 	case is(m.keys.Reload):
 		m.loading = true
-		return m, m.load(true)
+		return m, tea.Batch(m.load(true), m.readPending())
+	case is(m.keys.Build):
+		return m.build()
 	}
 	return m, nil
 }
@@ -722,8 +821,16 @@ func (m Model) View() tea.View {
 // line cuts s to the width.
 func (m Model) line(s string) string { return ansi.Truncate(s, m.width, "…") }
 
-// header is the program name, the database and its hosts and zone.
+// header is the program name, the database and its hosts and zone, and
+// what the next build would load.
 func (m Model) header() string {
+	h, _ := m.headerSpan()
+	return h
+}
+
+// headerSpan is the header with the span of the build hint (empty without
+// one).
+func (m Model) headerSpan() (string, zone.Span) {
 	path := m.opts.Path
 	if m.opts.Home != "" {
 		if rel, ok := strings.CutPrefix(path, m.opts.Home+"/"); ok {
@@ -738,7 +845,29 @@ func (m Model) header() string {
 	if m.loading {
 		info += " · loading…"
 	}
-	return m.line(" " + m.th.Gradient("total-recall-analytics") + "  " + m.th.Muted.Render(info))
+	// What the next build would load comes first: on a narrow terminal
+	// the path is cut, not the hint.
+	head := " " + m.th.Gradient("total-recall-analytics") + "  "
+	var span zone.Span
+	switch {
+	case m.building:
+		head += m.th.Error.Render("building…") + m.th.Muted.Render(" · ")
+	case m.pending != nil && m.pending.any():
+		head += m.th.Error.Render(m.pending.String()) + " "
+		if m.opts.Build == nil {
+			head += m.th.Muted.Render("(run total-recall-analytics build)")
+		} else {
+			hint := m.th.Active.Render(" B build ")
+			x := lipgloss.Width(head)
+			span = zone.Span{Start: x, End: x + lipgloss.Width(hint)}
+			head += hint
+		}
+		head += m.th.Muted.Render(" · ")
+	case m.built != "":
+		head += m.th.Muted.Render("built: "+m.built+" · ")
+	}
+	head += m.th.Muted.Render(info)
+	return m.line(head), span
 }
 
 // control is one toggle row with the spans of its choices.
@@ -942,6 +1071,12 @@ func (m Model) helpPanel(h int) []string {
 // footer hint.
 func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
+		return m, nil
+	}
+	if msg.Y == rowHeader {
+		if _, span := m.headerSpan(); span.Contains(msg.X) {
+			return m.build()
+		}
 		return m, nil
 	}
 	if msg.Y == m.height-1 {
