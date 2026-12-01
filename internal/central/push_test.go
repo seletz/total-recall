@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -174,29 +175,29 @@ func TestBackoff(t *testing.T) {
 		{State{Failures: 2, LastAttempt: now.Add(-time.Minute)}, false},
 		{State{Failures: 2, LastAttempt: now.Add(-2 * time.Minute)}, true},
 	} {
-		if got := tc.st.Due(now); got != tc.want {
+		if got := Due(tc.st, now); got != tc.want {
 			t.Errorf("%+v.Due = %v", tc.st, got)
 		}
 	}
 }
 
-func TestStateFile(t *testing.T) {
+func TestLegacyStateFile(t *testing.T) {
 	dir := t.TempDir()
 	a, b := StatePath(dir, "id1", "https://x"), StatePath(dir, "id2", "https://x")
 	if a == b || a == StatePath(dir, "id1", "https://y") {
 		t.Error("state paths shared between archives or targets")
 	}
-	st, err := LoadState(a)
-	if err != nil || st.Sync.Events != 0 {
-		t.Fatalf("missing state = %+v, %v", st, err)
+	if _, ok, err := LoadLegacyState(a); ok || err != nil {
+		t.Fatalf("missing state = %v, %v", ok, err)
 	}
-	st.Sync.Events, st.Failures, st.LastError = 7, 2, "down"
-	if err := SaveState(a, st); err != nil {
+	// A file as push wrote it before schema v13.
+	legacy := `{"target":"https://x","archive_id":"id1","sync":{"events":7,"meta":1,"memory":0,"rev":3},"last_error":"down","failures":2}`
+	if err := os.WriteFile(a, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := LoadState(a)
-	if err != nil || got.Sync.Events != 7 || got.Failures != 2 || got.LastError != "down" {
-		t.Errorf("loaded = %+v, %v", got, err)
+	got, ok, err := LoadLegacyState(a)
+	if err != nil || !ok || got.Sync.Events != 7 || got.Sync.Rev != 3 || got.Failures != 2 || got.LastError != "down" {
+		t.Errorf("loaded = %+v, %v, %v", got, ok, err)
 	}
 }
 

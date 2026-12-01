@@ -142,6 +142,15 @@ func TestReceiveSumEqualsParts(t *testing.T) {
 	if !strings.Contains(log.String(), "receive: host-a: ") || !strings.Contains(log.String(), "receive: host-b: ") {
 		t.Errorf("log = %s", log)
 	}
+	// The receiver keeps a row per host (schema v13), and every session
+	// carries its host.
+	hs, err := central.PoolHosts(ctx)
+	if err != nil || len(hs) != 2 || hs[0].Host != "host-a" || hs[0].Events != 5 || hs[1].Events != 7 || hs[0].Deliveries == 0 || hs[0].ClockSkew == nil {
+		t.Errorf("pool hosts = %+v, %v", hs, err)
+	}
+	if _, rows, err := central.Query(ctx, "SELECT count(*) FROM sessions WHERE host IN ('host-a', 'host-b')"); err != nil || rows[0][0].(int64) != 2 {
+		t.Errorf("sessions with a host = %v, %v", rows, err)
+	}
 }
 
 // TestReceiveRefuses: requests the receiver turns down, by status.

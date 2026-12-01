@@ -36,60 +36,32 @@ type Transport interface {
 // versions) per changeset.
 const DefaultBatch = 2000
 
-// State is what a host knows about its deliveries to one target: the
-// acknowledged position (store.SyncState) and the outcome of the last
-// attempts, for the backoff of the hooks and for status.
-type State struct {
-	Target    string          `json:"target"`
-	ArchiveID string          `json:"archive_id"`
-	Sync      store.SyncState `json:"sync"`
-	// LastPush is the end of the last successful push, LastAttempt the
-	// start of the last one; LastError and Failures describe the
-	// unsuccessful ones since.
-	LastPush    time.Time `json:"last_push,omitzero"`
-	LastAttempt time.Time `json:"last_attempt,omitzero"`
-	LastError   string    `json:"last_error,omitempty"`
-	Failures    int       `json:"failures,omitempty"`
-}
+// State is what a host knows about its deliveries to one target; it lives
+// in the archive (push_state, schema v13).
+type State = store.PushRecord
 
-// StatePath is where a host keeps its state for target: in dir (next to
-// the archive), one file per archive and target, so two archives in one
-// directory never share it.
+// StatePath is where a host kept its state for target before schema v13:
+// a file next to the archive, one per archive and target. The next push
+// takes it over into the archive and removes it once a push succeeded.
 func StatePath(dir, archiveID, target string) string {
 	h := sha256.Sum256([]byte(archiveID + "\x00" + target))
 	return filepath.Join(dir, "push-"+hex.EncodeToString(h[:6])+".json")
 }
 
-// LoadState reads a state file; a missing file is the empty state.
-func LoadState(path string) (State, error) {
-	var st State
+// LoadLegacyState reads a state file of a push before schema v13; ok is
+// false when there is none.
+func LoadLegacyState(path string) (st State, ok bool, err error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return st, nil
+		return st, false, nil
 	}
 	if err != nil {
-		return st, err
+		return st, false, err
 	}
 	if err := json.Unmarshal(b, &st); err != nil {
-		return st, fmt.Errorf("central: state %s: %w", path, err)
+		return st, false, fmt.Errorf("central: state %s: %w", path, err)
 	}
-	return st, nil
-}
-
-// SaveState writes a state file atomically.
-func SaveState(path string, st State) error {
-	b, err := json.MarshalIndent(st, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return st, true, nil
 }
 
 // Backoff is how long the hooks wait after failures before they try
@@ -107,7 +79,7 @@ func Backoff(failures int) time.Duration {
 }
 
 // Due reports whether a hook may push at now after the failures in st.
-func (st State) Due(now time.Time) bool {
+func Due(st State, now time.Time) bool {
 	return st.Failures == 0 || !now.Before(st.LastAttempt.Add(Backoff(st.Failures)))
 }
 

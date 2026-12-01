@@ -259,6 +259,10 @@ type ImportResult struct {
 	// harness, made from path and offset, on two hosts); they are stored
 	// as "<id>@<host>".
 	Renamed int `json:"renamed"`
+	// Conflicts are sessions the archive already holds from another host
+	// (or ingested itself): the same session ID on two hosts, a cloned
+	// machine or a shared home. Their rows are not written.
+	Conflicts int `json:"conflicts,omitempty"`
 	// Updated are events and meta records delivered before that changed
 	// on the host and were updated in place.
 	Updated int `json:"updated,omitempty"`
@@ -282,6 +286,7 @@ func (r *ImportResult) Add(o ImportResult) {
 	r.Blobs += o.Blobs
 	r.Renamed += o.Renamed
 	r.Updated += o.Updated
+	r.Conflicts += o.Conflicts
 	r.Redacted += o.Redacted
 	r.BlobsRefused += o.BlobsRefused
 	if o.From != "" && (r.From == "" || o.From < r.From) {
@@ -781,31 +786,68 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 		return nil
 	}
 
+	// A session belongs to the host that delivered it first (sessions.host;
+	// '' = ingested on this machine). A delivery of another host's session
+	// is a conflict: none of its rows are written.
+	conflict := map[string]bool{}
+	owner := func(id string) (string, bool, error) {
+		var h string
+		err := tx.QueryRowContext(ctx, "SELECT host FROM sessions WHERE id = ?", id).Scan(&h)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, fmt.Errorf("store: import session %s: %w", id, err)
+		}
+		return h, true, nil
+	}
 	for _, ss := range cs.Sessions {
 		if ss.ID == "" {
 			return res, fmt.Errorf("store: import: session without ID")
 		}
-		var one int
-		err := tx.QueryRowContext(ctx, "SELECT 1 FROM sessions WHERE id = ?", ss.ID).Scan(&one)
-		if errors.Is(err, sql.ErrNoRows) {
+		h, exists, err := owner(ss.ID)
+		if err != nil {
+			return res, err
+		}
+		if exists && h != host {
+			if !conflict[ss.ID] {
+				conflict[ss.ID] = true
+				res.Conflicts++
+			}
+			continue
+		}
+		if !exists {
 			res.Sessions++
-		} else if err != nil {
-			return res, fmt.Errorf("store: import session %s: %w", ss.ID, err)
 		}
 		if err := putSession(ctx, tx, ss.model()); err != nil {
 			return res, err
 		}
-	}
-	// ensureSession creates a bare row for a session a row belongs to but
-	// the changeset does not carry (a sender always sends it; this keeps
-	// the foreign key intact for a hand-made changeset).
-	ensureSession := func(id string) error {
-		h, n := splitID(id)
-		_, err := tx.ExecContext(ctx, `INSERT INTO sessions (id, harness, native_id) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`, id, h, nullStr(n))
-		if err != nil {
-			return fmt.Errorf("store: import session %s: %w", id, err)
+		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET host = ? WHERE id = ? AND host <> ?", host, ss.ID, host); err != nil {
+			return res, fmt.Errorf("store: import session %s: %w", ss.ID, err)
 		}
-		return nil
+	}
+	// writable reports whether the rows of a session can be written: it
+	// creates a bare row for a session the changeset does not carry (a
+	// sender always sends it; this keeps the foreign key intact for a
+	// hand-made changeset) and refuses another host's session.
+	writable := func(id string) (bool, error) {
+		if conflict[id] {
+			return false, nil
+		}
+		hn, n := splitID(id)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sessions (id, harness, native_id, host) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, id, hn, nullStr(n), host); err != nil {
+			return false, fmt.Errorf("store: import session %s: %w", id, err)
+		}
+		h, _, err := owner(id)
+		if err != nil {
+			return false, err
+		}
+		if h != host {
+			conflict[id] = true
+			res.Conflicts++
+			return false, nil
+		}
+		return true, nil
 	}
 	for _, d := range cs.Dirs {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO dirs (cwd, git_root, git_remote_url, resolved_at) VALUES (?, ?, ?, ?) ON CONFLICT(cwd) DO NOTHING`,
@@ -823,7 +865,7 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 			return id, nil
 		}
 		h, _ := splitID(sessionID)
-		id, err := sourceID(ctx, tx, path, h)
+		id, err := sourceID(ctx, tx, host, path, h)
 		if err != nil {
 			return nil, err
 		}
@@ -901,8 +943,10 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 		if e.ID == "" || e.SessionID == "" {
 			return res, fmt.Errorf("store: import: event %q without ID or session", e.ID)
 		}
-		if err := ensureSession(e.SessionID); err != nil {
+		if ok, err := writable(e.SessionID); err != nil {
 			return res, err
+		} else if !ok {
+			continue
 		}
 		id, exists, err := rowID("events", e.ID, e.SessionID)
 		if err != nil {
@@ -978,8 +1022,10 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 		if m.ID == "" || m.SessionID == "" {
 			return res, fmt.Errorf("store: import: meta record %q without ID or session", m.ID)
 		}
-		if err := ensureSession(m.SessionID); err != nil {
+		if ok, err := writable(m.SessionID); err != nil {
 			return res, err
+		} else if !ok {
+			continue
 		}
 		id, exists, err := rowID("session_meta", m.ID, m.SessionID)
 		if err != nil {
@@ -1027,7 +1073,7 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 		}
 	}
 	for _, m := range cs.Memory {
-		if err := importMemory(ctx, tx, m, checkBlob, &res); err != nil {
+		if err := importMemory(ctx, tx, host, m, checkBlob, &res); err != nil {
 			return res, err
 		}
 	}
@@ -1041,7 +1087,7 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 // as needed, the version is inserted unless the file has one with the
 // same time, observation and content, and the file's current state and
 // full-text row follow the version when it is the file's newest.
-func importMemory(ctx context.Context, tx *sql.Tx, m SyncMemory, checkBlob func(string) error, res *ImportResult) error {
+func importMemory(ctx context.Context, tx *sql.Tx, host string, m SyncMemory, checkBlob func(string) error, res *ImportResult) error {
 	if m.Harness == "" || m.Key == "" {
 		return fmt.Errorf("store: import: memory version without harness or key")
 	}
@@ -1053,12 +1099,12 @@ func importMemory(ctx context.Context, tx *sql.Tx, m SyncMemory, checkBlob func(
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (harness, key, cwd) VALUES (?, ?, ?)
-		ON CONFLICT(harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, m.Harness, m.Key, nullStr(m.Cwd)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (host, harness, key, cwd) VALUES (?, ?, ?, ?)
+		ON CONFLICT(host, harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, host, m.Harness, m.Key, nullStr(m.Cwd)); err != nil {
 		return fmt.Errorf("store: import memory project %s:%s: %w", m.Harness, m.Key, err)
 	}
 	var pid int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE harness = ? AND key = ?`, m.Harness, m.Key).Scan(&pid); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = ? AND harness = ? AND key = ?`, host, m.Harness, m.Key).Scan(&pid); err != nil {
 		return fmt.Errorf("store: import memory project %s:%s: %w", m.Harness, m.Key, err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_files (project_id, path) VALUES (?, ?) ON CONFLICT(project_id, path) DO NOTHING`, pid, m.Path); err != nil {

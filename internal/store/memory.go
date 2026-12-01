@@ -124,11 +124,11 @@ func (s *Store) WriteMemory(ctx context.Context, u MemoryUpdate) (MemoryWriteRes
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (harness, key, cwd) VALUES (?, ?, ?)
-		ON CONFLICT(harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, u.Harness, u.Key, nullStr(u.Cwd)); err != nil {
+		ON CONFLICT(host, harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, u.Harness, u.Key, nullStr(u.Cwd)); err != nil {
 		return res, fmt.Errorf("store: memory project %s:%s: %w", u.Harness, u.Key, err)
 	}
 	var pid int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE harness = ? AND key = ?`, u.Harness, u.Key).Scan(&pid); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = '' AND harness = ? AND key = ?`, u.Harness, u.Key).Scan(&pid); err != nil {
 		return res, fmt.Errorf("store: memory project %s:%s: %w", u.Harness, u.Key, err)
 	}
 	for _, c := range u.Changes {
@@ -226,7 +226,7 @@ func writeMemoryChange(ctx context.Context, tx *sql.Tx, pid int64, c MemoryChang
 // harness by key, for the next scan.
 func (s *Store) MemoryState(ctx context.Context, harness string) (map[string]MemoryProjectState, error) {
 	rows, err := s.db().QueryContext(ctx, `SELECT p.key, COALESCE(p.cwd, ''), f.path, COALESCE(f.sha256, ''), COALESCE(f.size, 0), f.mtime
-		FROM memory_projects p LEFT JOIN memory_files f ON f.project_id = p.id WHERE p.harness = ?`, harness)
+		FROM memory_projects p LEFT JOIN memory_files f ON f.project_id = p.id WHERE p.host = '' AND p.harness = ?`, harness)
 	if err != nil {
 		return nil, fmt.Errorf("store: memory state: %w", err)
 	}

@@ -6,6 +6,15 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.15.0 (unveröffentlicht)
+
+!!! note "Nach dem Update: Schema v13"
+    Diese Version bringt Schema v13 für den Live-Abgleich eines Agenten-Pools. Ein Programm-Update migriert nie von selbst: erst `total-recall backup`, dann `total-recall migrate` (in der TUI: Ansicht Config, Seite actions, `migrate`). Bis dahin schreiben Hooks und Ingest nichts und holen danach alles nach. Die Migration baut nur `sources` und `memory_projects` um und dauert auch auf großen Archiven Sekundenbruchteile (gemessen: 0,2 s bei 1,3 GiB und 369 000 Events).
+
+### Schema v13
+
+- **Herkunft im Pool** ([#432](https://github.com/seletz/total-recall/issues/432)): `sessions.host` nennt den Host, von dem eine Session in ein zentrales Archiv kam (leer: auf diesem Rechner eingelesen). `sources` und `memory_projects` sind je Host eindeutig, weil Transkripte und Projektschlüssel auf jedem Host eines Pools gleich heißen. Neu sind `push_state` (bestätigter Stand des Pushs, bisher eine Datei `push-*.json` neben der DB; der nächste Push übernimmt sie und löscht sie nach dem ersten Erfolg) und `pool_hosts` (auf der Zentrale: je Host Lieferungen, Konflikte, Uhrenabweichung). Eine Session, die schon ein anderer Host geliefert hat, zählt jetzt als Konflikt; ihre Zeilen werden nicht geschrieben. Siehe [Herkunft im Pool](40-schema.md#herkunft).
+
 ## v1.14.0
 
 Zwei weitere Harnesses und ein Archiv, das seine Änderungen mitzählt. `total-recall` archiviert jetzt auch die Sessions von [Crush](../how-to/25-crush-anbinden.md) und [OpenCode](../how-to/26-opencode-anbinden.md), mit Suche, Session-Ansicht und Statistik wie bei Claude Code; `doctor --setup` und die Seite setup der TUI prüfen die Anbindung jeder eingeschalteten Harness. Das neue Schema v12 zählt jede Änderung im Archiv: Das Analyse-Tool lädt damit auch Sessions neu, die sich ohne neues Event geändert haben (etwa nach `reindex --actors`), liest das Archiv dafür schneller und startet `build` auf Wunsch aus seiner TUI. `backup --json` nennt beim Konflikt im Pool die lokale Kopie. Ein Live-Abgleich mehrerer Hosts mit einer Zentrale ist enthalten, aber noch experimentell und abgeschaltet.

@@ -83,7 +83,7 @@ func (s *Store) writeMeta(ctx context.Context, tx *sql.Tx, metas []model.Meta, r
 			id, ok := sources[m.SourcePath]
 			if !ok {
 				h, _ := splitID(m.SessionID)
-				if id, err = sourceID(ctx, tx, m.SourcePath, h); err != nil {
+				if id, err = sourceID(ctx, tx, "", m.SourcePath, h); err != nil {
 					return err
 				}
 				sources[m.SourcePath] = id
