@@ -1,11 +1,9 @@
 package activity
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"image/color"
-	"io"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -15,7 +13,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
-	"github.com/charmbracelet/x/exp/teatest/v2"
 
 	"github.com/seletz/total-recall/internal/holiday"
 	"github.com/seletz/total-recall/internal/store"
@@ -306,12 +303,13 @@ func TestFutureDaysNoWorkdays(t *testing.T) {
 }
 
 // TestProgram runs the view in a test program: the first load arrives
-// asynchronously.
+// asynchronously, so the test waits until the view has settled on it.
 func TestProgram(t *testing.T) {
 	st, _ := fixturedb.Activity(t)
-	tm := tuitest.New(t, newModel(t, st))
-	tuitest.WaitFor(t, tm, "week:")
-	final := tuitest.Final(t, tm).(Model)
+	p := newProbe(newModel(t, st))
+	tm := tuitest.New(t, p)
+	p.st.wait(t, 0)
+	final := tuitest.Final(t, tm).(probe).Model
 	golden.RequireEqual(t, tuitest.Frame(final))
 }
 
@@ -484,28 +482,22 @@ func TestScrollKeepsContent(t *testing.T) {
 }
 
 // TestProgramScroll holds ↑ in a test program, where the answers arrive
-// asynchronously: the output after the first complete frame (WaitFor
-// consumes the output up to it) never paints a loading state, and the
-// final frame is the one of the synchronous drive. The renderer paints a
-// line from its first to its last changed cell, so the end of the window
-// label is waited for: it is painted in one piece and names the last
-// window only.
+// asynchronously: once the first window is shown, no state of the view
+// renders a loading state, and the final frame is the one of the
+// synchronous drive. The test waits for the state (the keys handled, the
+// window they ask for shown), not for painted output (#485).
 func TestProgramScroll(t *testing.T) {
 	st, _ := fixturedb.Activity(t)
-	tm := tuitest.New(t, newModel(t, st))
-	tuitest.WaitFor(t, tm, "week:")
+	p := newProbe(newModel(t, st))
+	tm := tuitest.New(t, p)
+	p.st.wait(t, 0)
 	tuitest.Press(tm, repeat("k", 20)...)
-	tuitest.WaitFor(t, tm, "– 2025-12-22")
-	_ = tm.Quit()
-	out, err := io.ReadAll(tm.FinalOutput(t, teatest.WithFinalTimeout(tuitest.Timeout)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(bytes.ToLower(out), []byte("loading")) {
-		t.Error("a loading state was painted while scrolling")
+	p.st.wait(t, 20)
+	final := tuitest.Final(t, tm).(probe).Model
+	if n := p.st.loadingStates(); n > 0 {
+		t.Errorf("%d states rendered a loading state while scrolling", n)
 	}
 	want := tuitest.Drive(t, newModel(t, st), append([]tea.Msg{tea.WindowSizeMsg{Width: tuitest.Width, Height: tuitest.Height}}, tuitest.Keys(repeat("k", 20)...)...)...)
-	final := tm.FinalModel(t, teatest.WithFinalTimeout(tuitest.Timeout)).(Model)
 	if got, w := tuitest.Frame(final), tuitest.Frame(want); got != w {
 		t.Errorf("final frame:\n%s\nwant:\n%s", got, w)
 	}
