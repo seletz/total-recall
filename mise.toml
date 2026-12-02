@@ -160,13 +160,13 @@ run = "uv run --locked zensical build --clean --strict"
 [tasks."macos:build"]
 description = "macOS only, spike: build the Swift UI spike (debug and release) and assemble spikes/swift-ui/.build/bundle/TotalRecall.app (ad-hoc signed)"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = { version = "6.4.2", os = "macos" } }
+tools = { "swift" = { version = "6.4.3", os = "macos" } }
 run = "bash spikes/swift-ui/scripts/build.sh"
 
 [tasks."macos:test"]
 description = "macOS only, spike: run the headless tests of the Swift UI spike's core (swift test against fixtures from the demo archive)"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = { version = "6.4.2", os = "macos" } }
+tools = { "swift" = { version = "6.4.3", os = "macos" } }
 run = ["bash spikes/swift-ui/scripts/check.sh", "cd spikes/swift-ui && swift test"]
 
 [tasks."macos:fixtures"]
@@ -178,12 +178,12 @@ run = "bash spikes/swift-ui/scripts/fixtures.sh"
 description = "macOS only, spike: render the screenshots of the Swift UI spike against the demo archive into spikes/swift-ui/screenshots"
 depends = ["demo:db", "build"]
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = { version = "6.4.2", os = "macos" } }
+tools = { "swift" = { version = "6.4.3", os = "macos" } }
 run = "bash spikes/swift-ui/scripts/shots.sh"
 
 [tasks."macos:run:demo"]
 description = "macOS only, spike: start the Swift UI spike against the synthetic demo archive (extra arguments go to the app)"
 depends = ["demo:db", "build"]
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = { version = "6.4.2", os = "macos" } }
+tools = { "swift" = { version = "6.4.3", os = "macos" } }
 run = "bash spikes/swift-ui/scripts/run-demo.sh"
