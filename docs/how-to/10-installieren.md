@@ -124,6 +124,20 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.15.0 (Schema v13)** bereitet das Archiv auf den [Live-Abgleich eines Agenten-Pools](71-pool-live.md) vor, der noch experimentell ist: Jede Session kann einen Host tragen, von dem sie kam, und zwei kleine Tabellen halten den Stand des Abgleichs ([Herkunft im Pool](../reference/40-schema.md#herkunft)). Die Migration kopiert nur die Tabellen `sources` und `memory_projects` und dauert auch bei einem großen Archiv Sekunden; Schritt 3 und 4 entfallen. Wer den Live-Abgleich nicht nutzt, merkt danach keinen Unterschied. Gegen eine Kopie des Demo-Archivs, die v1.14.0 angelegt hat:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (11.0 MiB)
+schema    v12 -> v13, 1 pending migration:
+  v13   live sync of a pool: sessions.host, sources and memory_projects unique per host (rebuilt, ids and offsets kept), push_state and pool_hosts; copies the sources and memory_projects rows only, seconds even on a large archive
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v12.bak
+space     about 13.8 MiB free needed next to the database (copy and migration)
+store: schema v12 -> v13: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v12.bak
+store: migration v13 applied (18ms)
+migrated v12 -> v13 (126ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v12.bak can be removed once everything works
+```
+
 **v1.14.0 (Schema v12)** legt den [Änderungszähler](../reference/40-schema.md#changed_rev) an: eine Spalte `changed_rev` in fünf Tabellen und Trigger, die sie pflegen. Die Migration schreibt keine Zeile um und dauert auch bei einem großen Archiv nur Sekunden, meist für die Sicherungskopie (gemessen an einem Archiv mit 1,3 GiB: 141 ms für die Migration, 1,6 s insgesamt); Schritt 3 und 4 entfallen. Danach sieht das [Analyse-Tool](../reference/15-analyse.md#geanderte-sessions) auch Änderungen ohne neues Event, etwa nach `reindex --actors`; sein erster `build` nach der Migration lädt einmal alles. Gegen eine Kopie des Demo-Archivs:
 
 ```text
