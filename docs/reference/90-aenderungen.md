@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.15.0 (unveröffentlicht)
+## v1.15.0
 
 Ein neues Schema für Pools aus mehreren Rechnern und zwei Fehlerbehebungen. Schema v13 merkt sich, von welchem Rechner eine Session stammt; das braucht der Live-Abgleich, bei dem jeder Rechner laufend an eine Zentrale liefert, statt einmal am Tag ein Backup in den [Pool-Ordner](../how-to/69-pool-verzeichnis.md) zu legen. Der Live-Abgleich ist enthalten, aber noch experimentell und abgeschaltet. Wer ihn nicht nutzt, migriert einmal und merkt sonst nichts davon: Befehle, Ausgaben und TUI auf einem einzelnen Rechner bleiben, wie sie waren.
 
