@@ -57,7 +57,7 @@ total-recall receive --listen 0.0.0.0:8787 --tls-cert /etc/total-recall/cert.pem
 ```
 
 ```text
-receive: listening on https://0.0.0.0:8787 for 2 hosts, archive ~/.local/share/total-recall/archive.db (schema v13)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v13)
 ```
 
 Steht ein TLS-Proxy davor, lauscht `receive` nur lokal und ohne eigenes TLS: `--listen 127.0.0.1:8787 --no-tls`. Ob er antwortet, zeigt der Health-Endpunkt (ohne Token):
@@ -183,7 +183,18 @@ total-recall push --to /media/stick/outbox
 total-recall receive import --host host-c /media/stick/outbox     # auf der Zentrale
 ```
 
-Jede Datei nennt ihren Host; `--host` lehnt Dateien eines anderen ab. Zweimal einlesen ändert nichts.
+`push --to` meldet `new centrally 0 events, 0 sessions`, weil noch niemand die Dateien gelesen hat. `receive import` zeigt je Datei, was neu ins Archiv kam:
+
+```text
+FILE                                                    HOST    NEW SESSIONS  NEW EVENTS  NEW BLOBS
+20261202T203851.033898460Z-host-c-000001.changeset.zst  host-c  0             0           3
+20261202T203851.040333876Z-host-c-000002.changeset.zst  host-c  91            2000        0
+20261202T203851.054607418Z-host-c-000003.changeset.zst  host-c  85            2000        0
+20261202T203851.068327126Z-host-c-000004.changeset.zst  host-c  87            2000        0
+20261202T203851.076736585Z-host-c-000005.changeset.zst  host-c  38            912         0
+```
+
+Jede Datei nennt ihren Host; `--host` lehnt Dateien eines anderen ab. Zweimal einlesen ändert nichts: Alle Spalten stehen dann auf 0.
 
 ## Prüfen
 
@@ -241,8 +252,8 @@ total-recall sessions --host host-b --limit 3
 
 ```text
 START             DUR  ID        NAME                            REPO              BRANCH  HUMAN  AGENT
-2026-10-30 21:00  2m   c4a10000  Grafana-Panel für Niederschlag  mara/wetterwarte          1      3
-2026-10-29 21:20  10m  c4a10000  CSV-Export der Messwerte        mara/wetterwarte          2      4
+2026-10-30 21:00  2m   c4a1c003  Grafana-Panel für Niederschlag  mara/wetterwarte          1      3
+2026-10-29 21:20  10m  c4a1b002  CSV-Export der Messwerte        mara/wetterwarte          2      4
 2026-10-28 17:26  32m  7d1e02cd  Zeitzone im Chart               mara/wetterwarte  main    3      6
 ```
 

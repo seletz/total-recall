@@ -151,7 +151,7 @@ database                /home/mara/.local/share/total-recall/archive.db
 host                    host-a  archive de00000000000000000000000000a001
 size                    11.0 MiB
 page size               4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                  v12 (binary supports v12)
+schema                  v13 (binary supports v13)
 sessions                944
 events                  22000
 sources                 938
@@ -181,9 +181,9 @@ recent errors (last 24h, since 2026-11-27 03:55): none
   "pool_dir": null,
   "pool_copy": null,
   "pool_copy_at": null,
-  "db_size_bytes": 11190272,
+  "db_size_bytes": 11579392,
   "page_size": 4096,
-  "schema_version": 11,
+  "schema_version": 13,
 ```
 
 **Letztes Backup.** `last backup` hat drei Zustände. Mit Backup steht der Pfad mit Alter da (`ok`). Ist das Verzeichnis lesbar und leer oder fehlt es, steht `none in <Verzeichnis>` (`none`). Kann `status` das Verzeichnis nicht lesen (jeder Fehler beim Lesen außer „nicht vorhanden“ zählt: `operation not permitted`, `permission denied`, Ein-/Ausgabefehler), etwa weil es unter `~/Documents` liegt und der aufrufenden App die macOS-Freigabe fehlt (`operation not permitted`), ist der Zustand `unknown`, und das sagt **nichts** über die Backups: Die Zeile nennt den Grund, darunter steht ein Hinweis (`hint:`). Der Hinweis hängt vom Verzeichnis ab: Nur wenn es unter macOS wirklich in `~/Documents`, `~/Desktop` oder `~/Downloads` liegt **und** der Fehler `operation not permitted` ist (so meldet macOS die Datenschutz-Sperre), nennt er die Freigabe und den betroffenen Ordner; sonst, auch bei `permission denied` in einem dieser Ordner (das sind gewöhnliche Dateirechte), heißt er „Dateirechte prüfen“. „Die Backups sind in Ordnung“ steht nur darin, wenn die Statusdatei (siehe unten) ein Backup der letzten 48 Stunden belegt. Die Abhilfe bei der Freigabe: der App (Terminal) unter Datenschutz & Sicherheit → Dateien und Ordner den Zugriff auf „Dokumente“ geben und **danach das Terminal bzw. die App neu starten**, denn laufende Prozesse behalten die alten Rechte; oder `[backup] dir` außerhalb von `~/Documents` legen. Die Zeit des letzten Backups kennt `status` trotzdem: Jedes Backup schreibt neben die Datenbank die kleine Statusdatei `<db>.backup.json` (Zeit, Datei, Größe), und `status` liest sie, wenn das Verzeichnis nicht lesbar ist (auch ein übersprungener Lauf von `backup --if-older` legt sie an, wenn sie fehlt). Ein lesbares Verzeichnis gilt immer mehr als die Statusdatei. Im JSON stehen dafür `last_backup_state` (`ok`, `none` oder `unknown`), bei `unknown` `last_backup_reason` (`no access: operation not permitted`) und `last_backup_hint`, sonst `null`; `last_backup` und `last_backup_at` bleiben wie bisher (bei `unknown` aus der Statusdatei oder `null`). Der Exit-Code ändert sich nicht.
@@ -1259,7 +1259,7 @@ $ total-recall backup --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": true,
-  "size_bytes": 1904912,
+  "size_bytes": 1994814,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1274,7 +1274,7 @@ $ total-recall backup --if-older 24h --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": false,
-  "size_bytes": 1904912,
+  "size_bytes": 1994814,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1339,17 +1339,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v12     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  939.0 KiB  host-b        de00000000000000000000000000b00b  v12     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1406,7 +1406,7 @@ total-recall receive --listen 127.0.0.1:8787 --no-tls          # hinter einem TL
 ```
 
 ```text
-receive: listening on https://0.0.0.0:8787 for 2 hosts, archive ~/.local/share/total-recall/archive.db (schema v13)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v13)
 receive: host-a: 206229 bytes, 86 sessions, 2000 events, 12 meta records, 0 memory versions, 0 blobs new, 0 updated, 0 renamed, 0 reclassified, 0 redacted, 0 blobs refused in 208ms
 ```
 
@@ -1631,7 +1631,13 @@ Exit-Code 0: nichts Unbekanntes (Hinweise zählen nicht). Exit-Code 2: Befunde. 
 
 ```text
 live sync:
-  push to https://central.example:8787: 2 failed attempts since the last push: central: connection refused
+  push to https://central.example:8787: 3 failed attempts since the last push: central: Post "https://central.example:8787/v1/push": dial tcp 192.168.16.2:8787: connect: connection refused
+```
+
+Auf der Zentrale, wenn die Uhr eines Hosts abweicht:
+
+```text
+live sync:
   host host-b: clock off by 3m0s against this receiver; run NTP on both hosts
 ```
 
