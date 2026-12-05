@@ -125,11 +125,11 @@ START             DUR  ID        NAME                 REPO  BRANCH  HUMAN  AGENT
 
 **Projekte.** Ein Chat hat kein Arbeitsverzeichnis wie eine Session von Claude Code. Sein Projekt entsteht so:
 
-1. **Zuordnungsdatei** (`--projects DATEI`): ein JSON-Objekt von der UUID eines Chats, der UUID eines Projekts in claude.ai oder dessen Namen auf einen Ordner (absolut oder mit `~/`). Der Ordner wird das Arbeitsverzeichnis des Chats; Git-Root und Projektname folgen daraus wie bei jeder Session. Es gilt die UUID des Chats vor der seines Projekts vor dessen Namen.
-2. **Projekt in claude.ai:** Nennt der Chat sein Projekt (`project_uuid` oder `project`, nicht jeder Export tut das), heißt es wie in `projects.json` des Exports. Ohne Ordner zählt der Chat unter `/claude.ai/<Projektname>`: Das ist kein Verzeichnis, aber ein Pfad, den eine [`[[project]]`](20-konfiguration.md#project)-Definition jederzeit einem Projekt zuordnet, ohne neuen Import.
-3. Sonst hat der Chat kein Projekt.
+1. **Zuordnungsdatei** (`--projects DATEI`): ein JSON-Objekt von der UUID eines Chats, der UUID eines Projekts in claude.ai oder dessen Namen auf einen Ordner (absolut oder mit `~/`). Der Ordner wird das Arbeitsverzeichnis des Chats; Git-Root und Projektname folgen daraus wie bei jeder Session. Es gilt die UUID des Chats vor der seines Projekts vor dessen Namen. Die Datei gilt für alle Chats der genannten Exporte, auch schon importierte: `import` liest die Exporte dann ganz (ohne Events doppelt anzulegen) und setzt das Verzeichnis neu (`projects: N chats assigned`).
+2. **Projekt in claude.ai:** Nennt der Chat sein Projekt (`project_uuid` oder `project`, nicht jeder Export tut das), heißt es wie in `projects.json` des Exports. Ohne Ordner zählt der Chat unter `/claude.ai/<Projektname>`.
+3. **Sonst** zählt der Chat unter `/claude.ai`.
 
-Die UUID eines Chats steht in `sessions` (gekürzt) und `show` (`claude-ai:<uuid>`). Eine Zuordnungsdatei:
+`/claude.ai` und `/claude.ai/<Projektname>` sind keine Verzeichnisse, aber Pfade, die eine [`[[project]]`](20-konfiguration.md#project)-Definition jederzeit einem Projekt zuordnet, ohne neuen Import. Die UUID eines Chats steht in `sessions` (gekürzt) und `show` (`claude-ai:<uuid>`). Eine Zuordnungsdatei:
 
 ```json
 {
@@ -142,23 +142,24 @@ Gegen den Export oben, dessen zweiter Chat zum Projekt „Reiseplanung“ in cla
 
 ```text
 $ total-recall import claude-ai ~/Downloads/data-2026-10-08.zip
-scanned 1 files: 1 changed, 0 unchanged, 0 locked; 6 new events, 1 meta records, 2 sessions touched (194ms)
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 6 new events, 1 meta records, 2 sessions touched (32ms)
 
 $ total-recall sessions --harness claude-ai
 START             DUR  ID        NAME                 REPO          BRANCH  HUMAN  AGENT
 2026-10-07 21:00  1m   b81e07d4  Packliste            Reiseplanung          1      1
-2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten                        1      2
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten  claude.ai             1      2
 
-$ total-recall import claude-ai --projects ~/projekte.json --reread ~/Downloads/data-2026-10-08.zip
-scanned 1 files: 1 changed, 0 unchanged, 0 locked; 0 new events, 0 meta records, 2 sessions touched (26ms)
+$ total-recall import claude-ai --projects ~/projekte.json ~/Downloads/data-2026-10-08.zip
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 0 new events, 0 meta records, 2 sessions touched (24ms)
+projects: 2 chats assigned
 
 $ total-recall sessions --harness claude-ai
-START             DUR  ID        NAME                 REPO          BRANCH  HUMAN  AGENT
-2026-10-07 21:00  1m   b81e07d4  Packliste            Reiseplanung          1      1
-2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten  wetterwarte           1      2
+START             DUR  ID        NAME                 REPO         BRANCH  HUMAN  AGENT
+2026-10-07 21:00  1m   b81e07d4  Packliste            reisen               1      1
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten  wetterwarte          1      2
 ```
 
-`--reread` liest einen schon importierten Export noch einmal, ohne Events doppelt anzulegen; so bekommen seine Chats die Ordner der Zuordnungsdatei. Ein Chat, der schon ein Arbeitsverzeichnis hat, behält es, auch `/claude.ai/<Projektname>`: „Packliste“ oben bleibt bei „Reiseplanung“, obwohl die Datei dafür `~/notizen/reisen` nennt. Für Projekte aus claude.ai ist darum `[[project]]` der Weg, der immer greift:
+Ohne Zuordnungsdatei tut `[[project]]` dasselbe für die Pfade unter `/claude.ai`:
 
 ```toml
 [[project]]
@@ -166,15 +167,7 @@ name = "reisen"
 match = ["~/notizen/reisen", "/claude.ai/Reiseplanung"]
 ```
 
-```text
-$ total-recall stats --since 2026-10-01 --by project
-PERIOD      KEY                SESSIONS  HUMAN  AGENT
-2026-10-07  ~/src/wetterwarte  1         1      2
-2026-10-07  reisen             1         1      1
-total       ~/src/wetterwarte  1         1      2
-total       reisen             1         1      1
-total       *                  2         2      3
-```
+`--reread` liest einen schon importierten Export ohne Zuordnungsdatei noch einmal (sonst ist er `unchanged`), etwa nach einem Update von `total-recall`.
 
 Die Zuordnung, die Claude Desktop für Sessions von Cowork in der Cloud lokal hält (`remote-session-spaces.json`: Session und verbundener Ordner), hilft hier nicht: Ihre Session-IDs (`session_…`) sind andere als die UUIDs der Chats im Export.
 
@@ -231,24 +224,25 @@ total-recall status --errors 20         # bis zu 20 Fehlerzeilen statt 5
 Ausgabe gegen das Demo-Archiv, gleich nach einem Backup:
 
 ```text
-database                /home/mara/.local/share/total-recall/archive.db
-host                    host-a  archive de00000000000000000000000000a001
-size                    11.0 MiB
-page size               4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                  v14 (binary supports v14)
-sessions                948
-events                  22016
-sources                 942
-raw                     1.7 MiB in 22016 events, compressed 4.2x (estimated from 2000 rows)
-blobs                   22 blobs, 5.1 KiB (4.1 KiB stored): 17 attachments 3.4 KiB, 5 files 735 B
-meta records            0.0 MiB in 19 records
-memory                  9 files in 7 projects (1 deleted), 16 versions, 2.9 KiB (2.2 KiB stored)
-last ingest (claude)    2026-11-02 10:00  (25d17h ago)
-last ingest (cowork)    2026-11-02 10:00  (25d17h ago)
-last ingest (crush)     2026-11-02 10:00  (25d17h ago)
-last ingest (opencode)  2026-11-02 10:00  (25d17h ago)
-last backup             /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
-log                     /home/mara/.local/share/total-recall/total-recall.log
+database                 /home/mara/.local/share/total-recall/archive.db
+host                     host-a  archive de00000000000000000000000000a001
+size                     11.1 MiB
+page size                4096  (total-recall maintenance rebuilds with 16384 and saves space)
+schema                   v14 (binary supports v14)
+sessions                 951
+events                   22026
+sources                  943
+raw                      1.7 MiB in 22026 events, compressed 4.2x (estimated from 2000 rows)
+blobs                    22 blobs, 5.1 KiB (4.1 KiB stored): 17 attachments 3.4 KiB, 5 files 735 B
+meta records             0.0 MiB in 20 records
+memory                   9 files in 7 projects (1 deleted), 16 versions, 2.9 KiB (2.2 KiB stored)
+last ingest (claude)     2026-11-02 10:00  (25d17h ago)
+last ingest (claude-ai)  2026-11-02 10:00  (25d17h ago)
+last ingest (cowork)     2026-11-02 10:00  (25d17h ago)
+last ingest (crush)      2026-11-02 10:00  (25d17h ago)
+last ingest (opencode)   2026-11-02 10:00  (25d17h ago)
+last backup              /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
+log                      /home/mara/.local/share/total-recall/total-recall.log
 
 recent errors (last 24h, since 2026-11-27 03:55): none
 ```
@@ -266,7 +260,7 @@ recent errors (last 24h, since 2026-11-27 03:55): none
   "pool_dir": null,
   "pool_copy": null,
   "pool_copy_at": null,
-  "db_size_bytes": 11579392,
+  "db_size_bytes": 11603968,
   "page_size": 4096,
   "schema_version": 13,
 ```
@@ -280,9 +274,9 @@ recent errors (last 24h, since 2026-11-27 03:55): none
 **Live-Abgleich** (experimentell, [Agenten-Pool live abgleichen](../how-to/71-pool-live.md)). Auf einem Host zeigt je Ziel eine Zeile `push` den letzten erfolgreichen Push, den Rückstand und Fehlschläge; auf der Zentrale je Host eine Zeile `pool host` mit zuletzt gesehen, Lieferungen, Events, Konflikten und Uhrenabweichung:
 
 ```text
-push                    https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
-pool host               host-a  seen 0s ago, 8 deliveries, 15104 events, clock 0s
-pool host               host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
+push                     https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
+pool host                host-a  seen 0s ago, 8 deliveries, 15114 events, clock 0s
+pool host                host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
 ```
 
 Im JSON `pushes` (je Ziel `target`, `last_push`, `last_attempt`, `failures`, `last_error`, `acked` mit dem bestätigten Stand und `backlog` mit `events`, `meta`, `memory`, `changed`), `pool_hosts` (je Host `host`, `first_seen`, `last_seen`, `last_delivery`, `deliveries`, `events`, `renamed`, `conflicts`, `clock_skew_ms`) und `sync_findings` (die Befunde, die [`doctor`](#doctor) meldet); ohne Live-Abgleich leere Listen. In der TUI zeigt die Config-Seite [pool](30-tui.md#pool) dasselbe.
@@ -459,11 +453,11 @@ total-recall memory --history MEMORY.md --project kompass
 ```
 
 ```text
-CHANGED           KIND     PROJECT      FILE                BYTES
-2026-10-31 22:40  changed  kompass      MEMORY.md           +47
-2026-10-31 22:35  changed  kompass      release-process.md  +333
-2026-10-28 10:00  deleted  kompass      old-notes.md        -195
-2026-10-28 09:35  changed  kompass      MEMORY.md           -10
+CHANGED           KIND     PROJECT                    FILE                BYTES
+2026-10-31 22:40  changed  kompass                    MEMORY.md           +47
+2026-10-31 22:35  changed  kompass                    release-process.md  +333
+2026-10-30 11:20  added    kompass                    MEMORY.md           +85
+2026-10-28 10:00  deleted  kompass                    old-notes.md        -195
 CHANGED           OBSERVED          SIZE   SHA256        PROJECT  FILE
 2026-10-12 21:50  2026-10-12 22:00  68 B   14d4af6cd6e4  kompass  MEMORY.md
 2026-10-15 17:58  2026-10-15 18:00  140 B  41a759c47d98  kompass  MEMORY.md
@@ -824,6 +818,7 @@ claude-sonnet-4-5  136.6K  5.3K   7.7K         123.6K      0        2.5K
 demo-small-4       63.2K   45     21.8K        41.4K       0        2.4K
 
 not in these sums, sessions with agent events but no tokens per event:
+  claude: 39 sessions
   crush: 4 sessions (Crush keeps no tokens per event; show names its cost and the last step's tokens)
 ```
 
@@ -854,11 +849,11 @@ Im zentralen Archiv eines Pools ([Agenten-Pool live abgleichen](../how-to/71-poo
 
 ```text
 PERIOD   KEY     SESSIONS  HUMAN  AGENT
-2026-10  host-a  116       370    1267
+2026-10  host-a  117       371    1269
 2026-10  host-b  70        226    808
-total    host-a  116       370    1267
+total    host-a  117       371    1269
 total    host-b  70        226    808
-total    *       186       596    2075
+total    *       187       597    2077
 ```
 
 | Option | Bedeutung |
@@ -1347,7 +1342,7 @@ $ total-recall backup --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": true,
-  "size_bytes": 1994814,
+  "size_bytes": 2008773,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1362,7 +1357,7 @@ $ total-recall backup --if-older 24h --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": false,
-  "size_bytes": 1994814,
+  "size_bytes": 2008773,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1427,17 +1422,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1465,12 +1460,12 @@ total-recall push --json
                  SENT
 target           https://central.example:8787
 changesets       9
-sessions         647
-events           15104
-meta records     12
+sessions         650
+events           15114
+meta records     13
 memory versions  0
 blobs            2 (1.2 KiB)
-new centrally    15104 events, 647 sessions
+new centrally    15114 events, 650 sessions
 ```
 
 | Option | Bedeutung |
@@ -1689,7 +1684,8 @@ Je Befund steht die erste Fundstelle (`Datei:Zeile`) dabei. Inhalte werden nicht
 **Hinweis auf nicht eingerichtete Projekte.** Ist das Archiv da, nennt `doctor` zusätzlich die Projekte mit eigenen Nachrichten in den letzten `--days` Tagen (Default 30), auf die kein [`[[project]]`](20-konfiguration.md#project) passt oder die keine `[[worktime.category]]` abdeckt:
 
 ```text
-hint: 2 projects with activity in the last 30 days not fully set up in the config:
+hint: 3 projects with activity in the last 30 days not fully set up in the config:
+  /claude.ai: no [[project]], no category
   dotfiles: no [[project]]
   wetterwarte: no [[project]], no category
 ```
@@ -1994,8 +1990,8 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
 {
   "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 326}],
   "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 326, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
-  "unassigned": {"paths": 2, "sessions": 109},
-  "totals": {"paths": 5, "sessions": 750},
+  "unassigned": {"paths": 6, "sessions": 427},
+  "totals": {"paths": 7, "sessions": 753},
   "problem": null,
   "preview": null
 }

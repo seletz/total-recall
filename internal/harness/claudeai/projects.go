@@ -19,7 +19,10 @@ import (
 // chat is the folder of its UUID, else of its project's UUID, else of its
 // project's name; a chat of a claude.ai project without folder gets the
 // path ProjectRoot/<name>, which is no directory but lets [[project]]
-// assign it; a chat without either has no working directory.
+// assign it; a chat without either counts under ProjectRoot itself, so
+// every chat has a project key (#502). The chats the mapping gives a
+// folder are remembered (Assigned): ingest keeps a stored cwd, the import
+// sets theirs explicitly afterwards.
 
 // ProjectRoot is the path prefix of a claude.ai project without folder.
 const ProjectRoot = "/claude.ai"
@@ -104,13 +107,34 @@ func (a *Adapter) cwd(c conversation, names map[string]string) string {
 	}
 	for _, k := range []string{c.UUID, uuid, name} {
 		if f := a.folders[k]; k != "" && f != "" {
+			a.mu.Lock()
+			if a.assigned == nil {
+				a.assigned = map[string]string{}
+			}
+			a.assigned[HarnessName+":"+c.UUID] = f
+			a.mu.Unlock()
 			return f
 		}
 	}
 	if name == "" {
-		return ""
+		return ProjectRoot
 	}
 	return ProjectRoot + "/" + strings.ReplaceAll(name, "/", "-")
+}
+
+// Mapped reports whether the adapter has a mapping (WithProjectFolders).
+func (a *Adapter) Mapped() bool { return a.folders != nil }
+
+// Assigned returns the sessions the mapping gave a folder in the exports
+// read so far: session ID to folder.
+func (a *Adapter) Assigned() map[string]string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make(map[string]string, len(a.assigned))
+	for k, v := range a.assigned {
+		out[k] = v
+	}
+	return out
 }
 
 func firstNonEmpty(s ...string) string {

@@ -1,0 +1,36 @@
+ total-recall            updated 10:00:00             [1 search] › session  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Herbstwanderung planen                                                  claude-ai:b7d2f5a8-3c6e-4f9b-8a1d-7e2c5f8b3d46
+ Reiseplanung  2026-09-17 21:10 – 21:18 (8m)  1 human  1 agent
+── 1/2 events · hit 1/1 · tools ────────────────────────────────────────────────────────────────────────────────────────
+── 2026-09-17 21:10:00  human ◄
+Plane drei Tage im Schwarzwald mit dieser Karte.
+
+[attachment: etappen.txt]
+[file: karte.jpg]
+
+── 2026-09-17 21:11:05  agent
+Drei Etappen von 14, 17 und 19 km. Am dritten Tag lohnt der frühe Start, Alpirsbach hat abends wenig Busse.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • esc back • 1 search • 2 stats • ? help • q quit

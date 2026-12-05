@@ -1,6 +1,6 @@
  total-recall            updated 10:00:00             [1 search] › session  2 stats   3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Tankbelege des Monats zusammenfassen                                       cowork:c0de0000-0000-4000-8000-000000000001
+ Tankbelege des Monats zusammenfassen                                       cowork:7f3c9a21-4b6e-4d8a-9e2f-1a5c8b3d7e01
  mara/fahrtenbuch  main  2026-08-04 09:10 – 09:24 (14m)  2 human  3 agent
 ── 1/6 events · hit 1/3 · tools ────────────────────────────────────────────────────────────────────────────────────────
 ── 2026-08-04 09:10:00  human ◄

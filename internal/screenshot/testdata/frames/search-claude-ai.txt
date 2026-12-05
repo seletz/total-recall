@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Pendlerpauschale                                                                     actor: all  since: all  repo: *
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-09-15 19:30  Fahrtkosten in der Steuererkläru…  human│ Fahrtkosten in der Steuererklärung
+  Wie setze ich die Fahrten aus dem Fahrtenbuch als Pendle…│ claude-ai:a1c4e7f0-2b5d-4e8a-9c3f-6d0b1e…  mara/fahrtenbuch
+ 2026-09-15 19:31  Fahrtkosten in der Steuererkläru…  agent│ 2026-09-15 19:30 – 19:42 (12m)
+  Die Pendlerpauschale gilt je Arbeitstag für die einfache…│────────────────────────────────────────────────────────────
+                                                           │── 19:30  human ◄
+                                                           │Wie setze ich die Fahrten aus dem Fahrtenbuch als
+                                                           │Pendlerpauschale an?
+                                                           │
+                                                           │── 19:31  agent
+                                                           │Die Pendlerpauschale gilt je Arbeitstag für die einfache
+                                                           │Strecke, nicht je Fahrt. Für Dienstfahrten zählt dagegen
+                                                           │jede Fahrt.
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 2 hits [human 1, agent 1] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab list • enter open • ^r raw fts • ^c quit

@@ -546,7 +546,7 @@ Die Dimensionen:
 human events per weekday × hour
      00  01  02  03  04  05  06  07  08  09  10  11  12  13  14  15  16  17  18  19  20  21  22  23
 Mon  .   .   .   .   .   .   .   .   .   7   10  13  9   14  10  13  12  12  3   .   .   .   .   .
-Tue  .   .   .   .   .   .   .   .   5   9   13  11  13  11  12  12  10  9   1   .   5   4   2   .
+Tue  .   .   .   .   .   .   .   .   5   9   13  11  14  11  12  12  10  9   1   .   5   4   2   .
 ```
 
 Die Heatmap braucht zehn Zeilen. Bleibt dem Chart daneben weniger als seine Mindesthöhe von acht Zeilen, wechselt sie in ein **kompaktes Layout** mit neun Zeilen: die Stundenbeschriftung rückt in die Achsenzeile, die Legende der Schattierungen von leer bis Maximum (`░▒▓█`) steht im Titel. Bei 80×24 passen so Chart und Heatmap untereinander; die Tabelle bleibt dafür ausgeblendet. In beiden Layouts werden die Zellen schmaler, bis jede Stunde eine Spalte hat, dann steht nur noch jede zweite Stunde dran.

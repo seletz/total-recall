@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/seletz/total-recall/internal/model"
 )
@@ -42,6 +43,9 @@ type Adapter struct {
 	toolResultMax int
 	// folders maps chat UUIDs, project UUIDs and names to folders.
 	folders map[string]string
+
+	mu       sync.Mutex
+	assigned map[string]string // session ID -> folder from the mapping
 }
 
 // Option configures an Adapter.

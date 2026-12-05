@@ -2,16 +2,16 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  status settings [projects] actions setup                                            ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   NAME                DESCRIPTION                      SESSIONS  MATCH
-▸ ■ kompass             Wanderkarten, alle Repositories       326  https://git.invalid/mara/kompass*, ~/src/kompass*
-  ■ wetterwarte         Messstation und Auswertung            221  https://git.invalid/mara/wetterwarte
-  ■ fahrtenbuch                                                92  https://git.invalid/mara/fahrtenbuch
+   NAME                     DESCRIPTION                      SESSIONS  MATCH
+▸ ■ kompass                  Wanderkarten, alle Repositories       326  https://git.invalid/mara/kompass*, ~/src/kompas…
+  ■ wetterwarte              Messstation und Auswertung            221  https://git.invalid/mara/wetterwarte
+  ■ fahrtenbuch                                                     93  https://git.invalid/mara/fahrtenbuch
 
-   UNMATCHED           SESSIONS  LAST         PATH
-  /home/mara/notizen        60  12d17h ago   /home/mara/notizen
-  dotfiles                  51  11d01h ago   /home/mara/dotfiles  https://git.invalid/mara/dotfiles
-
-
+   UNMATCHED                SESSIONS  LAST         PATH
+  /home/mara/notizen             60  12d17h ago   /home/mara/notizen
+  dotfiles                       51  11d01h ago   /home/mara/dotfiles  https://git.invalid/mara/dotfiles
+  /claude.ai                      1  26d22h ago   /claude.ai
+  /claude.ai/Reiseplanung         1  45d13h ago   /claude.ai/Reiseplanung
 
 
 

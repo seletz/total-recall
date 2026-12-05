@@ -103,10 +103,10 @@ func TestSynthetic(t *testing.T) {
 	// Claude transcripts below the projects directory, Crush databases in
 	// the project directories, OpenCode's one database in its data
 	// directory.
-	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ?)"
+	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ? AND path <> ?)"
 	crushDB := demo.Home + "/src/%/.crush/crush.db"
 	coworkSrc := demo.CoworkDir + "/%/.claude/projects/%"
-	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc); n != 0 {
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
 		t.Errorf("%d sources outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
 	// The memory was scanned in the demo's projects dir (#495) and
@@ -114,7 +114,7 @@ func TestSynthetic(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE root NOT IN (?, ?)", demo.Projects, demo.CoworkDir); n != 0 {
 		t.Errorf("%d memory projects with a root other than %s", n, demo.Projects)
 	}
-	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc); n != 0 {
+	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ? AND s.path <> ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
 		t.Errorf("%d events without a source or with one outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'crush'"); n != 1 {
@@ -126,7 +126,9 @@ func TestSynthetic(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM sessions WHERE display_name IS NULL"); n != 0 {
 		t.Errorf("%d sessions without a title", n)
 	}
-	if n := count(t, db, "SELECT count(*) FROM sessions WHERE cwd NOT LIKE ?", demo.Home+"/%"); n != 0 {
+	// The claude.ai chats without folder count under /claude.ai and the
+	// path of their claude.ai project, which are no directories (#501).
+	if n := count(t, db, "SELECT count(*) FROM sessions WHERE cwd NOT LIKE ? AND cwd <> '/claude.ai' AND cwd NOT LIKE '/claude.ai/%'", demo.Home+"/%"); n != 0 {
 		t.Errorf("%d sessions outside %s", n, demo.Home)
 	}
 	if n := count(t, db, "SELECT count(*) FROM events WHERE kind = 'tool_use'"); n == 0 {
@@ -480,7 +482,34 @@ func TestCoworkInDemo(t *testing.T) {
 		{"SELECT count(*) FROM sessions WHERE harness = 'cowork' AND name LIKE 'Tankbelege%'", nil, 1},
 		{"SELECT count(*) FROM sources WHERE harness = 'cowork'", nil, 4},
 		{"SELECT count(*) FROM memory_projects WHERE harness = 'cowork' AND root = ? AND cwd = ?", []any{demo.CoworkDir, demo.Home + "/src/fahrtenbuch"}, 1},
-		{"SELECT count(*) FROM sessions WHERE native_id = 'c0de0000-0000-4000-8000-000000000004'", nil, 0},
+		{"SELECT count(*) FROM sessions WHERE native_id = 'e8b2d4f7-1c9a-4e6b-a3d5-9f7c2e1b4a04'", nil, 0},
+	} {
+		if n := count(t, db, tc.q, tc.args...); n != tc.want {
+			t.Errorf("%s = %d, want %d", tc.q, n, tc.want)
+		}
+	}
+}
+
+// TestClaudeAIInDemo: the demo holds the three chats of the claude.ai
+// export: one in the folder of fahrtenbuch (mapping file), one under the
+// path of the claude.ai project Reiseplanung, one without project; with
+// the attachment as a meta record, no event of the thinking block (#502).
+func TestClaudeAIInDemo(t *testing.T) {
+	_, path := fixturedb.Demo(t)
+	db := rawDB(t, path)
+	for _, tc := range []struct {
+		q    string
+		args []any
+		want int
+	}{
+		{"SELECT count(*) FROM sessions WHERE harness = 'claude-ai'", nil, 3},
+		{"SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = ?", []any{demo.Home + "/src/fahrtenbuch"}, 1},
+		{"SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = ?", []any{"/claude.ai/" + demo.ClaudeAIProject}, 1},
+		{"SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = '/claude.ai'", nil, 1},
+		{"SELECT count(*) FROM sources WHERE harness = 'claude-ai' AND path = ?", []any{demo.ClaudeAIExport}, 1},
+		{"SELECT count(*) FROM session_meta WHERE session_id LIKE 'claude-ai:%' AND type = 'attachment'", nil, 1},
+		{"SELECT count(*) FROM events WHERE session_id LIKE 'claude-ai:%'", nil, 10},
+		{"SELECT count(*) FROM events WHERE session_id LIKE 'claude-ai:%' AND kind = 'tool_use'", nil, 1},
 	} {
 		if n := count(t, db, tc.q, tc.args...); n != tc.want {
 			t.Errorf("%s = %d, want %d", tc.q, n, tc.want)

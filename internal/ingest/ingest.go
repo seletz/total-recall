@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -566,4 +567,39 @@ func Regit(ctx context.Context, d Deps) (RegitSummary, error) {
 	}
 	sum.Duration = time.Since(start)
 	return sum, nil
+}
+
+// Reassign sets the working directory of sessions explicitly: cwds maps a
+// session ID to its directory, whose git info is resolved as on ingest
+// (cached in dirs). Unlike ingest it overwrites a stored cwd; it returns
+// how many sessions changed (import claude-ai --projects, #502).
+func Reassign(ctx context.Context, d Deps, cwds map[string]string) (int, error) {
+	r := newRun(d)
+	ids := make([]string, 0, len(cwds))
+	for id := range cwds {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	n := 0
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return n, err
+		}
+		cwd := cwds[id]
+		var di store.DirInfo
+		if cwd != "" && d.ResolveGit {
+			var err error
+			if di, err = r.dir(ctx, cwd); err != nil {
+				return n, err
+			}
+		}
+		changed, err := d.Store.SetSessionCwd(ctx, id, cwd, di.GitRoot, di.GitRemoteURL)
+		if err != nil {
+			return n, err
+		}
+		if changed {
+			n++
+		}
+	}
+	return n, nil
 }

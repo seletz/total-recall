@@ -11,7 +11,7 @@ import (
 // know what changed, by loading in full with the reason.
 func TestIncrementalSeesChanges(t *testing.T) {
 	// a human session of the demo archive with more than one event
-	const pick = `(SELECT session_id FROM events WHERE actor = 'human' GROUP BY session_id HAVING count(*) > 1 ORDER BY session_id LIMIT 1)`
+	const pick = `(SELECT session_id FROM events WHERE actor = 'human' AND session_id LIKE 'claude:%' GROUP BY session_id HAVING count(*) > 1 ORDER BY session_id LIMIT 1)`
 	for _, c := range []struct {
 		name    string
 		change  []string

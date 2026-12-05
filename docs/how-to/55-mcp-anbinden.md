@@ -72,7 +72,7 @@ Das Ergebnis ist das JSON des Befehls, hier gegen das Demo-Archiv:
     "input_kind": "typed",
     "kind": "message",
     "snippet": "Lade den Homebrew-Cask mit [goreleaser] in den Tap hoch.",
-    "rank": -6.341897329920657,
+    "rank": -6.35056656370654,
     "type": "input",
     "project": "kompass",
     "attachments": [],

@@ -143,7 +143,7 @@ func TestKeysAndMouse(t *testing.T) {
 		{"span month first", []string{"click:span=month", "home"}, []string{"2026-05-01 … 2026-05-31"}, nil},
 		{"span year coarsens", []string{"click:span=year"}, []string{"range    ← 2026-01-01 … 2026-12-31 →  2026", "by month: weeks do not fit", "period   day week [month]"}, nil},
 		{"span back to fit", []string{"click:span=year", "click:span=fit"}, []string{"26 of 26 weeks", "period   day [week] month"}, nil},
-		{"tokens name the sessions without tokens", []string{"click:show=tokens", "click:by=model"}, []string{"not counted, no tokens per event: crush 4 sessions"}, nil},
+		{"tokens name the sessions without tokens", []string{"click:show=tokens", "click:by=model"}, []string{"not counted, no tokens per event: claude-ai 3, crush 4 sessi"}, nil},
 		{"other metrics do not", []string{"click:show=tool calls"}, nil, []string{"not counted"}},
 		{"help from the footer", []string{"click:? help"}, []string{"keys: usage", "esc back • q quit"}, []string{"m show •"}},
 		{"help closes", []string{"?", "esc"}, []string{"m show • b by"}, []string{"keys: usage"}},
@@ -174,7 +174,8 @@ func TestKeysAndMouse(t *testing.T) {
 
 // TestTotalsEqualReport: sum equals parts in the view: the rows of the
 // table and its row all are the numbers of report (and so of usage and
-// worktime) for the window shown.
+// worktime) for the window shown; the keys the view folds into its row
+// other add up to that row.
 func TestTotalsEqualReport(t *testing.T) {
 	rowRe := regexp.MustCompile(`(?m)^ [■ ] (\S+(?: \S+)*?)\s+([0-9:]+)$`)
 	for _, tc := range []struct {
@@ -229,12 +230,54 @@ func TestTotalsEqualReport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		foldOther(t, got, want)
 		for k, v := range want {
 			if got[k] != v {
 				t.Errorf("%v: %s = %q in the view, %q in the report\n%s", tc.keys, k, got[k], v, f.Plain())
 			}
 		}
 	}
+}
+
+// foldOther checks the row other of a view whose report has no key other:
+// the report keys the view does not show add up to it. They are then
+// replaced in want by that row, so the rest compares row by row.
+func foldOther(t *testing.T, got, want map[string]string) {
+	t.Helper()
+	other, ok := got["other"]
+	if _, inReport := want["other"]; !ok || inReport {
+		return
+	}
+	var sum int64
+	hours := strings.Contains(other, ":")
+	for k, v := range want {
+		if _, shown := got[k]; shown {
+			continue
+		}
+		sum += quantity(v)
+		delete(want, k)
+	}
+	folded := fmt.Sprint(sum)
+	if hours {
+		folded = report.Clock(sum * 60)
+	}
+	if folded != other {
+		t.Errorf("other = %s in the view, the keys folded into it add up to %s", other, folded)
+	}
+	want["other"] = other
+}
+
+// quantity reads a cell: a count, or h:mm as minutes.
+func quantity(s string) int64 {
+	if h, m, ok := strings.Cut(s, ":"); ok {
+		var hh, mm int64
+		_, _ = fmt.Sscan(h, &hh)
+		_, _ = fmt.Sscan(m, &mm)
+		return hh*60 + mm
+	}
+	var n int64
+	_, _ = fmt.Sscan(s, &n)
+	return n
 }
 
 // TestBookedEqualsReport: the column BOOKED of hours by category is the
@@ -269,6 +312,24 @@ func TestBookedEqualsReport(t *testing.T) {
 	}
 	if len(want) < 2 {
 		t.Fatalf("report has %d rows", len(want))
+	}
+	// Categories the view folds into other: both columns add up to it.
+	if other, ok := got["other"]; ok {
+		if _, inReport := want["other"]; !inReport {
+			var sum [2]int64
+			for k, v := range want {
+				if _, shown := got[k]; shown {
+					continue
+				}
+				sum[0] += quantity(v[0])
+				sum[1] += quantity(v[1])
+				delete(want, k)
+			}
+			if folded := [2]string{hm(sum[0] * 60), hm(sum[1] * 60)}; folded != other {
+				t.Errorf("other = %v in the view, the categories folded into it add up to %v", other, folded)
+			}
+			want["other"] = other
+		}
 	}
 	for k, v := range want {
 		if got[k] != v {

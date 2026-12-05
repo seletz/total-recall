@@ -19,7 +19,9 @@ type Conversation struct {
 	// Account is the UUID of the account ("" leaves it out).
 	Account string
 	// Model is the model of the conversation (newer exports; "" leaves it out).
-	Model            string
+	Model string
+	// ProjectUUID refers to a claude.ai project ("" leaves it out).
+	ProjectUUID      string
 	Created, Updated time.Time
 	Messages         []Message
 }
@@ -35,6 +37,11 @@ type Message struct {
 	Attachments []Attachment
 	// Files are the names of uploaded files.
 	Files []string
+}
+
+// Project is an entry of projects.json.
+type Project struct {
+	UUID, Name string
 }
 
 // Attachment is a document whose text claude.ai extracted.
@@ -100,14 +107,18 @@ func JSON(cs []Conversation) ([]byte, error) {
 		if c.Model != "" {
 			e["model"] = c.Model
 		}
+		if c.ProjectUUID != "" {
+			e["project_uuid"] = c.ProjectUUID
+		}
 		out = append(out, e)
 	}
 	return json.MarshalIndent(out, "", "  ")
 }
 
-// WriteDir writes the export as an unpacked directory dir.
-func WriteDir(dir string, cs []Conversation) error {
-	files, err := export(cs)
+// WriteDir writes the export as an unpacked directory dir, with the
+// claude.ai projects ps in projects.json.
+func WriteDir(dir string, cs []Conversation, ps ...Project) error {
+	files, err := export(cs, ps)
 	if err != nil {
 		return err
 	}
@@ -122,9 +133,10 @@ func WriteDir(dir string, cs []Conversation) error {
 	return nil
 }
 
-// WriteZip writes the export as the ZIP claude.ai sends.
-func WriteZip(path string, cs []Conversation) error {
-	files, err := export(cs)
+// WriteZip writes the export as the ZIP claude.ai sends, with the
+// claude.ai projects ps in projects.json.
+func WriteZip(path string, cs []Conversation, ps ...Project) error {
+	files, err := export(cs, ps)
 	if err != nil {
 		return err
 	}
@@ -154,10 +166,18 @@ func WriteZip(path string, cs []Conversation) error {
 	return f.Close()
 }
 
-func export(cs []Conversation) (map[string][]byte, error) {
+func export(cs []Conversation, ps []Project) (map[string][]byte, error) {
 	conv, err := JSON(cs)
 	if err != nil {
 		return nil, fmt.Errorf("aiexport: %w", err)
 	}
-	return map[string][]byte{"conversations.json": conv, "projects.json": []byte("[]\n"), "users.json": []byte("[]\n")}, nil
+	projects := make([]map[string]any, 0, len(ps))
+	for _, p := range ps {
+		projects = append(projects, map[string]any{"uuid": p.UUID, "name": p.Name, "description": "", "is_private": true, "docs": []any{}})
+	}
+	pj, err := json.MarshalIndent(projects, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("aiexport: %w", err)
+	}
+	return map[string][]byte{"conversations.json": conv, "projects.json": pj, "users.json": []byte("[]\n")}, nil
 }

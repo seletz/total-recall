@@ -105,9 +105,10 @@ func TestImportClaudeAIUsage(t *testing.T) {
 	}
 }
 
-// TestImportClaudeAIProjects: --projects names folders for chats; an
-// export imported before takes them with --reread; the chats then count
-// under the folder's project (#501).
+// TestImportClaudeAIProjects: a chat without project counts under
+// /claude.ai; --projects gives chats their folders, also chats imported
+// before (the export is read again, the folder overwrites), and the chats
+// then count under the folder's project (#501, #502).
 func TestImportClaudeAIProjects(t *testing.T) {
 	t.Parallel()
 	e := newTestEnv(t)
@@ -116,21 +117,24 @@ func TestImportClaudeAIProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.mustRun(t, "import", "claude-ai", export)
-	if n := e.count(t, "SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd IS NOT NULL AND cwd <> ''"); n != 0 {
-		t.Errorf("%d chats with a folder before the mapping", n)
+	if n := e.count(t, "SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = '/claude.ai'"); n != 2 {
+		t.Errorf("%d chats under /claude.ai before the mapping, want 2", n)
 	}
 	mapping := filepath.Join(e.dir, "projekte.json")
 	tfWrite(t, mapping, `{"ca000000-0000-4000-8000-000000000001": "~/src/wetterwarte"}`)
-	// Without --reread the same export is unchanged.
-	if out := e.mustRun(t, "import", "claude-ai", "--projects", mapping, export); !strings.Contains(out, "1 unchanged") {
-		t.Errorf("without --reread = %q", out)
+	out := e.mustRun(t, "import", "claude-ai", "--projects", mapping, export)
+	if !strings.Contains(out, "0 new events") || !strings.Contains(out, "projects: 1 chats assigned") {
+		t.Errorf("import --projects = %q", out)
 	}
-	e.mustRun(t, "import", "claude-ai", "--projects", mapping, "--reread", export)
 	if n := e.count(t, "SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = '"+filepath.Join(e.dir, "src", "wetterwarte")+"'"); n != 1 {
 		t.Errorf("chats in wetterwarte = %d, want 1", n)
 	}
 	if n := e.count(t, "SELECT count(*) FROM events WHERE session_id LIKE 'claude-ai:%'"); n != 6 {
-		t.Errorf("--reread duplicated events: %d", n)
+		t.Errorf("--projects duplicated events: %d", n)
+	}
+	// Again: nothing left to assign.
+	if out := e.mustRun(t, "import", "claude-ai", "--projects", mapping, export); !strings.Contains(out, "projects: 0 chats assigned") {
+		t.Errorf("second import --projects = %q", out)
 	}
 	for _, tc := range []struct {
 		args []string

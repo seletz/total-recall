@@ -477,7 +477,7 @@ match = "~/notes"
 `description`
 :   Optionaler Freitext; die Seite [Projects](30-tui.md#projects) der TUI zeigt ihn neben dem Namen.
 
-Chats aus dem [Export von claude.ai](10-befehle.md#import), die zu einem Projekt in claude.ai gehören, aber keinen Ordner haben, zählen unter `/claude.ai/<Projektname>`. Ein Muster wie `"/claude.ai/Reiseplanung"` ordnet sie einem eigenen Projekt zu, jederzeit und ohne neuen Import.
+Chats aus dem [Export von claude.ai](10-befehle.md#import) ohne Ordner zählen unter `/claude.ai/<Projektname>` (Projekt in claude.ai) oder `/claude.ai` (ohne Projekt). Ein Muster wie `"/claude.ai/Reiseplanung"` ordnet sie einem eigenen Projekt zu, jederzeit und ohne neuen Import.
 
 Auf der Kommandozeile tun das [`config project add|set|rm|move`](10-befehle.md#config-project) (Anlegen, Ändern einzelner Felder, Löschen, Verschieben; je Name, mit `--json`), mit denselben Funktionen und derselben Prüfung. Die Seite [Projects](30-tui.md#projects) der TUI legt Definitionen an, ändert, löscht und sortiert sie in dieser Datei, bietet die Pfade des Archivs ohne Definition an und zeigt, was ein Muster trifft; Rezept mit Beispielen zu Worktrees und Überschneidungen: [Projekte definieren](../how-to/67-projekte-definieren.md).
 
