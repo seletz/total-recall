@@ -1001,3 +1001,48 @@ func TestMetaLift(t *testing.T) {
 		t.Errorf("without value: %+v", recs)
 	}
 }
+
+// TestWithHarnessName: a harness that writes Claude Code transcripts
+// (Cowork in Claude Desktop) reuses the parser under its own name: every
+// ID of session, event and meta record and the harness field carry it.
+func TestWithHarnessName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts []Option
+		want string
+	}{
+		{"default", nil, "claude"},
+		{"cowork", []Option{WithHarnessName("cowork")}, "cowork"},
+		{"empty keeps the default", []Option{WithHarnessName("")}, "claude"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New("testdata/projects", tc.opts...)
+			if a.Name() != tc.want {
+				t.Errorf("Name = %q, want %q", a.Name(), tc.want)
+			}
+			recs, _ := parseFile(t, a, fixture, 0)
+			if len(recs) == 0 {
+				t.Fatal("no records")
+			}
+			prefix := tc.want + ":"
+			for _, r := range recs {
+				if r.Session.Harness != tc.want || !strings.HasPrefix(r.Session.ID, prefix) {
+					t.Errorf("session %q harness %q", r.Session.ID, r.Session.Harness)
+				}
+				if r.Session.ParentID != "" && !strings.HasPrefix(r.Session.ParentID, prefix) {
+					t.Errorf("parent %q", r.Session.ParentID)
+				}
+				for _, e := range r.Events {
+					if !strings.HasPrefix(e.ID, prefix) || e.SessionID != r.Session.ID {
+						t.Errorf("event %q of session %q", e.ID, e.SessionID)
+					}
+				}
+				for _, m := range r.Meta {
+					if !strings.HasPrefix(m.ID, prefix) {
+						t.Errorf("meta %q", m.ID)
+					}
+				}
+			}
+		})
+	}
+}

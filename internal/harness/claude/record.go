@@ -317,7 +317,7 @@ func (p *parser) parseLine(line []byte, offset int64) (*model.Record, string, bo
 	if nativeID == "" {
 		nativeID = fmt.Sprintf("%s:%d", p.pathHash, offset)
 	}
-	evID := HarnessName + ":" + nativeID
+	evID := p.a.name + ":" + nativeID
 
 	switch r.Type {
 	case "custom-title":
@@ -333,7 +333,7 @@ func (p *parser) parseLine(line []byte, offset int64) (*model.Record, string, bo
 		rec.Session.AccountID, rec.Session.OrganizationID = r.AccountUUID, r.OrganizationUUID
 	case "continued-in":
 		if r.ContinuedIn != "" {
-			rec.Session.ContinuedIn = HarnessName + ":" + r.ContinuedIn
+			rec.Session.ContinuedIn = p.a.name + ":" + r.ContinuedIn
 		}
 	case "system":
 		e := base
@@ -384,9 +384,9 @@ func (p *parser) metaRecord(r *rawRecord, line []byte, offset int64) *model.Reco
 		m.TS = p.lastTS
 	}
 	if r.UUID != "" {
-		m.ID = HarnessName + ":" + r.UUID
+		m.ID = p.a.name + ":" + r.UUID
 	} else {
-		m.ID = HarnessName + ":" + metaHash(sess.NativeID, r.Type, line)
+		m.ID = p.a.name + ":" + metaHash(sess.NativeID, r.Type, line)
 	}
 	// The backups of edited files join the record after its ID is fixed:
 	// whether a copy is still on disk must not change which row the
@@ -451,7 +451,7 @@ func metaHash(session, typ string, line []byte) string {
 
 func (p *parser) session(r *rawRecord, ts time.Time) model.Session {
 	s := model.Session{
-		Harness:        HarnessName,
+		Harness:        p.a.name,
 		HarnessVersion: r.Version,
 		Cwd:            r.Cwd,
 		GitBranch:      r.GitBranch,
@@ -464,14 +464,14 @@ func (p *parser) session(r *rawRecord, ts time.Time) model.Session {
 			agent = strings.TrimPrefix(p.file.base, "agent-")
 		}
 		s.NativeID = "agent-" + agent
-		s.ParentID = HarnessName + ":" + p.file.parentUUID
+		s.ParentID = p.a.name + ":" + p.file.parentUUID
 	} else {
 		s.NativeID = r.SessionID
 		if s.NativeID == "" {
 			s.NativeID = p.file.base
 		}
 	}
-	s.ID = HarnessName + ":" + s.NativeID
+	s.ID = p.a.name + ":" + s.NativeID
 	return s
 }
 

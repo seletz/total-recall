@@ -1,0 +1,15 @@
+{
+  "sessionId": "local_5e550000",
+  "cliSessionId": "5e550000-0000-4000-8000-000000000003",
+  "title": "Kompass einrichten",
+  "model": "claude-test-alias",
+  "cwd": "/sessions/kind-wind",
+  "userSelectedFolders": [],
+  "createdAt": 1772618400000,
+  "lastActivityAt": 1772619000000,
+  "isArchived": false,
+  "accountName": "ACCOUNT-NAME-SENTINEL",
+  "emailAddress": "mara@example.invalid",
+  "systemPrompt": "SYSTEM-PROMPT-SENTINEL",
+  "initialMessage": "INITIAL-MESSAGE-SENTINEL"
+}
