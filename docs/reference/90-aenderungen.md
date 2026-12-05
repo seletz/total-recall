@@ -21,6 +21,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Behoben
 
 - **Gedächtnis je `projects_dir`** ([#495](https://github.com/seletz/total-recall/issues/495)): Ein Lauf über ein anderes Transkript-Verzeichnis, etwa ein Hook unter einem zweiten Konto mit eigenem `CLAUDE_CONFIG_DIR` oder ein Einlesen mit einer zweiten Konfiguration, markierte das [Projekt-Gedächtnis](10-befehle.md#memory) aller übrigen Projekte als gelöscht; der nächste normale Lauf legte es als neue Fassung wieder an. Jetzt merkt sich das Archiv je Projekt das Verzeichnis und löscht nur dort. Ein symbolischer Link auf denselben Ordner zählt als derselbe Ordner. Schema v14 fügt dafür eine Spalte an: einmal `total-recall migrate`, Millisekunden ([Update](../how-to/10-installieren.md)). Wer `store_memory = false` nur deshalb gesetzt hatte, kann es wieder einschalten.
+- **`receive`: „for 1 host“** ([#491](https://github.com/seletz/total-recall/issues/491)): Die Startzeile von [`receive`](10-befehle.md#receive) schrieb bei einem Host „for 1 hosts“, jetzt „for 1 host“; ebenso die Warnung zur Hosts-Datei.
 
 ## v1.15.0
 

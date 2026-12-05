@@ -1489,8 +1489,14 @@ total-recall receive --listen 127.0.0.1:8787 --no-tls          # hinter einem TL
 ```
 
 ```text
-receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v13)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v14)
 receive: host-a: 206229 bytes, 86 sessions, 2000 events, 12 meta records, 0 memory versions, 0 blobs new, 0 updated, 0 renamed, 0 reclassified, 0 redacted, 0 blobs refused in 208ms
+```
+
+Mit nur einem Host in der Hosts-Datei, ohne TLS:
+
+```text
+receive: listening on http://127.0.0.1:8787 for 1 host, archive /home/mara/.local/share/total-recall/archive.db (schema v14)
 ```
 
 | Option | Bedeutung |

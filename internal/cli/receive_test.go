@@ -195,7 +195,7 @@ func TestReceiveEndToEnd(t *testing.T) {
 		t.Errorf("central events = %d, want 2", n)
 	}
 	log := e.logText(t)
-	for _, want := range []string{"receive: listening on https://" + addr, "receive: host-a: ", "receive: host-b: ", "unknown token", "receive: stopped"} {
+	for _, want := range []string{"receive: listening on https://" + addr + " for 1 host, ", "receive: host-a: ", "receive: host-b: ", "unknown token", "receive: stopped"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log lacks %q:\n%s", want, log)
 		}
