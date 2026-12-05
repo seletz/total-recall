@@ -21,8 +21,12 @@ type conversation struct {
 		UUID string `json:"uuid"`
 	} `json:"account"`
 	// Model is set by newer exports only.
-	Model    string    `json:"model"`
-	Messages []message `json:"chat_messages"`
+	Model string `json:"model"`
+	// ProjectUUID and Project refer to the chat's claude.ai project, where
+	// an export has them (#501).
+	ProjectUUID string      `json:"project_uuid"`
+	Project     *projectRef `json:"project"`
+	Messages    []message   `json:"chat_messages"`
 }
 
 // message is one entry of chat_messages.

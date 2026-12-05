@@ -11,7 +11,7 @@ import (
 // The fields the adapter knows per level of the export; anything else is
 // reported by CheckFormat (and kept in raw all the same).
 var knownFields = map[string]map[string]bool{
-	"conversation": set("uuid", "name", "summary", "created_at", "updated_at", "account", "chat_messages", "model"),
+	"conversation": set("uuid", "name", "summary", "created_at", "updated_at", "account", "chat_messages", "model", "project_uuid", "project"),
 	"message":      set("uuid", "text", "content", "sender", "created_at", "updated_at", "attachments", "files"),
 	"block": set("type", "text", "thinking", "name", "input", "content", "is_error", "start_timestamp", "stop_timestamp",
 		"citations", "summaries", "cut_off", "id"),

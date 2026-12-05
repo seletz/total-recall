@@ -258,7 +258,7 @@ func TestCheckFormat(t *testing.T) {
 		t.Errorf("clean report = %+v", r)
 	}
 	drift := filepath.Join(dir, "conversations.json")
-	const js = `[{"uuid":"c1","name":"x","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","project_uuid":"p1",
+	const js = `[{"uuid":"c1","name":"x","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","is_starred":true,
 	  "chat_messages":[
 	    {"uuid":"m1","text":"geheim","sender":"human","created_at":"2026-01-01T00:00:00Z","attachments":[{"file_name":"a","extracted_content":"geheim","page_count":3}],"files_v2":[]},
 	    {"text":"x","sender":"assistant","created_at":"2026-01-01T00:00:01Z","content":[{"type":"hologram","text":"geheim"},{"type":"text","text":"y","flags":null}]}]}]`
@@ -269,7 +269,7 @@ func TestCheckFormat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"conversation.project_uuid", "message.files_v2", "attachment.page_count", "block.flags"} {
+	for _, k := range []string{"conversation.is_starred", "message.files_v2", "attachment.page_count", "block.flags"} {
 		if r.UnknownFields[k] == nil {
 			t.Errorf("unknown field %s not reported: %v", k, r.UnknownFields)
 		}
@@ -283,5 +283,87 @@ func TestCheckFormat(t *testing.T) {
 	b, _ := json.Marshal(r)
 	if strings.Contains(string(b), "geheim") {
 		t.Error("the report carries content")
+	}
+}
+
+// TestProjects: the project of a chat (#501) is the folder the mapping
+// names for the chat, its claude.ai project's UUID or name; without a
+// folder a chat of a claude.ai project gets the path /claude.ai/<name>
+// (no directory; [[project]] can assign it); a chat without project and
+// mapping has none. The names come from projects.json of the export or
+// the project reference of the chat.
+func TestProjects(t *testing.T) {
+	chat := func(uuid string, extra map[string]any) map[string]any {
+		c := map[string]any{"uuid": uuid, "name": uuid, "created_at": "2026-10-01T10:00:00Z", "updated_at": "2026-10-01T10:00:00Z",
+			"chat_messages": []any{map[string]any{"uuid": uuid + "-m", "text": "x", "sender": "human", "created_at": "2026-10-01T10:00:00Z"}}}
+		for k, v := range extra {
+			c[k] = v
+		}
+		return c
+	}
+	conv := []map[string]any{
+		chat("c-mapped", nil),
+		chat("c-proj-mapped", map[string]any{"project_uuid": "p-wetter"}),
+		chat("c-proj-name", map[string]any{"project_uuid": "p-karten"}),
+		chat("c-proj-inline", map[string]any{"project": map[string]any{"uuid": "p-reise", "name": "Reise/2026"}}),
+		chat("c-none", nil),
+	}
+	projects := []map[string]any{{"uuid": "p-wetter", "name": "Wetterwarte"}, {"uuid": "p-karten", "name": "Karten"}}
+	dir := t.TempDir()
+	write := func(name string, v any) {
+		b, _ := json.Marshal(v)
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("conversations.json", conv)
+	write("projects.json", projects)
+	mapping := map[string]string{"c-mapped": "/home/mara/notizen", "Wetterwarte": "/home/mara/src/wetterwarte"}
+	a := New([]string{dir}, WithProjectFolders(mapping))
+	recs, _ := parse(t, a, filepath.Join(dir, "conversations.json"), 0)
+	got := map[string]string{}
+	for _, r := range recs {
+		got[r.Session.NativeID] = r.Session.Cwd
+	}
+	want := map[string]string{
+		"c-mapped":      "/home/mara/notizen",
+		"c-proj-mapped": "/home/mara/src/wetterwarte",
+		"c-proj-name":   "/claude.ai/Karten",
+		"c-proj-inline": "/claude.ai/Reise-2026",
+		"c-none":        "",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s: cwd %q, want %q", k, got[k], w)
+		}
+	}
+	// The project fields are known to the format check.
+	r, err := a.CheckFormat(context.Background())
+	if err != nil || !r.Clean() {
+		t.Errorf("format = %+v, %v", r.UnknownFields, err)
+	}
+}
+
+func TestLoadProjectFolders(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "projekte.json")
+	if err := os.WriteFile(p, []byte(`{"c-1": "~/src/kompass", "Wetterwarte": "/w/wetterwarte", "c-2": "relativ"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProjectFolders(p, "/home/mara"); err == nil || !strings.Contains(err.Error(), `"relativ"`) {
+		t.Errorf("relative folder: %v", err)
+	}
+	if err := os.WriteFile(p, []byte(`{"c-1": "~/src/kompass", "Wetterwarte": "/w/wetterwarte/"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadProjectFolders(p, "/home/mara")
+	if err != nil || m["c-1"] != "/home/mara/src/kompass" || m["Wetterwarte"] != "/w/wetterwarte" {
+		t.Errorf("mapping = %v, %v", m, err)
+	}
+	if err := os.WriteFile(p, []byte(`["no object"]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProjectFolders(p, "/home/mara"); err == nil {
+		t.Error("an array is no mapping")
 	}
 }

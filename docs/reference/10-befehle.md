@@ -119,11 +119,66 @@ START             DUR  ID        NAME                 REPO  BRANCH  HUMAN  AGENT
 
 - **Wiederholen:** Derselbe Export noch einmal ändert nichts (`0 changed, 1 unchanged`). Ein späterer Export desselben Kontos bringt nur, was neu ist: Nachrichten werden an ihrer UUID erkannt, ein fortgesetzter Chat bekommt die neuen Nachrichten dazu. Was man in claude.ai löscht, bleibt im Archiv.
 - **Anhänge und Dateien:** Ein Dokument, dessen Text claude.ai ausgelesen hat, steht mit diesem Text als [Meta-Record](40-schema.md#session_meta) (`attachment`) im Archiv, maskiert wie `raw`; die Nachricht nennt es als `[attachment: NAME]`. Von hochgeladenen Dateien (Bilder) enthält der Export nur den Namen (`[file: NAME]`).
-- **Projekte:** Der Export sagt nicht, zu welchem Projekt ein Chat gehört; die Sessions haben vorerst kein Arbeitsverzeichnis und damit kein Projekt.
+- **Projekte** ([#501](https://github.com/seletz/total-recall/issues/501)): siehe unten.
 - **Nicht automatisch:** Den Export stößt man in claude.ai an, der Link kommt per Mail. `ingest --all` und die Hooks lesen Exporte nicht; jeder Export wird einmal mit `import` eingelesen.
 - **Format:** Der Export ist nicht dokumentiert. `doctor --harness claude-ai` prüft die bisher importierten Exporte auf Felder und Inhaltstypen, die `import` nicht kennt (siehe [`doctor`](#doctor)).
 
-In der TUI erscheinen die Chats wie jede Session: in der Suche, im Reiter stats (Harness `claude-ai`) und mit ++enter++ als Session.
+**Projekte.** Ein Chat hat kein Arbeitsverzeichnis wie eine Session von Claude Code. Sein Projekt entsteht so:
+
+1. **Zuordnungsdatei** (`--projects DATEI`): ein JSON-Objekt von der UUID eines Chats, der UUID eines Projekts in claude.ai oder dessen Namen auf einen Ordner (absolut oder mit `~/`). Der Ordner wird das Arbeitsverzeichnis des Chats; Git-Root und Projektname folgen daraus wie bei jeder Session. Es gilt die UUID des Chats vor der seines Projekts vor dessen Namen.
+2. **Projekt in claude.ai:** Nennt der Chat sein Projekt (`project_uuid` oder `project`, nicht jeder Export tut das), heißt es wie in `projects.json` des Exports. Ohne Ordner zählt der Chat unter `/claude.ai/<Projektname>`: Das ist kein Verzeichnis, aber ein Pfad, den eine [`[[project]]`](20-konfiguration.md#project)-Definition jederzeit einem Projekt zuordnet, ohne neuen Import.
+3. Sonst hat der Chat kein Projekt.
+
+Die UUID eines Chats steht in `sessions` (gekürzt) und `show` (`claude-ai:<uuid>`). Eine Zuordnungsdatei:
+
+```json
+{
+  "5f3a91c2-0d4e-4b7a-9c1e-2a7b6c8d9e01": "~/src/wetterwarte",
+  "Reiseplanung": "~/notizen/reisen"
+}
+```
+
+Gegen den Export oben, dessen zweiter Chat zum Projekt „Reiseplanung“ in claude.ai gehört:
+
+```text
+$ total-recall import claude-ai ~/Downloads/data-2026-10-08.zip
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 6 new events, 1 meta records, 2 sessions touched (194ms)
+
+$ total-recall sessions --harness claude-ai
+START             DUR  ID        NAME                 REPO          BRANCH  HUMAN  AGENT
+2026-10-07 21:00  1m   b81e07d4  Packliste            Reiseplanung          1      1
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten                        1      2
+
+$ total-recall import claude-ai --projects ~/projekte.json --reread ~/Downloads/data-2026-10-08.zip
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 0 new events, 0 meta records, 2 sessions touched (26ms)
+
+$ total-recall sessions --harness claude-ai
+START             DUR  ID        NAME                 REPO          BRANCH  HUMAN  AGENT
+2026-10-07 21:00  1m   b81e07d4  Packliste            Reiseplanung          1      1
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten  wetterwarte           1      2
+```
+
+`--reread` liest einen schon importierten Export noch einmal, ohne Events doppelt anzulegen; so bekommen seine Chats die Ordner der Zuordnungsdatei. Ein Chat, der schon ein Arbeitsverzeichnis hat, behält es, auch `/claude.ai/<Projektname>`: „Packliste“ oben bleibt bei „Reiseplanung“, obwohl die Datei dafür `~/notizen/reisen` nennt. Für Projekte aus claude.ai ist darum `[[project]]` der Weg, der immer greift:
+
+```toml
+[[project]]
+name = "reisen"
+match = ["~/notizen/reisen", "/claude.ai/Reiseplanung"]
+```
+
+```text
+$ total-recall stats --since 2026-10-01 --by project
+PERIOD      KEY                SESSIONS  HUMAN  AGENT
+2026-10-07  ~/src/wetterwarte  1         1      2
+2026-10-07  reisen             1         1      1
+total       ~/src/wetterwarte  1         1      2
+total       reisen             1         1      1
+total       *                  2         2      3
+```
+
+Die Zuordnung, die Claude Desktop für Sessions von Cowork in der Cloud lokal hält (`remote-session-spaces.json`: Session und verbundener Ordner), hilft hier nicht: Ihre Session-IDs (`session_…`) sind andere als die UUIDs der Chats im Export.
+
+In der TUI erscheinen die Chats wie jede Session: in der Suche, im Reiter stats (Harness `claude-ai`, Projekt wie oben) und mit ++enter++ als Session.
 
 ## `reindex` { #reindex }
 
