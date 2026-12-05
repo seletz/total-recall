@@ -70,6 +70,54 @@ func TestOpenCodeDefaults(t *testing.T) {
 	}
 }
 
+// TestCoworkDefaults: Cowork (Claude Desktop) keeps its local sessions
+// below Application Support on macOS and %APPDATA% on Windows; elsewhere
+// there is no default. Off by default (#499).
+func TestCoworkDefaults(t *testing.T) {
+	tests := []struct {
+		name, goos string
+		env        map[string]string
+		file, want string
+		on         bool
+	}{
+		{"macOS", "darwin", nil, "", "/home/u/Library/Application Support/Claude/local-agent-mode-sessions", false},
+		{"windows", "windows", map[string]string{"APPDATA": "/appdata"}, "", "/appdata/Claude/local-agent-mode-sessions", false},
+		{"windows without APPDATA", "windows", nil, "", "/home/u/AppData/Roaming/Claude/local-agent-mode-sessions", false},
+		{"linux", "linux", nil, "", "", false},
+		{"file", "linux", nil, "[harness.cowork]\nenabled = true\ndir = \"~/cowork\"\n", "/home/u/cowork", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := baseOpts(t, tt.goos, tt.env)
+			if tt.file != "" {
+				o.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+				if err := os.WriteFile(o.ConfigFile, []byte(tt.file), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, err := Load(o)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if filepath.ToSlash(c.Harness.Cowork.Dir) != tt.want || c.Harness.Cowork.Enabled != tt.on {
+				t.Errorf("cowork = %+v, want dir %q enabled %v", c.Harness.Cowork, tt.want, tt.on)
+			}
+			shown := map[string]bool{}
+			for _, e := range c.Entries() {
+				shown[e.Key] = true
+			}
+			for _, k := range []string{"harness.cowork.enabled", "harness.cowork.dir"} {
+				if !shown[k] {
+					t.Errorf("config show lacks %s", k)
+				}
+				if _, ok := Lookup(k); !ok {
+					t.Errorf("catalog lacks %s", k)
+				}
+			}
+		})
+	}
+}
+
 func TestCrushDefaults(t *testing.T) {
 	tests := []struct {
 		name string

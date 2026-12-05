@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -43,6 +44,8 @@ func HarnessLabel(name string) string {
 		return "Claude Code"
 	case crush.HarnessName:
 		return "Crush"
+	case cowork.HarnessName:
+		return "Cowork"
 	}
 	return name
 }

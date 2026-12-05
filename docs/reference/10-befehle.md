@@ -152,14 +152,15 @@ host                    host-a  archive de00000000000000000000000000a001
 size                    11.0 MiB
 page size               4096  (total-recall maintenance rebuilds with 16384 and saves space)
 schema                  v14 (binary supports v14)
-sessions                944
-events                  22000
-sources                 938
-raw                     1.7 MiB in 22000 events, compressed 4.2x (estimated from 2000 rows)
-blobs                   21 blobs, 5.1 KiB (4.0 KiB stored): 16 attachments 3.3 KiB, 5 files 735 B
+sessions                948
+events                  22016
+sources                 942
+raw                     1.7 MiB in 22016 events, compressed 4.2x (estimated from 2000 rows)
+blobs                   22 blobs, 5.1 KiB (4.1 KiB stored): 17 attachments 3.4 KiB, 5 files 735 B
 meta records            0.0 MiB in 19 records
-memory                  8 files in 6 projects (1 deleted), 15 versions, 2.9 KiB (2.2 KiB stored)
+memory                  9 files in 7 projects (1 deleted), 16 versions, 2.9 KiB (2.2 KiB stored)
 last ingest (claude)    2026-11-02 10:00  (25d17h ago)
+last ingest (cowork)    2026-11-02 10:00  (25d17h ago)
 last ingest (crush)     2026-11-02 10:00  (25d17h ago)
 last ingest (opencode)  2026-11-02 10:00  (25d17h ago)
 last backup             /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
@@ -196,7 +197,7 @@ recent errors (last 24h, since 2026-11-27 03:55): none
 
 ```text
 push                    https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
-pool host               host-a  seen 0s ago, 8 deliveries, 15088 events, clock 0s
+pool host               host-a  seen 0s ago, 8 deliveries, 15104 events, clock 0s
 pool host               host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
 ```
 
@@ -357,6 +358,7 @@ total-recall blob 5e0c9a41d2b7                     # Inhalt einer Fassung
 PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS
 -home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
 fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
 kompass                    /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
 kompass                    /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
 kompass                    /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
@@ -399,14 +401,16 @@ CHANGED           OBSERVED          SIZE   SHA256        PROJECT  FILE
 **In der TUI.** Die Liste der Projekte mit Gedächtnis, die der Aufruf ohne Option zeigt, ist der Reiter **`5 memory`** (`total-recall tui memory` startet dort): je Verzeichnis Name, Pfad, Harness, Zahl der Dateien (und gelöschten) und letzte Änderung; ++enter++ oder ein zweiter Klick öffnet den [Memory-Viewer](30-tui.md#memory) des Projekts, ohne Suche. Aus einer Session führt `M` zum Gedächtnis ihres Projekts. Die Spalte `PATH` ist dieselbe wie im Reiter (Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis) und unterscheidet zwei Verzeichnisse desselben Projekts; in `--json` heißt das Feld `project_path`. **Der Pfad wird nie geraten:** Hat ein Projekt keine Session im Archiv, kennt nur der Schlüssel der Harness das Verzeichnis, und der ist verlustbehaftet (Claude Code schreibt jedes Zeichen außer Buchstaben und Ziffern als `-`; aus `mein-projekt/web-app` wird `mein-projekt-web-app`). `total-recall` setzt den Pfad daraus nur zusammen, wenn er auf diesem Rechner als Verzeichnis existiert und der einzige ist, der zum Schlüssel passt (`project_path_source` `key`); sonst steht `(path unknown)`, `project_path` ist `null` (`project_path_source` `unknown`) und der Name ist der Schlüssel, im Demo-Archiv das Projekt `-home-mara-src-archiv-alt` ohne Session. Gedächtnis auf einem anderen Rechner als dem, der es erzeugt hat, hat deshalb oft keinen Pfad. Die Ausgabe von `total-recall memory` gegen das Demo-Archiv:
 
 ```text
-PROJECT      FILE                CHANGED           SIZE   VERSIONS
-fahrtenbuch  MEMORY.md           2026-09-09 20:15  101 B  1
-kompass      MEMORY.md           2026-10-31 22:40  177 B  4
-kompass      conventions.md      2026-10-28 09:30  308 B  1
-kompass      release-process.md  2026-10-31 22:35  695 B  3
-kompass      MEMORY.md           2026-10-30 11:20  85 B   1
-wetterwarte  MEMORY.md           2026-10-14 18:05  91 B   1
-wetterwarte  sensors.md          2026-10-14 18:00  323 B  1
+PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS
+-home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
+kompass                    /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
+kompass                    /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
+kompass                    /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
+kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1
+wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1
+wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1
 ```
 
 ![Reiter memory: die Projekte des Demo-Archivs mit Pfad, Harness, Zahl der Dateien und letzter Änderung; `kompass` steht zweimal, die Pfade unterscheiden die beiden Verzeichnisse](../assets/screenshots/memory-tab.png)
@@ -1339,17 +1343,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1377,12 +1381,12 @@ total-recall push --json
                  SENT
 target           https://central.example:8787
 changesets       9
-sessions         643
-events           15088
+sessions         647
+events           15104
 meta records     12
 memory versions  0
 blobs            2 (1.2 KiB)
-new centrally    15088 events, 643 sessions
+new centrally    15104 events, 647 sessions
 ```
 
 | Option | Bedeutung |
@@ -1571,6 +1575,7 @@ Prüft die Transkripte einer Harness auf Format-Drift: Hat Claude Code etwas Neu
 total-recall doctor                  # Claude Code
 total-recall doctor --harness crush  # Crush
 total-recall doctor --harness opencode  # OpenCode
+total-recall doctor --harness cowork    # Cowork (Claude Desktop)
 total-recall doctor --json
 ```
 
@@ -1620,7 +1625,7 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush` oder `opencode` |
+| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode` oder `cowork` |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
 | `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
@@ -1692,6 +1697,28 @@ archive          fail   ~/Library/Application Support/total-recall/archive.db mi
 
 Liegt das Plugin aus `hooks print --harness opencode`, heißt die Zeile `plugin opencode  ok     ~/.config/opencode/plugins/total-recall.js: after every turn`.
 
+Mit eingeschaltetem [Cowork](20-konfiguration.md#harness-cowork) gibt es nur die Zeile `data cowork`, denn Cowork kennt keine Hooks. Sie zählt die Sessions im Sitzungsverzeichnis von Claude Desktop und wie viele davon ein lokales Transkript haben (Ausgabe in einem synthetischen Home):
+
+```text
+CHECK        STATE  TEXT
+config       ok     ~/.config/total-recall/config.toml loaded
+hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
+mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
+backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
+transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
+data cowork  ok     ~/Library/Application Support/Claude/local-agent-mode-sessions: 3 sessions, 2 with a local transcript
+archive      fail   ~/Library/Application Support/total-recall/archive.db missing; run ingest all (actions) or wait for the first hook
+```
+
+Hat keine Session ein lokales Transkript, ist die Zeile ein Hinweis: `none with a local transcript (newer Cowork sessions run in the cloud)`. Fehlt das Verzeichnis, ebenso (`not found; is Claude Desktop installed and dir right?`). `doctor --harness cowork` prüft die Transkripte mit den Regeln von Claude Code:
+
+```text
+harness cowork: 3 sources, 12 lines
+versions (newest first): 2.1.300 (10)
+no unknown record types, content blocks or missing fields
+```
+
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
 **In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code oder Crush, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
@@ -1711,6 +1738,10 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 ![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
 
 *Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert. `data opencode` nennt die Datenbank*
+
+![Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben](../assets/screenshots/config-setup-cowork.png)
+
+*Seite setup mit eingeschaltetem Cowork: `data cowork` ist markiert und zählt die Sessions im Sitzungsverzeichnis von Claude Desktop; eine Zeile für Hooks gibt es nicht*
 
 ## `hooks print` { #hooks-print }
 
@@ -1871,7 +1902,7 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
   "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 326}],
   "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 326, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
   "unassigned": {"paths": 2, "sessions": 109},
-  "totals": {"paths": 5, "sessions": 747},
+  "totals": {"paths": 5, "sessions": 750},
   "problem": null,
   "preview": null
 }

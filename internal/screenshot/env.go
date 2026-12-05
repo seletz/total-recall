@@ -51,6 +51,11 @@ type Env struct {
 	// default place. The setup shot of OpenCode renders against it. nil in
 	// OpenCode itself.
 	OpenCode *Env
+	// Cowork is a home whose config enables [harness.cowork] with Claude
+	// Desktop's sessions directory at its macOS place: three sessions, two
+	// of them with a local transcript. The setup shot of Cowork renders
+	// against it. nil in Cowork itself.
+	Cowork *Env
 	// Central is a home on the central archive of the demo pool (host
 	// central, both demo hosts delivered to it): the shots of the host
 	// filter and dimension and of the pool page of a receiver render
@@ -101,6 +106,11 @@ func (e *Env) Reset() error {
 	}
 	if e.OpenCode != nil {
 		if err := e.OpenCode.Reset(); err != nil {
+			return err
+		}
+	}
+	if e.Cowork != nil {
+		if err := e.Cowork.Reset(); err != nil {
 			return err
 		}
 	}
@@ -161,6 +171,10 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		return nil, err
 	}
 	if e.OpenCode, err = newOpenCodeHome(filepath.Join(dir, "home-opencode"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	if e.Cowork, err = newCoworkHome(filepath.Join(dir, "home-cowork"), dbPath); err != nil {
 		_ = e.Close()
 		return nil, err
 	}
@@ -244,6 +258,52 @@ func newOpenCodeHome(home, dbPath string) (*Env, error) {
 	}
 	if err := os.WriteFile(db, nil, 0o644); err != nil {
 		return fail(err)
+	}
+	return e, nil
+}
+
+// newCoworkHome lays out the home of the Cowork setup shot: the demo
+// archive, [harness.cowork] enabled with the sessions directory at its
+// macOS place (the shots load the config as on Linux, where it has no
+// default), and in it three sessions, two with a local transcript (the
+// check counts them; the files are minimal).
+func newCoworkHome(home, dbPath string) (*Env, error) {
+	e, err := newHome(home, dbPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	const off = "enabled = false\n# Default: ~/Library/Application Support/Claude/local-agent-mode-sessions"
+	on := "enabled = true\ndir = \"~/Library/Application Support/Claude/local-agent-mode-sessions\"\n# Default: ~/Library/Application Support/Claude/local-agent-mode-sessions"
+	text := strings.Replace(string(e.configText), off, on, 1)
+	if text == string(e.configText) {
+		return fail(fmt.Errorf("no %q in the [harness.cowork] section of the config template", off))
+	}
+	e.configText = []byte(text)
+	if err := e.Reset(); err != nil {
+		return fail(err)
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		return fail(err)
+	}
+	if !e.Config.Harness.Cowork.Enabled {
+		return fail(errors.New("harness.cowork not enabled in the Cowork home"))
+	}
+	org := filepath.Join(e.Config.Harness.Cowork.Dir, "acct", "org")
+	files := map[string]string{"local_1.json": "{}\n", "local_2.json": "{}\n", "local_3.json": "{}\n",
+		"local_1/.claude/projects/-sessions-a/s1.jsonl": "{}\n", "local_2/.claude/projects/-sessions-b/s2.jsonl": "{}\n"}
+	for rel, content := range files {
+		p := filepath.Join(org, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			return fail(err)
+		}
 	}
 	return e, nil
 }
@@ -477,6 +537,9 @@ func (e *Env) Close() error {
 	}
 	if e.OpenCode != nil {
 		err = errors.Join(err, e.OpenCode.Store.Close())
+	}
+	if e.Cowork != nil {
+		err = errors.Join(err, e.Cowork.Store.Close())
 	}
 	for _, h := range []*Env{e.Central, e.PoolHost} {
 		if h != nil {

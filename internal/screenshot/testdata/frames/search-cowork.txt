@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Tankbelege                                                                           actor: all  since: all  repo: *
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+ 2026-08-04 09:12  belege-pruefen                      peer│ Tankbelege des Monats zusammenfassen
+  Prüfe die Tankbelege auf Lücken im Datum                 │ cowork:c0de0000-0000-4000-8000-000000000…  mara/fahrtenbuch
+▸2026-08-04 09:10  Tankbelege des Monats zusammenfa…  human│ 2026-08-04 09:10 – 09:24 (14m)  main
+  Fasse die Tankbelege vom Juli aus belege.csv zusammen    │────────────────────────────────────────────────────────────
+ 2026-08-04 09:24  Tankbelege des Monats zusammenfa…  agent│── 09:10  human ◄
+  Die Notiz liegt in outputs/tankbelege-juli.md, mit Liter…│Fasse die Tankbelege vom Juli aus belege.csv zusammen
+ 2026-08-04 09:10  Tankbelege des Monats zusammenfa…  agent│
+  Acht Tankbelege im Juli, zusammen 412 Liter und 731,40 E…│── 09:10  agent
+                                                           │Acht Tankbelege im Juli, zusammen 412 Liter und 731,40 Euro;
+                                                           │der teuerste am 23. Juli.
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 4 hits [human 1, agent 2, peer 1] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open • a actor • i attached • t time • r repo • ^r raw fts • tab/esc input • 2 stats • ? help • q quit

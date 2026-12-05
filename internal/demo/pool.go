@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
 	"github.com/seletz/total-recall/internal/ingest"
@@ -149,7 +150,12 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 	if err != nil {
 		return p, err
 	}
-	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, filepath.Join(tmp, "locks-all")); err != nil {
+	// So did the Cowork sessions of Claude Desktop.
+	coworkAll, err := writeCowork(filepath.Join(tmp, "all"))
+	if err != nil {
+		return p, err
+	}
+	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, coworkAll, filepath.Join(tmp, "locks-all")); err != nil {
 		return p, err
 	}
 	for _, h := range PoolHosts {
@@ -163,14 +169,17 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 				return p, err
 			}
 		}
-		openCodeDB := ""
+		openCodeDB, coworkDir := "", ""
 		if h == "host-a" {
 			if openCodeDB, err = writeOpenCode(filepath.Join(tmp, h)); err != nil {
 				return p, err
 			}
+			if coworkDir, err = writeCowork(filepath.Join(tmp, h)); err != nil {
+				return p, err
+			}
 		}
 		a := PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")}
-		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, filepath.Join(tmp, "locks-"+h)); err != nil {
+		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, coworkDir, filepath.Join(tmp, "locks-"+h)); err != nil {
 			return p, err
 		}
 		p.Hosts = append(p.Hosts, a)
@@ -248,8 +257,9 @@ func buildCentral(ctx context.Context, p Pool) error {
 // path the way Build does, without the project memory and the file
 // history, as the archive id of host ("": none); with crushData also the
 // Crush databases written by writeCrush there, with openCodeDB the OpenCode
-// database written by writeOpenCode.
-func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, locks string) (Summary, error) {
+// database written by writeOpenCode, with coworkDir the Cowork sessions
+// written by writeCowork.
+func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, coworkDir, locks string) (Summary, error) {
 	for _, f := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 			return Summary{}, fmt.Errorf("demo: %w", err)
@@ -276,6 +286,10 @@ func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCo
 		LockDir: locks,
 	}
 	moves := [][2]string{{projects, Projects}}
+	if coworkDir != "" {
+		deps.Adapters = append(deps.Adapters, cowork.New(coworkDir))
+		moves = append(moves, [2]string{coworkDir, CoworkDir})
+	}
 	if crushData != "" {
 		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)))
 		moves = append(moves, [2]string{filepath.Join(filepath.Dir(crushData), "crush"), Home + "/src"})

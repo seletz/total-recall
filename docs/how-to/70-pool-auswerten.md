@@ -39,8 +39,8 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 ```text
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 In der TUI zeigt die Seite Status der Ansicht Config die Zeile `pool` mit der Kopie dieses Rechners. Einzelheiten mit Screenshots: [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md).
@@ -72,7 +72,7 @@ total-recall-analytics build --pool
 
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15088: 15088 events in 643 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
+  batch 1 (full) from host-a (host host-a), seq 0..15104: 15104 events in 647 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
   batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 40 models, 9 tests passed, 450ms
 ```
 
@@ -85,14 +85,14 @@ $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 10.5 MiB, 11 views, zone Europe/Berlin
 
 SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG   CHANGED  LAST BATCH                   ARCHIVE
-host-a  host-a  15088   643       15088     new copy  0        1 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-a/archive-2026-12-01.db
+host-a  host-a  15104   647       15104     new copy  0        1 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-a/archive-2026-12-01.db
 host-b  host-b  6912    301       6912      0         0        2 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-b/archive-2026-12-01.db
 
 host-a: new copy in the pool, archive-2026-12-01-1457.db.zst: run total-recall-analytics build --pool
 
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 3 (incremental) from host-a (host host-a), seq 15088..15198: 110 new events, 16 sessions reloaded (220 events, 0 without human or agent events), 40 models, 9 tests passed, 209ms
+  batch 3 (incremental) from host-a (host host-a), seq 15104..15214: 110 new events, 16 sessions reloaded (220 events, 0 without human or agent events), 40 models, 9 tests passed, 209ms
   batch 4 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 40 models, 9 tests passed, 180ms
 ```
 
@@ -103,7 +103,7 @@ In der TUI nennt die Kopfzeile dasselbe (`1 new pool copy`), ++shift+b++ oder ei
 ```text
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total  host-a       643   2073   7543        5323   99302613     1234673
+total  host-a       647   2078   7551        5325   99391648     1236020
 total  host-b       301   1039   3457        2360   45018319      563130
 
 not in these sums, sessions with agent events but no tokens per event:
@@ -111,7 +111,7 @@ not in these sums, sessions with agent events but no tokens per event:
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   120  299:13
+total  host-a   120  300:15
 total  host-b    94  140:59
 ```
 

@@ -26,6 +26,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/model"
 )
@@ -113,6 +114,22 @@ func (a *Adapter) Sources() ([]string, error) {
 // sessionDirs returns the directory of every session below dir that has
 // a metadata file: <account>/<org>/local_* and <account>/<org>/agent/local_*.
 func (a *Adapter) sessionDirs() ([]string, error) {
+	metas, err := a.metaFiles()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range metas {
+		d := strings.TrimSuffix(m, ".json")
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+// metaFiles returns the metadata file of every session below dir.
+func (a *Adapter) metaFiles() ([]string, error) {
 	root, err := filepath.Abs(a.dir)
 	if err != nil {
 		return nil, err
@@ -126,14 +143,39 @@ func (a *Adapter) sessionDirs() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, m := range metas {
-			d := strings.TrimSuffix(m, ".json")
-			if fi, err := os.Stat(d); err == nil && fi.IsDir() {
-				out = append(out, d)
-			}
-		}
+		out = append(out, metas...)
 	}
 	return out, nil
+}
+
+// Count returns how many sessions have a metadata file and how many of
+// them have a local transcript; the others ran in the cloud (setup check).
+func (a *Adapter) Count() (sessions, local int, err error) {
+	if a.dir == "" {
+		return 0, 0, nil
+	}
+	dirs, err := a.sessionDirs()
+	if err != nil {
+		return 0, 0, err
+	}
+	all, err := a.metaFiles()
+	if err != nil {
+		return 0, 0, err
+	}
+	srcs, err := a.Sources()
+	if err != nil {
+		return 0, 0, err
+	}
+	withTranscript := map[string]bool{}
+	for _, p := range srcs {
+		withTranscript[sessionDir(p)] = true
+	}
+	for _, d := range dirs {
+		if withTranscript[d] {
+			local++
+		}
+	}
+	return len(all), local, nil
 }
 
 // Owns reports whether path is a transcript below the adapter's
@@ -230,6 +272,16 @@ func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit fun
 		r.Session.Cwd = cwd
 		return emit(r)
 	})
+}
+
+// CheckFormat implements harness.FormatChecker: Claude Code's check over
+// Cowork's transcripts (doctor --harness cowork).
+func (a *Adapter) CheckFormat(ctx context.Context) (harness.FormatReport, error) {
+	srcs, err := a.Sources()
+	if err != nil {
+		return harness.NewFormatReport(HarnessName), err
+	}
+	return a.claude.CheckFormatOf(ctx, srcs)
 }
 
 // Reclassify implements harness.Reclassifier with the rules of Claude Code.

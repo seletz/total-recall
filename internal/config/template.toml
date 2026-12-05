@@ -124,6 +124,18 @@ enabled = false
 # Default: $XDG_DATA_HOME/opencode/opencode.db or ~/.local/share/opencode/opencode.db.
 # db = "~/.local/share/opencode/opencode.db"
 
+[harness.cowork]
+# Cowork, the agent mode of Claude Desktop, kept its sessions locally (one
+# directory per session with Claude Code transcripts) until it moved them
+# to the cloud; sessions that ran in the cloud have no local transcript.
+# total-recall reads the local ones read-only; the project of a session is
+# the folder connected to it. Cowork has no hooks: `ingest --all` (and every
+# Claude Code SessionStart hook) reads them.
+enabled = false
+# Default: ~/Library/Application Support/Claude/local-agent-mode-sessions
+# (macOS) or %APPDATA%\Claude\local-agent-mode-sessions (Windows).
+# dir = "~/Library/Application Support/Claude/local-agent-mode-sessions"
+
 [work]
 # Normal working time for the activity per day (`stats --workday`, TUI view
 # "activity"). Core hours as HH:MM-HH:MM (local time, not before day_start):

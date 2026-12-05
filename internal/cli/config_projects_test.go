@@ -96,7 +96,7 @@ func TestConfigProjectsPreview(t *testing.T) {
 		takenByFirst string // taken_by of the first match
 		text         string
 	}{
-		{"new definition on a path", []string{"--name", "notizen", "--match", "~/notizen"}, 1, 58, false, "", "matches 1 path · 58 sessions: ~/notizen"},
+		{"new definition on a path", []string{"--name", "notizen", "--match", "~/notizen"}, 1, 60, false, "", "matches 1 path · 60 sessions: ~/notizen"},
 		{"nothing matches", []string{"--match", "~/nirgends"}, 0, 0, false, "", "matches nothing in the archive"},
 		{"taken by an earlier definition", []string{"--name", "src", "--match", "~/src/*"}, 0, 0, false, "kompass", "goes to kompass (earlier)"},
 		{"edit replaces the definition of that name", []string{"--name", "wetterwarte", "--match", "~/src/wetterwarte"}, 1, 221, true, "", "matches 1 path · 221 sessions"},

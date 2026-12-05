@@ -103,6 +103,9 @@ type Config struct {
 		Crush  Crush  `toml:"crush"`
 		// OpenCode is the OpenCode adapter.
 		OpenCode OpenCode `toml:"opencode"`
+		// Cowork is the adapter for the local sessions of Cowork, the
+		// agent mode of Claude Desktop.
+		Cowork Cowork `toml:"cowork"`
 	} `toml:"harness"`
 	Git Git `toml:"git"`
 	// Work is the normal working time the activity per day is measured
@@ -524,6 +527,14 @@ type OpenCode struct {
 	DB string `toml:"db"`
 }
 
+// Cowork configures the Cowork adapter (off by default): the sessions
+// Claude Desktop kept locally before Cowork moved them to the cloud.
+type Cowork struct {
+	Enabled bool `toml:"enabled"`
+	// Dir is Claude Desktop's local-agent-mode-sessions directory.
+	Dir string `toml:"dir"`
+}
+
 // Actors holds extra prefixes for actor classification.
 type Actors struct {
 	PeerPrefixes       []string `toml:"peer_prefixes"`
@@ -609,6 +620,8 @@ var fields = []struct {
 	{"harness.crush.data_dir", func(c *Config) string { return c.Harness.Crush.DataDir }},
 	{"harness.opencode.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.OpenCode.Enabled) }},
 	{"harness.opencode.db", func(c *Config) string { return c.Harness.OpenCode.DB }},
+	{"harness.cowork.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Cowork.Enabled) }},
+	{"harness.cowork.dir", func(c *Config) string { return c.Harness.Cowork.Dir }},
 	{"harness.claude.skip_record_types", func(c *Config) string { return formatList(c.Harness.Claude.SkipRecordTypes) }},
 	{"harness.claude.actors.peer_prefixes", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPrefixes) }},
 	{"harness.claude.actors.peer_paste_headers", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPasteHeaders) }},
@@ -776,6 +789,18 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		dataHome = filepath.Join(home, ".local", "share")
 	}
 	c.Harness.OpenCode = OpenCode{DB: filepath.Join(dataHome, "opencode", "opencode.db")}
+	// Claude Desktop keeps the local Cowork sessions in its application
+	// data (as cowork.DefaultDir); it does not run on Linux.
+	switch goos {
+	case "darwin":
+		c.Harness.Cowork.Dir = filepath.Join(home, "Library", "Application Support", "Claude", "local-agent-mode-sessions")
+	case "windows":
+		appData := getenv("APPDATA")
+		if appData == "" {
+			appData = filepath.Join(home, "AppData", "Roaming")
+		}
+		c.Harness.Cowork.Dir = filepath.Join(appData, "Claude", "local-agent-mode-sessions")
+	}
 	c.Git.Resolve = true
 	c.Work = Work{
 		Hours: DefaultWorkHours, Target: Duration{DefaultWorkTarget},
@@ -961,7 +986,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
 		*p = expand(*p)
 	}
 	return nil

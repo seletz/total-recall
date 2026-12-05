@@ -28,9 +28,9 @@
    PROJECT            EVENTS  2026-01-01 … 2026-12-31
  ■ kompass              6207
  ■ wetterwarte          4032
- ■ fahrtenbuch          1784
- ■ ~/notizen            1107
+ ■ fahrtenbuch          1790
+ ■ ~/notizen            1114
  ■ dotfiles              982
-   all                 14112
+   all                 14125
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  m show • b by • p period • h host • s span • ← earlier • → later • r reload • ? help • q quit

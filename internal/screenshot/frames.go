@@ -43,6 +43,9 @@ type Shot struct {
 	// OpenCode renders against the home with [harness.opencode] enabled
 	// (Env.OpenCode).
 	OpenCode bool
+	// Cowork renders against the home with [harness.cowork] enabled
+	// (Env.Cowork).
+	Cowork bool
 	// Pool renders against the home whose pool folder holds the copy of
 	// another archive (Env.Pool).
 	Pool bool
@@ -137,7 +140,7 @@ var Shots = []Shot{
 	{Name: "memory-tab", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Caption: "Reiter 5 memory: die Projekte mit Gedächtnis, je Projekt Harness, Zahl der Dateien und letzte Änderung; Enter oder ein zweiter Klick öffnet das Gedächtnis"},
 	{Name: "memory-tab-viewer", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
-		Keys: []string{"j", "enter"}, Caption: "Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste"},
+		Keys: []string{"j", "j", "enter"}, Caption: "Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste"},
 	{Name: "session-memory", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.Query, Now: searchNow,
 		Keys: []string{"enter", "M"}, Caption: "Taste M im Session-Detail: das Gedächtnis des Projekts der Session, esc führt zurück in die Session"},
 	{Name: "search-attachment", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "image", Now: searchNow,
@@ -170,6 +173,10 @@ var Shots = []Shot{
 		Caption: "Suche über alle Harnesses: Treffer in Sessions von OpenCode, die Vorschau mit der ID opencode:"},
 	{Name: "session-opencode", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.OpenCodeQuery, Now: searchNow,
 		Keys: []string{"enter", "T"}, Caption: "Eine Session von OpenCode: Prompt, Antworten, Tool-Aufrufe und ein !-Befehl, die ID mit Präfix opencode:"},
+	{Name: "search-cowork", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CoworkQuery, Now: searchNow,
+		Keys: []string{"tab", "j"}, Caption: "Suche über alle Harnesses: Treffer in Sessions von Cowork (Claude Desktop) mit dem Titel aus Claude Desktop und dem verbundenen Ordner als Projekt, die ID mit Präfix cowork:"},
+	{Name: "session-cowork", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CoworkQuery, Now: searchNow,
+		Keys: []string{"tab", "j", "enter", "T"}, Caption: "Eine Session von Cowork: Prompt, Antworten und Tool-Aufrufe wie bei Claude Code, das Projekt aus dem verbundenen Ordner fahrtenbuch"},
 	{Name: "stats-agent", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"a"},
 		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt"},
 	{Name: "pool-search", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "gpx", Now: searchNow, Central: true,
@@ -254,6 +261,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush"},
 	{Name: "config-setup-opencode", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, OpenCode: true,
 		Caption: "Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin in ~/.config/opencode/plugins fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank"},
+	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Cowork: true,
+		Caption: "Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben; eine Zeile für Hooks gibt es nicht, Cowork kennt keine"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
 		Caption: "Config, Seite Setup: die Zeile mcp markiert; darunter der Eintrag für den MCP-Server von Claude Code"},
 }
@@ -277,6 +286,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.Crush
 	case s.OpenCode && env != nil:
 		env = env.OpenCode
+	case s.Cowork && env != nil:
+		env = env.Cowork
 	case s.Pool && env != nil:
 		env = env.Pool
 	case s.Central && env != nil:

@@ -234,3 +234,35 @@ func TestSelectedFolder(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFormat: doctor --harness cowork checks Cowork's transcripts
+// with the rules of Claude Code, under the name cowork; the fixtures hold
+// nothing unexpected.
+func TestCheckFormat(t *testing.T) {
+	var _ harness.FormatChecker = (*Adapter)(nil)
+	r, err := New(fixtures).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Harness != HarnessName || r.Sources != 3 || r.Lines == 0 || !r.Clean() {
+		t.Errorf("report = %+v", r)
+	}
+}
+
+// TestCount: the sessions with a metadata file, and those of them with a
+// local transcript (the rest ran in the cloud).
+func TestCount(t *testing.T) {
+	for _, tc := range []struct {
+		dir               string
+		sessions, transcr int
+	}{
+		{fixtures, 3, 2},
+		{filepath.Join(t.TempDir(), "none"), 0, 0},
+		{"", 0, 0},
+	} {
+		s, l, err := New(tc.dir).Count()
+		if err != nil || s != tc.sessions || l != tc.transcr {
+			t.Errorf("Count(%q) = %d, %d, %v; want %d, %d", tc.dir, s, l, err, tc.sessions, tc.transcr)
+		}
+	}
+}

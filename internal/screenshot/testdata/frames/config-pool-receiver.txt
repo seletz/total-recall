@@ -6,7 +6,7 @@
 
  hosts  2 hosts deliver to this archive
    HOST    LAST SEEN  LAST DELIVERY     DELIVERIES  EVENTS  CONFLICTS  CLOCK
-   host-a  0s ago     2026-11-02 10:00  8           15088   0          in sync
+   host-a  0s ago     2026-11-02 10:00  8           15104   0          in sync
    host-b  0s ago     2026-11-02 10:00  4           6912    0          in sync
 
 
