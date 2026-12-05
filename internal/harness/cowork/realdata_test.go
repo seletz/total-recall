@@ -84,6 +84,18 @@ func TestRealData(t *testing.T) {
 		len(srcs), len(sessions), len(named), len(ids), dup, malformed)
 	t.Logf("sessions with a project folder %d (folder no longer on disk: %d), records with a VM path as cwd %d",
 		len(withCwd), len(cwdMissing), vmCwd)
+	mem, ok, err := a.Memory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, agents := 0, 0
+	for _, p := range mem {
+		files += len(p.Files)
+		if strings.HasSuffix(p.Key, "/agent") {
+			agents++
+		}
+	}
+	t.Logf("memory: ok %v, %d projects (%d agents), %d files", ok, len(mem), agents, files)
 	if dup != 0 || malformed != 0 || vmCwd != 0 {
 		t.Error("duplicate event IDs or session IDs without the cowork prefix")
 	}

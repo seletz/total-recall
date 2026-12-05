@@ -108,6 +108,12 @@ func (a *Adapter) MemoryRoot() (string, error) {
 	return r, nil
 }
 
+// MemoryFiles lists the memory files below the memory directory mdir as
+// Claude Code keeps them: every regular *.md file, sub directories
+// included, hidden files and symbolic links skipped, by path. Harnesses
+// that write Claude Code's memory (Cowork) list theirs with it.
+func MemoryFiles(mdir string) ([]harness.MemoryFile, error) { return memoryFiles(mdir) }
+
 // memoryFiles lists the memory files below mdir.
 func memoryFiles(mdir string) ([]harness.MemoryFile, error) {
 	files := []harness.MemoryFile{}
