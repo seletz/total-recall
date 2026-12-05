@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/seletz/total-recall/internal/harness/claudeai"
 	"io"
 	"os"
 	"sort"
@@ -77,6 +78,14 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			return e.doctorSetup(cfg, o)
 		}
 		var checkers []harness.FormatChecker
+		if name == claudeai.HarnessName {
+			// The exports are no configured source: check those imported.
+			fc, err := e.importedClaudeAI(cmd.Context(), cfg.DB)
+			if err != nil {
+				return err
+			}
+			checkers = append(checkers, fc)
+		}
 		for _, a := range ops.Adapters(cfg) {
 			if name != "" && a.Name() != name {
 				continue
@@ -86,7 +95,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 		}
 		if len(checkers) == 0 {
-			return usagef("doctor: no enabled harness %q with a format check (supported: claude, crush, opencode, cowork)", name)
+			return usagef("doctor: no enabled harness %q with a format check (supported: claude, crush, opencode, cowork, claude-ai)", name)
 		}
 		reports := make([]harness.FormatReport, 0, len(checkers))
 		problems := cfg.Problems()
@@ -185,7 +194,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		return nil
 	})
 	c.Flags().BoolVar(&setup, "setup", false, "run the setup checks of the TUI (hooks, MCP entry, binary, directories) instead of the format check")
-	c.Flags().StringVar(&name, "harness", "claude", "harness to check: claude, crush, opencode or cowork")
+	c.Flags().StringVar(&name, "harness", "claude", "harness to check: claude, crush, opencode, cowork or claude-ai (the imported exports)")
 	c.Flags().IntVar(&days, "days", 30, "hint at projects with activity in the last N days that have no [[project]] or no category (0 = off)")
 	of.register(c)
 	return c

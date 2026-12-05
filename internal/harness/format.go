@@ -45,6 +45,11 @@ type FormatReport struct {
 	// UnknownBlockTypes are content block types the adapter does not know,
 	// keyed "<record or container type>/<block type>".
 	UnknownBlockTypes map[string]*Finding `json:"unknown_block_types"`
+	// UnknownFields are fields the adapter does not know, keyed
+	// "<record>.<field>" (claude.ai export: conversation, message, block,
+	// attachment, file); harnesses whose records the adapter keeps whole
+	// leave it empty.
+	UnknownFields map[string]*Finding `json:"unknown_fields"`
 	// MissingFields maps record type -> expected field -> lines without it.
 	MissingFields map[string]map[string]*Finding `json:"missing_fields"`
 	// Malformed counts complete lines that are not JSON objects.
@@ -56,13 +61,13 @@ type FormatReport struct {
 // NewFormatReport returns an empty report for harness name.
 func NewFormatReport(name string) FormatReport {
 	return FormatReport{Harness: name, UnknownRecordTypes: map[string]*Finding{},
-		UnknownBlockTypes: map[string]*Finding{}, MissingFields: map[string]map[string]*Finding{},
+		UnknownBlockTypes: map[string]*Finding{}, UnknownFields: map[string]*Finding{}, MissingFields: map[string]map[string]*Finding{},
 		Versions: []VersionCount{}}
 }
 
 // Clean reports whether nothing unexpected was found.
 func (r FormatReport) Clean() bool {
-	return len(r.UnknownRecordTypes) == 0 && len(r.UnknownBlockTypes) == 0 &&
+	return len(r.UnknownRecordTypes) == 0 && len(r.UnknownBlockTypes) == 0 && len(r.UnknownFields) == 0 &&
 		len(r.MissingFields) == 0 && r.Malformed.Count == 0
 }
 

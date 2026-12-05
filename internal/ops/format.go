@@ -118,6 +118,7 @@ func FormatReport(w io.Writer, r harness.FormatReport) {
 	}
 	section("unknown record types", r.UnknownRecordTypes)
 	section("unknown content block types", r.UnknownBlockTypes)
+	section("unknown fields (record.field)", r.UnknownFields)
 	if len(r.MissingFields) > 0 {
 		flat := map[string]*harness.Finding{}
 		for typ, fields := range r.MissingFields {
