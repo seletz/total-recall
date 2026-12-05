@@ -77,6 +77,8 @@ var Catalog = []Key{
 	{"harness.crush.data_dir", KindPath, nil, "Crush's global data directory with projects.json; default $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush or ~/.local/share/crush"},
 	{"harness.opencode.enabled", KindBool, nil, "Read OpenCode sessions (its SQLite database, read-only)"},
 	{"harness.opencode.db", KindPath, nil, "OpenCode's database; default $XDG_DATA_HOME/opencode/opencode.db or ~/.local/share/opencode/opencode.db"},
+	{"harness.cowork.enabled", KindBool, nil, "Read the local Cowork sessions of Claude Desktop (read-only; sessions that ran in the cloud have no local transcript)"},
+	{"harness.cowork.dir", KindPath, nil, "Claude Desktop's local-agent-mode-sessions directory; default below ~/Library/Application Support/Claude (macOS) or %APPDATA%\\Claude (Windows)"},
 	{"harness.claude.skip_record_types", KindList, nil, "Record types to skip in addition to the built-in exclusions; attachment/<subtype> skips one attachment subtype"},
 	{"harness.claude.actors.peer_prefixes", KindList, nil, "Message prefixes of tasks from other agents (actor peer)"},
 	{"harness.claude.actors.peer_paste_headers", KindList, nil, "First lines of a pasted block that make it a task from another agent"},

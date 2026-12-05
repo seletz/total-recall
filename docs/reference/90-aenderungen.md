@@ -8,6 +8,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.16.0 (unveröffentlicht)
 
+### Neu
+
+- **Cowork (Claude Desktop) als weitere Harness** ([#494](https://github.com/seletz/total-recall/issues/494), [#496](https://github.com/seletz/total-recall/issues/496)–[#499](https://github.com/seletz/total-recall/issues/499)): `total-recall` archiviert die Sessions, die Cowork, der Agentenmodus von Claude Desktop, lokal abgelegt hat. Einschalten mit [`[harness.cowork] enabled = true`](20-konfiguration.md#harness-cowork), dann liest `ingest --all` sie ein (und jeder `SessionStart`-Hook von Claude Code). Eine Session bekommt den Titel aus Claude Desktop und als Projekt den Ordner, den man mit ihr verbunden hat, nicht den Pfad in Coworks VM; ihr Gedächtnis kommt mit. Sessions, die schon in der Cloud liefen, haben kein lokales Transkript und fehlen. `doctor --harness cowork` prüft das Format, `doctor --setup` und die Seite setup der TUI zeigen die Zeile `data cowork`. Das Demo-Archiv hat jetzt drei Sessions von Cowork Anfang August (948 Sessions, 22016 Events).
+
 ### Behoben
 
 - **Gedächtnis je `projects_dir`** ([#495](https://github.com/seletz/total-recall/issues/495)): Ein Lauf über ein anderes Transkript-Verzeichnis, etwa ein Hook unter einem zweiten Konto mit eigenem `CLAUDE_CONFIG_DIR` oder ein Einlesen mit einer zweiten Konfiguration, markierte das [Projekt-Gedächtnis](10-befehle.md#memory) aller übrigen Projekte als gelöscht; der nächste normale Lauf legte es als neue Fassung wieder an. Jetzt merkt sich das Archiv je Projekt das Verzeichnis und löscht nur dort. Ein symbolischer Link auf denselben Ordner zählt als derselbe Ordner. Schema v14 fügt dafür eine Spalte an: einmal `total-recall migrate`, Millisekunden ([Update](../how-to/10-installieren.md)). Wer `store_memory = false` nur deshalb gesetzt hatte, kann es wieder einschalten.

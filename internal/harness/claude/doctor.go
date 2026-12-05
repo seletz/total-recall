@@ -23,11 +23,18 @@ var _ harness.FormatChecker = (*Adapter)(nil)
 // in no list is kept as a meta record too, but reported here so the lists
 // get updated.
 func (a *Adapter) CheckFormat(ctx context.Context) (harness.FormatReport, error) {
-	r := harness.NewFormatReport(a.Name())
 	srcs, err := a.Sources()
 	if err != nil {
-		return r, err
+		return harness.NewFormatReport(a.Name()), err
 	}
+	return a.CheckFormatOf(ctx, srcs)
+}
+
+// CheckFormatOf is CheckFormat over the transcripts srcs instead of the
+// adapter's sources, for a harness that writes Claude Code transcripts in
+// a layout of its own (Cowork).
+func (a *Adapter) CheckFormatOf(ctx context.Context, srcs []string) (harness.FormatReport, error) {
+	r := harness.NewFormatReport(a.Name())
 	c := &checker{
 		r:        &r,
 		known:    setOf(ingestedTypes, metaTypes, skippedTypes),

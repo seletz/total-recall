@@ -776,6 +776,7 @@ Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis
 - **data crush** (nur mit `harness.crush.enabled`, nach `transcripts`): `projects.json` im Datenverzeichnis von Crush (`harness.crush.data_dir`) und wie viele seiner Projekte eine `crush.db` haben. Ohne `projects.json` ein `!`: Crush legt sie mit der ersten Session an.
 - **plugin opencode** (nur mit `harness.opencode.enabled`, nach `hooks`): das Plugin `~/.config/opencode/plugins/total-recall.js` (bzw. unter `$XDG_CONFIG_HOME/opencode/plugins`) liegt, ist das von `total-recall` (Markierung in der ersten Zeile) und nennt die Datenbank aus `harness.opencode.db`. Die Datei wird nur gelesen.
 - **data opencode** (nur mit `harness.opencode.enabled`, nach `transcripts`): die Datenbank von OpenCode (`harness.opencode.db`). Fehlt sie, ein `!`: OpenCode legt sie mit der ersten Session an.
+- **data cowork** (nur mit `harness.cowork.enabled`, nach `transcripts`): das Sitzungsverzeichnis von Claude Desktop (`harness.cowork.dir`), wie viele Sessions es dort gibt und wie viele davon ein lokales Transkript haben. Ein `!`, wenn das Verzeichnis fehlt oder keine Session ein lokales Transkript hat (neuere Sessions von Cowork laufen in der Cloud). Cowork kennt keine Hooks, darum gibt es keine Zeile dafür.
 
 Die Spalte der Namen ist so breit wie der längste, damit `plugin opencode` neben den kurzen Namen in der Flucht steht.
 
@@ -788,6 +789,10 @@ Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block 
 ![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
 
 *Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert*
+
+![Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben](../assets/screenshots/config-setup-cowork.png)
+
+*Seite setup mit eingeschaltetem Cowork: `data cowork` zählt die Sessions im Sitzungsverzeichnis von Claude Desktop und die mit lokalem Transkript*
 
 
 ### Pool { #pool }

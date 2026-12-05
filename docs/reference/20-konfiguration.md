@@ -314,6 +314,22 @@ enabled = true
 enabled = true
 # db = "~/.local/share/opencode/opencode.db"
 ```
+
+### `[harness.cowork]` { #harness-cowork }
+
+Cowork, der Agentenmodus von Claude Desktop, als weitere Harness. Claude Desktop hat die Sessions von Cowork eine Zeit lang lokal abgelegt, je Session ein Verzeichnis mit Transkripten im Format von Claude Code; neuere Sessions laufen in der Cloud und haben kein lokales Transkript. `total-recall` liest die lokalen, nur lesend ([Design](../explanation/design.md#cowork)). Das Projekt einer Session ist der Ordner, den man in Claude Desktop mit ihr verbunden hat; Titel und Gedächtnis kommen mit. Hooks gibt es nicht: `ingest --all` liest die Sessions, ebenso jeder `SessionStart`-Hook von Claude Code.
+
+`enabled`
+:   Die lokalen Sessions von Cowork einlesen. Default: `false`.
+
+`dir`
+:   Das Sitzungsverzeichnis von Claude Desktop. Default unter macOS `~/Library/Application Support/Claude/local-agent-mode-sessions`, unter Windows `%APPDATA%\Claude\local-agent-mode-sessions`; unter Linux gibt es Claude Desktop nicht und damit keinen Default.
+
+```toml
+[harness.cowork]
+enabled = true
+# dir = "~/Library/Application Support/Claude/local-agent-mode-sessions"
+```
 ### `[accounts]` { #accounts }
 
 Namen für die Account- und Organisations-IDs, die Claude Code seit 2.1.317 in jede Session schreibt (`session-owner`-Record; Spalten `account_id` und `organization_id`). Schlüssel ist die ID, Wert der Name. Wer zwischen zwei Accounts wechselt, sieht mit den Namen auf einen Blick, welche Session wo lief.
@@ -572,5 +588,6 @@ Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Lis
 | `TOTAL_RECALL_BACKUP_DIR` | `backup.dir` |
 | `CLAUDE_CONFIG_DIR` | Default von `harness.claude.projects_dir` |
 | `CRUSH_GLOBAL_DATA` | Default von `harness.crush.data_dir` |
+| `APPDATA` | unter Windows Default von `harness.cowork.dir` |
 | `TOTAL_RECALL_EXPERIMENTAL` | schaltet experimentelle Funktionen ein, kommagetrennt; `sync`: der Live-Abgleich (`push`, `receive`, `[central]`) |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`, `harness.opencode.db` und der Ort des OpenCode-Plugins) |

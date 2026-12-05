@@ -54,8 +54,8 @@ pool                  /srv/pool/total-recall/host-b/archive-2026-11-28.db.zst  (
 
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v13     643       15088   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.4 KiB  host-b        de00000000000000000000000000b00b  v13     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     647       15104   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 [`pool`](../reference/10-befehle.md#pool) entpackt jede Kopie einmal in einen Cache und liest sie, ohne den Pool zu schreiben. `NOTE` meldet, was nicht passt, etwa dasselbe Archiv in zwei Ordnern, weil ein Rechner umbenannt wurde. Den alten Ordner dann von Hand löschen.

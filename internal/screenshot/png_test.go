@@ -6,7 +6,6 @@ import (
 	"image/color"
 	"image/png"
 	"testing"
-
 )
 
 // centre returns the colour at the centre of a cell.

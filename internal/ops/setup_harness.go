@@ -45,6 +45,10 @@ func setupHarnessChecks(opts SetupEnv, part harnessPart) []Check {
 			out = append(out, openCodeDataCheck(opts))
 		}
 	}
+	// Cowork runs no hooks: only its data has a line.
+	if cfg.Harness.Cowork.Enabled && part == harnessData {
+		out = append(out, coworkDataCheck(opts))
+	}
 	return out
 }
 

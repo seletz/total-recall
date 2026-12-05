@@ -103,16 +103,18 @@ func TestSynthetic(t *testing.T) {
 	// Claude transcripts below the projects directory, Crush databases in
 	// the project directories, OpenCode's one database in its data
 	// directory.
-	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ?)"
+	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ?)"
 	crushDB := demo.Home + "/src/%/.crush/crush.db"
-	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB); n != 0 {
+	coworkSrc := demo.CoworkDir + "/%/.claude/projects/%"
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc); n != 0 {
 		t.Errorf("%d sources outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
-	// The memory was scanned in the demo's projects dir (#495).
-	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE root <> ?", demo.Projects); n != 0 {
+	// The memory was scanned in the demo's projects dir (#495) and
+	// Cowork's sessions directory (#498).
+	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE root NOT IN (?, ?)", demo.Projects, demo.CoworkDir); n != 0 {
 		t.Errorf("%d memory projects with a root other than %s", n, demo.Projects)
 	}
-	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB); n != 0 {
+	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc); n != 0 {
 		t.Errorf("%d events without a source or with one outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'crush'"); n != 1 {
@@ -457,5 +459,31 @@ func TestCrushFileHistory(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("search %q --type file finds no Crush version: %+v", demo.CrushFileQuery, groups[0].Hits)
+	}
+}
+
+// TestCoworkInDemo: the demo holds the three local Cowork sessions and a
+// subagent, in the connected project folders (never a VM path), with the
+// titles Claude Desktop shows, and the memory of one of them under the
+// harness cowork; the session that ran in the cloud left nothing (#499).
+func TestCoworkInDemo(t *testing.T) {
+	_, path := fixturedb.Demo(t)
+	db := rawDB(t, path)
+	for _, tc := range []struct {
+		q    string
+		args []any
+		want int
+	}{
+		{"SELECT count(*) FROM sessions WHERE harness = 'cowork' AND parent_id IS NULL", nil, 3},
+		{"SELECT count(*) FROM sessions WHERE harness = 'cowork' AND parent_id IS NOT NULL", nil, 1},
+		{"SELECT count(*) FROM sessions WHERE harness = 'cowork' AND cwd NOT IN (?, ?)", []any{demo.Home + "/src/fahrtenbuch", demo.Home + "/notizen"}, 0},
+		{"SELECT count(*) FROM sessions WHERE harness = 'cowork' AND name LIKE 'Tankbelege%'", nil, 1},
+		{"SELECT count(*) FROM sources WHERE harness = 'cowork'", nil, 4},
+		{"SELECT count(*) FROM memory_projects WHERE harness = 'cowork' AND root = ? AND cwd = ?", []any{demo.CoworkDir, demo.Home + "/src/fahrtenbuch"}, 1},
+		{"SELECT count(*) FROM sessions WHERE native_id = 'c0de0000-0000-4000-8000-000000000004'", nil, 0},
+	} {
+		if n := count(t, db, tc.q, tc.args...); n != tc.want {
+			t.Errorf("%s = %d, want %d", tc.q, n, tc.want)
+		}
 	}
 }

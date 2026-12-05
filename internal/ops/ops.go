@@ -17,6 +17,7 @@ import (
 	"github.com/seletz/total-recall/internal/dispatch"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
 	"github.com/seletz/total-recall/internal/ingest"
@@ -108,6 +109,19 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 	}
 	if c := cfg.Harness.OpenCode; c.Enabled {
 		out = append(out, opencode.New(c.DB, opencode.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes)))
+	}
+	if c := cfg.Harness.Cowork; c.Enabled {
+		// Cowork writes Claude Code transcripts: the parser takes the
+		// options of Claude Code that concern the transcript, not its
+		// projects dir or file history.
+		cc := cfg.Harness.Claude
+		out = append(out, cowork.New(c.Dir,
+			claude.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes),
+			claude.WithPeerPrefixes(cc.Actors.PeerPrefixes...),
+			claude.WithPeerPasteHeaders(cc.Actors.PeerPasteHeaders...),
+			claude.WithAutomationPrefixes(cc.Actors.AutomationPrefixes...),
+			claude.WithSkipRecordTypes(cc.SkipRecordTypes...),
+			claude.WithLogf(logf)))
 	}
 	return out
 }

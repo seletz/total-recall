@@ -81,14 +81,14 @@ kompass  326       1      ~/src/kompass*, https://git.invalid/mara/kompass
 PATH                        SESSIONS  PROJECT
 /home/mara/src/kompass      326       kompass
 /home/mara/src/wetterwarte  221       -
-/home/mara/src/fahrtenbuch  91        -
-/home/mara/notizen          58        -
+/home/mara/src/fahrtenbuch  92        -
+/home/mara/notizen          60        -
 /home/mara/dotfiles         51        -
 
-747 sessions in 5 paths; 421 sessions in 4 paths without a project
+750 sessions in 5 paths; 424 sessions in 4 paths without a project
 ```
 
-Die Sessions der Definitionen und die ohne Projekt ergeben zusammen alle Sessions (747 im Demo-Archiv). Mit `--json` kommen dazu `problem` und die Vorschau mit dem, was eine frühere Definition dem Entwurf wegnimmt. Wie viel je Projekt gearbeitet wurde, zeigt [`stats --workday --projects`](../reference/10-befehle.md#stats-workday): je Tag die gezählten Events je Projekt.
+Die Sessions der Definitionen und die ohne Projekt ergeben zusammen alle Sessions (750 im Demo-Archiv). Mit `--json` kommen dazu `problem` und die Vorschau mit dem, was eine frühere Definition dem Entwurf wegnimmt. Wie viel je Projekt gearbeitet wurde, zeigt [`stats --workday --projects`](../reference/10-befehle.md#stats-workday): je Tag die gezählten Events je Projekt.
 
 ## In der TUI
 

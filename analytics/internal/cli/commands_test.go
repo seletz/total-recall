@@ -157,7 +157,7 @@ func TestBuildStatusCheck(t *testing.T) {
 	e := newEnv(t)
 	var b BuildJSON
 	e.json(&b, "build", "--db", e.analytics)
-	if b.Mode != "full" || b.Host != "host-a" || b.Source != "host-a" || b.Events != 22000 || b.Sessions != 944 || b.Tests == 0 {
+	if b.Mode != "full" || b.Host != "host-a" || b.Source != "host-a" || b.Events != 22016 || b.Sessions != 948 || b.Tests == 0 {
 		t.Errorf("first build %+v", b)
 	}
 	keys(t, e.mustRun("build", "--db", e.analytics, "--json"), "analytics_db", "source", "host", "archive", "tz", "batch_id", "mode",
@@ -169,7 +169,7 @@ func TestBuildStatusCheck(t *testing.T) {
 
 	var s StatusJSON
 	e.json(&s, "status", "--db", e.analytics)
-	if len(s.Sources) != 1 || s.Sources[0].Events != 22000 || s.Sources[0].Sessions != 944 || s.Sources[0].Backlog != 0 || !s.Sources[0].ArchiveFound ||
+	if len(s.Sources) != 1 || s.Sources[0].Events != 22016 || s.Sources[0].Sessions != 948 || s.Sources[0].Backlog != 0 || !s.Sources[0].ArchiveFound ||
 		s.TZ != "Europe/Berlin" || s.Views != 11 || s.Sources[0].LastBatch.BatchID != 3 {
 		t.Errorf("status %+v", s)
 	}
@@ -388,8 +388,8 @@ func TestQuery(t *testing.T) {
 	q := "SELECT host, count(*) AS sessions, min(started_at) AS first, max(day) AS last_day FROM analytics_sessions_v1, (SELECT max(day_local) AS day FROM analytics_daily_v1) GROUP BY host"
 	for _, tc := range []struct{ format, want string }{
 		{"json", `"host": "host-a"`},
-		{"jsonl", `{"host":"host-a","sessions":944,"first":"2026-05-04T07:02:00Z","last_day":"2026-10-31"}`},
-		{"csv", "host,sessions,first,last_day\nhost-a,944,"},
+		{"jsonl", `{"host":"host-a","sessions":948,"first":"2026-05-04T07:02:00Z","last_day":"2026-10-31"}`},
+		{"csv", "host,sessions,first,last_day\nhost-a,948,"},
 		{"table", "host    sessions"},
 	} {
 		out := e.mustRun("query", "--db", e.analytics, "--format", tc.format, q)
@@ -427,7 +427,7 @@ func TestExport(t *testing.T) {
 	}
 	e.json(&ex, "export", "--db", e.analytics, "--out", dir, "--format", "csv", "analytics_sessions_v1")
 	b, err := os.ReadFile(filepath.Join(dir, "analytics_sessions_v1.csv"))
-	if err != nil || len(ex) != 1 || ex[0].Rows != 944 || strings.Count(string(b), "\n") != 945 {
+	if err != nil || len(ex) != 1 || ex[0].Rows != 948 || strings.Count(string(b), "\n") != 949 {
 		t.Errorf("csv export: %v, %+v", err, ex)
 	}
 }
