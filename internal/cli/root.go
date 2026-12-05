@@ -156,6 +156,7 @@ func newRoot(app *App) (*cobra.Command, *env) {
 	e := &env{app: app, g: g}
 	root.AddCommand(
 		e.ingestCmd(),
+		e.importCmd(),
 		e.reindexCmd(),
 		e.statusCmd(),
 		e.poolCmd(),

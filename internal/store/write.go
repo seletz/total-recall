@@ -495,6 +495,26 @@ func (s *Store) Source(ctx context.Context, path string) (SourceState, bool, err
 	return st, true, nil
 }
 
+// SourcePaths returns the paths of this machine's sources of a harness,
+// in the order they were first read (doctor --harness claude-ai checks
+// the exports imported so far).
+func (s *Store) SourcePaths(ctx context.Context, harness string) ([]string, error) {
+	rows, err := s.db().QueryContext(ctx, `SELECT path FROM sources WHERE host = '' AND harness = ? ORDER BY id`, harness)
+	if err != nil {
+		return nil, fmt.Errorf("store: sources of %s: %w", harness, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("store: sources of %s: %w", harness, err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // Dir returns the cached git info for cwd; ok is false if not cached.
 func (s *Store) Dir(ctx context.Context, cwd string) (DirInfo, bool, error) {
 	d := DirInfo{Cwd: cwd}
