@@ -441,6 +441,13 @@ DROP TRIGGER sessions_revision_ai;
 DROP TRIGGER sessions_revision_au;
 DROP TRIGGER sessions_revision_ad;
 ` + revisionTriggersFor([]revisionTable{revisionSessionsV13}),
+	// 14 (#495): the projects dir (root) a memory project was last seen
+	// in, symbolic links resolved. Ingest records deletions only for the
+	// projects of the root it scans; '' is a row from before, which takes
+	// the root of the first scan that sees it.
+	`
+ALTER TABLE memory_projects ADD COLUMN root TEXT NOT NULL DEFAULT '';
+`,
 }
 
 // migrationNoFK are the migrations that rebuild a table other tables
@@ -477,6 +484,8 @@ var migrationNotes = []migrationNote{
 	{Summary: "change tracking: a revision counter in archive_meta and changed_rev in sessions, events, session_meta, memory_files and memory_versions, kept by triggers, so an incremental analytics build (and push) sees changed rows (reindex --actors); moves no data"},
 	{Summary: "live sync of a pool: sessions.host, sources and memory_projects unique per host (rebuilt, ids and offsets kept), push_state and pool_hosts; " +
 		"copies the sources and memory_projects rows only, seconds even on a large archive"},
+	{Summary: "memory per projects dir: memory_projects.root, so a scan of another projects dir (a second account) marks no memory deleted; " +
+		"moves no data, the next memory scan fills it"},
 }
 
 // migrationNote is the description of one migration.

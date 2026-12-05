@@ -151,7 +151,7 @@ database                /home/mara/.local/share/total-recall/archive.db
 host                    host-a  archive de00000000000000000000000000a001
 size                    11.0 MiB
 page size               4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                  v13 (binary supports v13)
+schema                  v14 (binary supports v14)
 sessions                944
 events                  22000
 sources                 938

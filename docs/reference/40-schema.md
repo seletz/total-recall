@@ -161,7 +161,7 @@ Die Gedächtnis-Dateien, die eine Harness je Projekt außerhalb der Transkripte 
 
 | Tabelle | Spalten |
 |---|---|
-| `memory_projects` | `id`, `host` (seit Schema v13, siehe [Herkunft im Pool](#herkunft)), `harness`, `key` (Projektschlüssel der Harness, bei Claude Code der Verzeichnisname: das Arbeitsverzeichnis mit `-` für jedes Zeichen außer Buchstaben und Ziffern), `cwd` (Arbeitsverzeichnis des Projekts, NULL solange unbekannt; Git-Root über `dirs`) |
+| `memory_projects` | `id`, `host` (seit Schema v13, siehe [Herkunft im Pool](#herkunft)), `harness`, `key` (Projektschlüssel der Harness, bei Claude Code der Verzeichnisname: das Arbeitsverzeichnis mit `-` für jedes Zeichen außer Buchstaben und Ziffern), `cwd` (Arbeitsverzeichnis des Projekts, NULL solange unbekannt; Git-Root über `dirs`), `root` (seit Schema v14: das Verzeichnis, in dem das Projekt zuletzt lag, bei Claude Code `projects_dir` mit aufgelösten symbolischen Links; `''` bis zum ersten Lauf nach der Migration) |
 | `memory_files` | `id`, `project_id`, `path` (relativ zum Gedächtnis-Verzeichnis), `sha256` (aktueller Inhalt in `blobs`, NULL wenn gelöscht), `size` und `mtime` (Stand auf der Platte beim letzten Lauf, damit nur geänderte Dateien gelesen werden) |
 | `memory_versions` | `seq`, `file_id`, `ts` (Änderungszeit der Datei, bei einer Löschung die Zeit des Laufs), `observed_at` (der Lauf, der die Fassung aufnahm), `sha256` (Inhalt in `blobs`, NULL bei einer Löschung), `bytes` |
 | `memory_fts` | Volltextindex (FTS5) über den aktuellen Inhalt jeder vorhandenen Datei, `rowid` = `memory_files.id`; getrennt von `events_fts` |

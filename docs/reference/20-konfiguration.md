@@ -235,6 +235,8 @@ push = "off"                     # off | manual | hook
 `store_memory`
 :   Das [Projekt-Gedächtnis](10-befehle.md#memory) der Harness archivieren (bei Claude Code die Dateien `memory/*.md` jedes Projekts), versioniert und maskiert, bei `ingest --all` und in jedem Hook. Gelesen werden nur Dateien, deren Größe oder Änderungszeit sich geändert hat. Das Gedächtnis enthält oft persönliche Notizen, siehe [Datenschutz](../explanation/datenschutz.md#gedaechtnis). Mit `false` liest total-recall die Dateien nicht; was schon im Archiv liegt, bleibt. Default: `true`.
 
+    Das Gedächtnis wird je `projects_dir` abgeglichen: Fehlt eine Datei im gerade gelesenen Verzeichnis, gilt sie als gelöscht, aber nur für die Projekte, die zuletzt in diesem Verzeichnis lagen. Ein zweites Konto mit eigenem `CLAUDE_CONFIG_DIR` oder ein Lauf mit einer anderen Konfiguration lässt das Gedächtnis der übrigen Projekte deshalb in Ruhe; ein symbolischer Link auf denselben Ordner zählt als derselbe Ordner (seit Schema v14, [#495](https://github.com/seletz/total-recall/issues/495)).
+
 `store_file_history`
 :   Die Sicherungskopien bearbeiteter Dateien, die die Harness neben ihren Transkripten ablegt (Claude Code: `file-history` neben `projects_dir`, also `$CLAUDE_CONFIG_DIR/file-history`; Crush: die Fassungen in der Tabelle `files` seiner Datenbank), als [Blobs](40-schema.md#session_meta) speichern, einmal je Inhalt. Claude Code löscht sie zusammen mit den Transkripten; das Einlesen gehört deshalb zum normalen Ingest. Textdateien werden **maskiert** wie `text` und `raw`, Binärdateien nicht: Sie folgen `store_blobs` wie Bilder. Kopien über 16 MiB bleiben draußen (eine Zeile im Log). Mit `false` bleibt nur der Index in den Meta-Records (Pfad, Version, Zeit), ohne Inhalt; ebenso mit `store_raw = false`. Default: `true`.
 
@@ -244,7 +246,7 @@ push = "off"                     # off | manual | hook
 :   Claude Code einlesen. Default: `true`.
 
 `projects_dir`
-:   Wo die Transkripte liegen. Default: `$CLAUDE_CONFIG_DIR/projects`, sonst `~/.claude/projects`.
+:   Wo die Transkripte liegen. Default: `$CLAUDE_CONFIG_DIR/projects`, sonst `~/.claude/projects`. Wer mehrere Konten mit eigenem `CLAUDE_CONFIG_DIR` nutzt, liest ohne diesen Schlüssel in jedem Hook das Verzeichnis des jeweiligen Kontos; das ist in Ordnung, das Gedächtnis wird je Verzeichnis abgeglichen (siehe `store_memory`).
 
 `skip_record_types`
 :   Weitere Record-Typen, die übersprungen werden. Die Standard-Ausschlüsse gelten immer: `api-request`, `api-request-blob`, `last-prompt` und sieben Attachment-Subtypen (Kataloge und Erinnerungen der Harness; Liste im [Design](../explanation/design.md#session_meta)). Alle anderen Typen, auch unbekannte, landen als [Meta-Records](40-schema.md#session_meta) im Archiv. Ein Eintrag `attachment/<subtyp>` schließt einen einzelnen Attachment-Subtyp aus, `attachment` alle; `["api-request-shape", "attachment/prompt_snapshot"]` lässt die System-Prompts und Tool-Definitionen draußen.

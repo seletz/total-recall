@@ -115,6 +115,19 @@ type MemorySource interface {
 	MemoryCwd(key string, candidates []string) string
 }
 
+// MemoryRooter is a MemorySource whose memory lives below a directory
+// that may change between runs (Claude Code: the projects dir, which
+// follows CLAUDE_CONFIG_DIR). Ingest keeps the root per project and
+// records deletions only for the projects of the root it scans, so a scan
+// of a second root (another account) does not mark the memory of the
+// first as deleted (#495). A source without it has one root.
+type MemoryRooter interface {
+	// MemoryRoot returns the root, absolute with symbolic links resolved,
+	// so two paths to the same directory are one root. It is called only
+	// when Memory found the data directory.
+	MemoryRoot() (string, error)
+}
+
 // MemoryProject is the memory directory of one project.
 type MemoryProject struct {
 	// Key is the harness's native project key, stable across runs.

@@ -40,6 +40,7 @@ type testEnv struct {
 	width                                       int               // App.TerminalWidth; 0 = stdout is no terminal
 	fileProvider                                func(string) bool // App.FileProvider; nil = no domain anywhere
 	hostname                                    string            // App.Hostname; empty means host-a
+	env                                         map[string]string // App.Getenv besides TOTAL_RECALL_CONFIG
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -92,7 +93,7 @@ func (e *testEnv) run(t *testing.T, stdin string, args ...string) result {
 			if k == "TOTAL_RECALL_CONFIG" {
 				return e.configPath
 			}
-			return ""
+			return e.env[k]
 		},
 		Now: func() time.Time { return e.now },
 		StartDetached: func(args []string, logPath string) error {
