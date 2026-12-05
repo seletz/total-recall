@@ -99,10 +99,19 @@ func newRoot(a *App) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help()
-		},
 	}
+	// --version (and -v) prints the same as the version subcommand, as
+	// total-recall --version does.
+	var showVersion bool
+	versionCmd := newVersionCmd(a)
+	root.RunE = func(cmd *cobra.Command, args []string) error {
+		if showVersion {
+			versionCmd.SetContext(cmd.Context())
+			return versionCmd.RunE(versionCmd, args)
+		}
+		return cmd.Help()
+	}
+	root.Flags().BoolVarP(&showVersion, "version", "v", false, "print the version, as the version subcommand, and exit")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return errKind(ErrKindUsage, err)
 	})
@@ -111,7 +120,7 @@ func newRoot(a *App) *cobra.Command {
 	pf.StringVar(&a.archive, "archive", "", "total-recall archive to load (default: db of the config)")
 	pf.StringVar(&a.dbPath, "db", "", "analytics database (default: analytics.duckdb next to the archive)")
 	pf.StringVar(&a.tz, "tz", "", "primary time zone (default: timezone of the config)")
-	root.AddCommand(newVersionCmd(a), newBuildCmd(a), newStatusCmd(a), newCheckCmd(a), newViewsCmd(a),
+	root.AddCommand(versionCmd, newBuildCmd(a), newStatusCmd(a), newCheckCmd(a), newViewsCmd(a),
 		newQueryCmd(a), newExportCmd(a), newUsageCmd(a), newTokensCmd(a), newWorktimeCmd(a), newTUICmd(a))
 	return root
 }

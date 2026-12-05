@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/seletz/total-recall/internal/version"
 )
 
 func run(t *testing.T, args ...string) (int, string, string) {
@@ -94,5 +96,25 @@ func TestErrorWithoutJSONOnlyOnStderr(t *testing.T) {
 	code, out, errOut := run(t, "version", "--nope")
 	if code != 1 || out != "" || errOut == "" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// TestVersionFlag checks that --version and -v print what the version
+// subcommand prints, like total-recall --version.
+func TestVersionFlag(t *testing.T) {
+	_, want, _ := run(t, "version")
+	if !strings.Contains(want, version.Version) {
+		t.Fatalf("version output lacks %q: %s", version.Version, want)
+	}
+	for _, args := range [][]string{{"--version"}, {"-v"}} {
+		t.Run(args[0], func(t *testing.T) {
+			code, out, errOut := run(t, args...)
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, errOut)
+			}
+			if out != want {
+				t.Errorf("out = %q, want %q", out, want)
+			}
+		})
 	}
 }
