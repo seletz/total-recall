@@ -32,6 +32,8 @@ const DefaultToolInputMaxBytes = 1024
 
 // Adapter reads Claude Code transcripts. It is safe for concurrent use.
 type Adapter struct {
+	// name is the harness name in IDs (HarnessName unless WithHarnessName).
+	name          string
 	dir           string
 	toolResultMax int
 	toolInputMax  int
@@ -98,6 +100,18 @@ func WithAutomationPrefixes(p ...string) Option {
 	}
 }
 
+// WithHarnessName parses under another harness name: a harness that writes
+// Claude Code transcripts of its own (Cowork in Claude Desktop) reuses the
+// parser, and its sessions, events and meta records carry name in their
+// IDs and harness field. An empty name keeps HarnessName.
+func WithHarnessName(name string) Option {
+	return func(a *Adapter) {
+		if name != "" {
+			a.name = name
+		}
+	}
+}
+
 // WithSkipRecordTypes skips additional record types (on top of all non-ingested types).
 func WithSkipRecordTypes(types ...string) Option {
 	return func(a *Adapter) {
@@ -111,6 +125,7 @@ func WithSkipRecordTypes(types ...string) Option {
 // DefaultProjectsDir(); if that cannot be determined, Sources returns an error.
 func New(dir string, opts ...Option) *Adapter {
 	a := &Adapter{
+		name:          HarnessName,
 		dir:           dir,
 		toolResultMax: DefaultToolResultMaxBytes,
 		toolInputMax:  DefaultToolInputMaxBytes,
@@ -147,7 +162,7 @@ func DefaultProjectsDir() (string, error) {
 }
 
 // Name implements harness.Adapter.
-func (a *Adapter) Name() string { return HarnessName }
+func (a *Adapter) Name() string { return a.name }
 
 // Stats returns a copy of the cumulative parse counters.
 func (a *Adapter) Stats() Stats {

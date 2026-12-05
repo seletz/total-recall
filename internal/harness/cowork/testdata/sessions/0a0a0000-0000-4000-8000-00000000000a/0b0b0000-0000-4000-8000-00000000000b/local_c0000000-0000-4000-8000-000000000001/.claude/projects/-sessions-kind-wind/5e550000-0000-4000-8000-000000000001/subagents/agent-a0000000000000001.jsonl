@@ -1,0 +1,2 @@
+{"type":"user","uuid":"sub-u001","timestamp":"2026-03-03T10:02:30.000Z","sessionId":"5e550000-0000-4000-8000-000000000001","agentId":"a0000000000000001","isSidechain":true,"cwd":"/sessions/kind-wind","message":{"role":"user","content":"Z\u00e4hle die Fahrten"}}
+{"type":"assistant","uuid":"sub-u002","timestamp":"2026-03-03T10:02:40.000Z","sessionId":"5e550000-0000-4000-8000-000000000001","agentId":"a0000000000000001","isSidechain":true,"cwd":"/sessions/kind-wind","message":{"id":"msg_sub2","model":"test-model","role":"assistant","content":[{"type":"text","text":"42"}]}}
