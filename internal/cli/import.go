@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -19,8 +20,10 @@ import (
 // an export, read explicitly (#500). The only kind is claude-ai, the data
 // export of claude.ai.
 func (e *env) importCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "import KIND EXPORT...",
+	var projects string
+	var reread bool
+	c := &cobra.Command{
+		Use:   "import KIND [--projects FILE] [--reread] EXPORT...",
 		Short: "Import an export of a harness that keeps its sessions in the cloud (claude-ai)",
 		Long: `Import the data export of a harness whose sessions leave no local
 transcript.
@@ -34,6 +37,16 @@ transcript.
                                new (messages are matched by their UUID).
                                Attachments keep their extracted text as meta
                                records; uploaded files only their names.
+  --projects FILE              the folders of chats: a JSON object from chat
+                               UUID, claude.ai project UUID or project name to
+                               a folder (absolute or ~/). A chat of a claude.ai
+                               project without folder counts under
+                               /claude.ai/<name>, which [[project]] can assign.
+  --reread                     read the exports again (an export imported
+                               before is unchanged otherwise), e.g. to give
+                               its chats the folders of --projects; events
+                               are not doubled, and a chat that has a folder
+                               keeps it
 
 The format of the export is not documented: doctor --harness claude-ai
 checks the exports imported so far for fields the importer does not know.`,
@@ -52,7 +65,15 @@ checks the exports imported so far for fields the importer does not know.`,
 			if err != nil {
 				return err
 			}
-			a := claudeai.New(args[1:], claudeai.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes))
+			opts := []claudeai.Option{claudeai.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes)}
+			if projects != "" {
+				folders, err := claudeai.LoadProjectFolders(projects, cmp.Or(e.app.Home, homeDir()))
+				if err != nil {
+					return fmt.Errorf("import claude-ai --projects: %w", err)
+				}
+				opts = append(opts, claudeai.WithProjectFolders(folders))
+			}
+			a := claudeai.New(args[1:], opts...)
 			srcs, err := a.Sources()
 			if err != nil {
 				return err
@@ -65,14 +86,22 @@ checks the exports imported so far for fields the importer does not know.`,
 				}
 				return fmt.Errorf("import claude-ai: no conversations.json in %v", args[1:])
 			}
-			return e.runImport(cmd.Context(), a, srcs)
+			return e.runImport(cmd.Context(), a, srcs, reread)
 		},
 	}
+	c.Flags().StringVar(&projects, "projects", "", "JSON file mapping chat UUIDs, claude.ai project UUIDs or names to folders")
+	c.Flags().BoolVar(&reread, "reread", false, "read the exports again (to apply --projects to an export imported before)")
+	return c
+}
+
+func homeDir() string {
+	h, _ := os.UserHomeDir()
+	return h
 }
 
 // runImport ingests the sources of a with the configured ingest settings
 // (redaction, raw, blobs; no memory, no git).
-func (e *env) runImport(ctx context.Context, a harness.Adapter, srcs []string) error {
+func (e *env) runImport(ctx context.Context, a harness.Adapter, srcs []string, reread bool) error {
 	cfg, err := e.loadConfig()
 	if err != nil {
 		return err
@@ -89,6 +118,7 @@ func (e *env) runImport(ctx context.Context, a harness.Adapter, srcs []string) e
 	}
 	d.Adapters = []harness.Adapter{a}
 	d.StoreMemory = false
+	d.Reread = reread
 	sum, err := ingest.Run(ctx, d, srcs)
 	if err != nil {
 		return err

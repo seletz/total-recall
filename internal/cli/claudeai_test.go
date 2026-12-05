@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -101,5 +102,52 @@ func TestImportClaudeAIUsage(t *testing.T) {
 		if r.code == 0 || !strings.Contains(r.stderr+r.stdout, tc.want) {
 			t.Errorf("%v: exit %d, %q %q; want %q", tc.args, r.code, r.stdout, r.stderr, tc.want)
 		}
+	}
+}
+
+// TestImportClaudeAIProjects: --projects names folders for chats; an
+// export imported before takes them with --reread; the chats then count
+// under the folder's project (#501).
+func TestImportClaudeAIProjects(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	export := filepath.Join(e.dir, "Downloads", "data.zip")
+	if err := aiexport.WriteZip(export, aiChats()); err != nil {
+		t.Fatal(err)
+	}
+	e.mustRun(t, "import", "claude-ai", export)
+	if n := e.count(t, "SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd IS NOT NULL AND cwd <> ''"); n != 0 {
+		t.Errorf("%d chats with a folder before the mapping", n)
+	}
+	mapping := filepath.Join(e.dir, "projekte.json")
+	tfWrite(t, mapping, `{"ca000000-0000-4000-8000-000000000001": "~/src/wetterwarte"}`)
+	// Without --reread the same export is unchanged.
+	if out := e.mustRun(t, "import", "claude-ai", "--projects", mapping, export); !strings.Contains(out, "1 unchanged") {
+		t.Errorf("without --reread = %q", out)
+	}
+	e.mustRun(t, "import", "claude-ai", "--projects", mapping, "--reread", export)
+	if n := e.count(t, "SELECT count(*) FROM sessions WHERE harness = 'claude-ai' AND cwd = '"+filepath.Join(e.dir, "src", "wetterwarte")+"'"); n != 1 {
+		t.Errorf("chats in wetterwarte = %d, want 1", n)
+	}
+	if n := e.count(t, "SELECT count(*) FROM events WHERE session_id LIKE 'claude-ai:%'"); n != 6 {
+		t.Errorf("--reread duplicated events: %d", n)
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"import", "claude-ai", "--projects", filepath.Join(e.dir, "missing.json"), export}, "missing.json"},
+		{[]string{"import", "claude-ai", "--projects", export, export}, "JSON object"},
+	} {
+		if r := e.run(t, "", tc.args...); r.code == 0 || !strings.Contains(r.stderr, tc.want) {
+			t.Errorf("%v: exit %d %q, want %q", tc.args, r.code, r.stderr, tc.want)
+		}
+	}
+}
+
+func tfWrite(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

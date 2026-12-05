@@ -40,6 +40,8 @@ const conversationsFile = "conversations.json"
 type Adapter struct {
 	paths         []string
 	toolResultMax int
+	// folders maps chat UUIDs, project UUIDs and names to folders.
+	folders map[string]string
 }
 
 // Option configures an Adapter.
@@ -119,8 +121,15 @@ func (a *Adapter) Owns(path string) bool {
 }
 
 // open returns a reader of the conversations.json of the export at path.
-func open(path string) (io.ReadCloser, error) {
+func open(path string) (io.ReadCloser, error) { return openFile(path, conversationsFile) }
+
+// openFile returns a reader of the file name of the export at path: a
+// ZIP, or the conversations.json whose directory holds name too.
+func openFile(path, name string) (io.ReadCloser, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".zip") {
+		if name != conversationsFile {
+			path = filepath.Join(filepath.Dir(path), name)
+		}
 		return os.Open(path)
 	}
 	zr, err := zip.OpenReader(path)
@@ -128,7 +137,7 @@ func open(path string) (io.ReadCloser, error) {
 		return nil, err
 	}
 	for _, f := range zr.File {
-		if filepath.Base(f.Name) == conversationsFile && !strings.HasPrefix(f.Name, "__MACOSX/") {
+		if filepath.Base(f.Name) == name && !strings.HasPrefix(f.Name, "__MACOSX/") {
 			rc, err := f.Open()
 			if err != nil {
 				_ = zr.Close()
@@ -141,7 +150,7 @@ func open(path string) (io.ReadCloser, error) {
 		}
 	}
 	_ = zr.Close()
-	return nil, fmt.Errorf("claude-ai: %s has no %s", path, conversationsFile)
+	return nil, fmt.Errorf("claude-ai: %s has no %s", path, name)
 }
 
 type closers []io.Closer
@@ -201,8 +210,9 @@ func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit fun
 	if err != nil {
 		abs = path
 	}
+	names := projectNames(path)
 	err = conversations(ctx, path, func(c conversation) error {
-		for _, r := range a.records(c, abs) {
+		for _, r := range a.records(c, abs, names) {
 			if err := emit(r); err != nil {
 				return err
 			}
@@ -230,11 +240,12 @@ func (a *Adapter) session(c conversation) model.Session {
 // records maps one conversation: one record per message with its events,
 // and per attachment a meta record. A conversation without UUID is
 // skipped; one without messages still yields its session.
-func (a *Adapter) records(c conversation, path string) []model.Record {
+func (a *Adapter) records(c conversation, path string, names map[string]string) []model.Record {
 	if c.UUID == "" {
 		return nil
 	}
 	sess := a.session(c)
+	sess.Cwd = a.cwd(c, names)
 	out := []model.Record{{Session: sess}}
 	for _, m := range c.Messages {
 		if m.UUID == "" {
