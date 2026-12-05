@@ -426,7 +426,7 @@ total-recall memory                                # alle Dateien aller Projekte
 total-recall memory --project kompass              # nur ein Projekt
 total-recall memory --at 2026-10-01                # wie sie am Ende dieses Tages waren
 total-recall memory --deleted                      # gelöschte Dateien mit anzeigen
-total-recall memory --history MEMORY.md --project kompass   # alle Fassungen einer Datei
+total-recall memory --history MEMORY.md --project /home/mara/src/kompass   # alle Fassungen einer Datei
 total-recall memory --timeline                     # alle Änderungen aller Dateien, neueste zuerst
 total-recall memory --grep "release workflow"      # Volltextsuche im aktuellen Inhalt
 total-recall blob 5e0c9a41d2b7                     # Inhalt einer Fassung
@@ -449,7 +449,7 @@ Die Zeitleiste und der Verlauf einer Datei (Demo-Archiv):
 
 ```sh
 total-recall memory --timeline | head -5
-total-recall memory --history MEMORY.md --project kompass
+total-recall memory --history MEMORY.md --project /home/mara/src/kompass
 ```
 
 ```text
@@ -465,12 +465,19 @@ CHANGED           OBSERVED          SIZE   SHA256        PROJECT  FILE
 2026-10-31 22:40  2026-11-02 10:00  177 B  91a028d70acc  kompass  MEMORY.md
 ```
 
+Mit `--project kompass` allein ist der Verlauf nicht eindeutig: Das Repository und sein Worktree `gpx` heißen beide kompass und haben je ein `MEMORY.md`. Der Fehler nennt die Projekte mit Pfad; der Pfad in Klammern wählt eines aus:
+
+```console
+$ total-recall memory --history MEMORY.md --project kompass
+total-recall: "MEMORY.md" is in the memory of 2 projects: kompass (/home/mara/src/kompass), kompass (/home/mara/src/kompass__worktrees/gpx); choose one with --project and the name, or the path or key in parentheses
+```
+
 | Option | Bedeutung |
 |---|---|
-| `--project P` | nur Projekte, deren Name, Pfad oder Schlüssel der Harness `P` ist; ohne genauen Treffer die, die `P` enthalten. Der Name ist derselbe wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst); ein Projekt, dessen Verzeichnis unbekannt ist, heißt wie der Schlüssel der Harness (bei Claude Code der Verzeichnisname, etwa `-Users-me-src-kompass`). Kein Treffer ist `not_found` |
+| `--project P` | nur Projekte, deren Name, Pfad oder Schlüssel der Harness `P` ist; ohne genauen Treffer die, die `P` enthalten. Ein genauer Treffer auf Pfad oder Schlüssel geht vor: `/home/mara/src/kompass` wählt nur das Repository, nicht auch seine Worktrees, die dasselbe Git-Root und denselben Namen haben. Der Name ist derselbe wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst); ein Projekt, dessen Verzeichnis unbekannt ist, heißt wie der Schlüssel der Harness (bei Claude Code der Verzeichnisname, etwa `-Users-me-src-kompass`). Kein Treffer ist `not_found` |
 | `--at ZEIT` | der Stand zu dieser Zeit (lokale Zeit, `YYYY-MM-DD` meint das Ende des Tages, sonst `YYYY-MM-DDTHH:MM`): je Datei die letzte Fassung bis dahin |
 | `--deleted` | gelöschte Dateien mit anzeigen (`SIZE` `deleted`, JSON `deleted: true`, `sha256: null`) |
-| `--history DATEI` | alle Fassungen einer Datei, älteste zuerst, Löschungen eingeschlossen; `DATEI` ist der Pfad im Gedächtnis-Verzeichnis. Liegt die Datei in mehreren Projekten (`MEMORY.md` fast immer), ist das ohne `--project` ein `ambiguous`-Fehler, der die Projekte nennt. Mit `--at` nur die Fassungen bis dahin |
+| `--history DATEI` | alle Fassungen einer Datei, älteste zuerst, Löschungen eingeschlossen; `DATEI` ist der Pfad im Gedächtnis-Verzeichnis. Liegt die Datei in mehreren der gewählten Projekte (`MEMORY.md` fast immer), ist das ein `ambiguous`-Fehler, der die Projekte nennt; teilen sich mehrere einen Namen, mit dem Pfad in Klammern, teilen sie auch den Pfad (zwei Harnesses in einem Ordner), mit dem Schlüssel der Harness. Was in Klammern steht, wählt mit `--project` genau ein Projekt. Mit `--at` nur die Fassungen bis dahin |
 | `--timeline` | jede Änderung jeder Datei in einem Aufruf, neueste zuerst, wie die Zeitleiste der TUI (dieselbe Funktion `memview.Timeline`): `added` (erste Fassung oder wieder da nach einer Löschung), `changed`, `deleted`, dazu die Größenänderung. Mit `--at` nur bis dahin, mit `--project` nur diese Projekte. Geht nicht zusammen mit `--history`, `--grep` und `--deleted` (Löschungen sind immer dabei) |
 | `--grep WÖRTER` | Volltextsuche (FTS5) im aktuellen Inhalt der vorhandenen Dateien, beste Treffer zuerst, mit Textausschnitt; alle Wörter müssen vorkommen. Ein eigener Index, getrennt von dem der Events; dieselbe Suche ist [`search --type memory`](#search) |
 | `--raw`, `--limit N` | mit `--grep`: Anfrage unverändert an FTS5 wie bei `search --raw`; höchstens N Treffer (0 = alle) |
