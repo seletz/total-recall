@@ -137,6 +137,16 @@ func TestSynthetic(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM events WHERE ts >= ?", demo.Now.UTC().Format(time.RFC3339)); n != 0 {
 		t.Errorf("%d events after the demo clock %s", n, demo.Now)
 	}
+	// A scan sees a memory version only after it was written (#515).
+	if n := count(t, db, "SELECT count(*) FROM memory_versions WHERE observed_at < ts"); n != 0 {
+		t.Errorf("%d memory versions observed before they changed", n)
+	}
+	// Only kompass has earlier states; the rest of the memory is seen by
+	// the scan at the demo clock.
+	if n := count(t, db, `SELECT count(*) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id JOIN memory_projects p ON p.id = f.project_id
+		WHERE v.observed_at < ? AND p.key <> '-home-mara-src-kompass'`, demo.Now.UTC().Format("2006-01-02T15:04:05.000Z")); n != 0 {
+		t.Errorf("%d memory versions of other projects observed before the demo clock", n)
+	}
 }
 
 // TestSearch: the query of the search screenshot finds hits in several

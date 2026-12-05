@@ -230,8 +230,25 @@ metadata:
 // replayMemory lets the archive see the earlier states of the memory: each
 // stage replaces the memory directory of its project and is scanned at the
 // time it names, set on the clock first. The final state is written again
-// by the caller.
+// by the caller. The memory of every project is removed first: a stage's
+// scan would otherwise see the final files of the other projects and
+// record them as observed before they were written (#515).
 func replayMemory(ctx context.Context, projects string, deps ingest.Deps, clock *time.Time) error {
+	for pr := range memoryOf {
+		if err := os.RemoveAll(filepath.Join(projects, projectDir(pr.cwd), "memory")); err != nil {
+			return fmt.Errorf("demo: %w", err)
+		}
+	}
+	// The earlier states are Claude Code's; the other harnesses' memory
+	// (Cowork's) is first seen by the ingest at the demo clock.
+	claudeOnly := deps
+	claudeOnly.Adapters = nil
+	for _, a := range deps.Adapters {
+		if a.Name() == "claude" {
+			claudeOnly.Adapters = append(claudeOnly.Adapters, a)
+		}
+	}
+	deps = claudeOnly
 	for pr, stages := range memoryHistory {
 		dir := filepath.Join(projects, projectDir(pr.cwd), "memory")
 		for _, st := range stages {
