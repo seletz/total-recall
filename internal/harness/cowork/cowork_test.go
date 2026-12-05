@@ -190,3 +190,47 @@ func TestSessionDir(t *testing.T) {
 		}
 	}
 }
+
+// TestParseProjectFromSelectedFolder: the working directory of a session
+// and its subagents is the folder the user connected in Claude Desktop
+// (userSelectedFolders), never the path inside the VM (/sessions/<name>,
+// …/local_<id>/outputs); without a folder the session has none (#497).
+func TestParseProjectFromSelectedFolder(t *testing.T) {
+	cwds := map[string]map[string]bool{}
+	for _, r := range parseAll(t, New(fixtures)) {
+		if cwds[r.Session.ID] == nil {
+			cwds[r.Session.ID] = map[string]bool{}
+		}
+		cwds[r.Session.ID][r.Session.Cwd] = true
+	}
+	for _, tc := range []struct{ session, want string }{
+		{"cowork:" + main1, "/home/mara/src/fahrtenbuch"},
+		{"cowork:agent-a0000000000000001", "/home/mara/src/fahrtenbuch"},
+		{"cowork:" + ditto, ""},
+	} {
+		got := cwds[tc.session]
+		if len(got) != 1 || !got[tc.want] {
+			t.Errorf("%s: cwds %v, want only %q", tc.session, got, tc.want)
+		}
+	}
+}
+
+func TestSelectedFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		folders []string
+		want    string
+	}{
+		{"one folder", []string{"/home/mara/src/kompass"}, "/home/mara/src/kompass"},
+		{"first of several", []string{"/home/mara/src/kompass", "/home/mara/notes"}, "/home/mara/src/kompass"},
+		{"none", nil, ""},
+		{"VM path is no project", []string{"/sessions/kind-wind"}, ""},
+		{"session outputs are no project", []string{"/home/mara/Library/Application Support/Claude/local-agent-mode-sessions/a/o/local_x/outputs"}, ""},
+		{"relative path is no project", []string{"src/kompass"}, ""},
+		{"trailing slash", []string{"/home/mara/src/kompass/"}, "/home/mara/src/kompass"},
+	} {
+		if got := (meta{Folders: tc.folders}).folder(); got != tc.want {
+			t.Errorf("%s: folder = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
