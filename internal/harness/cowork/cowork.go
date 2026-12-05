@@ -161,6 +161,28 @@ type meta struct {
 	CLISessionID string `json:"cliSessionId"`
 	// Title is the title Claude Desktop shows, renamed or generated.
 	Title string `json:"title"`
+	// Folders are the folders the user connected to the session; the
+	// first is its project (folder).
+	Folders []string `json:"userSelectedFolders"`
+}
+
+// folder returns the project folder of the session: the first connected
+// folder, cleaned, if it is an absolute path outside the VM (/sessions/…)
+// and outside Claude Desktop's own session data (…/local_<id>/outputs);
+// "" otherwise.
+func (m meta) folder() string {
+	if len(m.Folders) == 0 {
+		return ""
+	}
+	f := filepath.Clean(m.Folders[0])
+	slash := filepath.ToSlash(f)
+	switch {
+	case !filepath.IsAbs(f) && !strings.HasPrefix(slash, "/"),
+		slash == "/sessions" || strings.HasPrefix(slash, "/sessions/"),
+		strings.Contains(slash, "/local-agent-mode-sessions/"):
+		return ""
+	}
+	return f
 }
 
 // sessionDir returns the session directory (…/local_<id>) of a transcript
@@ -194,13 +216,18 @@ func readMeta(path string) meta {
 // Parse implements harness.Adapter: the Claude Code parser under the name
 // cowork. The title of the session's metadata becomes the name of its
 // main session (the transcript whose session ID is the metadata's
-// cliSessionId), so the archive shows the title Claude Desktop shows.
+// cliSessionId), so the archive shows the title Claude Desktop shows. The
+// working directory of every session of the transcript, subagents
+// included, is the folder the user connected (meta.folder): the cwd in
+// the transcript is a path inside Cowork's VM and names no project (#497).
 func (a *Adapter) Parse(ctx context.Context, path string, offset int64, emit func(model.Record) error) (int64, error) {
 	m := readMeta(path)
+	cwd := m.folder()
 	return a.claude.Parse(ctx, path, offset, func(r model.Record) error {
 		if m.Title != "" && r.Session.ParentID == "" && r.Session.NativeID == m.CLISessionID {
 			r.Session.Name = m.Title
 		}
+		r.Session.Cwd = cwd
 		return emit(r)
 	})
 }

@@ -37,12 +37,22 @@ func TestRealData(t *testing.T) {
 	}
 	counts := map[string]int{}
 	sessions, named, ids := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	withCwd, vmCwd, cwdMissing := map[string]bool{}, 0, map[string]bool{}
 	dup, malformed := 0, 0
 	for _, p := range srcs {
 		if _, err := a.Parse(context.Background(), p, 0, func(r model.Record) error {
 			sessions[r.Session.ID] = true
 			if r.Session.Name != "" {
 				named[r.Session.ID] = true
+			}
+			if c := r.Session.Cwd; c != "" {
+				withCwd[r.Session.ID] = true
+				if strings.HasPrefix(c, "/sessions") || strings.Contains(c, "local-agent-mode-sessions") {
+					vmCwd++
+				}
+				if _, err := os.Stat(c); err != nil {
+					cwdMissing[r.Session.ID] = true
+				}
 			}
 			if !strings.HasPrefix(r.Session.ID, "cowork:") {
 				malformed++
@@ -72,7 +82,9 @@ func TestRealData(t *testing.T) {
 	}
 	t.Logf("sources %d, sessions %d, with title %d, events %d, duplicate IDs %d, foreign session IDs %d",
 		len(srcs), len(sessions), len(named), len(ids), dup, malformed)
-	if dup != 0 || malformed != 0 {
+	t.Logf("sessions with a project folder %d (folder no longer on disk: %d), records with a VM path as cwd %d",
+		len(withCwd), len(cwdMissing), vmCwd)
+	if dup != 0 || malformed != 0 || vmCwd != 0 {
 		t.Error("duplicate event IDs or session IDs without the cowork prefix")
 	}
 }
