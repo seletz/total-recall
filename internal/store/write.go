@@ -387,7 +387,7 @@ func (s *Store) WriteBatchOpts(ctx context.Context, src SourceState, sessions []
 }
 
 // putSource upserts the ingest state of src.Path, a source of this
-// machine (host '').
+// machine (host ”).
 func putSource(ctx context.Context, tx *sql.Tx, src SourceState, now func() time.Time) error {
 	at := src.IngestedAt
 	if at.IsZero() {
@@ -403,7 +403,7 @@ func putSource(ctx context.Context, tx *sql.Tx, src SourceState, now func() time
 	return nil
 }
 
-// sourceID returns the id of the sources row for path on host ('' = this
+// sourceID returns the id of the sources row for path on host (” = this
 // machine), creating a bare row (harness, offset 0) for a path that is not
 // an ingested source yet.
 func sourceID(ctx context.Context, tx *sql.Tx, host, path, harness string) (int64, error) {
@@ -582,6 +582,24 @@ func (s *Store) SetSessionGit(ctx context.Context, cwd, root, remoteURL string) 
 		return 0, fmt.Errorf("store: set session git %s: %w", cwd, err)
 	}
 	return res.RowsAffected()
+}
+
+// SetSessionCwd overwrites the working directory and git info of the
+// session id and reports whether the row changed. Ingest never replaces a
+// stored cwd by a later one (mergeSession); this is the explicit
+// reassignment of a chat to a folder (import claude-ai --projects, #502).
+func (s *Store) SetSessionCwd(ctx context.Context, id, cwd, root, remoteURL string) (bool, error) {
+	if s.readOnly {
+		return false, fmt.Errorf("store: read-only")
+	}
+	res, err := s.db().ExecContext(ctx, `UPDATE sessions SET cwd = ?, git_root = ?, git_remote_url = ?
+		WHERE id = ? AND (cwd IS NOT ? OR git_root IS NOT ? OR git_remote_url IS NOT ?)`,
+		nullStr(cwd), nullStr(root), nullStr(remoteURL), id, nullStr(cwd), nullStr(root), nullStr(remoteURL))
+	if err != nil {
+		return false, fmt.Errorf("store: set session cwd %s: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // cacheInt is the value for events.tokens_cache_read and _write: NULL for an

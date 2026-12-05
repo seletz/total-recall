@@ -5,7 +5,7 @@
  push       hook  to https://central.example:8787
  target     https://central.example:8787
  last push  2026-11-02 10:00  0s ago
- position   15104 events, 12 meta records, 0 memory versions  revision 1295
+ position   15114 events, 13 meta records, 0 memory versions  revision 1299
  backlog    none
 
  hosts      none: a central archive lists here the hosts that deliver to it (total-recall receive)

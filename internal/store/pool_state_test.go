@@ -100,17 +100,17 @@ func TestImportProvenance(t *testing.T) {
 		t.Errorf("conflicts = %d, want 2 (clone on host-b, own on host-b)", res.Conflicts)
 	}
 	for q, want := range map[string]int{
-		"SELECT count(*) FROM sessions WHERE id = 'claude:clone' AND host = 'host-a'":                     1,
-		"SELECT count(*) FROM events WHERE session_id = 'claude:clone'":                                    1,
-		"SELECT count(*) FROM sessions WHERE id = 'claude:own' AND host = ''":                              1,
-		"SELECT count(*) FROM events WHERE session_id = 'claude:own'":                                      1,
-		"SELECT count(*) FROM sessions WHERE host = 'host-a'":                                             3,
-		"SELECT count(*) FROM sessions WHERE host = 'host-b'":                                             2,
-		"SELECT count(*) FROM sources WHERE path = '/src/a.jsonl'":                                        3,
-		"SELECT count(*) FROM sources WHERE path = '/src/a.jsonl' AND host = '' AND \"offset\" = 9":        1,
-		"SELECT count(*) FROM memory_projects WHERE key = '-work-a' AND host = 'host-a'":                   1,
-		"SELECT count(*) FROM events e JOIN sources s ON s.id = e.source_id WHERE s.host = 'host-b'":        3,
-		"SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.host = 'host-a'":     4,
+		"SELECT count(*) FROM sessions WHERE id = 'claude:clone' AND host = 'host-a'":                  1,
+		"SELECT count(*) FROM events WHERE session_id = 'claude:clone'":                                1,
+		"SELECT count(*) FROM sessions WHERE id = 'claude:own' AND host = ''":                          1,
+		"SELECT count(*) FROM events WHERE session_id = 'claude:own'":                                  1,
+		"SELECT count(*) FROM sessions WHERE host = 'host-a'":                                          3,
+		"SELECT count(*) FROM sessions WHERE host = 'host-b'":                                          2,
+		"SELECT count(*) FROM sources WHERE path = '/src/a.jsonl'":                                     3,
+		"SELECT count(*) FROM sources WHERE path = '/src/a.jsonl' AND host = '' AND \"offset\" = 9":    1,
+		"SELECT count(*) FROM memory_projects WHERE key = '-work-a' AND host = 'host-a'":               1,
+		"SELECT count(*) FROM events e JOIN sources s ON s.id = e.source_id WHERE s.host = 'host-b'":   3,
+		"SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE s.host = 'host-a'": 4,
 	} {
 		if got := countRows(t, central, q); got != want {
 			t.Errorf("%s = %d, want %d", q, got, want)

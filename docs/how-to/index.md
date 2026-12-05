@@ -13,6 +13,8 @@ Die Rezepte sind in der Reihenfolge nummeriert, in der man sie braucht:
 - [Hooks einrichten](20-hooks-einrichten.md): der Block für Claude Code, erstes Einlesen, Prüfen, nach einem Claude-Code-Update.
 - [Crush anbinden](25-crush-anbinden.md): die Sessions von Crush mitarchivieren: einschalten, einlesen, Hooks in `crush.json`, prüfen.
 - [OpenCode anbinden](26-opencode-anbinden.md): die Sessions von OpenCode mitarchivieren: einschalten, einlesen, Plugin statt Hooks, prüfen, in der TUI.
+- [Cowork-Sessions einlesen](27-cowork-einlesen.md): die lokal abgelegten Sessions von Cowork (Claude Desktop) mitarchivieren: einschalten, einlesen, Projekt aus dem verbundenen Ordner, prüfen, in der TUI.
+- [claude.ai-Export importieren](28-claude-ai-export.md): Chats aus claude.ai und Cloud-Sessions von Cowork über den Datenexport ins Archiv holen: anfordern, importieren, Projekte zuordnen, prüfen, in der TUI.
 - [Archiv auswerten](30-auswerten.md): Kennzahlen mit `stats`, Volltextsuche mit `search`, eigene Abfragen mit `sql`.
 - [Arbeitszeit nachvollziehen](40-arbeitszeit.md): erste und letzte Aktivität je Tag mit Soll und Saldo, in CLI und TUI.
 - [Stundenzettel füllen](45-stundenzettel.md): Arbeitszeit je Tag und Kategorie aus den Lücken zwischen den eigenen Nachrichten, Buchungstexte aus den Session-Titeln.

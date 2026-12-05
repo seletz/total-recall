@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/claudeai"
 	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
@@ -150,12 +151,17 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 	if err != nil {
 		return p, err
 	}
-	// So did the Cowork sessions of Claude Desktop.
+	// So did the Cowork sessions of Claude Desktop and the import of the
+	// claude.ai export.
 	coworkAll, err := writeCowork(filepath.Join(tmp, "all"))
 	if err != nil {
 		return p, err
 	}
-	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, coworkAll, filepath.Join(tmp, "locks-all")); err != nil {
+	aiAll, err := writeClaudeAI(filepath.Join(tmp, "all"))
+	if err != nil {
+		return p, err
+	}
+	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, coworkAll, aiAll, filepath.Join(tmp, "locks-all")); err != nil {
 		return p, err
 	}
 	for _, h := range PoolHosts {
@@ -169,7 +175,7 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 				return p, err
 			}
 		}
-		openCodeDB, coworkDir := "", ""
+		openCodeDB, coworkDir, aiExport := "", "", ""
 		if h == "host-a" {
 			if openCodeDB, err = writeOpenCode(filepath.Join(tmp, h)); err != nil {
 				return p, err
@@ -177,9 +183,12 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 			if coworkDir, err = writeCowork(filepath.Join(tmp, h)); err != nil {
 				return p, err
 			}
+			if aiExport, err = writeClaudeAI(filepath.Join(tmp, h)); err != nil {
+				return p, err
+			}
 		}
 		a := PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")}
-		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, coworkDir, filepath.Join(tmp, "locks-"+h)); err != nil {
+		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, coworkDir, aiExport, filepath.Join(tmp, "locks-"+h)); err != nil {
 			return p, err
 		}
 		p.Hosts = append(p.Hosts, a)
@@ -258,8 +267,9 @@ func buildCentral(ctx context.Context, p Pool) error {
 // history, as the archive id of host ("": none); with crushData also the
 // Crush databases written by writeCrush there, with openCodeDB the OpenCode
 // database written by writeOpenCode, with coworkDir the Cowork sessions
-// written by writeCowork.
-func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, coworkDir, locks string) (Summary, error) {
+// written by writeCowork, with aiExport the claude.ai export written by
+// writeClaudeAI.
+func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, coworkDir, aiExport, locks string) (Summary, error) {
 	for _, f := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 			return Summary{}, fmt.Errorf("demo: %w", err)
@@ -289,6 +299,10 @@ func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCo
 	if coworkDir != "" {
 		deps.Adapters = append(deps.Adapters, cowork.New(coworkDir))
 		moves = append(moves, [2]string{coworkDir, CoworkDir})
+	}
+	if aiExport != "" {
+		deps.Adapters = append(deps.Adapters, claudeai.New([]string{aiExport}, claudeai.WithProjectFolders(claudeAIFolders())))
+		moves = append(moves, [2]string{aiExport, ClaudeAIExport})
 	}
 	if crushData != "" {
 		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)))

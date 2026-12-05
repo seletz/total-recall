@@ -39,14 +39,15 @@ transcript.
                                records; uploaded files only their names.
   --projects FILE              the folders of chats: a JSON object from chat
                                UUID, claude.ai project UUID or project name to
-                               a folder (absolute or ~/). A chat of a claude.ai
-                               project without folder counts under
-                               /claude.ai/<name>, which [[project]] can assign.
+                               a folder (absolute or ~/). Applies to the chats
+                               of the exports given, also those imported
+                               before (the exports are read again; events are
+                               not doubled). A chat of a claude.ai project
+                               without folder counts under /claude.ai/<name>,
+                               a chat without project under /claude.ai; both
+                               can be assigned by [[project]].
   --reread                     read the exports again (an export imported
-                               before is unchanged otherwise), e.g. to give
-                               its chats the folders of --projects; events
-                               are not doubled, and a chat that has a folder
-                               keeps it
+                               before is unchanged otherwise)
 
 The format of the export is not documented: doctor --harness claude-ai
 checks the exports imported so far for fields the importer does not know.`,
@@ -86,7 +87,7 @@ checks the exports imported so far for fields the importer does not know.`,
 				}
 				return fmt.Errorf("import claude-ai: no conversations.json in %v", args[1:])
 			}
-			return e.runImport(cmd.Context(), a, srcs, reread)
+			return e.runImport(cmd.Context(), a, srcs, reread || projects != "")
 		},
 	}
 	c.Flags().StringVar(&projects, "projects", "", "JSON file mapping chat UUIDs, claude.ai project UUIDs or names to folders")
@@ -123,7 +124,16 @@ func (e *env) runImport(ctx context.Context, a harness.Adapter, srcs []string, r
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(e.out(cfg), ops.FormatIngest(sum, false))
+	out := e.out(cfg)
+	_, _ = fmt.Fprintln(out, ops.FormatIngest(sum, false))
+	// Ingest keeps the folder a chat has; the mapping sets it explicitly.
+	if ca, ok := a.(*claudeai.Adapter); ok && ca.Mapped() {
+		n, err := ingest.Reassign(ctx, d, ca.Assigned())
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(out, "projects: %d chats assigned\n", n)
+	}
 	if len(sum.Errors) > 0 {
 		for _, fe := range sum.Errors {
 			_, _ = fmt.Fprintf(e.app.Stderr, "error: %s: %v\n", fe.Path, fe.Err)

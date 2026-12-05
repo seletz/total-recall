@@ -150,12 +150,12 @@ total-recall push
                  SENT
 target           https://central.example:8787
 changesets       9
-sessions         647
-events           15104
-meta records     12
+sessions         650
+events           15114
+meta records     13
 memory versions  0
 blobs            2 (1.2 KiB)
-new centrally    15104 events, 647 sessions
+new centrally    15114 events, 650 sessions
 ```
 
 Ein zweiter Push findet nichts Neues und schickt nur ein leeres Changeset; damit prüft er Token und Erreichbarkeit:
@@ -205,16 +205,16 @@ total-recall status
 ```
 
 ```text
-push                    https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
+push                     https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
 ```
 
 Auf der Zentrale je Host zuletzt gesehen, Lieferungen, Events und die Abweichung der Uhr:
 
 ```text
-sessions                948
-events                  22016
-pool host               host-a  seen 0s ago, 8 deliveries, 15104 events, clock 0s
-pool host               host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
+sessions                 951
+events                   22026
+pool host                host-a  seen 0s ago, 8 deliveries, 15114 events, clock 0s
+pool host                host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
 ```
 
 `doctor` meldet als Befund (Exit-Code 2): Pushes, die scheitern, Zeilen, die seit einem Tag nicht geliefert wurden, und auf der Zentrale Hosts mit Konflikten (dieselbe Session von zwei Hosts) oder einer Uhr, die mehr als 30 s abweicht. Details: [`status`](../reference/10-befehle.md#status), [`doctor`](../reference/10-befehle.md#doctor).
@@ -239,11 +239,11 @@ total-recall stats --since 2026-10-01 --until 2026-10-31 --period month --by hos
 
 ```text
 PERIOD   KEY     SESSIONS  HUMAN  AGENT
-2026-10  host-a  116       370    1267
+2026-10  host-a  117       371    1269
 2026-10  host-b  70        226    808
-total    host-a  116       370    1267
+total    host-a  117       371    1269
 total    host-b  70        226    808
-total    *       186       596    2075
+total    *       187       597    2077
 ```
 
 ```sh

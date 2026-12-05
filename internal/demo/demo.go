@@ -35,6 +35,7 @@ import (
 	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/claude"
+	"github.com/seletz/total-recall/internal/harness/claudeai"
 	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
@@ -112,6 +113,10 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
+	aiExport, err := writeClaudeAI(tmp)
+	if err != nil {
+		return Summary{}, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
@@ -136,6 +141,7 @@ func Build(ctx context.Context, path string) (Summary, error) {
 		// tests hold back the last events of a session).
 		Adapters: []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects))),
 			cowork.New(coworkDir),
+			claudeai.New([]string{aiExport}, claudeai.WithProjectFolders(claudeAIFolders())),
 			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)),
 			opencode.New(openCodeDB, opencode.WithClock(func() time.Time { return Now }))},
 		StoreRaw:    true,
@@ -167,7 +173,7 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	moves := [][2]string{{projects, Projects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}}
+	moves := [][2]string{{projects, Projects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}, {aiExport, ClaudeAIExport}}
 	// The memory keeps its root with symbolic links resolved (macOS: /var
 	// is /private/var).
 	for _, m := range [][2]string{{projects, Projects}, {coworkDir, CoworkDir}} {

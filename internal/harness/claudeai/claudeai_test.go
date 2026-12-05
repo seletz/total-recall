@@ -133,7 +133,7 @@ func TestParse(t *testing.T) {
 	}
 	s := sessions["claude-ai:"+conv1]
 	if s.Harness != HarnessName || s.Name != "Kompass kalibrieren" || s.Model != "claude-test" || s.AccountID != "ac000000-0000-4000-8000-000000000001" ||
-		!s.StartedAt.Equal(t0) || !s.EndedAt.Equal(t0.Add(10*time.Minute)) || s.Cwd != "" {
+		!s.StartedAt.Equal(t0) || !s.EndedAt.Equal(t0.Add(10*time.Minute)) || s.Cwd != ProjectRoot {
 		t.Errorf("session 1 = %+v", s)
 	}
 	if len(sessions) != 2 {
@@ -330,12 +330,15 @@ func TestProjects(t *testing.T) {
 		"c-proj-mapped": "/home/mara/src/wetterwarte",
 		"c-proj-name":   "/claude.ai/Karten",
 		"c-proj-inline": "/claude.ai/Reise-2026",
-		"c-none":        "",
+		"c-none":        "/claude.ai",
 	}
 	for k, w := range want {
 		if got[k] != w {
 			t.Errorf("%s: cwd %q, want %q", k, got[k], w)
 		}
+	}
+	if as := a.Assigned(); len(as) != 2 || as["claude-ai:c-mapped"] != "/home/mara/notizen" || as["claude-ai:c-proj-mapped"] != "/home/mara/src/wetterwarte" {
+		t.Errorf("assigned = %v", as)
 	}
 	// The project fields are known to the format check.
 	r, err := a.CheckFormat(context.Background())

@@ -58,9 +58,9 @@ func cwAt(day, h, m int) time.Time { return time.Date(2026, time.August, day, h,
 
 // CoworkSessions are the native IDs of the local Cowork sessions.
 var CoworkSessions = []string{
-	"c0de0000-0000-4000-8000-000000000001",
-	"c0de0000-0000-4000-8000-000000000002",
-	"c0de0000-0000-4000-8000-000000000003",
+	"7f3c9a21-4b6e-4d8a-9e2f-1a5c8b3d7e01",
+	"2d8e5b47-9c1a-4f3e-8b6d-4e9a2c7f1b02",
+	"c4a9e1f6-3b7d-4a2c-9f8e-6d1b5a3c8e03",
 }
 
 func coworkPlan() []cwSession {
@@ -96,7 +96,7 @@ func coworkPlan() []cwSession {
 					answer: "Gern."},
 			},
 		},
-		{local: "local_c0de1000-0000-4000-8000-000000000004", cli: "c0de0000-0000-4000-8000-000000000004", title: "Tankbelege vom August",
+		{local: "local_c0de1000-0000-4000-8000-000000000004", cli: "e8b2d4f7-1c9a-4e6b-a3d5-9f7c2e1b4a04", title: "Tankbelege vom August",
 			folder: fahrtenbuch.cwd, cloud: true},
 	}
 }

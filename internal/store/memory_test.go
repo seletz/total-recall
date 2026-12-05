@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/blobref"
+	"github.com/seletz/total-recall/internal/model"
 )
 
 // Synthetic memory files of two invented projects.
@@ -365,5 +366,32 @@ func TestWriteMemoryRoot(t *testing.T) {
 		if err != nil || state[memKey].Root != tc.want {
 			t.Errorf("root %q: state = %+v, %v; want root %q", tc.root, state[memKey], err, tc.want)
 		}
+	}
+}
+
+// TestSetSessionCwd: the working directory and git info of one session are
+// overwritten (import claude-ai --projects reassigns chats, #502); an
+// unknown session or the same values change nothing.
+func TestSetSessionCwd(t *testing.T) {
+	s, _ := openTestStore(t)
+	if err := s.WriteBatch(ctx, SourceState{}, []model.Session{{ID: "claude-ai:c1", Harness: "claude-ai", NativeID: "c1", Cwd: "/claude.ai"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id, cwd, root string
+		want          bool
+	}{
+		{"claude-ai:c1", "/w/fahrtenbuch", "/w/fahrtenbuch", true},
+		{"claude-ai:c1", "/w/fahrtenbuch", "/w/fahrtenbuch", false},
+		{"claude-ai:nope", "/w/x", "", false},
+	} {
+		changed, err := s.SetSessionCwd(ctx, tc.id, tc.cwd, tc.root, "")
+		if err != nil || changed != tc.want {
+			t.Errorf("SetSessionCwd(%s, %s) = %v, %v; want %v", tc.id, tc.cwd, changed, err, tc.want)
+		}
+	}
+	got, err := s.Session(ctx, "claude-ai:c1")
+	if err != nil || got.Cwd != "/w/fahrtenbuch" || got.GitRoot != "/w/fahrtenbuch" {
+		t.Errorf("session = %+v, %v", got, err)
 	}
 }

@@ -94,12 +94,13 @@ func TestPoolSplitsTheDemo(t *testing.T) {
 // TestPoolHosts: host-b is the agent box with sessions of the kompass
 // worktree and wetterwarte only, host-a the notebook with every other
 // directory; kompass is worked on from both, so its repository appears on
-// both hosts.
+// both hosts. The claude.ai chats on host-a without a folder (/claude.ai and
+// the path of their claude.ai project) are no directory and left out.
 func TestPoolHosts(t *testing.T) {
 	p := sharedPool(t)
 	cwds := map[string][]string{}
 	for _, h := range p.Hosts {
-		cwds[h.Host] = column(t, rawDB(t, h.Path), "SELECT DISTINCT cwd FROM sessions WHERE parent_id IS NULL ORDER BY cwd")
+		cwds[h.Host] = column(t, rawDB(t, h.Path), "SELECT DISTINCT cwd FROM sessions WHERE parent_id IS NULL AND cwd IS NOT NULL AND cwd <> '' AND cwd <> '/claude.ai' AND cwd NOT LIKE '/claude.ai/%' ORDER BY cwd")
 	}
 	onB := map[string]bool{demo.Home + "/src/kompass__worktrees/gpx": true, demo.Home + "/src/wetterwarte": true}
 	for _, c := range cwds["host-b"] {

@@ -193,7 +193,7 @@ func hostSQL(alias string) string {
 }
 
 // hostExpr is hostSQL for the schema of the open archive: the archive's
-// host before v13 (no host column), '' before v11 (no archive_meta).
+// host before v13 (no host column), ” before v11 (no archive_meta).
 func (s *Store) hostExpr(alias string) string {
 	switch v := s.Version(); {
 	case v >= PoolVersion:

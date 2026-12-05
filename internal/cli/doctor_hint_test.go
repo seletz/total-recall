@@ -121,9 +121,10 @@ func TestDoctorHintsJSON(t *testing.T) {
 			want: map[string][]string{
 				"wetterwarte": {"project", "category"}, "fahrtenbuch": {"project", "category"},
 				"dotfiles": {"project"}, "~/notizen": {"project"},
+				"/claude.ai": {"project", "category"},
 			},
 		},
-		{name: "categories only", config: demoCategories, want: map[string][]string{"wetterwarte": {"category"}, "fahrtenbuch": {"category"}}},
+		{name: "categories only", config: demoCategories, want: map[string][]string{"wetterwarte": {"category"}, "fahrtenbuch": {"category"}, "/claude.ai": {"category"}}},
 		{name: "neither configured", config: ""},
 		{name: "days 0", config: projects + demoCategories, args: []string{"--days", "0"}},
 	}

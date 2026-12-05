@@ -4,7 +4,7 @@
 ─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
 ───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
  2026-08-04 09:12  belege-pruefen                      peer│ Tankbelege des Monats zusammenfassen
-  Prüfe die Tankbelege auf Lücken im Datum                 │ cowork:c0de0000-0000-4000-8000-000000000…  mara/fahrtenbuch
+  Prüfe die Tankbelege auf Lücken im Datum                 │ cowork:7f3c9a21-4b6e-4d8a-9e2f-1a5c8b3d7…  mara/fahrtenbuch
 ▸2026-08-04 09:10  Tankbelege des Monats zusammenfa…  human│ 2026-08-04 09:10 – 09:24 (14m)  main
   Fasse die Tankbelege vom Juli aus belege.csv zusammen    │────────────────────────────────────────────────────────────
  2026-08-04 09:24  Tankbelege des Monats zusammenfa…  agent│── 09:10  human ◄

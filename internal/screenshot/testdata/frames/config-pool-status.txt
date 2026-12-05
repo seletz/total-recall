@@ -2,29 +2,29 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  [status] settings projects actions setup                                            ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- archive                 ~/.local/share/total-recall/archive.db
- host                    host-a  archive de00000000000000000000000000a001
- size                    11.1 MiB  2830 pages, 0 free
- page size               4096  maintenance rebuilds with 16384 and saves space
- schema                  v14, binary v14
- raw                     1.7 MiB in 22016 events
- blobs                   22 blobs, 0.0 MiB  5 files 0.0 MiB
- meta records            0.0 MiB in 19 records
- sessions                948
- events                  22016
- sources                 942
- last ingest (claude)    2026-11-02 10:00  0s ago
- last ingest (cowork)    2026-11-02 10:00  0s ago
- last ingest (crush)     2026-11-02 10:00  0s ago
- last ingest (opencode)  2026-11-02 10:00  0s ago
- last backup             ~/Documents/total-recall/archive-2026-11-02.db.zst  7h00m ago
- pool                    ~/pool/host-a/archive-2026-11-02.db.zst  7h00m ago
- log                     ~/.local/share/total-recall/total-recall.log
- config                  ~/.config/total-recall/config.toml  loaded
+ archive                  ~/.local/share/total-recall/archive.db
+ host                     host-a  archive de00000000000000000000000000a001
+ size                     11.1 MiB  2833 pages, 0 free
+ page size                4096  maintenance rebuilds with 16384 and saves space
+ schema                   v14, binary v14
+ raw                      1.7 MiB in 22026 events
+ blobs                    22 blobs, 0.0 MiB  5 files 0.0 MiB
+ meta records             0.0 MiB in 20 records
+ sessions                 951
+ events                   22026
+ sources                  943
+ last ingest (claude)     2026-11-02 10:00  0s ago
+ last ingest (claude-ai)  2026-11-02 10:00  0s ago
+ last ingest (cowork)     2026-11-02 10:00  0s ago
+ last ingest (crush)      2026-11-02 10:00  0s ago
+ last ingest (opencode)   2026-11-02 10:00  0s ago
+ last backup              ~/Documents/total-recall/archive-2026-11-02.db.zst  7h00m ago
+ pool                     ~/pool/host-a/archive-2026-11-02.db.zst  7h00m ago
+ log                      ~/.local/share/total-recall/total-recall.log
+ config                   ~/.config/total-recall/config.toml  loaded
 
- problems                none
- errors                  none in the last 24h
-
+ problems                 none
+ errors                   none in the last 24h
 
 
 
