@@ -349,3 +349,21 @@ func TestWriteMemoryCwd(t *testing.T) {
 		t.Errorf("other harness = %+v", other)
 	}
 }
+
+// TestWriteMemoryRoot: the root a project was seen in is kept, an empty
+// one keeps the stored root, a new one replaces it (#495).
+func TestWriteMemoryRoot(t *testing.T) {
+	s, _ := openTestStore(t)
+	for _, tc := range []struct{ root, want string }{
+		{"", ""},
+		{"/home/a/.claude/projects", "/home/a/.claude/projects"},
+		{"", "/home/a/.claude/projects"},
+		{"/home/b/.claude/projects", "/home/b/.claude/projects"},
+	} {
+		writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Root: tc.root, Observed: ts("2026-10-01T10:00:00Z")})
+		state, err := s.MemoryState(ctx, memHarness)
+		if err != nil || state[memKey].Root != tc.want {
+			t.Errorf("root %q: state = %+v, %v; want root %q", tc.root, state[memKey], err, tc.want)
+		}
+	}
+}

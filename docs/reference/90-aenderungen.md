@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.16.0 (unveröffentlicht)
+
+### Behoben
+
+- **Gedächtnis je `projects_dir`** ([#495](https://github.com/seletz/total-recall/issues/495)): Ein Lauf über ein anderes Transkript-Verzeichnis, etwa ein Hook unter einem zweiten Konto mit eigenem `CLAUDE_CONFIG_DIR` oder ein Einlesen mit einer zweiten Konfiguration, markierte das [Projekt-Gedächtnis](10-befehle.md#memory) aller übrigen Projekte als gelöscht; der nächste normale Lauf legte es als neue Fassung wieder an. Jetzt merkt sich das Archiv je Projekt das Verzeichnis und löscht nur dort. Ein symbolischer Link auf denselben Ordner zählt als derselbe Ordner. Schema v14 fügt dafür eine Spalte an: einmal `total-recall migrate`, Millisekunden ([Update](../how-to/10-installieren.md)). Wer `store_memory = false` nur deshalb gesetzt hatte, kann es wieder einschalten.
+
 ## v1.15.0
 
 Ein neues Schema für Pools aus mehreren Rechnern und zwei Fehlerbehebungen. Schema v13 merkt sich, von welchem Rechner eine Session stammt; das braucht der Live-Abgleich, bei dem jeder Rechner laufend an eine Zentrale liefert, statt einmal am Tag ein Backup in den [Pool-Ordner](../how-to/69-pool-verzeichnis.md) zu legen. Der Live-Abgleich ist enthalten, aber noch experimentell und abgeschaltet. Wer ihn nicht nutzt, migriert einmal und merkt sonst nichts davon: Befehle, Ausgaben und TUI auf einem einzelnen Rechner bleiben, wie sie waren.

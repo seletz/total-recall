@@ -19,7 +19,8 @@ import (
 // differ; the content is redacted with Redactor.Text before the store
 // hashes it. A file that is gone, or every file of a project whose memory
 // directory is gone, is recorded as deleted, unless the harness's data
-// directory is missing altogether. One lock per harness keeps parallel
+// directory is missing altogether; with a harness.MemoryRooter only for
+// the projects last seen in the root scanned (#495). One lock per harness keeps parallel
 // hooks from scanning twice; a locked harness counts as Locked.
 func Memory(ctx context.Context, d Deps) (Summary, error) {
 	r := newRun(d)
@@ -68,6 +69,12 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 	if err != nil {
 		return err
 	}
+	root := ""
+	if mr, ok := ms.(harness.MemoryRooter); ok && complete {
+		if root, err = mr.MemoryRoot(); err != nil {
+			return err
+		}
+	}
 	st := r.deps.Store
 	state, err := st.MemoryState(ctx, h)
 	if err != nil {
@@ -82,7 +89,11 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 		}
 		seen[p.Key] = true
 		known, stored := state[p.Key]
-		u := store.MemoryUpdate{Harness: h, Key: p.Key}
+		// A project last seen in another root (or stored before the root
+		// was kept) moves to this one; its files missing here are not
+		// deleted on the move, only on a later scan of this root.
+		moved := stored && known.Root != root
+		u := store.MemoryUpdate{Harness: h, Key: p.Key, Root: root}
 		onDisk := make(map[string]bool, len(p.Files))
 		for _, f := range p.Files {
 			onDisk[f.Path] = true
@@ -106,7 +117,9 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 			}
 			u.Changes = append(u.Changes, store.MemoryChange{Path: f.Path, Size: f.Size, MTime: f.MTime, Content: []byte(text)})
 		}
-		u.Changes = append(u.Changes, deletions(known, onDisk)...)
+		if !moved {
+			u.Changes = append(u.Changes, deletions(known, onDisk)...)
+		}
 		if known.Cwd == "" {
 			if !loaded {
 				if candidates, err = st.SessionCwds(ctx); err != nil {
@@ -121,7 +134,7 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 				}
 			}
 		}
-		if stored && len(u.Changes) == 0 && u.Cwd == "" {
+		if stored && !moved && len(u.Changes) == 0 && u.Cwd == "" {
 			continue
 		}
 		if err := r.writeMemory(ctx, u); err != nil {
@@ -137,7 +150,9 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if seen[k] {
+		// Only the projects of this root: the others belong to another
+		// projects dir (account) or were never scanned since schema v14.
+		if seen[k] || state[k].Root != root {
 			continue
 		}
 		if dels := deletions(state[k], nil); len(dels) > 0 {

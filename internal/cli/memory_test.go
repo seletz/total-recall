@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -351,5 +352,54 @@ func TestMemoryProjectPathFromKey(t *testing.T) {
 	}
 	if out := e.mustRun(t, "memory"); !strings.Contains(out, "(path unknown)") || strings.Contains(out, "mein/projekt") {
 		t.Errorf("table:\n%s", out)
+	}
+}
+
+// TestMemoryHooksFromTwoAccounts: with projects_dir left to its default,
+// a hook under another CLAUDE_CONFIG_DIR (a second account) scans that
+// account's projects dir; it must not mark the memory of the first as
+// deleted, nor the first account's hook the second's (#495).
+func TestMemoryHooksFromTwoAccounts(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	cfg := fmt.Sprintf("db = %q\ntimezone = \"Europe/Berlin\"\n\n[backup]\ndir = %q\n\n[git]\nresolve = false\n", e.db, e.backups)
+	if err := os.WriteFile(e.configPath, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
+	accounts := map[string]string{"a": filepath.Join(e.dir, "accounts", "a"), "b": filepath.Join(e.dir, "accounts", "b")}
+	for name, dir := range accounts {
+		p := filepath.Join(dir, "projects", "-w-"+name, "memory", "MEMORY.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("# Memory of "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, d, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, account := range []string{"a", "b", "a", "b"} {
+		e.env = map[string]string{"CLAUDE_CONFIG_DIR": accounts[account]}
+		if r := e.run(t, `{"session_id":"x","hook_event_name":"SessionStart","source":"startup"}`, "ingest", "--hook"); r.code != 0 {
+			t.Fatalf("hook %s: exit %d: %s", account, r.code, r.stderr)
+		}
+		if n := e.count(t, "SELECT count(*) FROM memory_versions WHERE sha256 IS NULL"); n != 0 {
+			t.Errorf("after hook %d (account %s): %d deletions", i+1, account, n)
+		}
+	}
+	if n := e.count(t, "SELECT count(*) FROM memory_versions"); n != 2 {
+		t.Errorf("versions = %d, want 2", n)
+	}
+	e.env = nil
+	files := decode[[]MemoryFileJSON](t, e.mustRun(t, "memory", "--json", "--deleted"))
+	if len(files) != 2 {
+		t.Fatalf("files = %+v", files)
+	}
+	for _, f := range files {
+		if f.Deleted {
+			t.Errorf("deleted: %+v", f)
+		}
 	}
 }

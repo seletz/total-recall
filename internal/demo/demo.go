@@ -158,8 +158,13 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	return relocate(ctx, path, ArchiveID, [2]string{projects, Projects}, [2]string{filepath.Join(tmp, "crush"), Home + "/src"},
-		openCodeMove(openCodeDB))
+	moves := [][2]string{{projects, Projects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB)}
+	// The memory keeps its projects dir with symbolic links resolved
+	// (macOS: /var is /private/var).
+	if real, err := filepath.EvalSymlinks(projects); err == nil && real != projects {
+		moves = append(moves, [2]string{real, Projects})
+	}
+	return relocate(ctx, path, ArchiveID, moves...)
 }
 
 // relocate rewrites the transcript paths of the archive at dbPath from the
@@ -175,9 +180,13 @@ func relocate(ctx context.Context, dbPath, id string, moves ...[2]string) (Summa
 	// sources only.
 	for _, m := range moves {
 		from, to := m[0], m[1]
-		if _, err := db.ExecContext(ctx, "UPDATE sources SET path = ? || substr(path, ?) WHERE substr(path, 1, ?) = ?",
-			to, len(from)+1, len(from), from); err != nil {
-			return Summary{}, fmt.Errorf("demo: relocate: %w", err)
+		for _, q := range []string{
+			"UPDATE sources SET path = ? || substr(path, ?) WHERE substr(path, 1, ?) = ?",
+			"UPDATE memory_projects SET root = ? || substr(root, ?) WHERE substr(root, 1, ?) = ?",
+		} {
+			if _, err := db.ExecContext(ctx, q, to, len(from)+1, len(from), from); err != nil {
+				return Summary{}, fmt.Errorf("demo: relocate: %w", err)
+			}
 		}
 	}
 	// The transcripts were written just before the ingest: their mtime

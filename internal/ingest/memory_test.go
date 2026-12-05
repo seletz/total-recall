@@ -1,12 +1,15 @@
 package ingest
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/seletz/total-recall/internal/harness"
+	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/redact"
 	"github.com/seletz/total-recall/internal/store"
@@ -42,7 +45,13 @@ func memEnv(t *testing.T) *env {
 
 func (e *env) memFile(t *testing.T, key, name, content, mtime string) {
 	t.Helper()
-	p := filepath.Join(e.projects, key, "memory", name)
+	e.memFileIn(t, e.projects, key, name, content, mtime)
+}
+
+// memFileIn writes a memory file below the projects dir root.
+func (e *env) memFileIn(t *testing.T, root, key, name, content, mtime string) {
+	t.Helper()
+	p := filepath.Join(root, key, "memory", name)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -209,5 +218,120 @@ func TestMemoryLocked(t *testing.T) {
 	sum := memory(t, e)
 	if sum.Locked != 1 || sum.MemoryVersions != 0 {
 		t.Errorf("locked = %+v", sum)
+	}
+}
+
+// withProjects returns e's deps scanning the projects dir dir instead,
+// as a hook or `ingest` under another CLAUDE_CONFIG_DIR does (#495).
+func (e *env) withProjects(dir string) Deps {
+	d := e.deps
+	d.Adapters = []harness.Adapter{claude.New(dir)}
+	return d
+}
+
+func memoryWith(t *testing.T, d Deps) Summary {
+	t.Helper()
+	sum, err := Memory(ctx, d)
+	if err != nil || len(sum.Errors) != 0 {
+		t.Fatalf("Memory = %+v, %v", sum, err)
+	}
+	return sum
+}
+
+// TestMemoryPerRoot: deletions are found per projects dir (root), not per
+// harness (#495). A scan of a second root (another account, a Cowork
+// session) leaves the projects of the first alone; a symbolic link to the
+// same dir is the same root; rows from before the root was kept take it
+// over on their first scan and are never deleted by a scan of another
+// root.
+func TestMemoryPerRoot(t *testing.T) {
+	type step struct {
+		name string
+		// dir is "a" (e.projects), "b" (a second root), "link" (a
+		// symbolic link to a); run makes changes on disk first.
+		dir                 string
+		run                 func(t *testing.T, e *env, b string)
+		versions, deletions int
+	}
+	rmFile := func(key, name string) func(t *testing.T, e *env, b string) {
+		return func(t *testing.T, e *env, _ string) {
+			if err := os.Remove(filepath.Join(e.projects, key, "memory", name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	rmMemory := func(key string) func(t *testing.T, e *env, b string) {
+		return func(t *testing.T, e *env, _ string) {
+			if err := os.RemoveAll(filepath.Join(e.projects, key, "memory")); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	forgetRoots := func(t *testing.T, e *env, _ string) {
+		// Simulate rows written before the root was kept (schema < 14).
+		db, err := sql.Open("sqlite", "file:"+e.dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = db.Close() }()
+		if _, err := db.ExecContext(ctx, `UPDATE memory_projects SET root = ''`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		// projects is how many projects the archive holds at the end:
+		// none twice, whatever root saw them.
+		projects int
+		steps    []step
+	}{
+		{"second root leaves the first alone", 3, []step{
+			{name: "a", dir: "a", versions: 3},
+			{name: "b", dir: "b", versions: 1},
+			{name: "a again", dir: "a"},
+			{name: "b again", dir: "b"},
+			{name: "file gone in a", dir: "a", run: rmFile("-w-alpha", "deploy.md"), deletions: 1},
+			{name: "b after the deletion in a", dir: "b"},
+			{name: "memory dir gone in a", dir: "a", run: rmMemory("-w-beta"), deletions: 1},
+		}},
+		{"a link to the root is the same root", 2, []step{
+			{name: "a", dir: "a", versions: 3},
+			{name: "link", dir: "link"},
+			{name: "file gone, seen through the link", dir: "link", run: rmFile("-w-alpha", "deploy.md"), deletions: 1},
+			{name: "a", dir: "a"},
+		}},
+		{"rows without a root take the scanned one", 3, []step{
+			{name: "a", dir: "a", versions: 3},
+			{name: "b scans rows without root", dir: "b", run: forgetRoots, versions: 1},
+			{name: "a takes them over", dir: "a"},
+			{name: "then deletions in a count", dir: "a", run: rmMemory("-w-beta"), deletions: 1},
+			{name: "b", dir: "b"},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := memEnv(t)
+			b := filepath.Join(e.dir, "account-b", "projects")
+			e.memFileIn(t, b, "-w-gamma", "notes.md", "gamma notes\n", "2026-10-03T08:00:00Z")
+			link := filepath.Join(e.dir, "account-c", "projects")
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(e.projects, link); err != nil {
+				t.Fatal(err)
+			}
+			dirs := map[string]string{"a": e.projects, "b": b, "link": link}
+			for _, s := range tc.steps {
+				if s.run != nil {
+					s.run(t, e, b)
+				}
+				sum := memoryWith(t, e.withProjects(dirs[s.dir]))
+				if sum.MemoryVersions != s.versions || sum.MemoryDeleted != s.deletions {
+					t.Errorf("%s: versions %d, deleted %d; want %d, %d", s.name, sum.MemoryVersions, sum.MemoryDeleted, s.versions, s.deletions)
+				}
+			}
+			if n := e.count(t, "SELECT count(*) FROM memory_projects"); n != tc.projects {
+				t.Errorf("projects = %d, want %d", n, tc.projects)
+			}
+		})
 	}
 }

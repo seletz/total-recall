@@ -12,11 +12,11 @@
   ingest all                read every transcript of every harness from the stored offset · migrate first
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- migrate: migrate from schema v12 to v13 after a copy (archive.db.pre-v12.bak)
+ migrate: migrate from schema v13 to v14 after a copy (archive.db.pre-v13.bak)
  y confirms, esc cancels
-   schema    v12 -> v13, 1 pending migration:
-     v13   live sync of a pool: sessions.host, sources and memory_projects unique per host (rebuilt, ids and offsets ke…
-   backup    ~/.local/share/total-recall/archive.db.pre-v12.bak
+   schema    v13 -> v14, 1 pending migration:
+     v14   memory per projects dir: memory_projects.root, so a scan of another projects dir (a second account) marks no…
+   backup    ~/.local/share/total-recall/archive.db.pre-v13.bak
    space     about 0.3 MiB free needed next to the database (copy and migration)
 
 

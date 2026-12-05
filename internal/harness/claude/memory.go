@@ -93,6 +93,21 @@ func (a *Adapter) Memory() ([]harness.MemoryProject, bool, error) {
 	return out, true, nil
 }
 
+// MemoryRoot implements harness.MemoryRooter: the projects dir, absolute
+// and with symbolic links resolved (accounts whose projects dir links to
+// one shared dir have one root).
+func (a *Adapter) MemoryRoot() (string, error) {
+	dir, err := a.root()
+	if err != nil {
+		return "", err
+	}
+	r, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", fmt.Errorf("claude: memory root: %w", err)
+	}
+	return r, nil
+}
+
 // memoryFiles lists the memory files below mdir.
 func memoryFiles(mdir string) ([]harness.MemoryFile, error) {
 	files := []harness.MemoryFile{}

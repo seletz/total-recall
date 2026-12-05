@@ -124,6 +124,28 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.16.0 (Schema v14)** merkt sich je Gedächtnis-Projekt, in welchem `projects_dir` es lag ([#495](https://github.com/seletz/total-recall/issues/495)). Vorher markierte ein Lauf über ein anderes Verzeichnis, etwa ein Hook unter einem zweiten Konto mit eigenem `CLAUDE_CONFIG_DIR`, das Gedächtnis aller übrigen Projekte als gelöscht, und der nächste normale Lauf legte es als neue Fassung wieder an. Die Migration fügt nur eine Spalte an und dauert Millisekunden (auf einer Kopie mit 1,6 GB: 2,3 s, fast alles für die Sicherungskopie); Schritt 3 und 4 entfallen. Der nächste Lauf trägt das Verzeichnis nach. Gegen eine Kopie des Demo-Archivs, die v1.15.0 angelegt hat:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (11.0 MiB)
+schema    v13 -> v14, 1 pending migration:
+  v14   memory per projects dir: memory_projects.root, so a scan of another projects dir (a second account) marks no memory deleted; moves no data, the next memory scan fills it
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v13.bak
+space     about 13.8 MiB free needed next to the database (copy and migration)
+store: schema v13 -> v14: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v13.bak
+store: migration v14 applied (1ms)
+migrated v13 -> v14 (41ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v13.bak can be removed once everything works
+```
+
+In der TUI migriert die Aktion `migrate` auf der Seite **actions** des Reiters config dasselbe, mit demselben Plan vor der Bestätigung ([TUI: anstehende Migration](../reference/30-tui.md#actions)):
+
+![Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung](../assets/screenshots/config-migrate.png)
+
+*Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung*
+
+Wer schon falsche Löschungen hat, sieht sie mit `total-recall memory --timeline` oder in der TUI in der [Zeitleiste](../reference/30-tui.md#memory-viewer) eines Projekts (Reiter memory, Projekt mit ++enter++ öffnen, dann `t`): eine Löschung (`✗`), auf die bald dieselbe Datei wieder als hinzugefügt (`+`) folgt. Sie bleiben in der Historie; der Stand jetzt stimmt.
+
 **v1.15.0 (Schema v13)** bereitet das Archiv auf den [Live-Abgleich eines Agenten-Pools](71-pool-live.md) vor, der noch experimentell ist: Jede Session kann einen Host tragen, von dem sie kam, und zwei kleine Tabellen halten den Stand des Abgleichs ([Herkunft im Pool](../reference/40-schema.md#herkunft)). Die Migration kopiert nur die Tabellen `sources` und `memory_projects` und dauert auch bei einem großen Archiv Sekunden; Schritt 3 und 4 entfallen. Wer den Live-Abgleich nicht nutzt, merkt danach keinen Unterschied. Gegen eine Kopie des Demo-Archivs, die v1.14.0 angelegt hat:
 
 ```text
