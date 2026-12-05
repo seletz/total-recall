@@ -166,35 +166,65 @@ func memoryProjects(ctx context.Context, st *store.Store, cfg *config.Config) ([
 }
 
 // selectProjects returns the projects --project names: exact matches of
-// the name, native key, cwd or git root first, else every project with
-// ref in one of them or in the remote URL. Empty ref selects all.
+// the native key or cwd first (they name one memory directory), else exact
+// matches of the name or git root (a worktree shares the git root of its
+// repository), else every project with ref in one of them or in the remote
+// URL. Empty ref selects all.
 func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 	if ref == "" {
 		return ps, nil
 	}
-	var exact, part []memProject
+	var dir, exact, part []memProject
 	for _, p := range ps {
-		fields := []string{p.Name, p.Key, p.Cwd, p.GitRoot}
-		for _, f := range fields {
-			if f != "" && f == ref {
-				exact = append(exact, p)
-				break
-			}
+		switch ref {
+		case p.Key, p.Cwd:
+			dir = append(dir, p)
 		}
-		for _, f := range append(fields, p.GitRemoteURL) {
+		switch ref {
+		case p.Name, p.GitRoot:
+			exact = append(exact, p)
+		}
+		for _, f := range []string{p.Name, p.Key, p.Cwd, p.GitRoot, p.GitRemoteURL} {
 			if f != "" && strings.Contains(f, ref) {
 				part = append(part, p)
 				break
 			}
 		}
 	}
-	if len(exact) > 0 {
+	switch {
+	case len(dir) > 0:
+		return dir, nil
+	case len(exact) > 0:
 		return exact, nil
+	case len(part) > 0:
+		return part, nil
 	}
-	if len(part) == 0 {
-		return nil, errKind(ErrKindNotFound, fmt.Errorf("no project with memory matches %q", ref))
+	return nil, errKind(ErrKindNotFound, fmt.Errorf("no project with memory matches %q", ref))
+}
+
+// projectLabels names the projects for a message: the name; with the path
+// when several share the name; with the native key when several share name
+// and path (two harnesses in one directory). Each label tells one project
+// apart, and the name alone or the part in parentheses selects it with
+// --project.
+func projectLabels(ps []memProject) []string {
+	names, paths := map[string]int{}, map[[2]string]int{}
+	for _, p := range ps {
+		names[p.Name]++
+		paths[[2]string{p.Name, p.Path}]++
 	}
-	return part, nil
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = p.Name
+		if names[p.Name] > 1 {
+			where := p.Path
+			if where == "" || paths[[2]string{p.Name, p.Path}] > 1 {
+				where = p.Key
+			}
+			out[i] += " (" + where + ")"
+		}
+	}
+	return out
 }
 
 func projectIDs(ps []memProject) []int64 {
@@ -370,11 +400,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 		return errKind(ErrKindNotFound, fmt.Errorf("no memory file %q", file))
 	case 1:
 	default:
-		names := make([]string, len(found))
-		for i, p := range found {
-			names[i] = p.Name
-		}
-		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of several projects (%s); choose one with --project", file, strings.Join(names, ", ")))
+		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of %d projects: %s; choose one with --project and the name, or the path or key in parentheses", file, len(found), strings.Join(projectLabels(found), ", ")))
 	}
 	p := found[0]
 	out := []MemoryVersionJSON{}
