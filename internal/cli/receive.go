@@ -122,7 +122,7 @@ func (h *hostsCache) load() (central.Hosts, error) {
 func (h *hostsCache) get() central.Hosts {
 	hs, err := h.load()
 	if err != nil {
-		h.logf("receive: hosts file %s: %v (keeping %d hosts)", h.path, err, len(hs))
+		h.logf("receive: hosts file %s: %v (keeping %s)", h.path, err, plural(len(hs), "host"))
 	}
 	return hs
 }
@@ -222,7 +222,7 @@ Experimental: set TOTAL_RECALL_EXPERIMENTAL=sync.`,
 			if noTLS {
 				scheme = "http"
 			}
-			logf("receive: listening on %s://%s for %d hosts, archive %s (schema v%d)", scheme, ln.Addr(), len(hs), cfg.DB, st.Version())
+			logf("receive: listening on %s://%s for %s, archive %s (schema v%d)", scheme, ln.Addr(), plural(len(hs), "host"), cfg.DB, st.Version())
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
