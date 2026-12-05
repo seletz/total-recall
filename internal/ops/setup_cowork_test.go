@@ -77,7 +77,9 @@ func TestAdaptersCowork(t *testing.T) {
 	if !strings.Contains(strings.Join(names, ","), "cowork") {
 		t.Errorf("adapters = %v", names)
 	}
-	if HarnessLabel("cowork") != "Cowork" {
-		t.Errorf("label = %q", HarnessLabel("cowork"))
+	for h, want := range map[string]string{"cowork": "Cowork", "claude-ai": "claude.ai"} {
+		if got := HarnessLabel(h); got != want {
+			t.Errorf("label %s = %q, want %q", h, got, want)
+		}
 	}
 }

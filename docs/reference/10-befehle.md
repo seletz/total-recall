@@ -96,6 +96,35 @@ Danach enthält `raw` die ganze, nur tokenweise maskierte Zeile, Bilder und Doku
 
 Mehr dazu: [Hooks einrichten](../how-to/20-hooks-einrichten.md).
 
+## `import` { #import }
+
+Liest den Datenexport einer Harness ein, deren Sessions in der Cloud laufen und kein lokales Transkript hinterlassen ([#500](https://github.com/seletz/total-recall/issues/500)). Die einzige Art ist `claude-ai`: der Export von claude.ai (Einstellungen, Datenschutz, Daten exportieren). claude.ai schickt einen Link auf eine ZIP-Datei; `import` liest die ZIP-Datei, den entpackten Ordner oder `conversations.json` selbst.
+
+```sh
+total-recall import claude-ai ~/Downloads/data-2026-10-08.zip
+total-recall import claude-ai ~/Downloads/data-2026-10-08/        # entpackt
+```
+
+Jeder Chat wird eine Session der Harness `claude-ai` mit seinem Namen als Titel, jede Nachricht ein Event (bei Antworten eines je Text, Tool-Aufruf und Tool-Ergebnis). Ausgabe gegen einen synthetischen Export mit zwei Chats:
+
+```text
+$ total-recall import claude-ai ~/Downloads/data-2026-10-08.zip
+scanned 1 files: 1 changed, 0 unchanged, 0 locked; 6 new events, 1 meta records, 2 sessions touched (3ms)
+
+$ total-recall sessions --harness claude-ai
+START             DUR  ID        NAME                 REPO  BRANCH  HUMAN  AGENT
+2026-10-07 21:00  1m   b81e07d4  Packliste                          1      1
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten                1      2
+```
+
+- **Wiederholen:** Derselbe Export noch einmal ändert nichts (`0 changed, 1 unchanged`). Ein späterer Export desselben Kontos bringt nur, was neu ist: Nachrichten werden an ihrer UUID erkannt, ein fortgesetzter Chat bekommt die neuen Nachrichten dazu. Was man in claude.ai löscht, bleibt im Archiv.
+- **Anhänge und Dateien:** Ein Dokument, dessen Text claude.ai ausgelesen hat, steht mit diesem Text als [Meta-Record](40-schema.md#session_meta) (`attachment`) im Archiv, maskiert wie `raw`; die Nachricht nennt es als `[attachment: NAME]`. Von hochgeladenen Dateien (Bilder) enthält der Export nur den Namen (`[file: NAME]`).
+- **Projekte:** Der Export sagt nicht, zu welchem Projekt ein Chat gehört; die Sessions haben vorerst kein Arbeitsverzeichnis und damit kein Projekt.
+- **Nicht automatisch:** Den Export stößt man in claude.ai an, der Link kommt per Mail. `ingest --all` und die Hooks lesen Exporte nicht; jeder Export wird einmal mit `import` eingelesen.
+- **Format:** Der Export ist nicht dokumentiert. `doctor --harness claude-ai` prüft die bisher importierten Exporte auf Felder und Inhaltstypen, die `import` nicht kennt (siehe [`doctor`](#doctor)).
+
+In der TUI erscheinen die Chats wie jede Session: in der Suche, im Reiter stats (Harness `claude-ai`) und mit ++enter++ als Session.
+
 ## `reindex` { #reindex }
 
 Bestimmt abgeleitete Felder gespeicherter Events neu, ohne die Transkripte zu lesen.
@@ -1576,6 +1605,7 @@ total-recall doctor                  # Claude Code
 total-recall doctor --harness crush  # Crush
 total-recall doctor --harness opencode  # OpenCode
 total-recall doctor --harness cowork    # Cowork (Claude Desktop)
+total-recall doctor --harness claude-ai # die importierten Exporte von claude.ai
 total-recall doctor --json
 ```
 
@@ -1625,7 +1655,7 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode` oder `cowork` |
+| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
 | `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
@@ -1716,6 +1746,14 @@ Hat keine Session ein lokales Transkript, ist die Zeile ein Hinweis: `none with 
 ```text
 harness cowork: 3 sources, 12 lines
 versions (newest first): 2.1.300 (10)
+no unknown record types, content blocks or missing fields
+```
+
+Für den Export von claude.ai prüft `doctor --harness claude-ai` die bisher importierten Exporte. Gezählt werden Chats und Nachrichten (`lines`); gemeldet werden Felder (`unknown fields`, als `conversation.FELD`, `message.FELD`, `block.FELD`, `attachment.FELD`, `file.FELD`) und Inhaltstypen (`content/TYP`), die `import` nicht kennt, und fehlende Pflichtfelder, je mit der Stelle (`EXPORT:conversation N message M`), nie mit Inhalt. Unbekanntes geht nicht verloren: Es bleibt in `raw`. Gegen den Export oben:
+
+```text
+harness claude-ai: 1 sources, 6 lines
+versions (newest first): none
 no unknown record types, content blocks or missing fields
 ```
 
