@@ -27,6 +27,7 @@ Alle Befehle außer `version` und `views` lesen die Konfiguration von `total-rec
 | `--archive PATH` | Archiv statt `db` der Konfiguration |
 | `--db PATH` | Analyse-Datenbank; Standard: `analytics.duckdb` neben dem Archiv |
 | `--tz ZONE` | primäre Zeitzone statt `timezone` der Konfiguration |
+| `--version`, `-v` | Version ausgeben und beenden, wie [`version`](#version) |
 
 Die Beispiele laufen auf dem Demo-Archiv (Benutzer `mara`, Zone Europe/Berlin). Im Demo-Archiv haben nur die vier Sessions von OpenCode und die vier von Cowork Token-Angaben; die Token-Spalten sind sonst 0. Die Beispiele zum [Pool](#pool) laufen auf dem Demo-Pool, dessen zwei Hosts Tokens und Modelle haben.
 
@@ -641,6 +642,8 @@ total-recall-analytics version [--json]
 
 Zeigt die Version des Programms, die gelinkte DuckDB-Version mit Commit und Plattform und die eingebauten Erweiterungen. Weil der Befehl DuckDB öffnet, ist er zugleich die Probe, ob das Programm auf dem Rechner läuft.
 
+`total-recall-analytics --version` (kurz `-v`) gibt dasselbe aus wie `version`, wie bei `total-recall --version`; JSON gibt es nur mit `version --json`.
+
 | Option | Bedeutung |
 |---|---|
 | `--json` | Ausgabe als JSON |
@@ -651,6 +654,15 @@ Beispiel (Linux, Snapshot-Build, in einem Container ohne Netz):
 $ total-recall-analytics version
 total-recall-analytics  1.11.0
 DuckDB                  v2.0.1 (8d78114e90, linux_amd64)
+extensions              core_functions, icu, json, parquet, sqlite_scanner (compiled in)
+```
+
+Dasselbe mit `--version` (macOS, Build aus dem Quellcode, daher `dev`):
+
+```console
+$ total-recall-analytics --version
+total-recall-analytics  dev
+DuckDB                  v2.0.1 (8d78114e90, osx_arm64)
 extensions              core_functions, icu, json, parquet, sqlite_scanner (compiled in)
 ```
 

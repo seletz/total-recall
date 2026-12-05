@@ -16,6 +16,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 - **Projekte für Chats aus claude.ai** ([#501](https://github.com/seletz/total-recall/issues/501), [#502](https://github.com/seletz/total-recall/issues/502)): [`import claude-ai --projects DATEI`](10-befehle.md#import) ordnet Chats Ordnern zu (je Chat, Projekt-UUID oder Projektname aus claude.ai), auch schon importierte. Ein Chat eines Projekts in claude.ai ohne Ordner zählt unter `/claude.ai/<Projektname>`, ein Chat ohne Projekt unter `/claude.ai`; beides ordnet eine [`[[project]]`](20-konfiguration.md#project)-Definition jederzeit zu.
 
 - **Demo-Archiv mit Cowork und claude.ai** ([#499](https://github.com/seletz/total-recall/issues/499), [#502](https://github.com/seletz/total-recall/issues/502)): Das synthetische Demo-Archiv enthält drei Sessions von Cowork Anfang August (eine mit Subagent und Gedächtnis) und drei importierte Chats aus claude.ai im September und Oktober (einer per Zuordnungsdatei in fahrtenbuch, einer im Projekt „Reiseplanung“ von claude.ai, einer ohne Projekt): 951 Sessions, 22026 Events. Die Beispielausgaben der Doku und die Screenshots folgen dem.
+- **`total-recall-analytics --version`** ([#489](https://github.com/seletz/total-recall/issues/489)): wie bei `total-recall` gibt `--version` (kurz `-v`) dasselbe aus wie der Befehl [`version`](15-analyse.md#version); bisher war die Option unbekannt.
 
 ### Behoben
 
