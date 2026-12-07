@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.16.0 (unveröffentlicht)
+## v1.16.0
 
 Zwei neue Quellen für das Archiv und eine Fehlerbehebung beim Projekt-Gedächtnis. `total-recall` liest jetzt auch die Sessions von **Cowork**, dem Agentenmodus von Claude Desktop, soweit Claude Desktop sie lokal abgelegt hat, und importiert den **Datenexport von claude.ai**: So kommen auch Chats aus claude.ai und Sessions von Cowork, die in der Cloud liefen, ins Archiv, durchsuchbar und in der Statistik wie die von Claude Code. Beides geschieht nur, wenn man es einschaltet oder aufruft. Das neue Schema v14 behebt einen Fehler, durch den ein Lauf unter einem zweiten Konto das Gedächtnis aller übrigen Projekte als gelöscht markierte. Wer nur Claude Code nutzt, migriert einmal und merkt sonst nichts davon.
 
