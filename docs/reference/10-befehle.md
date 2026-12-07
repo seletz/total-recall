@@ -112,9 +112,9 @@ $ total-recall import claude-ai ~/Downloads/data-2026-10-08.zip
 scanned 1 files: 1 changed, 0 unchanged, 0 locked; 6 new events, 1 meta records, 2 sessions touched (3ms)
 
 $ total-recall sessions --harness claude-ai
-START             DUR  ID        NAME                 REPO  BRANCH  HUMAN  AGENT
-2026-10-07 21:00  1m   b81e07d4  Packliste                          1      1
-2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten                1      2
+START             DUR  ID        NAME                 REPO          BRANCH  HUMAN  AGENT
+2026-10-07 21:00  1m   b81e07d4  Packliste            Reiseplanung          1      1
+2026-10-07 20:00  5m   5f3a91c2  Wetterdaten glätten  claude.ai             1      2
 ```
 
 - **Wiederholen:** Derselbe Export noch einmal ändert nichts (`0 changed, 1 unchanged`). Ein späterer Export desselben Kontos bringt nur, was neu ist: Nachrichten werden an ihrer UUID erkannt, ein fortgesetzter Chat bekommt die neuen Nachrichten dazu. Was man in claude.ai löscht, bleibt im Archiv.
@@ -1349,7 +1349,7 @@ $ total-recall backup --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": true,
-  "size_bytes": 2008773,
+  "size_bytes": 2003349,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1364,7 +1364,7 @@ $ total-recall backup --if-older 24h --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": false,
-  "size_bytes": 2008773,
+  "size_bytes": 2003349,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1430,7 +1430,7 @@ total-recall pool --dir /srv/pool/total-recall --json
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
@@ -1438,8 +1438,8 @@ host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de0000000000
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
