@@ -40,7 +40,7 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
 host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  944.4 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
 ```
 
 In der TUI zeigt die Seite Status der Ansicht Config die Zeile `pool` mit der Kopie dieses Rechners. Einzelheiten mit Screenshots: [Pool-Verzeichnis einrichten](69-pool-verzeichnis.md).

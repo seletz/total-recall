@@ -291,7 +291,7 @@ $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 15.3 MiB, 11 views, zone Europe/Berlin
 
 SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG  CHANGED  LAST BATCH                          ARCHIVE
-host-a  host-a  22000   944       22000     0        0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
+host-a  host-a  22026   951       22026     0        0        2 incremental 2026-11-27T23:58:39Z  /home/mara/.local/share/total-recall/archive.db
 ```
 
 JSON: `analytics_db`, `size_bytes`, `tz`, `zones`, `views`, `sources` mit je `source`, `host`, `archive`, `archive_id` (`null` ohne Kennung), `archive_found`, `last_seq`, `backlog`, `archive_rev` (die Revision des Archivs beim letzten Lauf, `null` ohne), `changed_sessions` (`null` wie `?` oben), `newer_copy` (das neuere Backup im Pool, sonst `null`; `backlog` und `changed_sessions` gelten dann für die entpackte ältere Kopie), `events`, `sessions` und `last_batch` (`batch_id`, `mode`, `started_at`, `finished_at` in UTC, `seq_from`, `seq_to`, `events`, `sessions`).

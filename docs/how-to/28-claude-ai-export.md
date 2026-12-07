@@ -113,7 +113,7 @@ total-recall doctor --harness claude-ai
 ```
 
 ```text
-harness claude-ai: 1 sources, 6 lines
+harness claude-ai: 1 sources, 8 lines
 versions (newest first): none
 no unknown record types, content blocks or missing fields
 ```
