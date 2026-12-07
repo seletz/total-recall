@@ -44,6 +44,12 @@ func TestSelectProjects(t *testing.T) {
 		{"/w/fahrtenbuch", []string{"-w-fahrtenbuch", "vm/-sessions-ufer"}},
 		{"vm/-sessions-ufer", []string{"vm/-sessions-ufer"}},
 		{"-w-fahrtenbuch", []string{"-w-fahrtenbuch"}},
+		// A trailing slash, as shell completion appends it, or a doubled
+		// one names the same directory.
+		{"/w/kompass/", []string{"-w-kompass"}},
+		{"/w/kompass__worktrees/gpx/", []string{"-w-kompass--worktrees-gpx"}},
+		{"/w//fahrtenbuch/", []string{"-w-fahrtenbuch", "vm/-sessions-ufer"}},
+		{"vm/-sessions-ufer/", []string{"vm/-sessions-ufer"}},
 	} {
 		got, err := selectProjects(memProjectsKompass(), c.ref)
 		if err != nil {

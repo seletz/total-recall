@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -169,11 +170,13 @@ func memoryProjects(ctx context.Context, st *store.Store, cfg *config.Config) ([
 // the native key or cwd first (they name one memory directory), else exact
 // matches of the name or git root (a worktree shares the git root of its
 // repository), else every project with ref in one of them or in the remote
-// URL. Empty ref selects all.
+// URL. Empty ref selects all. ref is cleaned like a path first, so the
+// trailing slash shell completion appends names the same directory.
 func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 	if ref == "" {
 		return ps, nil
 	}
+	ref = filepath.Clean(ref)
 	var dir, exact, part []memProject
 	for _, p := range ps {
 		switch ref {

@@ -417,3 +417,29 @@ func TestCheckFormatDataFlowAndDerivedFrom(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckFormatHookProgress: Claude Code 2.1.34 to 2.1.63 wrote a
+// progress record for each hook run (data.type hook_progress), seen in the
+// subagent transcripts of old Cowork sessions. It is a known meta record
+// and must not count as drift, in a session and in a subagent. The
+// fixture is synthetic.
+func TestCheckFormatHookProgress(t *testing.T) {
+	if !slices.Contains(MetaRecordTypes(), "progress") {
+		t.Errorf("progress not in metaTypes")
+	}
+	pr := `{"parentUuid":"u1","isSidechain":true,"userType":"external","cwd":"/w","sessionId":"s","version":"2.1.34","gitBranch":"main","agentId":"a1","slug":"x","type":"progress","data":{"type":"hook_progress","hookEvent":"PostToolUse","hookName":"PostToolUse:Read","command":"true"},"parentToolUseID":"t1","toolUseID":"t1","timestamp":"2026-01-01T10:00:02Z","uuid":"p1"}`
+	dir := writeTree(t, map[string]string{
+		"-w/s.jsonl":                    drUserLine("u1", "2.1.34", `"hi"`) + "\n" + pr + "\n",
+		"-w/s/subagents/agent-a1.jsonl": drUserLine("u2", "2.1.34", `"go"`) + "\n" + pr + "\n",
+	})
+	r, err := New(dir).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Clean() {
+		t.Errorf("progress reported as drift: %+v", r.UnknownRecordTypes)
+	}
+	if r.Sources != 2 || r.Lines != 4 {
+		t.Errorf("sources, lines = %d, %d, want 2, 4", r.Sources, r.Lines)
+	}
+}
