@@ -24,12 +24,12 @@ import (
 // eventFilters are the filters of the event search without actor: the
 // kind types fix the actor themselves.
 var eventFilters = []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterName, FilterAccount, FilterAccountGroup,
-	FilterProject, FilterSession, FilterRaw, FilterAttachment, FilterHost}
+	FilterProject, FilterSession, FilterRaw, FilterAttachment, FilterHost, FilterTenant}
 
 // fileFilters are the filters of the file search: the session filters;
 // the words are matched in the content, so no FTS syntax and no actor.
 var fileFilters = []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterName, FilterAccount, FilterAccountGroup,
-	FilterProject, FilterSession, FilterHost}
+	FilterProject, FilterSession, FilterHost, FilterTenant}
 
 func withFilters(base []string, more ...string) []string {
 	return append(slices.Clone(base), more...)

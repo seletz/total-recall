@@ -160,6 +160,8 @@ Subagents are separate sessions with `parent_id` set and a native id like `agent
 
 A resumed session is a new session: `continued_in` of the old one holds the full id of the new one (the new one may not be archived yet), and `sessions --json` derives `continued_from` the other way round. Follow the chain with `show` to read a piece of work that spans several sessions. `account_id` and `organization_id` say which harness account the session ran on; one account can belong to several organizations (a single and a team subscription), so a login is the pair. `sessions --account NAME|ID` filters by it, `stats --by account` groups by it, and the accounts can be named and put into groups (`[[account]]`, `[accounts]` or a login registry): `--account-group G` filters `sessions`, `search` and `stats`, `stats --by account-group` groups by it. In a central archive of a pool (live sync), `--host H` keeps the sessions of one host in `sessions`, `search`, `timeline` and `stats`, `stats --by host` groups by host, and `show` names the host of a session that came from another host; the hosts sum to the total. Subagent sessions count with the login of their parent. `unknown` is a session without any login, i.e. archived before the harness wrote the record. Archives written before schema v4 get both after `total-recall ingest --all --reread`.
 
+A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME` and `stats --tenant NAME` keep one tenant, `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
+
 ### Computed fields of `sessions --json`
 
 `repo`, `duration_seconds`, `human_events`, `agent_events` and `events` are computed by the command. They are **not** columns of the `sessions` table; `SELECT s.events FROM sessions s` fails with `no such column`. In SQL use `coalesce(git_remote_url, git_root, cwd)`, `julianday(ended_at) - julianday(started_at)` and counts over `events`. `display_name` is a generated column and works in SQL.
@@ -410,6 +412,10 @@ One object per session.
 | `account` | computed: the name the config (`[[account]]`, `[accounts]`) or the login registry gives the login (account + organization); `null` without one. Subagent sessions take the login of their parent |
 | `organization` | computed: the name of the organization alone; `null` without one |
 | `account_group` | computed: the group of the login; `null` without one |
+| `tenant` | tenant (Mandant) of the session; `null` on the review list or while unassigned (since v1.17.0) |
+| `tenant_source` | where `tenant` comes from: `rule`, `account` or `manual`; `null` without a tenant |
+| `review_reason` | why a session without a tenant is on the review list: `ambiguous` or `no_match`; `null` otherwise |
+| `review_candidates` | with `ambiguous`: the tenants of the matching rules, sorted; `[]` otherwise |
 
 #### `show --json`
 

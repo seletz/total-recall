@@ -16,6 +16,49 @@ type TenantAssignment struct {
 	Candidates             []string
 }
 
+// TenantVersion is the schema version that has the tenant columns.
+const TenantVersion = 16
+
+// TenantReviewKey and TenantNoneKey are the keys of DimTenant for the
+// sessions on the review list and those not assigned at all; a tenant
+// name never contains parentheses.
+const (
+	TenantReviewKey = "(review)"
+	TenantNoneKey   = "(none)"
+)
+
+// needTenants refuses a tenant query on an archive before TenantVersion (a
+// copy or backup opened read-only): it has no tenant columns.
+func (s *Store) needTenants() error {
+	if v := s.Version(); v < TenantVersion {
+		return fmt.Errorf("%w (tenants need schema v%d, the archive has v%d)", ErrSchemaOutdated, TenantVersion, v)
+	}
+	return nil
+}
+
+// reviewSQL is the condition of a session on the review list.
+func reviewSQL(alias string) string {
+	return alias + ".tenant IS NULL AND " + alias + ".tenant_review IS NOT NULL"
+}
+
+// tenantCols are the tenant columns of the session aliased alias (tenant,
+// tenant_source, tenant_review, tenant_candidates), NULL for an archive
+// before TenantVersion (a read-only copy or backup).
+func (s *Store) tenantCols(alias string) string {
+	if s.Version() < TenantVersion {
+		return "NULL, NULL, NULL, NULL"
+	}
+	return alias + ".tenant, " + alias + ".tenant_source, " + alias + ".tenant_review, " + alias + ".tenant_candidates"
+}
+
+// tenantKeyExpr is the key of DimTenant for the session aliased alias.
+func (s *Store) tenantKeyExpr(alias string) string {
+	if s.Version() < TenantVersion {
+		return "'" + TenantNoneKey + "'"
+	}
+	return "COALESCE(" + alias + ".tenant, CASE WHEN " + alias + ".tenant_review IS NOT NULL THEN '" + TenantReviewKey + "' ELSE '" + TenantNoneKey + "' END)"
+}
+
 // TenantInput are the facts of a session its tenant is resolved by.
 type TenantInput struct {
 	ID string
@@ -192,6 +235,9 @@ type TenantCounts struct {
 // a central archive count with the tenant their host gave them.
 func (s *Store) TenantCounts(ctx context.Context) (TenantCounts, error) {
 	out := TenantCounts{Tenants: []TenantCount{}}
+	if err := s.needTenants(); err != nil {
+		return out, err
+	}
 	rows, err := s.db().QueryContext(ctx, `SELECT tenant, count(*) FROM sessions WHERE tenant IS NOT NULL GROUP BY tenant ORDER BY tenant`)
 	if err != nil {
 		return out, fmt.Errorf("store: tenant counts: %w", err)

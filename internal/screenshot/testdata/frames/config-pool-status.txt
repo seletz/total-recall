@@ -4,7 +4,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  archive                  ~/.local/share/total-recall/archive.db
  host                     host-a  archive de00000000000000000000000000a001
- size                     11.1 MiB  2851 pages, 0 free
+ size                     11.1 MiB  2846 pages, 0 free
  page size                4096  maintenance rebuilds with 16384 and saves space
  schema                   v16, binary v16
  raw                      1.7 MiB in 22026 events

@@ -449,8 +449,8 @@ Lines about transcripts that did not exist yet never count as errors.`,
 
 // filterFlags are the session filters shared by sessions and search.
 type filterFlags struct {
-	since, until, repo, harness, name, account, accountGroup, host string
-	limit                                                          int
+	since, until, repo, harness, name, account, accountGroup, host, tenant string
+	limit                                                                  int
 }
 
 func (f *filterFlags) register(c *cobra.Command, defaultLimit int) {
@@ -463,6 +463,7 @@ func (f *filterFlags) register(c *cobra.Command, defaultLimit int) {
 	fl.StringVar(&f.name, "name", "", "session name substring")
 	fl.StringVar(&f.account, "account", "", "login: a name from [accounts], [[account]] or the registry, \"account/organization\", an account ID or a prefix of it")
 	fl.StringVar(&f.accountGroup, "account-group", "", "logins of this group ([[account]] group or the registry)")
+	fl.StringVar(&f.tenant, "tenant", "", "sessions of this tenant ([[tenant]], tenant of [[account]] or set by hand)")
 	fl.IntVar(&f.limit, "limit", defaultLimit, "maximum number of results (0 = no limit)")
 }
 
@@ -479,7 +480,7 @@ func (f *filterFlags) filter(cfg *config.Config) (store.SessionFilter, error) {
 		return store.SessionFilter{}, err
 	}
 	return store.SessionFilter{Since: since, Until: until, Repo: f.repo, Harness: f.harness, Name: f.name,
-		Host: f.host, Limit: f.limit}, nil
+		Host: f.host, Tenant: f.tenant, Limit: f.limit}, nil
 }
 
 // SessionJSON is a session in JSON output. Every key is always present;
@@ -531,6 +532,15 @@ type SessionJSON struct {
 	Account        NullString `json:"account"`
 	Organization   NullString `json:"organization"`
 	AccountGroup   NullString `json:"account_group"`
+	// Tenant is the tenant of the session, TenantSource where it comes
+	// from (account, rule, manual); ReviewReason why a session without a
+	// tenant is on the review list (ambiguous, no_match) and
+	// ReviewCandidates the tenants of the matching rules (ambiguous;
+	// [] otherwise). All null and [] while unassigned (since v1.17.0).
+	Tenant           NullString `json:"tenant"`
+	TenantSource     NullString `json:"tenant_source"`
+	ReviewReason     NullString `json:"review_reason"`
+	ReviewCandidates []string   `json:"review_candidates"`
 }
 
 // sessionJSON converts a session; accounts names and groups its login.
@@ -546,7 +556,21 @@ func sessionJSON(s store.SessionInfo, accounts *account.Resolver) SessionJSON {
 		HumanEvents:     s.HumanEvents, AgentEvents: s.AgentEvents, Events: s.Events, AttachmentCount: s.Attachments,
 		ContinuedIn: NullString(s.ContinuedIn), ContinuedFrom: NullString(s.ContinuedFrom),
 		AccountID: NullString(s.AccountID), OrganizationID: NullString(s.OrganizationID), Account: NullString(id.Name),
-		Organization: NullString(id.OrganizationName), AccountGroup: NullString(id.Group)}
+		Organization: NullString(id.OrganizationName), AccountGroup: NullString(id.Group),
+		Tenant: NullString(s.Tenant), TenantSource: NullString(s.TenantSource), ReviewReason: NullString(s.TenantReview),
+		ReviewCandidates: append([]string{}, s.TenantCandidates...)}
+}
+
+// tenantCell is the tenant of a session in a table: the name, the review
+// list or nothing while unassigned.
+func tenantCell(s store.SessionInfo) string {
+	switch {
+	case s.Tenant != "":
+		return s.Tenant
+	case s.TenantReview != "":
+		return store.TenantReviewKey
+	}
+	return ""
 }
 
 // shortID is a reference accepted by show (unique prefix of the native ID).
@@ -652,6 +676,15 @@ path or remote URL).`,
 		if named {
 			head = append(head, "ACCOUNT")
 		}
+		// The TENANT column appears when a session of the list is
+		// assigned (a tenant or the review list).
+		tenants := false
+		for _, s := range list {
+			tenants = tenants || tenantCell(s) != ""
+		}
+		if tenants {
+			head = append(head, "TENANT")
+		}
 		if sf.Attachment != nil {
 			head = append(head, "ATTACHMENTS")
 		}
@@ -663,6 +696,9 @@ path or remote URL).`,
 			if named {
 				own := s.Owner()
 				row = append(row, accounts.Resolve(own.Account, own.Organization).Name)
+			}
+			if tenants {
+				row = append(row, tenantCell(s))
 			}
 			if sf.Attachment != nil {
 				row = append(row, strconv.Itoa(s.Attachments))
@@ -924,6 +960,16 @@ window.`,
 		}
 		if ident.Group != "" {
 			hdr = append(hdr, []string{"account group", ident.Group})
+		}
+		switch {
+		case s.Tenant != "":
+			hdr = append(hdr, []string{"tenant", s.Tenant + " (" + s.TenantSource + ")"})
+		case s.TenantReview != "":
+			v := "review: " + s.TenantReview
+			if len(s.TenantCandidates) > 0 {
+				v += " (" + strings.Join(s.TenantCandidates, ", ") + ")"
+			}
+			hdr = append(hdr, []string{"tenant", v})
 		}
 		hdr = append(hdr, sessionUsageRows(usage)...)
 		if err := table(w, nil, hdr); err != nil {
@@ -1355,7 +1401,7 @@ func (e *env) statsCmd() *cobra.Command {
 	var top int
 	var of outputFlags
 	var workday, humanOnly, allEvents, worktime, sessions, summary, tokens, tools, blocks, projects bool
-	var toolPath, toolPathIn, dayArg, accountGroup, host string
+	var toolPath, toolPathIn, dayArg, accountGroup, host, tenantName string
 	c := &cobra.Command{
 		Use:   "stats",
 		Short: "Activity per day, per repo and per weekday×hour, per period × project/agent/directory, first/last activity per day, or working time per project",
@@ -1451,6 +1497,9 @@ messages: the values are a lower bound.`,
 		}
 		if host != "" && (tools || workday || worktime || dayArg != "") {
 			return usagef("--host cannot be combined with --tools, --workday, --worktime or --day")
+		}
+		if tenantName != "" && (tools || workday || worktime || dayArg != "") {
+			return usagef("--tenant cannot be combined with --tools, --workday, --worktime or --day")
 		}
 		series := !tools && (period != "" || by != "" || cmd.Flags().Changed("top"))
 		if tools && (workday || worktime || tokens || period != "") {
@@ -1579,7 +1628,7 @@ messages: the values are a lower bound.`,
 			as, err := st.ActivitySeries(cmd.Context(), store.ActivityFilter{
 				Since: since, Until: until, Location: loc,
 				Period: opts.period, Dimension: opts.by, TopN: opts.top, Project: projects.Key,
-				Group: ownerGroupFunc(accounts), Owners: owners, Host: host,
+				Group: ownerGroupFunc(accounts), Owners: owners, Host: host, Tenant: tenantName,
 			})
 			if err != nil {
 				return err
@@ -1589,11 +1638,11 @@ messages: the values are a lower bound.`,
 			}
 			return writeSeriesTable(o.w, seriesJSON(as, opts, keyNames(as, opts, cfg.Home, accounts, projects), since, until, cfg.Timezone))
 		}
-		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host})
+		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName})
 		if err != nil {
 			return err
 		}
-		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host})
+		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName})
 		if err != nil {
 			return err
 		}
@@ -1612,8 +1661,9 @@ messages: the values are a lower bound.`,
 	c.Flags().StringVar(&sinceArg, "since", "", "from this time (instead of --month)")
 	c.Flags().StringVar(&untilArg, "until", "", "until this time; a date includes the whole day")
 	c.Flags().StringVar(&period, "period", "", "time series per day, week or month (instead of the day/repo/hour tables)")
-	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group or host (implies --period day)")
+	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group, host or tenant (implies --period day)")
 	c.Flags().StringVar(&host, "host", "", "only the sessions of this host of a pool (central archive); not with --tools, --workday, --worktime or --day")
+	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant; not with --tools, --workday, --worktime or --day")
 	c.Flags().StringVar(&accountGroup, "account-group", "", "only the logins of this group ([[account]] group or the registry); not with --tools, --workday, --worktime or --day")
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")

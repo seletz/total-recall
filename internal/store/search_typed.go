@@ -86,6 +86,8 @@ const (
 	FilterTool = "tool"
 	// FilterHost is SessionFilter.Host (CLI --host).
 	FilterHost = "host"
+	// FilterTenant is SessionFilter.Tenant (CLI --tenant).
+	FilterTenant = "tenant"
 )
 
 // typeDef is the search of one type and the filters it applies.
@@ -108,7 +110,7 @@ var typeDefs = []typeDef{
 	{TypeDocument, kindSearch(TypeDocument), withFilters(without(eventFilters, FilterAttachment), FilterActor)},
 	{TypeFile, (*Store).searchFileHits, fileFilters},
 	{TypeSession, (*Store).searchSessionHits, []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterName, FilterAccount, FilterAccountGroup,
-		FilterProject, FilterSession, FilterAttachment, FilterHost}},
+		FilterProject, FilterSession, FilterAttachment, FilterHost, FilterTenant}},
 	{TypeMemory, (*Store).searchMemoryHits, []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterProject, FilterRaw}},
 	{TypeAttachment, nil, nil},
 	{TypeMeta, nil, nil},
@@ -282,6 +284,7 @@ func (q TypedQuery) filters() []string {
 	add(q.Repo != "", FilterRepo)
 	add(q.Harness != "", FilterHarness)
 	add(q.Host != "", FilterHost)
+	add(q.Tenant != "", FilterTenant)
 	add(q.Name != "", FilterName)
 	add(q.Account != "" || q.Owners != nil, FilterAccount)
 	add(q.Project != nil, FilterProject)

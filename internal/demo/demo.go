@@ -26,6 +26,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/ops"
 	"os"
 	"path/filepath"
 	"strings"
@@ -162,6 +164,9 @@ func Build(ctx context.Context, path string) (Summary, error) {
 			return gitinfo.Info{}, gitinfo.ErrNotRepo
 		},
 		LockDir: filepath.Join(tmp, "locks"),
+	}
+	if deps.Tenants, err = tenants(tmp); err != nil {
+		return Summary{}, err
 	}
 	if err := replayMemory(ctx, projects, deps, &clock); err != nil {
 		return Summary{}, err
@@ -360,3 +365,21 @@ func (s session) lines(sid, agentID string, st style) []testfixture.Line {
 }
 
 func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z07:00") }
+
+// tenants is the tenant assignment of a config with AccountsTOML and
+// TenantsTOML, as the user of the demo has it.
+func tenants(dir string) (func(store.TenantInput) store.TenantAssignment, error) {
+	p := filepath.Join(dir, "tenants.toml")
+	if err := os.WriteFile(p, []byte(AccountsTOML+TenantsTOML), 0o644); err != nil {
+		return nil, fmt.Errorf("demo: %w", err)
+	}
+	cfg, err := config.Load(config.Options{ConfigFile: p, Home: Home, Getenv: func(string) string { return "" }})
+	if err != nil {
+		return nil, fmt.Errorf("demo: tenants: %w", err)
+	}
+	assign, err := ops.TenantAssigner(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("demo: tenants: %w", err)
+	}
+	return assign, nil
+}

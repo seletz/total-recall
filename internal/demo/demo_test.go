@@ -535,3 +535,34 @@ func TestClaudeAIInDemo(t *testing.T) {
 		}
 	}
 }
+
+// TestTenantsInDemo: the demo archive is assigned with demo.TenantsTOML:
+// kompass to acme, wetterwarte to globex, the personal projects to
+// privat; one claude.ai chat matches two tenants (ambiguous), one none
+// (no_match); hooli is configured but has no sessions (#524).
+func TestTenantsInDemo(t *testing.T) {
+	_, path := fixturedb.Demo(t)
+	db := rawDB(t, path)
+	for _, c := range []struct {
+		q    string
+		want int
+	}{
+		{"SELECT count(*) FROM sessions WHERE tenant IS NULL AND tenant_review IS NULL", 0},
+		{"SELECT count(*) FROM sessions WHERE tenant = 'acme' AND (cwd NOT LIKE '/home/mara/src/kompass%')", 0},
+		{"SELECT count(*) FROM sessions WHERE tenant = 'globex' AND cwd <> '/home/mara/src/wetterwarte'", 0},
+		{"SELECT count(*) FROM sessions WHERE tenant = 'hooli'", 0},
+		{"SELECT count(*) FROM sessions WHERE tenant_review = 'ambiguous' AND cwd = '/claude.ai/Reiseplanung' AND tenant_candidates = '[\"hooli\",\"privat\"]'", 1},
+		{"SELECT count(*) FROM sessions WHERE tenant_review = 'no_match' AND cwd = '/claude.ai'", 1},
+		{"SELECT count(*) FROM sessions WHERE tenant_review IS NOT NULL", 2},
+		{"SELECT count(*) FROM tenant_exits", 0},
+	} {
+		if n := count(t, db, c.q); n != c.want {
+			t.Errorf("%s = %d, want %d", c.q, n, c.want)
+		}
+	}
+	for _, name := range []string{"acme", "globex", "privat"} {
+		if n := count(t, db, "SELECT count(*) FROM sessions WHERE tenant = ? AND tenant_source = 'rule'", name); n == 0 {
+			t.Errorf("no session of %s by rule", name)
+		}
+	}
+}

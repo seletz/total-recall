@@ -71,9 +71,14 @@ const (
 	// pool (sessions.host, schema v13); sessions ingested here take the
 	// archive's own host (archive_meta), "" without one.
 	DimHost
+	// DimTenant groups by the tenant of the session (schema v16); the
+	// sessions on the review list fall under TenantReviewKey, those not
+	// assigned under TenantNoneKey, so the keys add up to the whole.
+	DimTenant
 )
 
-// String returns project, agent, directory, account, account-group or host.
+// String returns project, agent, directory, account, account-group, host or
+// tenant.
 func (d Dimension) String() string {
 	switch d {
 	case DimProject:
@@ -88,19 +93,21 @@ func (d Dimension) String() string {
 		return "account-group"
 	case DimHost:
 		return "host"
+	case DimTenant:
+		return "tenant"
 	}
 	return fmt.Sprintf("Dimension(%d)", int(d))
 }
 
 // ParseDimension returns the Dimension named by s: project, agent,
-// directory, account, account-group or host.
+// directory, account, account-group, host or tenant.
 func ParseDimension(s string) (Dimension, error) {
-	for _, d := range []Dimension{DimProject, DimAgent, DimDirectory, DimAccount, DimAccountGroup, DimHost} {
+	for _, d := range []Dimension{DimProject, DimAgent, DimDirectory, DimAccount, DimAccountGroup, DimHost, DimTenant} {
 		if d.String() == s {
 			return d, nil
 		}
 	}
-	return 0, fmt.Errorf("invalid dimension %q (project, agent, directory, account, account-group, host)", s)
+	return 0, fmt.Errorf("invalid dimension %q (project, agent, directory, account, account-group, host, tenant)", s)
 }
 
 // OtherKey is the key under which ActivitySeries folds the dimension values
@@ -144,6 +151,8 @@ type ActivityFilter struct {
 	Owners *OwnerSet
 	// Host keeps the sessions of this host (see SessionFilter.Host).
 	Host string
+	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant).
+	Tenant string
 }
 
 // ActivityCell is the activity of one dimension value in one period.
@@ -302,13 +311,18 @@ func (b *bucket) merge(o *bucket) {
 // and buckets in Go in f.Location. Subagent sessions resolve one level up to
 // their parent for DimProject and DimDirectory.
 func (s *Store) ActivitySeries(ctx context.Context, f ActivityFilter) (ActivitySeries, error) {
+	if f.Tenant != "" {
+		if err := s.needTenants(); err != nil {
+			return ActivitySeries{}, err
+		}
+	}
 	switch f.Period {
 	case PeriodDay, PeriodWeek, PeriodMonth:
 	default:
 		return ActivitySeries{}, fmt.Errorf("store: activity: invalid period %s", f.Period)
 	}
 	switch f.Dimension {
-	case DimProject, DimAgent, DimDirectory, DimAccount, DimAccountGroup, DimHost:
+	case DimProject, DimAgent, DimDirectory, DimAccount, DimAccountGroup, DimHost, DimTenant:
 	default:
 		return ActivitySeries{}, fmt.Errorf("store: activity: invalid dimension %s", f.Dimension)
 	}
@@ -333,7 +347,10 @@ func (s *Store) ActivitySeries(ctx context.Context, f ActivityFilter) (ActivityS
 	if f.Host != "" {
 		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
 	}
-	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+s.hostExpr("s")+`,
+	if f.Tenant != "" {
+		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
+	}
+	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+s.hostExpr("s")+`, `+s.tenantKeyExpr("s")+`,
 			s.harness, COALESCE(s.parent_id, ''), COALESCE(s.cwd, ''), COALESCE(s.git_root, ''),
 			COALESCE(p.cwd, ''), COALESCE(p.git_root, ''), COALESCE(s.account_id, ''), COALESCE(s.organization_id, ''), COALESCE(p.account_id, ''), COALESCE(p.organization_id, ''),
 			COALESCE(s.git_remote_url, ''), COALESCE(p.git_remote_url, '')
@@ -352,8 +369,8 @@ func (s *Store) ActivitySeries(ctx context.Context, f ActivityFilter) (ActivityS
 	var first, last time.Time
 	for rows.Next() {
 		var tsv sql.NullString
-		var actor, session, host, harness, parentID, cwd, gitRoot, pcwd, pgitRoot, account, org, paccount, porg, remote, premote string
-		if err := rows.Scan(&tsv, &actor, &session, &host, &harness, &parentID, &cwd, &gitRoot, &pcwd, &pgitRoot, &account, &org, &paccount, &porg, &remote, &premote); err != nil {
+		var actor, session, host, tenantKey, harness, parentID, cwd, gitRoot, pcwd, pgitRoot, account, org, paccount, porg, remote, premote string
+		if err := rows.Scan(&tsv, &actor, &session, &host, &tenantKey, &harness, &parentID, &cwd, &gitRoot, &pcwd, &pgitRoot, &account, &org, &paccount, &porg, &remote, &premote); err != nil {
 			return ActivitySeries{}, fmt.Errorf("store: activity: %w", err)
 		}
 		t := parseTime(tsv)
@@ -368,6 +385,9 @@ func (s *Store) ActivitySeries(ctx context.Context, f ActivityFilter) (ActivityS
 		key, dir := activityKey(f.Dimension, harness, parentID, cwd, gitRoot, pcwd, pgitRoot, owner, f.Group)
 		if f.Dimension == DimHost {
 			key, dir = host, false
+		}
+		if f.Dimension == DimTenant {
+			key, dir = tenantKey, false
 		}
 		if f.Dimension == DimProject && f.Project != nil {
 			key, dir = mapProject(f.Project, key, dir, remote, premote, pcwd, pgitRoot)
@@ -515,6 +535,9 @@ func (s *Store) otherActors(ctx context.Context, f ActivityFilter) (peer, automa
 	}
 	if f.Host != "" {
 		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.actor, COUNT(*)
 		FROM events e JOIN sessions s ON s.id = e.session_id
