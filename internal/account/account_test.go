@@ -55,6 +55,33 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+// TestResolveTenant: the tenant of a login follows the same order as name
+// and group: the pair before the account before the organization; an
+// entry without a tenant leaves it to the next one.
+func TestResolveTenant(t *testing.T) {
+	t.Parallel()
+	r := New([]Entry{
+		{ID: "a1", Organization: "o1", Name: "team", Tenant: "acme"},
+		{ID: "a1", Name: "mara", Tenant: "privat"},
+		{Organization: "o2", Name: "globex-org", Tenant: "globex"},
+		{ID: "a3", Name: "no-tenant"},
+		{Organization: "o3", Tenant: "hooli"},
+	}, nil)
+	for _, c := range []struct{ acc, org, want string }{
+		{"a1", "o1", "acme"},
+		{"a1", "o9", "privat"},
+		{"a1", "", "privat"},
+		{"a7", "o2", "globex"},
+		{"a3", "o3", "hooli"},
+		{"a3", "", ""},
+		{"", "", ""},
+	} {
+		if got := r.Resolve(c.acc, c.org).Tenant; got != c.want {
+			t.Errorf("Resolve(%q, %q).Tenant = %q, want %q", c.acc, c.org, got, c.want)
+		}
+	}
+}
+
 func TestConfigBeatsRegistryAcrossTiers(t *testing.T) {
 	t.Parallel()
 	r := New([]Entry{{ID: "a1", Name: "from-config"}}, []Entry{{ID: "a1", Organization: "o1", Name: "from-registry"}})

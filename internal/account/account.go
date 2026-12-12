@@ -24,6 +24,9 @@ type Entry struct {
 	ID, Organization string
 	AnyID            string
 	Name, Group      string
+	// Tenant is the default tenant of the sessions of the login; "" names
+	// none (see package tenant).
+	Tenant string
 }
 
 // Identity is what a Resolver knows about a login.
@@ -35,6 +38,9 @@ type Identity struct {
 	// OrganizationName names the organization alone (an entry with only
 	// an organization); "" without one.
 	OrganizationName string
+	// Tenant is the default tenant of the login's sessions; "" without
+	// one.
+	Tenant string
 }
 
 // Resolver looks up names and groups. Entries of the first list (the
@@ -91,6 +97,9 @@ func (r *Resolver) Resolve(account, org string) Identity {
 				}
 				if id.Group == "" {
 					id.Group = e.Group
+				}
+				if id.Tenant == "" {
+					id.Tenant = e.Tenant
 				}
 			}
 		}

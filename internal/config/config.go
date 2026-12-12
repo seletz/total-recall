@@ -35,6 +35,7 @@ import (
 	"github.com/seletz/total-recall/internal/canvas"
 	"github.com/seletz/total-recall/internal/figure"
 	"github.com/seletz/total-recall/internal/project"
+	"github.com/seletz/total-recall/internal/tenant"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/worktime"
 )
@@ -143,6 +144,9 @@ type Config struct {
 	// name, description, colour and the patterns that assign sessions to
 	// them. ProjectResolver validates and compiles them.
 	Projects []Project `toml:"project"`
+	// Tenants are the tenant rules ([[tenant]]) in file order.
+	// TenantResolver validates and compiles them.
+	Tenants []TenantRule `toml:"tenant"`
 
 	// Path is the config file that was considered (it may not exist).
 	Path string `toml:"-"`
@@ -250,6 +254,19 @@ type AccountEntry struct {
 	Organization string `toml:"organization"`
 	Name         string `toml:"name"`
 	Group        string `toml:"group"`
+	// Tenant is the default tenant of the login's sessions; a [[tenant]]
+	// rule overrides it (see package tenant).
+	Tenant string `toml:"tenant"`
+}
+
+// TenantRule is one [[tenant]] rule: the tenant name and the glob patterns
+// (syntax of [[project]]) matched against the git root or working
+// directory as a path and with "~", the remote URL, the derived and the
+// configured project name. Rules of different tenants that match the same
+// session make it ambiguous; see package tenant.
+type TenantRule struct {
+	Name  string     `toml:"name"`
+	Match StringList `toml:"match"`
 }
 
 // Built-in working time per project: gaps up to 20 minutes count in full,
@@ -687,6 +704,16 @@ var fields = []struct {
 	{"account", func(c *Config) string { return formatAccountEntries(c.AccountEntries) }},
 	{"account_registry", func(c *Config) string { return c.AccountRegistry }},
 	{"project", func(c *Config) string { return formatProjects(c.Projects) }},
+	{"tenant", func(c *Config) string { return formatTenants(c.Tenants) }},
+}
+
+// formatTenants formats the tenant rules as `[name = ["glob", …], …]`.
+func formatTenants(ts []TenantRule) string {
+	parts := make([]string, len(ts))
+	for i, t := range ts {
+		parts[i] = t.Name + " = " + formatList(t.Match)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
 }
 
 // formatProjects formats the project definitions as `[name (#rrggbb) =
@@ -719,8 +746,8 @@ func formatAccounts(m map[string]string) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-// formatAccountEntries formats the [[account]] tables as `[name (group) =
-// id/organization, …]`.
+// formatAccountEntries formats the [[account]] tables as `[name (group) ->
+// tenant = id/organization, …]`; group and tenant only when set.
 func formatAccountEntries(es []AccountEntry) string {
 	parts := make([]string, len(es))
 	for i, e := range es {
@@ -730,6 +757,9 @@ func formatAccountEntries(es []AccountEntry) string {
 		}
 		if e.Group != "" {
 			name += " (" + e.Group + ")"
+		}
+		if e.Tenant != "" {
+			name += " -> " + e.Tenant
 		}
 		parts[i] = name + " = " + strconv.Quote(account.Key(e.ID, e.Organization))
 	}
@@ -858,7 +888,7 @@ func (c *Config) AccountWarnings() []string {
 func (c *Config) AccountResolver() (*account.Resolver, []string, error) {
 	entries := make([]account.Entry, 0, len(c.AccountEntries)+len(c.Accounts))
 	for _, e := range c.AccountEntries {
-		entries = append(entries, account.Entry{ID: e.ID, Organization: e.Organization, Name: e.Name, Group: e.Group})
+		entries = append(entries, account.Entry{ID: e.ID, Organization: e.Organization, Name: e.Name, Group: e.Group, Tenant: e.Tenant})
 	}
 	entries = append(entries, account.FromNames(c.Accounts)...)
 	var reg []account.Entry
@@ -1059,8 +1089,8 @@ func (c *Config) validate() error {
 		switch {
 		case a.ID == "" && a.Organization == "":
 			return fmt.Errorf("config: account #%d: needs id or organization", i+1)
-		case a.Name == "" && a.Group == "":
-			return fmt.Errorf("config: account #%d: needs name or group", i+1)
+		case a.Name == "" && a.Group == "" && a.Tenant == "":
+			return fmt.Errorf("config: account #%d: needs name, group or tenant", i+1)
 		}
 	}
 	for _, l := range []struct {
@@ -1184,6 +1214,30 @@ func (c *Config) ProjectResolver() (project.Resolver, error) {
 		return project.Resolver{}, fmt.Errorf("config: %w", err)
 	}
 	return r, nil
+}
+
+// TenantResolver validates the [[tenant]] rules and the tenants of the
+// [[account]] entries and compiles the rules, with Home as "~" in the
+// patterns. A rule without a valid name or pattern and an account tenant
+// that is no valid name are errors; commands that never assign tenants do
+// not see them.
+func (c *Config) TenantResolver() (tenant.Resolver, error) {
+	for i, a := range c.AccountEntries {
+		if a.Tenant != "" {
+			if err := tenant.ValidName(a.Tenant); err != nil {
+				return tenant.Resolver{}, fmt.Errorf("config: account[%d]: %w", i, err)
+			}
+		}
+	}
+	rules := make([]tenant.Rule, 0, len(c.Tenants))
+	for i, t := range c.Tenants {
+		r, err := tenant.NewRule(t.Name, t.Match)
+		if err != nil {
+			return tenant.Resolver{}, fmt.Errorf("config: tenant[%d]: %w", i, err)
+		}
+		rules = append(rules, r)
+	}
+	return tenant.NewResolver(rules, c.Home), nil
 }
 
 // compileProjects builds the definitions of the raw entries, leaving out
@@ -1417,6 +1471,9 @@ func (c *Config) Problems() []error {
 		out = append(out, err)
 	}
 	if _, err := c.ProjectResolver(); err != nil {
+		out = append(out, err)
+	}
+	if _, err := c.TenantResolver(); err != nil {
 		out = append(out, err)
 	}
 	if c.AccountRegistry != "" {
