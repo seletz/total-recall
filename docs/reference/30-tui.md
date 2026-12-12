@@ -316,6 +316,7 @@ event: 2 of 3 hits, --limit 0 for all
 | `a` | Actor | `all` → `human` → `agent` → `peer` → `automation` → `tool` → `all` (`automation`: Meldungen und Aufträge der Automatik, zum Beispiel die Worker-Meldungen im Demo-Archiv) |
 | `i` | nur mit Anhang | `off` → `any` → `image` → `document` → `off`; aktiv steht `attach: …` in der Eingabezeile. Siehe [Anhänge finden](#anhaenge-finden) |
 | `t` | Zeitraum (Zeit des Events) | `all` → `7d` → `30d` → `90d` → `all` |
+| `T` | Mandant | `*` (alle) → jeder Mandant des Archivs → `*`; steht als `tenant: …` in der Eingabezeile, nur auf einem [Archiv mit Mandanten](#mandanten) |
 | `r` | Repo | Teilstring von Remote-URL, Git-Root oder Arbeitsverzeichnis. Öffnet ein Eingabefeld in der Statuszeile: ++enter++ oder ++tab++ übernimmt, ++esc++ verwirft. Leer löscht den Filter |
 | ++ctrl+r++ | Rohsyntax | FTS5-Syntax unverändert durchreichen (`AND`, `OR`, `NOT`, `"Phrase"`, `präfix*`), wie `search --raw`. Geht auch aus der Eingabe |
 
@@ -497,7 +498,7 @@ Zu jedem Anhang gehört der Kopf (Typ, Größe, Position unter den Anhängen, di
 
 *Statistik: gestapeltes Chart je Tag und Projekt, Kacheln mit Kennzahlen, Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) tragen ihre Farbe aus `[[project]]`, die übrigen Projekte die freien Reihenfarben*
 
-- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md) oder [OpenCode](../how-to/26-opencode-anbinden.md) als eigene Reihe da.
+- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis; auf einem Archiv mit [Mandanten](#mandanten) auch `t` Mandant, dazu der Filter `tenant:`), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md) oder [OpenCode](../how-to/26-opencode-anbinden.md) als eigene Reihe da.
 
 ![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt](../assets/screenshots/stats-agent.png)
 
@@ -535,6 +536,7 @@ Die Dimensionen:
 | `project` | Git-Root der Session, sonst ihr Arbeitsverzeichnis; Subagent-Sessions zählen zur Eltern-Session, Worktrees zum Hauptrepo | Basisname des Pfads. Gleiche Basisnamen bekommen das Elternverzeichnis dazu (`a/tools`, `b/tools`) |
 | `agent` | `claude main` (Session ohne Eltern) oder `claude subagent` | unverändert |
 | `directory` | Arbeitsverzeichnis der Session, bei Subagents das der Eltern-Session | voller Pfad |
+| `tenant` | [Mandant](20-konfiguration.md#tenant) der Session; die Sessions der Prüfliste unter `(review)`, die ohne Mandanten unter `(none)` (nur auf einem [Archiv mit Mandanten](#mandanten)) | unverändert |
 
 ### Heatmap
 
@@ -651,6 +653,109 @@ Hält das Archiv Sessions mehrerer Hosts, etwa das zentrale Archiv eines [live a
 - **Aktivität:** Die Umschaltzeile hat `host:` (`H` oder Klick); die Tage zeigen dann nur die Sessions dieses Hosts.
 
     ![Aktivität eines Hosts](../assets/screenshots/pool-activity.png)
+
+## Mandanten { #mandanten }
+
+Sind Sessions des Archivs einem [Mandanten](20-konfiguration.md#tenant) zugeordnet (seit v1.17.0, Schema v16), werten die Ansichten nach Mandanten aus und filtern nach ihnen. Angeboten werden die Mandanten, denen Sessions zugeordnet sind; ohne solche erscheint nichts davon. Ordnet man die ersten Sessions zu (Seite [Tenants](#tenants) der Config-Ansicht, [`tenant recompute`](10-befehle.md#tenant-recompute)), erscheinen Dimension und Filter mit dem nächsten [Neuladen](#neuladen), ohne Neustart. Der Filter steht in der Umschaltzeile bzw. Eingabezeile als `tenant: *` (alle) oder mit dem Namen. Ist die Zeile zu schmal, weicht `tenant: *` dem Zeitraum; ein gewählter Mandant steht immer da und zusätzlich in der Statuszeile (`· tenant acme`).
+
+**Statistik.** `t` oder ein Klick auf `tenant` wählt die Dimension Mandant: je Mandant eine Reihe, dazu `(review)` für die Sessions der Prüfliste und `(none)` für die ohne Mandanten; zusammen ergeben sie die Kacheln.
+
+![Statistik nach Mandant](../assets/screenshots/stats-tenant.png)
+
+*Statistik nach Mandant (`t` oder Klick auf `tenant`): je Mandant, dazu `(review)` und `(none)`; zusammen die Summe wie `stats --by tenant`*
+
+Dieselben Zahlen auf der Kommandozeile mit [`stats --by tenant`](10-befehle.md#stats-period) (Demo-Archiv, Fenster des Screenshots); `total *` ist die Kachel `human+agent` (537 + 1 881 = 2 418) mit 170 Sessions:
+
+```sh
+total-recall stats --period month --by tenant --since 2026-10-05 --until 2026-11-01
+```
+
+```text
+PERIOD   KEY       SESSIONS  HUMAN  AGENT
+2026-10  acme      93        301    1026
+2026-10  globex    52        156    588
+2026-10  privat    24        79     265
+2026-10  (review)  1         1      2
+total    acme      93        301    1026
+total    globex    52        156    588
+total    privat    24        79     265
+total    (review)  1         1      2
+total    *         170       537    1881
+```
+
+`T` oder ein Klick auf den Wert von `tenant:` schaltet den Filter weiter (alle → jeder Mandant). Chart, Tabelle, Kacheln und Heatmap zählen dann nur die Sessions dieses Mandanten, in jeder Dimension.
+
+![Statistik gefiltert auf einen Mandanten, mit Heatmap](../assets/screenshots/stats-tenant-filter.png)
+
+*Statistik gefiltert auf `acme` (`T`), mit Heatmap (`h`): nur die Sessions des Mandanten*
+
+Auf der Kommandozeile ist das [`stats --tenant`](10-befehle.md#stats-period); die Summe ist wieder die Kachel (301 + 1 026 = 1 327, 93 Sessions):
+
+```sh
+total-recall stats --period month --by project --tenant acme --since 2026-10-05 --until 2026-11-01
+```
+
+```text
+PERIOD   KEY      SESSIONS  HUMAN  AGENT
+2026-10  kompass  93        301    1026
+total    kompass  93        301    1026
+total    *        93        301    1026
+```
+
+**Suche.** Das Filterlabel hat das Segment `tenant:`; `T` in der Liste oder ein Klick darauf schaltet weiter (alle → jeder Mandant). Es gilt für Events, Dateien und Sessions, nicht für das Gedächtnis (mit dem Typ `memory` sagt das Label `(not memory)`). Die Treffer vom Typ `session` nennen ihren Mandanten (`tenant acme`, auf der Prüfliste `tenant (review)`), ebenso die zweite Kopfzeile der [Session](#session).
+
+![Suche mit Mandanten-Filter](../assets/screenshots/search-tenant.png)
+
+*Suche nach Sessions (`s`, `e` aus) mit Mandanten-Filter (`T`): nur Sessions von `acme`, jede nennt ihren Mandanten*
+
+Auf der Kommandozeile [`search --tenant`](10-befehle.md#search):
+
+```sh
+total-recall search Streaming --type session --tenant acme --limit 3
+```
+
+```text
+session  2026-10-31 11:58  Streaming-Parser  kompass  claude:7d1e02d7-02d7-4000-8000-0000000002d7
+    [Streaming]-Parser
+session  2026-10-28 09:02  Streaming-Parser  kompass  claude:7d1e02c7-02c7-4000-8000-0000000002c7
+    [Streaming]-Parser
+session  2026-10-23 10:26  Streaming-Parser  kompass  claude:7d1e02b6-02b6-4000-8000-0000000002b6
+    [Streaming]-Parser
+session: 3 of 30 hits, --limit 0 for all
+```
+
+**Aktivität und Tagesansicht.** Die Umschaltzeile der Aktivität hat `tenant:`; `T` oder ein Klick darauf schaltet weiter. Die Tage zeigen dann nur die Events der Sessions dieses Mandanten: erste und letzte Aktivität, Spanne, Woche und Kennzahlen.
+
+![Aktivität eines Mandanten](../assets/screenshots/activity-tenant.png)
+
+*Aktivität gefiltert auf `acme` (`T` oder Klick auf `tenant:`)*
+
+++enter++ auf einem Tag öffnet die [Tagesansicht](#tagesansicht) mit diesem Filter; die Titelzeile nennt ihn (`· tenant acme`). Blöcke, Projekte, Kategorien und die gebuchte Zeit zählen nur die Sessions des Mandanten. Die gebuchte Zeit wird wie bei `stats --worktime --tenant` und der Web-API [`/v1/worktime`](17-web-api.md#worktime) erst gefiltert und dann gerechnet: aus den eigenen Nachrichten in Sessions des Mandanten, Lücken zu Nachrichten anderer Mandanten zählen nicht. Sie ist darum kein Anteil der ungefilterten Zeit des Tages.
+
+![Tagesansicht eines Mandanten](../assets/screenshots/day-tenant.png)
+
+*Tagesansicht von `acme` am 2026-06-02: gebucht 34m, gerundet 45m*
+
+Dieselbe Zeit auf der Kommandozeile mit [`stats --worktime --tenant`](10-befehle.md#stats-worktime):
+
+```sh
+total-recall stats --worktime --tenant acme --since 2026-06-02 --until 2026-06-02
+```
+
+```text
+2026-06-02 04:00 – 2026-06-03 03:59 (Europe/Berlin, day starts 04:00, human events of tenant acme only)
+gaps up to 20m count in full, longer ones 3m · rounded up to 15m per category and day · holidays Baden-Württemberg
+a lower bound: meetings and work without an agent leave no messages
+
+DATE        DAY  CATEGORY  RAW  ROUNDED  HOLIDAY
+2026-06-02  Tue  kompass   34m  45m      -
+
+CATEGORY  RAW  ROUNDED  DAYS
+kompass   34m  45m      1
+total     34m  45m      1
+```
+
+Für die erste und letzte Aktivität und die Spanne eines Mandanten gibt es auf der Kommandozeile kein Gegenstück: [`stats --workday`](10-befehle.md#stats-workday) nimmt `--tenant` nicht an.
 
 ## Config { #config }
 
@@ -864,6 +969,7 @@ Die Standardbelegung ist für ein deutsches Mac-Layout gewählt: Keine Aktion h�
 | `a`, `t`, `r` | `search_actor`, `search_time`, `search_repo` | Suchtext | Filter Actor, Zeitraum, Repo |
 | `i` | `search_has_attachment` | Suchtext | Filter „nur mit Anhang“: aus → jeder Anhang → Bild → Dokument |
 | `H` | `search_host` | Suchtext | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
+| `T` | `search_tenant` | Suchtext | Filter Mandant: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
 | `e`, `u`, `g`, `c`, `o`, `I`, `D`, `f`, `s`, `m` | `search_type_event`, `search_type_input`, `search_type_answer`, `search_type_tool_call`, `search_type_tool_result`, `search_type_image`, `search_type_document`, `search_type_file`, `search_type_session`, `search_type_memory` | Suchtext | Typ `event`, `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` ein/aus |
 | `p`, `P` | `search_pin`, `search_project` | Suchtext | Projekt des markierten Treffers pinnen oder den Pin aufheben; Liste der Projekte öffnen |
 | `v` | `search_attach` | Suchtext | Anhänge des markierten Events ansehen (nur bei einem Treffer mit Anhang) |
@@ -922,6 +1028,8 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `h` | `stats_heatmap` | Heatmap ein/aus |
 | `g` | `stats_graphics` | Grafikmodus: auto → text → kitty → auto |
 | `o` | `stats_host` | Dimension Host (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
+| `t` | `stats_tenant` | Dimension Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
+| `T` | `stats_tenant_filter` | Filter Mandant: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
 
 ### Aktivität
 
@@ -936,6 +1044,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `p` | `activity_projects` | Balken nach Projekt statt nach Kernzeit färben, mit Legende |
 | `o` | `activity_order` | neuester Tag unten ↔ oben |
 | `H` | `activity_host` | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
+| `T` | `activity_tenant` | Filter Mandant: alle → jeder Mandant; die Tagesansicht übernimmt ihn (nur auf einem [Archiv mit Mandanten](#mandanten)) |
 | `K` / `J`, ++shift+up++ / ++shift+down++ | `activity_select_up`, `activity_select_down` | den gewählten Tag (`▸`) nach oben / unten bewegen |
 | ++enter++ | `activity_open` | die [Tagesansicht](#tagesansicht) des gewählten Tages öffnen (ein Klick auf die Zeile tut dasselbe) |
 | ++up++ / `k`, ++down++ / `j` | `activity_up`, `activity_down` | die Zeile darüber / darunter: erst durch die Zeilen der Periode scrollen, dann die Periode um einen Tag rücken (mit dem neuesten Tag unten ist ++up++ zurück, ++down++ vor; oben umgekehrt) |
