@@ -117,9 +117,11 @@ type Options struct {
 	// configuration does; "" without a name. nil names none: the session
 	// objects show "account/organization".
 	Account func(account, organization string) string
-	// Projects returns the namer of projects (the name stats --by project
-	// uses) for one request; nil leaves project null.
-	Projects func(ctx context.Context) (func(store.ProjectRef) string, error)
+	// Projects returns the namer of projects for one request: the name
+	// stats --by project uses and the name of the [[project]] rule that
+	// matches ("" for none); CatalogProjects builds it. nil leaves project
+	// null and project_key the repo path.
+	Projects func(ctx context.Context) (func(store.ProjectRef) (name, rule string), error)
 	// Logf receives one line per refused request and per internal error.
 	Logf func(format string, args ...any)
 }

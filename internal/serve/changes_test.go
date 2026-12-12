@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
 )
 
@@ -28,8 +29,8 @@ func changesServer(t *testing.T) (http.Handler, *store.Store) {
 			}
 			return ""
 		},
-		Projects: func(context.Context) (func(store.ProjectRef) string, error) {
-			return func(r store.ProjectRef) string { return "p:" + r.Key }, nil
+		Projects: func(context.Context) (func(store.ProjectRef) (string, string), error) {
+			return func(r store.ProjectRef) (string, string) { return "p:" + r.Key, "" }, nil
 		}})
 	return srv.Handler(), w
 }
@@ -134,8 +135,8 @@ func TestChangesSession(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	want := []string{"account", "ended_at", "git_remote_url", "harness", "id", "parent_id", "project", "repo_path", "review_candidates",
-		"review_reason", "started_at", "tenant", "tenant_source", "title"}
+	want := []string{"account", "ended_at", "git_remote_url", "harness", "id", "parent_id", "project", "project_key", "project_source", "repo_path",
+		"review_candidates", "review_reason", "started_at", "tenant", "tenant_source", "title"}
 	if !slices.Equal(keys, want) {
 		t.Errorf("session keys = %v, want %v", keys, want)
 	}
@@ -273,5 +274,44 @@ func TestChangesWithoutTenants(t *testing.T) {
 	}
 	if code, _, _ := get(t, h, http.MethodGet, TenantsPath); code != http.StatusNotFound {
 		t.Errorf("tenants without tenants = %d, want 404", code)
+	}
+}
+
+// TestChangesProjectKey: project_key is the name of the [[project]] rule
+// that matches, else the repo path; a rule over two roots is one project,
+// as in stats --by project.
+func TestChangesProjectKey(t *testing.T) {
+	st, _ := demoCopy(t)
+	def, err := project.NewDefinition("outdoor", "", "", []string{"~/src/wetterwarte", "~/src/fahrtenbuch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := project.NewResolver([]project.Definition{def}, "/home/mara")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(Options{Store: st, Version: "1.17.0", Projects: CatalogProjects(st, res)}).Handler()
+	type proj struct{ name, key, source string }
+	seen := map[string]proj{}
+	for _, tn := range []string{"globex", "privat"} {
+		_, c, _ := changesGet(t, h, url.Values{"tenant": {tn}, "limit": {"5000"}})
+		for _, e := range c.Changes {
+			s := e.Session
+			if s.ProjectKey == nil || s.ProjectSource == nil || s.Project == nil {
+				t.Fatalf("session without project key: %+v", s)
+			}
+			seen[*s.RepoPath] = proj{*s.Project, *s.ProjectKey, *s.ProjectSource}
+		}
+	}
+	for root, want := range map[string]proj{
+		"/home/mara/src/wetterwarte": {"outdoor", "outdoor", "rule"},
+		"/home/mara/src/fahrtenbuch": {"outdoor", "outdoor", "rule"},
+		"/home/mara/dotfiles":        {"dotfiles", "/home/mara/dotfiles", "git_root"},
+		// Without a repository: the full path, as in stats --json.
+		"/home/mara/notizen": {"/home/mara/notizen", "/home/mara/notizen", "cwd"},
+	} {
+		if got := seen[root]; got != want {
+			t.Errorf("%s = %+v, want %+v", root, got, want)
+		}
 	}
 }

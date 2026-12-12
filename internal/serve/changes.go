@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/seletz/total-recall/internal/account"
+	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tenant"
 )
@@ -62,6 +63,11 @@ type Session struct {
 	ReviewCandidates []string `json:"review_candidates"`
 	// Project is the name stats --by project uses.
 	Project *string `json:"project"`
+	// ProjectKey identifies the project: the name of the [[project]] rule
+	// that matches, else RepoPath; a rule over several roots is one
+	// project. ProjectSource says which: rule, git_root or cwd.
+	ProjectKey    *string `json:"project_key"`
+	ProjectSource *string `json:"project_source"`
 	// RepoPath is the git root, else the working directory.
 	RepoPath     *string `json:"repo_path"`
 	GitRemoteURL *string `json:"git_remote_url"`
@@ -165,15 +171,37 @@ func (s *Server) changes(r *http.Request) (any, error) {
 }
 
 // projectNames returns the namer of projects for one request.
-func (s *Server) projectNames(ctx context.Context) (func(store.ProjectRef) string, error) {
+func (s *Server) projectNames(ctx context.Context) (func(store.ProjectRef) (string, string), error) {
 	if s.o.Projects == nil {
-		return func(store.ProjectRef) string { return "" }, nil
+		return func(store.ProjectRef) (string, string) { return "", "" }, nil
 	}
 	return s.o.Projects(ctx)
 }
 
+// CatalogProjects is Options.Projects for an archive and the [[project]]
+// rules: the catalog of the project keys of the archive (loaded per
+// request, the archive grows) names them like stats --by project --json,
+// a directory without a repository by its full path.
+func CatalogProjects(st *store.Store, res project.Resolver) func(ctx context.Context) (func(store.ProjectRef) (string, string), error) {
+	return func(ctx context.Context) (func(store.ProjectRef) (string, string), error) {
+		cat, err := project.LoadCatalog(ctx, st, res, "")
+		if err != nil {
+			return nil, err
+		}
+		return func(r store.ProjectRef) (string, string) {
+			rule := ""
+			if r.Key != "" {
+				if d, ok := res.Definition(res.Key(r.Key, r.Dir, r.Remote)); ok {
+					rule = d.Name
+				}
+			}
+			return cat.Name(r), rule
+		}, nil
+	}
+}
+
 // session is the session object of an upsert.
-func (s *Server) session(si store.SessionInfo, project func(store.ProjectRef) string) *Session {
+func (s *Server) session(si store.SessionInfo, project func(store.ProjectRef) (string, string)) *Session {
 	out := &Session{ID: si.ID, Harness: si.Harness, ParentID: nullable(si.ParentID), Title: nullable(si.DisplayName()),
 		Tenant: nullable(si.Tenant), TenantSource: nullable(si.TenantSource), ReviewReason: nullable(si.TenantReview),
 		ReviewCandidates: append([]string{}, si.TenantCandidates...), GitRemoteURL: nullable(si.GitRemoteURL),
@@ -183,7 +211,17 @@ func (s *Server) session(si store.SessionInfo, project func(store.ProjectRef) st
 		ref = store.ProjectRef{Key: si.Cwd, Dir: true}
 	}
 	out.RepoPath = nullable(ref.Key)
-	out.Project = nullable(project(ref))
+	name, rule := project(ref)
+	out.Project = nullable(name)
+	switch {
+	case rule != "":
+		out.ProjectKey, out.ProjectSource = nullable(rule), nullable("rule")
+	case ref.Key == "":
+	case ref.Dir:
+		out.ProjectKey, out.ProjectSource = nullable(ref.Key), nullable("cwd")
+	default:
+		out.ProjectKey, out.ProjectSource = nullable(ref.Key), nullable("git_root")
+	}
 	if own := si.Owner(); own != (store.Owner{}) {
 		name := ""
 		if s.o.Account != nil {

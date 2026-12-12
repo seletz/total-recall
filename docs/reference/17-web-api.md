@@ -225,6 +225,8 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
         "review_reason": null,
         "review_candidates": [],
         "project": "wetterwarte",
+        "project_key": "/home/mara/src/wetterwarte",
+        "project_source": "git_root",
         "repo_path": "/home/mara/src/wetterwarte",
         "git_remote_url": "https://git.invalid/mara/wetterwarte",
         "started_at": "2026-05-04T07:02:00.000Z",
@@ -247,6 +249,8 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
         "review_reason": null,
         "review_candidates": [],
         "project": "wetterwarte",
+        "project_key": "/home/mara/src/wetterwarte",
+        "project_source": "git_root",
         "repo_path": "/home/mara/src/wetterwarte",
         "git_remote_url": "https://git.invalid/mara/wetterwarte",
         "started_at": "2026-05-04T09:06:00.000Z",
@@ -285,9 +289,20 @@ Das Objekt `session` enthält keine Nachrichten und keine Rohzeilen. Ein unbekan
 | `account` | das Login: sein Name aus der [Konfiguration](20-konfiguration.md#account), sonst `<account_id>/<organization_id>`; ein Subagent hat das seiner Eltern-Session; `null` ohne Login |
 | `tenant`, `tenant_source` | Mandant und Herkunft (`rule`, `account`, `manual`) |
 | `review_reason`, `review_candidates` | auf der Prüfliste der Grund (`ambiguous`, `no_match`) und bei `ambiguous` die Kandidaten |
-| `project` | der Projektname wie bei [`stats --by project`](10-befehle.md#stats-period) |
+| `project` | der Projektname wie bei [`stats --by project --json`](10-befehle.md#stats-period) (ein Verzeichnis ohne Repository als voller Pfad) |
+| `project_key` | die Identität des Projekts: der Name der [`[[project]]`](20-konfiguration.md#project)-Regel, die passt, sonst `repo_path`. Eine Regel über mehrere Roots ist ein Projekt, wie bei `stats --by project` |
+| `project_source` | woher `project_key` kommt: `rule` (eine Regel), `git_root` oder `cwd` (ohne Repository) |
 | `repo_path`, `git_remote_url` | Git-Root (ohne Repository das Arbeitsverzeichnis) und Remote-URL |
 | `started_at`, `ended_at` | Start und Ende (UTC) |
+
+Mit einer Regel über zwei Roots (`[[project]]` `name = "outdoor"`, `match = ["~/src/wetterwarte", "~/src/fahrtenbuch"]`) tragen die Sessions beider Repositories dasselbe Projekt, ohne Regel ist es der Pfad (je Session `repo_path`, `project`, `project_key`, `project_source`, gegen das Demo-Archiv):
+
+```text
+/home/mara/src/wetterwarte  outdoor             outdoor             rule
+/home/mara/src/fahrtenbuch  outdoor             outdoor             rule
+/home/mara/dotfiles         dotfiles            /home/mara/dotfiles  git_root
+/home/mara/notizen          /home/mara/notizen  /home/mara/notizen  cwd
+```
 
 Subagenten erscheinen als eigene Einträge, denn sie haben einen eigenen Mandanten. Sessions, die weder einem Mandanten zugeordnet sind noch auf der Prüfliste stehen, erscheinen nirgends.
 

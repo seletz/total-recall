@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/seletz/total-recall/internal/project"
 	"io/fs"
 	"net"
 	"net/http"
@@ -101,14 +100,8 @@ SIGINT/SIGTERM.
 			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf,
 				// The session objects of /v1/changes name logins and
 				// projects as sessions and stats --by project do.
-				Account: func(acc, org string) string { return accounts.Resolve(acc, org).Name },
-				Projects: func(ctx context.Context) (func(store.ProjectRef) string, error) {
-					cat, err := project.LoadCatalog(ctx, st, projects, cfg.Home)
-					if err != nil {
-						return nil, err
-					}
-					return cat.Name, nil
-				}})
+				Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
+				Projects: serve.CatalogProjects(st, projects)})
 			ln, err := serve.ListenUnix(socket)
 			if err != nil {
 				return err
