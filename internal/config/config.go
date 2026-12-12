@@ -1220,6 +1220,22 @@ func (c *Config) ProjectResolver() (project.Resolver, error) {
 	return r, nil
 }
 
+// HasTenants reports whether the configuration uses tenants: a [[tenant]]
+// rule or a tenant in [[account]], valid or not. Without them nothing is
+// assigned (columns NULL, empty review list); serve says so in
+// /v1/health.
+func (c *Config) HasTenants() bool {
+	if len(c.Tenants) > 0 {
+		return true
+	}
+	for _, a := range c.AccountEntries {
+		if a.Tenant != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // TenantResolver validates the [[tenant]] rules and the tenants of the
 // [[account]] entries and compiles the rules, with Home as "~" in the
 // patterns. A rule without a valid name or pattern and an account tenant

@@ -13,16 +13,12 @@ import (
 // nobody uses tenants, the sessions stay unassigned. A bad rule or
 // project definition, or an unreadable login registry, is an error.
 func TenantAssigner(cfg *config.Config) (func(store.TenantInput) store.TenantAssignment, error) {
+	if !cfg.HasTenants() {
+		return nil, nil
+	}
 	rules, err := cfg.TenantResolver()
 	if err != nil {
 		return nil, err
-	}
-	used := len(rules.Rules()) > 0
-	for _, a := range cfg.AccountEntries {
-		used = used || a.Tenant != ""
-	}
-	if !used {
-		return nil, nil
 	}
 	projects, err := cfg.ProjectResolver()
 	if err != nil {

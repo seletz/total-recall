@@ -167,3 +167,53 @@ func (s *Store) inWriteTx(ctx context.Context, fn func(*sql.Tx) error) error {
 	}
 	return nil
 }
+
+// TenantCount is the number of sessions of one tenant.
+type TenantCount struct {
+	Name     string
+	Sessions int64
+}
+
+// TenantCounts are the sessions per tenant and of the review list.
+type TenantCounts struct {
+	// Tenants are the tenants with sessions, by name; never nil.
+	Tenants []TenantCount
+	// Review counts the sessions on the review list (tenant_review set:
+	// ambiguous or no_match).
+	Review int64
+	// Unassigned counts the sessions neither assigned nor on the review
+	// list: from before the first assignment, or received from a host
+	// that assigns none. Not part of the review list.
+	Unassigned int64
+}
+
+// TenantCounts counts the sessions per tenant, of the review list and not
+// assigned; it only reads (OpenReadOnly is enough). Received sessions of
+// a central archive count with the tenant their host gave them.
+func (s *Store) TenantCounts(ctx context.Context) (TenantCounts, error) {
+	out := TenantCounts{Tenants: []TenantCount{}}
+	rows, err := s.db().QueryContext(ctx, `SELECT tenant, count(*) FROM sessions WHERE tenant IS NOT NULL GROUP BY tenant ORDER BY tenant`)
+	if err != nil {
+		return out, fmt.Errorf("store: tenant counts: %w", err)
+	}
+	for rows.Next() {
+		var c TenantCount
+		if err := rows.Scan(&c.Name, &c.Sessions); err != nil {
+			_ = rows.Close()
+			return out, fmt.Errorf("store: tenant counts: %w", err)
+		}
+		out.Tenants = append(out.Tenants, c)
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("store: tenant counts: %w", err)
+	}
+	err = s.db().QueryRowContext(ctx, `SELECT
+			count(*) FILTER (WHERE tenant IS NULL AND tenant_review IS NOT NULL),
+			count(*) FILTER (WHERE tenant IS NULL AND tenant_review IS NULL)
+		FROM sessions`).Scan(&out.Review, &out.Unassigned)
+	if err != nil {
+		return out, fmt.Errorf("store: tenant counts: %w", err)
+	}
+	return out, nil
+}

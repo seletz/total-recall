@@ -110,3 +110,27 @@ func TestTenantErrors(t *testing.T) {
 		t.Errorf("account with a tenant only: %v", err)
 	}
 }
+
+func TestHasTenants(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		want bool
+	}{
+		{"", false},
+		{"[[account]]\nid = \"a\"\nname = \"mara\"\n", false},
+		{"[[account]]\nid = \"a\"\ntenant = \"privat\"\n", true},
+		{"[[tenant]]\nname = \"acme\"\nmatch = \"/w/*\"\n", true},
+		// A bad rule is still a configured tenant: the reader must not
+		// think there are none (doctor reports the rule).
+		{"[[tenant]]\nname = \"ac me\"\nmatch = \"/w/*\"\n", true},
+	} {
+		p := writeFile(t, t.TempDir(), "c.toml", c.body)
+		cfg, err := Load(Options{GOOS: "linux", Home: "/home/u", Getenv: env(nil), ConfigFile: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.HasTenants(); got != c.want {
+			t.Errorf("HasTenants(%q) = %v, want %v", c.body, got, c.want)
+		}
+	}
+}

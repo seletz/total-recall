@@ -375,7 +375,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				// Revisions from before the rebuild are kept.
 				checks["SELECT count(*) FROM events WHERE changed_rev IS NULL"] = 0
 			}
-			// Migration 15: the tenant columns exist and stay NULL (the
+			// Migration 16: the tenant columns exist and stay NULL (the
 			// migration knows no configuration; the next ingest or tenant
 			// recompute assigns); no exits; the exit triggers exist.
 			checks["SELECT count(*) FROM pragma_table_info('sessions') WHERE name IN ('tenant', 'tenant_source', 'tenant_review', 'tenant_candidates')"] = 4

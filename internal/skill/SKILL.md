@@ -196,7 +196,7 @@ total-recall sql --json "SELECT name, sql FROM sqlite_master WHERE type IN ('tab
 | `account_id` | account the session ran on (Claude: `accountUuid`), else NULL |
 | `organization_id` | organization of that account, else NULL |
 | `host` | host of a pool the session came from in a central archive (live sync, schema v13); `''` = ingested on this machine (the archive's own host is `archive_meta` key `host`) |
-| `tenant` | tenant (Mandant) the session belongs to (schema v15), NULL without one: not assigned yet, or on the review list (`tenant_review`) |
+| `tenant` | tenant (Mandant) the session belongs to (schema v16), NULL without one: not assigned yet, or on the review list (`tenant_review`) |
 | `tenant_source` | where `tenant` comes from: `rule` (`[[tenant]]`), `account` (`tenant` of `[[account]]`), `manual` (`tenant set`; never changed by ingest or recompute), else NULL |
 | `tenant_review` | why the session has no tenant: `ambiguous` (rules of several tenants match), `no_match` (no rule, no account tenant), else NULL |
 | `tenant_candidates` | with `ambiguous`: the tenants of the matching rules as a JSON list, sorted; else NULL |

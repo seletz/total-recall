@@ -157,7 +157,8 @@ func TestTenantManualAndExits(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Manual: from the review list to hooli, and acme's session to privat.
-	for id, name := range map[string]string{"claude:s": "hooli", "claude:a": "privat"} {
+	for _, a := range [][2]string{{"claude:s", "hooli"}, {"claude:a", "privat"}} {
+		id, name := a[0], a[1]
 		before, _ := s.Revision(ctx)
 		if err := s.SetTenant(ctx, id, name); err != nil {
 			t.Fatal(err)
@@ -292,5 +293,36 @@ func TestTenantPool(t *testing.T) {
 	}
 	if n := countRows(t, central, "SELECT count(*) FROM sessions WHERE id = 'claude:a' AND tenant = 'privat' AND tenant_source = 'manual'"); n != 1 {
 		t.Error("central lacks the manual tenant of claude:a")
+	}
+}
+
+// TestTenantCounts: sessions per tenant by name, the review list, and the
+// sessions not assigned yet (neither), on a read-only store as serve
+// opens it.
+func TestTenantCounts(t *testing.T) {
+	t.Parallel()
+	s, path := openTestStore(t)
+	tenantSessions(t, s)
+	if _, err := s.AssignTenants(ctx, TenantScope{}, assignTest(t)); err != nil {
+		t.Fatal(err)
+	}
+	ro, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ro.Close() }()
+	got, err := ro.TenantCounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// acme: a and its subagent; globex: g; review: s (ambiguous), n
+	// (no_match); unassigned: h, received from host-b.
+	want := TenantCounts{Tenants: []TenantCount{{"acme", 2}, {"globex", 1}}, Review: 2, Unassigned: 1}
+	if !slices.Equal(got.Tenants, want.Tenants) || got.Review != want.Review || got.Unassigned != want.Unassigned {
+		t.Errorf("counts = %+v, want %+v", got, want)
+	}
+	empty, _ := openTestStore(t)
+	if got, err := empty.TenantCounts(ctx); err != nil || got.Tenants == nil || len(got.Tenants) != 0 || got.Review != 0 {
+		t.Errorf("empty archive = %+v, %v (Tenants must be an empty list, not nil)", got, err)
 	}
 }
