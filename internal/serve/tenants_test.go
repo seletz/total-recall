@@ -2,6 +2,7 @@ package serve
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -97,9 +98,17 @@ func TestTenants(t *testing.T) {
 }
 
 // TestTenantsEmpty: tenants configured, none assigned yet: an empty list,
-// never null.
+// never null. The demo archive has tenants; the copy forgets them.
 func TestTenantsEmpty(t *testing.T) {
-	st, _ := demoCopy(t)
+	st, path := demoCopy(t)
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE sessions SET tenant = NULL, tenant_source = NULL, tenant_review = NULL, tenant_candidates = NULL"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
 	code, _, body := get(t, newServer(st, true).Handler(), http.MethodGet, TenantsPath)
 	if code != 200 || !strings.Contains(string(body), `"tenants": []`) || !strings.Contains(string(body), `"unassigned": 951`) {
 		t.Errorf("tenants = %d %s", code, body)

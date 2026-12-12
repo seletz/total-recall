@@ -95,7 +95,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "version": "1.17.0",
   "schema": 15,
   "archive_id": "de00000000000000000000000000a001",
-  "revision": 1934,
+  "revision": 2885,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": []
@@ -113,7 +113,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
 | `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name; `tenants` nur, wenn Mandanten konfiguriert sind. Leer: nur `health` |
 
-Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit den Regeln aus dem nächsten Abschnitt):
+Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
 
 ```json
   "features": [
@@ -125,20 +125,28 @@ Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das 
 
 Die Mandanten mit der Zahl ihrer Sessions, dazu die Prüfliste. Nur mit konfigurierten Mandanten ([`[[tenant]]`](20-konfiguration.md#tenant) oder `tenant` in [`[[account]]`](20-konfiguration.md#account)); ohne ist die Antwort `404` mit `kind` `not_found`, und `features` in `health` nennt `tenants` nicht. Keine Parameter.
 
-Gegen eine Kopie des Demo-Archivs mit diesen Regeln, nach einem `ingest --all`, das die Sessions zuordnet:
+Gegen das Demo-Archiv mit seinen Mandanten, dieselben Zahlen wie [`tenant list`](10-befehle.md#tenant-list):
 
 ```toml
+[[account]]
+id = "bbbbbbbb-0000-4000-8000-00000000000b"
+tenant = "privat"
+
 [[tenant]]
 name = "acme"
-match = ["kompass", "fahrtenbuch"]
+match = ["~/src/kompass*"]
 
 [[tenant]]
 name = "globex"
-match = "wetterwarte"
+match = "~/src/wetterwarte"
+
+[[tenant]]
+name = "privat"
+match = ["~/dotfiles", "~/notizen", "~/src/fahrtenbuch", "/claude.ai/Reiseplanung"]
 
 [[tenant]]
 name = "hooli"
-match = "fahrtenbuch"
+match = "/claude.ai/*"
 ```
 
 ```console
@@ -152,15 +160,19 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     {
       "name": "globex",
       "sessions": 274
+    },
+    {
+      "name": "privat",
+      "sessions": 261
     }
   ],
-  "review": 263,
+  "review": 2,
   "unassigned": 0,
   "revision": 2885
 }
 ```
 
-fahrtenbuch passt zu Regeln von acme und hooli und kommt deshalb auf die Prüfliste (`ambiguous`), ebenso jede Session, zu der keine Regel passt (`no_match`), etwa die übrigen Projekte und die Chats aus claude.ai; hooli hat darum keine Session und fehlt in der Liste.
+Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli und steht deshalb auf der Prüfliste (`ambiguous`), ebenso der Chat ohne Projekt, zu dem keine Regel passt und dessen Login keinen Mandanten nennt (`no_match`). hooli hat keine eigene Session und fehlt deshalb in der Liste (anders als bei `tenant list`, das konfigurierte Mandanten mit 0 zeigt).
 
 | Feld | Bedeutung |
 |---|---|
@@ -169,7 +181,7 @@ fahrtenbuch passt zu Regeln von acme und hooli und kommt deshalb auf die Prüfli
 | `unassigned` | Sessions weder zugeordnet noch auf der Prüfliste: noch nicht zugeordnet (vor dem ersten Einlesen mit Mandanten) oder von einem Host ohne Mandanten empfangen |
 | `revision` | Stand des Änderungszählers, gelesen vor den Zahlen; sie sind mindestens so neu |
 
-`sessions`, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
+Die `sessions` der Mandanten, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
 
 ## Fehler { #fehler }
 
