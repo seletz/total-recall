@@ -72,7 +72,7 @@ func dump(t *testing.T, s *Store) map[string][]string {
 		"meta_blobs":  "SELECT * FROM meta_blobs",
 		"blobs":       "SELECT sha256, media_type, bytes, encoding, hex(data) FROM blobs",
 		"dirs":        "SELECT * FROM dirs",
-		"memory": `SELECT p.harness, p.key, p.cwd, f.path, f.sha256, f.size, f.mtime, v.ts, v.observed_at, v.sha256, v.bytes
+		"memory": `SELECT p.harness, p.root, p.key, p.cwd, f.path, f.sha256, f.size, f.mtime, v.ts, v.observed_at, v.sha256, v.bytes
 			FROM memory_versions v JOIN memory_files f ON f.id = v.file_id JOIN memory_projects p ON p.id = f.project_id`,
 		"memory_fts": "SELECT f.path, t.text FROM memory_fts t JOIN memory_files f ON f.id = t.rowid",
 		"fts":        "SELECT e.id FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'hello OR hi OR ls'",
@@ -173,6 +173,28 @@ func TestExportImportRoundTrip(t *testing.T) {
 				t.Errorf("second export = %+v, %v", cs, err)
 			}
 		})
+	}
+}
+
+// TestExportImportRoots: the same project with memory in two projects
+// dirs of a host (one per account, #530) stays two projects on the
+// receiver, each with its root and its own files.
+func TestExportImportRoots(t *testing.T) {
+	host, _ := openTestStore(t)
+	for _, root := range []string{"/home/a/.claude/projects", "/home/a/.claude-accounts/zweit/projects"} {
+		if _, err := host.WriteMemory(ctx, MemoryUpdate{Harness: "claude", Root: root, Key: "-work-a", Cwd: "/work/a", Observed: ts("2026-10-01T10:00:00Z"),
+			Changes: []MemoryChange{{Path: "MEMORY.md", Size: 4, MTime: ts("2026-10-01T09:00:00Z"), Content: []byte(root)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	central, _ := openTestStore(t)
+	deliver(t, host, central, "host-a", SyncState{}, 1)
+	a, b := dump(t, host), dump(t, central)
+	if len(a["memory"]) != 2 || strings.Join(a["memory"], "\n") != strings.Join(b["memory"], "\n") {
+		t.Errorf("memory differs:\nhost    %v\ncentral %v", a["memory"], b["memory"])
+	}
+	if n := countRows(t, central, "SELECT count(*) FROM memory_projects WHERE host = 'host-a' AND key = '-work-a'"); n != 2 {
+		t.Errorf("projects on the receiver = %d, want 2", n)
 	}
 }
 

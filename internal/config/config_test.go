@@ -1241,6 +1241,48 @@ group = "privat"
 	}
 }
 
+// TestClaudeProjectsDirs: projects_dir first, then projects_dirs ("~"
+// expanded), then with projects_from_registry <dir>/projects of every
+// registry entry by name, whether or not it holds a login (#530).
+func TestClaudeProjectsDirs(t *testing.T) {
+	dir := t.TempDir()
+	reg := writeFile(t, dir, "registry.json", `{"accounts":{"zweit":{"dir":"~/.claude-accounts/zweit"},"default":{"dir":"~/.claude"},"ohne":{"group":"x"}}}`)
+	for _, tc := range []struct {
+		name, body string
+		want       []string
+		err        bool
+	}{
+		{"default", "", []string{dir + "/.claude/projects"}, false},
+		{"list", `[harness.claude]
+projects_dir = "~/a/projects"
+projects_dirs = ["~/b/projects", "/c/projects"]
+`, []string{dir + "/a/projects", dir + "/b/projects", "/c/projects"}, false},
+		{"registry off", `account_registry = "` + reg + `"
+`, []string{dir + "/.claude/projects"}, false},
+		{"registry", `account_registry = "` + reg + `"
+[harness.claude]
+projects_dirs = ["/c/projects"]
+projects_from_registry = true
+`, []string{dir + "/.claude/projects", "/c/projects", dir + "/.claude/projects", dir + "/.claude-accounts/zweit/projects"}, false},
+		{"registry missing", `account_registry = "/nonexistent/registry.json"
+[harness.claude]
+projects_from_registry = true
+`, []string{dir + "/.claude/projects"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeFile(t, t.TempDir(), "c.toml", tc.body)
+			c, err := Load(Options{GOOS: "linux", Home: dir, Getenv: env(nil), ConfigFile: p})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := c.ClaudeProjectsDirs()
+			if (err != nil) != tc.err || strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("ClaudeProjectsDirs = %q, %v; want %q (error %v)", got, err, tc.want, tc.err)
+			}
+		})
+	}
+}
+
 func TestAccountEntryValidation(t *testing.T) {
 	for name, body := range map[string]string{
 		"no selector": "[[account]]\nname = \"x\"\n",

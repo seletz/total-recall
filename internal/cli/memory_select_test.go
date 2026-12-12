@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -77,5 +78,49 @@ func TestProjectLabels(t *testing.T) {
 		"fahrtenbuch (-w-fahrtenbuch)", "fahrtenbuch (vm/-sessions-ufer)", "fahrtenbuch (-w-fahrtenbuch-alt)"}
 	if !slices.Equal(got, want) {
 		t.Errorf("labels = %q, want %q", got, want)
+	}
+}
+
+// TestSelectProjectsTwoRoots: the same project with memory in the
+// projects dirs of two accounts (#530). Name, path and key select both;
+// the memory directory (<root>/<key>, with or without /memory) selects
+// one, and the labels of an ambiguous file name it.
+func TestSelectProjectsTwoRoots(t *testing.T) {
+	t.Parallel()
+	mk := func(id int64, root string) memProject {
+		return memProject{MemoryProject: store.MemoryProject{ID: id, Harness: "claude", Key: "-w-kompass", Root: root, Cwd: "/w/kompass"},
+			Name: "kompass", Path: "/w/kompass", RootLabel: filepath.Base(filepath.Dir(root))}
+	}
+	ps := []memProject{mk(1, "/h/.claude/projects"), mk(2, "/h/.claude-accounts/zweit/projects")}
+	for _, c := range []struct {
+		ref  string
+		want []int64
+	}{
+		{"kompass", []int64{1, 2}},
+		{"/w/kompass", []int64{1, 2}},
+		{"-w-kompass", []int64{1, 2}},
+		{"/h/.claude-accounts/zweit/projects/-w-kompass", []int64{2}},
+		{"/h/.claude-accounts/zweit/projects/-w-kompass/memory/", []int64{2}},
+		{"/h/.claude/projects/-w-kompass", []int64{1}},
+	} {
+		got, err := selectProjects(ps, c.ref)
+		if err != nil {
+			t.Errorf("%q: %v", c.ref, err)
+			continue
+		}
+		var ids []int64
+		for _, p := range got {
+			ids = append(ids, p.ID)
+		}
+		if !slices.Equal(ids, c.want) {
+			t.Errorf("%q = %v, want %v", c.ref, ids, c.want)
+		}
+	}
+	want := []string{"kompass (/h/.claude/projects/-w-kompass)", "kompass (/h/.claude-accounts/zweit/projects/-w-kompass)"}
+	if got := projectLabels(ps); !slices.Equal(got, want) {
+		t.Errorf("labels = %q, want %q", got, want)
+	}
+	if got := ps[1].display(); got != "kompass (zweit)" {
+		t.Errorf("display = %q", got)
 	}
 }

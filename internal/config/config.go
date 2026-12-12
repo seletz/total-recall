@@ -506,10 +506,18 @@ type Ingest struct {
 
 // Claude configures the Claude Code adapter.
 type Claude struct {
-	Enabled         bool     `toml:"enabled"`
-	ProjectsDir     string   `toml:"projects_dir"`
-	SkipRecordTypes []string `toml:"skip_record_types"`
-	Actors          Actors   `toml:"actors"`
+	Enabled     bool   `toml:"enabled"`
+	ProjectsDir string `toml:"projects_dir"`
+	// ProjectsDirs are further projects dirs read next to ProjectsDir
+	// (#530): accounts with their own configuration directory
+	// (CLAUDE_CONFIG_DIR) keep their transcripts and memory in
+	// <dir>/projects. "~" is expanded.
+	ProjectsDirs []string `toml:"projects_dirs"`
+	// ProjectsFromRegistry adds <dir>/projects of every entry of the
+	// login registry (account_registry).
+	ProjectsFromRegistry bool     `toml:"projects_from_registry"`
+	SkipRecordTypes      []string `toml:"skip_record_types"`
+	Actors               Actors   `toml:"actors"`
 }
 
 // Crush configures the Crush adapter (off by default).
@@ -616,6 +624,8 @@ var fields = []struct {
 	{"ingest.store_file_history", func(c *Config) string { return strconv.FormatBool(c.Ingest.StoreFileHistory) }},
 	{"harness.claude.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Claude.Enabled) }},
 	{"harness.claude.projects_dir", func(c *Config) string { return c.Harness.Claude.ProjectsDir }},
+	{"harness.claude.projects_dirs", func(c *Config) string { return formatList(c.Harness.Claude.ProjectsDirs) }},
+	{"harness.claude.projects_from_registry", func(c *Config) string { return strconv.FormatBool(c.Harness.Claude.ProjectsFromRegistry) }},
 	{"harness.crush.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Crush.Enabled) }},
 	{"harness.crush.data_dir", func(c *Config) string { return c.Harness.Crush.DataDir }},
 	{"harness.opencode.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.OpenCode.Enabled) }},
@@ -769,6 +779,7 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 	c.Harness.Claude = Claude{
 		Enabled:         true,
 		ProjectsDir:     filepath.Join(claudeDir, "projects"),
+		ProjectsDirs:    []string{},
 		SkipRecordTypes: []string{},
 		Actors: Actors{PeerPrefixes: []string{}, PeerPasteHeaders: []string{}, AutomationPrefixes: []string{"Hourly ", "Weekend watch"},
 			PromptCommands: []string{"herdr agent prompt", "tmux send-keys", "hc send"}, SpawnCommands: []string{"herdr agent start", "hc run"}, PromptWindow: Duration{120 * time.Second}},
@@ -860,6 +871,29 @@ func (c *Config) AccountResolver() (*account.Resolver, []string, error) {
 		}
 	}
 	return account.New(entries, reg), warns, nil
+}
+
+// ClaudeProjectsDirs returns the projects dirs of Claude Code to read:
+// projects_dir first, then projects_dirs, then with
+// projects_from_registry <dir>/projects of every entry of the login
+// registry, by name (#530). Duplicates are left to the adapter, which
+// reads a directory once however many paths lead to it. An unreadable
+// registry is an error; the dirs before it are returned with it.
+func (c *Config) ClaudeProjectsDirs() ([]string, error) {
+	cc := c.Harness.Claude
+	out := append([]string{cc.ProjectsDir}, cc.ProjectsDirs...)
+	if !cc.ProjectsFromRegistry || c.AccountRegistry == "" {
+		return out, nil
+	}
+	expand := func(p string) string { return ExpandPath(p, c.opts.Home, c.opts.Getenv) }
+	dirs, err := account.RegistryDirs(expand(c.AccountRegistry), expand)
+	if err != nil {
+		return out, fmt.Errorf("config: account_registry: %w", err)
+	}
+	for _, d := range dirs {
+		out = append(out, filepath.Join(d.Dir, "projects"))
+	}
+	return out, nil
 }
 
 // DefaultPath returns the default config file location.
@@ -988,6 +1022,9 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	}
 	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
 		*p = expand(*p)
+	}
+	for i, p := range c.Harness.Claude.ProjectsDirs {
+		c.Harness.Claude.ProjectsDirs[i] = expand(p)
 	}
 	return nil
 }

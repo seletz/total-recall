@@ -36,7 +36,10 @@ type MemoryUpdate struct {
 	// Cwd is the project's working directory; "" keeps the stored one.
 	Cwd string
 	// Root is the directory the project was seen in (Claude Code: the
-	// projects dir, symbolic links resolved); "" keeps the stored one.
+	// projects dir, symbolic links resolved); "" for a harness with one
+	// root. Harness, Root and Key name the project (schema v15): the same
+	// key in two roots is two projects. A project stored before schema v14
+	// (root '') takes the root of the first update that names its key.
 	Root string
 	// Observed is the time of the scan (default: now); a deletion is
 	// recorded at this time.
@@ -84,12 +87,17 @@ type MemoryFileState struct {
 	SHA256 string
 }
 
+// MemoryRef names a memory project of a harness: its root and key.
+type MemoryRef struct {
+	// Root is the directory the project lives in; "" for a project
+	// stored before schema v14 and not scanned since, or of a harness
+	// with one root.
+	Root, Key string
+}
+
 // MemoryProjectState is the last known state of a project's memory.
 type MemoryProjectState struct {
 	Cwd string
-	// Root is the directory the project was last seen in; "" for a
-	// project stored before schema v14 and not scanned since.
-	Root string
 	// Files by path, deleted ones included.
 	Files map[string]MemoryFileState
 }
@@ -129,13 +137,21 @@ func (s *Store) WriteMemory(ctx context.Context, u MemoryUpdate) (MemoryWriteRes
 		return res, fmt.Errorf("store: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (harness, key, cwd, root) VALUES (?, ?, ?, ?)
-		ON CONFLICT(host, harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd),
-			root = CASE WHEN excluded.root <> '' THEN excluded.root ELSE memory_projects.root END`, u.Harness, u.Key, nullStr(u.Cwd), u.Root); err != nil {
+	if u.Root != "" {
+		// A project from before the root was kept moves to the first root
+		// that names its key, unless that root has the key already.
+		if _, err := tx.ExecContext(ctx, `UPDATE memory_projects SET root = ? WHERE host = '' AND harness = ? AND key = ? AND root = ''
+			AND NOT EXISTS (SELECT 1 FROM memory_projects WHERE host = '' AND harness = ? AND key = ? AND root = ?)`,
+			u.Root, u.Harness, u.Key, u.Harness, u.Key, u.Root); err != nil {
+			return res, fmt.Errorf("store: memory project %s:%s: %w", u.Harness, u.Key, err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (harness, root, key, cwd) VALUES (?, ?, ?, ?)
+		ON CONFLICT(host, harness, root, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, u.Harness, u.Root, u.Key, nullStr(u.Cwd)); err != nil {
 		return res, fmt.Errorf("store: memory project %s:%s: %w", u.Harness, u.Key, err)
 	}
 	var pid int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = '' AND harness = ? AND key = ?`, u.Harness, u.Key).Scan(&pid); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = '' AND harness = ? AND root = ? AND key = ?`, u.Harness, u.Root, u.Key).Scan(&pid); err != nil {
 		return res, fmt.Errorf("store: memory project %s:%s: %w", u.Harness, u.Key, err)
 	}
 	for _, c := range u.Changes {
@@ -230,15 +246,15 @@ func writeMemoryChange(ctx context.Context, tx *sql.Tx, pid int64, c MemoryChang
 }
 
 // MemoryState returns the last known state of every memory project of a
-// harness by key, for the next scan.
-func (s *Store) MemoryState(ctx context.Context, harness string) (map[string]MemoryProjectState, error) {
+// harness by root and key, for the next scan.
+func (s *Store) MemoryState(ctx context.Context, harness string) (map[MemoryRef]MemoryProjectState, error) {
 	rows, err := s.db().QueryContext(ctx, `SELECT p.key, COALESCE(p.cwd, ''), p.root, f.path, COALESCE(f.sha256, ''), COALESCE(f.size, 0), f.mtime
 		FROM memory_projects p LEFT JOIN memory_files f ON f.project_id = p.id WHERE p.host = '' AND p.harness = ?`, harness)
 	if err != nil {
 		return nil, fmt.Errorf("store: memory state: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string]MemoryProjectState{}
+	out := map[MemoryRef]MemoryProjectState{}
 	for rows.Next() {
 		var key, cwd, root, sha string
 		var p, mtime sql.NullString
@@ -246,10 +262,11 @@ func (s *Store) MemoryState(ctx context.Context, harness string) (map[string]Mem
 		if err := rows.Scan(&key, &cwd, &root, &p, &sha, &size, &mtime); err != nil {
 			return nil, fmt.Errorf("store: memory state: %w", err)
 		}
-		ps, ok := out[key]
+		ref := MemoryRef{Root: root, Key: key}
+		ps, ok := out[ref]
 		if !ok {
-			ps = MemoryProjectState{Cwd: cwd, Root: root, Files: map[string]MemoryFileState{}}
-			out[key] = ps
+			ps = MemoryProjectState{Cwd: cwd, Files: map[string]MemoryFileState{}}
+			out[ref] = ps
 		}
 		if p.Valid {
 			ps.Files[p.String] = MemoryFileState{Size: size, MTime: parseTime(mtime), SHA256: sha}
@@ -262,6 +279,10 @@ func (s *Store) MemoryState(ctx context.Context, harness string) (map[string]Mem
 type MemoryProject struct {
 	ID           int64
 	Harness, Key string
+	// Root is the directory the project's memory lives in (Claude Code:
+	// the projects dir); "" while unknown (stored before schema v14 and
+	// not scanned since, or received from a pool host).
+	Root string
 	// Cwd is the project's working directory, "" while unknown; GitRoot
 	// and GitRemoteURL come from the dirs cache for it.
 	Cwd, GitRoot, GitRemoteURL string
@@ -274,12 +295,12 @@ type MemoryProject struct {
 
 // MemoryProjects lists the projects with memory, by harness and key.
 func (s *Store) MemoryProjects(ctx context.Context) ([]MemoryProject, error) {
-	rows, err := s.db().QueryContext(ctx, `SELECT p.id, p.harness, p.key, COALESCE(p.cwd, ''), COALESCE(d.git_root, ''), COALESCE(d.git_remote_url, ''),
+	rows, err := s.db().QueryContext(ctx, `SELECT p.id, p.harness, p.key, p.root, COALESCE(p.cwd, ''), COALESCE(d.git_root, ''), COALESCE(d.git_remote_url, ''),
 		(SELECT count(*) FROM memory_files f WHERE f.project_id = p.id AND f.sha256 IS NOT NULL),
 		(SELECT count(*) FROM memory_files f WHERE f.project_id = p.id AND f.sha256 IS NULL),
 		(SELECT count(*) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id WHERE f.project_id = p.id),
 		(SELECT max(v.ts) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id WHERE f.project_id = p.id)
-		FROM memory_projects p LEFT JOIN dirs d ON d.cwd = p.cwd ORDER BY p.harness, p.key`)
+		FROM memory_projects p LEFT JOIN dirs d ON d.cwd = p.cwd ORDER BY p.harness, p.key, p.root`)
 	if err != nil {
 		return nil, fmt.Errorf("store: memory projects: %w", err)
 	}
@@ -288,7 +309,7 @@ func (s *Store) MemoryProjects(ctx context.Context) ([]MemoryProject, error) {
 	for rows.Next() {
 		var p MemoryProject
 		var last sql.NullString
-		if err := rows.Scan(&p.ID, &p.Harness, &p.Key, &p.Cwd, &p.GitRoot, &p.GitRemoteURL, &p.Files, &p.Deleted, &p.Versions, &last); err != nil {
+		if err := rows.Scan(&p.ID, &p.Harness, &p.Key, &p.Root, &p.Cwd, &p.GitRoot, &p.GitRemoteURL, &p.Files, &p.Deleted, &p.Versions, &last); err != nil {
 			return nil, fmt.Errorf("store: memory projects: %w", err)
 		}
 		p.LastChange = parseTime(last)

@@ -335,3 +335,69 @@ func TestMemoryPerRoot(t *testing.T) {
 		})
 	}
 }
+
+// TestMemorySameProjectTwoRoots: the same project in the projects dirs
+// of two accounts is two memory projects (#530). Scans of both, or of one
+// at a time as hooks under each account do, never move a project between
+// the roots, write no versions for unchanged files and delete a file only
+// in the root it is gone from.
+func TestMemorySameProjectTwoRoots(t *testing.T) {
+	e := memEnv(t)
+	b := filepath.Join(e.dir, "account-b", "projects")
+	e.memFileIn(t, b, "-w-alpha", "MEMORY.md", "# Memory of account b\n", "2026-10-03T08:00:00Z")
+	e.memFileIn(t, b, "-w-alpha", "b-only.md", "only in b\n", "2026-10-03T09:00:00Z")
+	both := e.deps
+	both.Adapters = []harness.Adapter{claude.New(e.projects, claude.WithProjectsDirs(b))}
+	for _, s := range []struct {
+		name                string
+		deps                Deps
+		run                 func(t *testing.T)
+		versions, deletions int
+	}{
+		{name: "both", deps: both, versions: 5},
+		{name: "both again", deps: both},
+		{name: "a alone", deps: e.withProjects(e.projects)},
+		{name: "b alone", deps: e.withProjects(b)},
+		{name: "both after single scans", deps: both},
+		{name: "file gone in a", deps: both, run: func(t *testing.T) {
+			if err := os.Remove(filepath.Join(e.projects, "-w-alpha", "memory", "deploy.md")); err != nil {
+				t.Fatal(err)
+			}
+		}, deletions: 1},
+		{name: "memory gone in b, a scanned", deps: e.withProjects(e.projects), run: func(t *testing.T) {
+			if err := os.RemoveAll(filepath.Join(b, "-w-alpha", "memory")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "memory gone in b, both scanned", deps: both, deletions: 2},
+	} {
+		if s.run != nil {
+			s.run(t)
+		}
+		sum := memoryWith(t, s.deps)
+		if sum.MemoryVersions != s.versions || sum.MemoryDeleted != s.deletions {
+			t.Errorf("%s: versions %d, deleted %d; want %d, %d", s.name, sum.MemoryVersions, sum.MemoryDeleted, s.versions, s.deletions)
+		}
+	}
+	ps, err := e.st.MemoryProjects(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	realA, _ := filepath.EvalSymlinks(e.projects)
+	realB, _ := filepath.EvalSymlinks(b)
+	got := map[string]store.MemoryProject{}
+	for _, p := range ps {
+		got[p.Root+" "+p.Key] = p
+	}
+	if len(ps) != 3 {
+		t.Errorf("projects = %+v, want alpha in two roots and beta", ps)
+	}
+	// alpha in a: MEMORY.md left, deploy.md deleted; in b: both deleted;
+	// both know the cwd of the archived session.
+	if p := got[realA+" -w-alpha"]; p.Files != 1 || p.Deleted != 1 || p.Versions != 3 || p.Cwd != "/w/alpha" {
+		t.Errorf("alpha in a = %+v", p)
+	}
+	if p := got[realB+" -w-alpha"]; p.Files != 0 || p.Deleted != 2 || p.Versions != 4 || p.Cwd != "/w/alpha" {
+		t.Errorf("alpha in b = %+v", p)
+	}
+}

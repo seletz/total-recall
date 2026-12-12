@@ -94,9 +94,17 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 		if cfg.Ingest.StoreFileHistory && cfg.Ingest.StoreRaw {
 			// The backups live next to the transcripts: projects_dir is
 			// $CLAUDE_CONFIG_DIR/projects, the copies are in
-			// $CLAUDE_CONFIG_DIR/file-history.
+			// $CLAUDE_CONFIG_DIR/file-history (for a further projects dir
+			// next to it, see claude.WithProjectsDirs).
 			opts = append(opts, claude.WithFileHistoryDir(filepath.Join(filepath.Dir(c.ProjectsDir), "file-history")))
 		}
+		// Further projects dirs (one per account, #530); a registry that
+		// cannot be read leaves its dirs out, doctor reports it.
+		dirs, err := cfg.ClaudeProjectsDirs()
+		if err != nil && logf != nil {
+			logf("claude: %v", err)
+		}
+		opts = append(opts, claude.WithProjectsDirs(dirs[1:]...))
 		out = append(out, claude.New(c.ProjectsDir, opts...))
 	}
 	if c := cfg.Harness.Crush; c.Enabled {

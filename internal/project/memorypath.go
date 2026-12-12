@@ -3,6 +3,7 @@ package project
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/seletz/total-recall/internal/store"
@@ -119,4 +120,39 @@ func MemoryLabel(name string, p store.MemoryProject, path, source string) string
 		return path[strings.LastIndex(path, "/")+1:]
 	}
 	return name
+}
+
+// RootLabel names the root of a memory project briefly: the name of the
+// configuration directory that holds the projects dir (".claude",
+// "zweit" for ~/.claude-accounts/zweit/projects); "" for no root.
+func RootLabel(root string) string {
+	if root == "" {
+		return ""
+	}
+	return filepath.Base(filepath.Dir(root))
+}
+
+// RootLabels returns, by project ID, the RootLabel of the projects that
+// need one to be told apart: the same harness and key in more than one
+// root (Claude Code with a projects dir per account, #530). Other projects
+// have no entry, so a single account shows what it showed before.
+func RootLabels(ps []store.MemoryProject) map[int64]string {
+	roots := map[[2]string]map[string]bool{}
+	for _, p := range ps {
+		k := [2]string{p.Harness, p.Key}
+		if roots[k] == nil {
+			roots[k] = map[string]bool{}
+		}
+		roots[k][p.Root] = true
+	}
+	out := map[int64]string{}
+	for _, p := range ps {
+		if len(roots[[2]string{p.Harness, p.Key}]) > 1 {
+			out[p.ID] = RootLabel(p.Root)
+			if out[p.ID] == "" {
+				out[p.ID] = "unknown"
+			}
+		}
+	}
+	return out
 }

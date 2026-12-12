@@ -162,6 +162,44 @@ func FromNames(names map[string]string) []Entry {
 	return out
 }
 
+// RegistryDir is the configuration directory of one login of a registry.
+type RegistryDir struct {
+	Name, Dir string
+}
+
+// RegistryDirs reads the configuration directories of a JSON login
+// registry (see LoadRegistry), by name; entries without a dir are left
+// out. Unlike LoadRegistry it does not read the logins: a directory
+// counts whether or not it holds one. expand resolves "~" in dir; nil
+// keeps it.
+func RegistryDirs(path string, expand func(string) string) ([]RegistryDir, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("account registry: %w", err)
+	}
+	var doc struct {
+		Accounts map[string]struct {
+			Dir string `json:"dir"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("account registry %s: %w", filepath.Base(path), err)
+	}
+	out := make([]RegistryDir, 0, len(doc.Accounts))
+	for name, a := range doc.Accounts {
+		if a.Dir == "" {
+			continue
+		}
+		dir := a.Dir
+		if expand != nil {
+			dir = expand(dir)
+		}
+		out = append(out, RegistryDir{Name: name, Dir: dir})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
 // LoadRegistry reads a JSON login registry,
 //
 //	{"accounts": {"<name>": {"group": "…", "label": "…", "short": "…", "dir": "…"}}}

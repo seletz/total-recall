@@ -142,6 +142,9 @@ func (m Model) load() tea.Cmd {
 		}
 		rows := make([]Row, 0, len(ps))
 		empty := 0
+		// The same project in the projects dirs of two accounts: the name
+		// says which (#530).
+		roots := project.RootLabels(ps)
 		for _, p := range ps {
 			if p.Files == 0 && p.Deleted == 0 {
 				empty++
@@ -149,6 +152,9 @@ func (m Model) load() tea.Cmd {
 			}
 			path, src := project.MemoryPath(p, o.Home)
 			name := project.MemoryLabel(cat.MemoryProjectName(p.ID), p, path, src)
+			if l, ok := roots[p.ID]; ok {
+				name += " (" + l + ")"
+			}
 			if src == project.PathUnknown {
 				path = unknownPath
 			}

@@ -112,10 +112,10 @@ func TestMemoryCwdAndRoot(t *testing.T) {
 			t.Errorf("MemoryCwd(%s) = %q, want %q", tc.key, got, tc.want)
 		}
 	}
-	root, err := a.MemoryRoot()
+	roots, err := a.MemoryRoots()
 	want, _ := filepath.EvalSymlinks(m.dir)
-	if err != nil || root != want {
-		t.Errorf("MemoryRoot = %q, %v; want %q", root, err, want)
+	if err != nil || len(roots) != 1 || roots[0] != want {
+		t.Errorf("MemoryRoots = %q, %v; want [%q]", roots, err, want)
 	}
 }
 

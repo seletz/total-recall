@@ -276,11 +276,14 @@ type parser struct {
 	// count the ones that could not be read.
 	backups            map[string]bool
 	missing, oversized int64
+	// history is the directory of the transcript's backup copies, "" when
+	// the file history is off (Adapter.fileHistoryFor).
+	history string
 }
 
 func newParser(a *Adapter, path string) *parser {
 	h := sha1.Sum([]byte(path))
-	return &parser{a: a, path: path, pathHash: hex.EncodeToString(h[:]), file: pathInfo(path), seenMsg: map[string]bool{}, backups: map[string]bool{}}
+	return &parser{a: a, path: path, pathHash: hex.EncodeToString(h[:]), file: pathInfo(path), seenMsg: map[string]bool{}, backups: map[string]bool{}, history: a.fileHistoryFor(path)}
 }
 
 // parseLine maps one JSONL line. It returns the record (nil if skipped), the

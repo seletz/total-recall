@@ -73,6 +73,8 @@ var Catalog = []Key{
 	{"ingest.store_file_history", KindBool, nil, "Keep the backup copies of edited files the harness writes (Claude Code: file-history, Crush: its files table) as blobs; text is redacted"},
 	{"harness.claude.enabled", KindBool, nil, "Read Claude Code transcripts"},
 	{"harness.claude.projects_dir", KindPath, nil, "Transcript directory; default $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects"},
+	{"harness.claude.projects_dirs", KindList, nil, "Further transcript directories, e.g. the projects dirs of other accounts (CLAUDE_CONFIG_DIR); read next to projects_dir"},
+	{"harness.claude.projects_from_registry", KindBool, nil, "Also read <dir>/projects of every login in account_registry"},
 	{"harness.crush.enabled", KindBool, nil, "Read Crush sessions (the crush.db of every project in projects.json)"},
 	{"harness.crush.data_dir", KindPath, nil, "Crush's global data directory with projects.json; default $CRUSH_GLOBAL_DATA, $XDG_DATA_HOME/crush or ~/.local/share/crush"},
 	{"harness.opencode.enabled", KindBool, nil, "Read OpenCode sessions (its SQLite database, read-only)"},

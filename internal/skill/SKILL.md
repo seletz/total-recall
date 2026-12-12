@@ -534,6 +534,7 @@ One object per memory file, by project name and path; the version valid at `--at
 |---|---|
 | `project` | project name as in `stats --by project`; the harness key while the project's directory is unknown |
 | `project_key` | the harness's native project key |
+| `memory_root` | the directory the memory lives in (Claude Code: the projects dir, links resolved); with one projects dir per account the same project can have memory in several, each its own; `null` while unknown |
 | `project_path` | readable place of the memory directory (cwd, else git root, else decoded from the key and found on disk; `~` for home), as in the memory tab of the TUI; `null` while it cannot be told (never a guess) |
 | `project_path_source` | `cwd`, `git_root`, `key` (decoded from the key, the only existing directory that fits) or `unknown` (then `project_path` is `null` and `project` is the key) |
 | `harness` | e.g. `claude` |
@@ -554,6 +555,7 @@ One object per version of the file, oldest first.
 |---|---|
 | `project` | as in `memory --json` |
 | `project_key` | as in `memory --json` |
+| `memory_root` | as in `memory --json` |
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |
@@ -572,6 +574,7 @@ One object per change of any file of the selected projects, newest first (same t
 |---|---|
 | `project` | as in `memory --json` |
 | `project_key` | as in `memory --json` |
+| `memory_root` | as in `memory --json` |
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |
@@ -593,6 +596,7 @@ One object per memory file whose current content matches, best first.
 |---|---|
 | `project` | as in `memory --json` |
 | `project_key` | as in `memory --json` |
+| `memory_root` | as in `memory --json` |
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |

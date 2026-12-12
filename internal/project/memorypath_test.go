@@ -65,3 +65,26 @@ func TestMemoryLabel(t *testing.T) {
 		t.Errorf("label = %q", got)
 	}
 }
+
+// TestRootLabels: only projects whose harness and key have memory in more
+// than one root get a label, the name of the configuration directory.
+func TestRootLabels(t *testing.T) {
+	ps := []store.MemoryProject{
+		{ID: 1, Harness: "claude", Key: "-w-kompass", Root: "/h/.claude/projects"},
+		{ID: 2, Harness: "claude", Key: "-w-kompass", Root: "/h/.claude-accounts/zweit/projects"},
+		{ID: 3, Harness: "claude", Key: "-w-wetterwarte", Root: "/h/.claude/projects"},
+		{ID: 4, Harness: "cowork", Key: "-w-kompass", Root: "/h/cowork"},
+		{ID: 5, Harness: "claude", Key: "-w-alt", Root: "/h/.claude/projects"},
+		{ID: 6, Harness: "claude", Key: "-w-alt"},
+	}
+	got := RootLabels(ps)
+	want := map[int64]string{1: ".claude", 2: "zweit", 5: ".claude", 6: "unknown"}
+	if len(got) != len(want) {
+		t.Errorf("RootLabels = %v, want %v", got, want)
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("RootLabels[%d] = %q, want %q", id, got[id], w)
+		}
+	}
+}

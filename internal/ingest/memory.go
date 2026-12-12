@@ -20,7 +20,8 @@ import (
 // hashes it. A file that is gone, or every file of a project whose memory
 // directory is gone, is recorded as deleted, unless the harness's data
 // directory is missing altogether; with a harness.MemoryRooter only for
-// the projects last seen in the root scanned (#495). One lock per harness keeps parallel
+// the projects of the roots scanned (#495), and the same key in two roots
+// is two projects (#530). One lock per harness keeps parallel
 // hooks from scanning twice; a locked harness counts as Locked.
 func Memory(ctx context.Context, d Deps) (Summary, error) {
 	r := newRun(d)
@@ -69,10 +70,19 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 	if err != nil {
 		return err
 	}
-	root := ""
-	if mr, ok := ms.(harness.MemoryRooter); ok && complete {
-		if root, err = mr.MemoryRoot(); err != nil {
-			return err
+	// The roots scanned: deletions are recorded only for their projects.
+	// A source with one root has the root "".
+	scanned := map[string]bool{"": true}
+	if mr, ok := ms.(harness.MemoryRooter); ok {
+		scanned = map[string]bool{}
+		if complete {
+			roots, err := mr.MemoryRoots()
+			if err != nil {
+				return err
+			}
+			for _, rt := range roots {
+				scanned[rt] = true
+			}
 		}
 	}
 	st := r.deps.Store
@@ -82,18 +92,24 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 	}
 	var candidates []string
 	loaded := false
-	seen := map[string]bool{}
+	seen := map[store.MemoryRef]bool{}
 	for _, p := range projects {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		seen[p.Key] = true
-		known, stored := state[p.Key]
-		// A project last seen in another root (or stored before the root
-		// was kept) moves to this one; its files missing here are not
-		// deleted on the move, only on a later scan of this root.
-		moved := stored && known.Root != root
-		u := store.MemoryUpdate{Harness: h, Key: p.Key, Root: root}
+		ref := store.MemoryRef{Root: p.Root, Key: p.Key}
+		seen[ref] = true
+		known, stored := state[ref]
+		// A project stored before the root was kept (root "") goes to the
+		// first root that has its key (the store moves it); its files
+		// missing there are not deleted on the move, only on a later scan.
+		adopted := false
+		if old := (store.MemoryRef{Key: p.Key}); !stored && p.Root != "" && !seen[old] {
+			if known, adopted = state[old]; adopted {
+				seen[old], stored = true, true
+			}
+		}
+		u := store.MemoryUpdate{Harness: h, Key: p.Key, Root: p.Root}
 		onDisk := make(map[string]bool, len(p.Files))
 		for _, f := range p.Files {
 			onDisk[f.Path] = true
@@ -117,7 +133,7 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 			}
 			u.Changes = append(u.Changes, store.MemoryChange{Path: f.Path, Size: f.Size, MTime: f.MTime, Content: []byte(text)})
 		}
-		if !moved {
+		if !adopted {
 			u.Changes = append(u.Changes, deletions(known, onDisk)...)
 		}
 		if known.Cwd == "" {
@@ -134,7 +150,7 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 				}
 			}
 		}
-		if stored && !moved && len(u.Changes) == 0 && u.Cwd == "" {
+		if stored && !adopted && len(u.Changes) == 0 && u.Cwd == "" {
 			continue
 		}
 		if err := r.writeMemory(ctx, u); err != nil {
@@ -144,19 +160,25 @@ func (r *runner) memoryOf(ctx context.Context, h string, ms harness.MemorySource
 	if !complete {
 		return nil
 	}
-	keys := make([]string, 0, len(state))
-	for k := range state {
-		keys = append(keys, k)
+	refs := make([]store.MemoryRef, 0, len(state))
+	for ref := range state {
+		refs = append(refs, ref)
 	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		// Only the projects of this root: the others belong to another
-		// projects dir (account) or were never scanned since schema v14.
-		if seen[k] || state[k].Root != root {
+	sort.Slice(refs, func(i, j int) bool {
+		if refs[i].Root != refs[j].Root {
+			return refs[i].Root < refs[j].Root
+		}
+		return refs[i].Key < refs[j].Key
+	})
+	for _, ref := range refs {
+		// Only the projects of the roots scanned: the others belong to
+		// another projects dir (account) or were never scanned since
+		// schema v14.
+		if seen[ref] || !scanned[ref.Root] {
 			continue
 		}
-		if dels := deletions(state[k], nil); len(dels) > 0 {
-			if err := r.writeMemory(ctx, store.MemoryUpdate{Harness: h, Key: k, Changes: dels}); err != nil {
+		if dels := deletions(state[ref], nil); len(dels) > 0 {
+			if err := r.writeMemory(ctx, store.MemoryUpdate{Harness: h, Key: ref.Key, Root: ref.Root, Changes: dels}); err != nil {
 				return err
 			}
 		}

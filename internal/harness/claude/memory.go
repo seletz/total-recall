@@ -46,66 +46,64 @@ func ProjectKey(cwd string) string {
 	return b.String()
 }
 
-// root returns the absolute projects dir.
-func (a *Adapter) root() (string, error) {
-	dir := a.dir
-	if dir == "" {
-		d, err := DefaultProjectsDir()
-		if err != nil {
-			return "", err
-		}
-		dir = d
-	}
-	return filepath.Abs(dir)
-}
-
-// Memory implements harness.MemorySource: every project directory with a
-// memory directory, by key, and in it every regular *.md file (sub
-// directories included, hidden files and symbolic links skipped), by
-// path. ok is false when the projects dir does not exist.
+// Memory implements harness.MemorySource: in every projects dir every
+// project directory with a memory directory, by key, its Root the
+// projects dir with symbolic links resolved, and in it every regular
+// *.md file (sub directories included, hidden files and symbolic links
+// skipped), by path. ok is false when no projects dir exists.
 func (a *Adapter) Memory() ([]harness.MemoryProject, bool, error) {
-	dir, err := a.root()
+	dirs, err := a.projectsDirs()
 	if err != nil {
 		return nil, false, err
 	}
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, fmt.Errorf("claude: memory: %w", err)
-	}
 	var out []harness.MemoryProject
-	for _, e := range entries {
-		if !e.IsDir() {
+	ok := false
+	for _, pd := range dirs {
+		if !pd.Exists {
 			continue
 		}
-		mdir := filepath.Join(dir, e.Name(), memoryDir)
-		if fi, err := os.Stat(mdir); err != nil || !fi.IsDir() {
+		ok = true
+		dir := pd.walk()
+		entries, err := os.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		files, err := memoryFiles(mdir)
 		if err != nil {
-			return nil, true, err
+			return nil, true, fmt.Errorf("claude: memory: %w", err)
 		}
-		out = append(out, harness.MemoryProject{Key: e.Name(), Files: files})
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			mdir := filepath.Join(dir, e.Name(), memoryDir)
+			if fi, err := os.Stat(mdir); err != nil || !fi.IsDir() {
+				continue
+			}
+			files, err := memoryFiles(mdir)
+			if err != nil {
+				return nil, true, err
+			}
+			out = append(out, harness.MemoryProject{Key: e.Name(), Root: pd.Real, Files: files})
+		}
 	}
-	return out, true, nil
+	return out, ok, nil
 }
 
-// MemoryRoot implements harness.MemoryRooter: the projects dir, absolute
-// and with symbolic links resolved (accounts whose projects dir links to
-// one shared dir have one root).
-func (a *Adapter) MemoryRoot() (string, error) {
-	dir, err := a.root()
+// MemoryRoots implements harness.MemoryRooter: the projects dirs that
+// exist, absolute and with symbolic links resolved (accounts whose
+// projects dir links to one shared dir have one root).
+func (a *Adapter) MemoryRoots() ([]string, error) {
+	dirs, err := a.projectsDirs()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	r, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return "", fmt.Errorf("claude: memory root: %w", err)
+	var out []string
+	for _, pd := range dirs {
+		if pd.Exists {
+			out = append(out, pd.Real)
+		}
 	}
-	return r, nil
+	return out, nil
 }
 
 // MemoryFiles lists the memory files below the memory directory mdir as
@@ -149,12 +147,16 @@ func memoryFiles(mdir string) ([]harness.MemoryFile, error) {
 }
 
 // MemoryCwd implements harness.MemorySource: the cwd recorded in a
-// transcript of the project directory (the first one whose key matches,
+// transcript of the project directory (in the projects dirs in order) (the first one whose key matches,
 // else the first one found: Claude Code shortens very long names), else
 // the first candidate whose ProjectKey is key.
 func (a *Adapter) MemoryCwd(key string, candidates []string) string {
-	if dir, err := a.root(); err == nil {
-		matches, _ := filepath.Glob(filepath.Join(dir, key, "*.jsonl"))
+	dirs, _ := a.projectsDirs()
+	for _, pd := range dirs {
+		if !pd.Exists {
+			continue
+		}
+		matches, _ := filepath.Glob(filepath.Join(pd.walk(), key, "*.jsonl"))
 		sort.Strings(matches)
 		first := ""
 		for i, m := range matches {

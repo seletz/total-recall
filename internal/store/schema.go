@@ -448,6 +448,27 @@ DROP TRIGGER sessions_revision_ad;
 	`
 ALTER TABLE memory_projects ADD COLUMN root TEXT NOT NULL DEFAULT '';
 `,
+	// 15 (#530): memory_projects unique per root. Claude Code with
+	// several projects dirs (one per account) has the same project key in
+	// more than one root; each root's memory is a project of its own.
+	// The table is rebuilt with its ids, cwds and roots (a row from
+	// before v14 keeps '' until the first scan that sees its key), with
+	// the foreign keys off (memory_files refers to it).
+	`
+CREATE TABLE memory_projects_v15 (
+	id      INTEGER PRIMARY KEY,
+	host    TEXT NOT NULL DEFAULT '',
+	harness TEXT NOT NULL,
+	root    TEXT NOT NULL DEFAULT '',
+	key     TEXT NOT NULL,
+	cwd     TEXT,
+	UNIQUE (host, harness, root, key)
+);
+INSERT INTO memory_projects_v15 (id, host, harness, root, key, cwd)
+	SELECT id, host, harness, root, key, cwd FROM memory_projects ORDER BY id;
+DROP TABLE memory_projects;
+ALTER TABLE memory_projects_v15 RENAME TO memory_projects;
+`,
 }
 
 // migrationNoFK are the migrations that rebuild a table other tables
@@ -455,7 +476,7 @@ ALTER TABLE memory_projects ADD COLUMN root TEXT NOT NULL DEFAULT '';
 // memory_projects): they run with the foreign keys off on their own
 // connection, and PRAGMA foreign_key_check must find nothing before the
 // commit.
-var migrationNoFK = map[int]bool{13: true}
+var migrationNoFK = map[int]bool{13: true, 15: true}
 
 // migrationNotes describe the migrations for `total-recall migrate`, one
 // entry per entry of migrations (index+1 = version; a test checks that both
@@ -486,6 +507,8 @@ var migrationNotes = []migrationNote{
 		"copies the sources and memory_projects rows only, seconds even on a large archive"},
 	{Summary: "memory per projects dir: memory_projects.root, so a scan of another projects dir (a second account) marks no memory deleted; " +
 		"moves no data, the next memory scan fills it"},
+	{Summary: "memory per projects dir, part 2: memory_projects unique per root, so the same project in two projects dirs (one per account) keeps two memories; " +
+		"rebuilds memory_projects with its ids and roots, moves no other data, seconds even on a large archive"},
 }
 
 // migrationNote is the description of one migration.
