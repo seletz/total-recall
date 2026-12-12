@@ -1,6 +1,7 @@
 {
   "since": "2026-03-02T03:00:00.000Z",
   "until": "2026-03-09T03:00:00.000Z",
+  "tenant": null,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "max_gap_seconds": 1200,

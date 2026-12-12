@@ -814,6 +814,7 @@ Working time per day and category, estimated from the gaps between the user's ow
 |---|---|
 | `since` | start of the range (UTC) |
 | `until` | end of the range (UTC) |
+| `tenant` | with `--tenant NAME`: the tenant whose sessions alone were counted (their own timeline, gaps to other tenants' messages do not count); `null` for all sessions |
 | `timezone` | |
 | `day_start` | `HH:MM`; activity before it counts for the previous day |
 | `max_gap_seconds` | longest gap that counts in full |

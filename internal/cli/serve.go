@@ -16,10 +16,13 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/seletz/total-recall/internal/central"
+	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/logfile"
+	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/serve"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/version"
+	"github.com/seletz/total-recall/internal/worktime"
 )
 
 func (e *env) serveCmd() *cobra.Command {
@@ -46,6 +49,10 @@ token file.
   GET /v1/tenants  sessions per tenant, the review list and the unassigned
                    (only with tenants configured: [[tenant]] or tenant in
                    [[account]])
+  GET /v1/worktime?tenant=NAME&from=YYYY-MM-DD&to=YYYY-MM-DD
+                   the working time of the tenant's sessions per day and
+                   project, as stats --worktime --tenant (at most 92 days),
+                   with a revision per day
 
 An error is {"error":{"kind":…,"message":…}} with the HTTP status of its
 kind: usage 400, not_found 404, method 405, busy and schema 503, internal
@@ -89,19 +96,11 @@ SIGINT/SIGTERM.
 				return errKind(ErrKindDB, err)
 			}
 			defer func() { _ = st.Close() }()
-			accounts, err := e.accountResolver(cfg)
+			opts, err := serveOptions(cfg, st, logf)
 			if err != nil {
 				return err
 			}
-			projects, err := cfg.ProjectResolver()
-			if err != nil {
-				return errKind(ErrKindConfig, err)
-			}
-			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf,
-				// The session objects of /v1/changes name logins and
-				// projects as sessions and stats --by project do.
-				Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
-				Projects: serve.CatalogProjects(st, projects)})
+			api := serve.New(opts)
 			ln, err := serve.ListenUnix(socket)
 			if err != nil {
 				return err
@@ -155,6 +154,30 @@ SIGINT/SIGTERM.
 	c.Flags().StringVar(&listen, "listen", "", "also listen on this loopback address with the token of serve.token_file (default [serve] listen)")
 	c.AddCommand(e.serveTokenCmd())
 	return c
+}
+
+// serveOptions are the options of the API for the archive st under cfg;
+// tests build the server the same way. The session objects of
+// /v1/changes name logins and projects as sessions and stats --by project
+// do; /v1/worktime computes as stats --worktime --tenant.
+func serveOptions(cfg *config.Config, st *store.Store, logf func(string, ...any)) (serve.Options, error) {
+	accounts, _, err := cfg.AccountResolver()
+	if err != nil {
+		return serve.Options{}, errKind(ErrKindConfig, err)
+	}
+	projects, err := cfg.ProjectResolver()
+	if err != nil {
+		return serve.Options{}, errKind(ErrKindConfig, err)
+	}
+	return serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart,
+		Location: cfg.Location(), DayStartOffset: cfg.DayStartOffset(), Tenants: cfg.HasTenants,
+		Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
+		Projects: serve.CatalogProjects(st, projects),
+		Worktime: func(ctx context.Context, tenant string, since, until time.Time) (worktime.Report, worktime.Settings, error) {
+			wt, err := ops.Worktime(ctx, st, cfg, since, until, tenant)
+			return wt.Report, wt.Settings, err
+		},
+		Logf: logf}, nil
 }
 
 // newAPIServer is the HTTP server of serve with its time limits.

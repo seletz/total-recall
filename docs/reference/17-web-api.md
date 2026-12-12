@@ -6,7 +6,7 @@ icon: lucide/plug
 
 `total-recall serve` beantwortet HTTP-Anfragen mit JSON unter `/v1`, für Werkzeuge auf demselben Rechner, etwa einen persönlichen Assistenten oder eine Statusleiste ([#521](https://github.com/seletz/total-recall/issues/521)). Das Archiv ist dabei **nur lesend** geöffnet; die API schreibt nichts, Hooks, `ingest` und `maintenance` laufen daneben weiter. Nachrichten, Tool-Aufrufe und Rohzeilen gibt sie nicht heraus.
 
-Seit v1.17.0. Dieser Stand hat `/v1/health` und `/v1/tenants` (die [Mandanten](20-konfiguration.md#tenant)), über einen Unix-Socket oder, nur per Konfiguration, über TCP mit Token; die Änderungsabfrage und die Arbeitszeit je Mandant folgen in v1.17.0 ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
+Seit v1.17.0. Die Endpunkte: `/v1/health`, `/v1/tenants` (die [Mandanten](20-konfiguration.md#tenant)), `/v1/changes` (was sich je Mandant geändert hat, mit Cursor) und `/v1/worktime` (die Arbeitszeit je Mandant), über einen Unix-Socket oder, nur per Konfiguration, über TCP mit Token ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
 
 ## Starten
 
@@ -99,7 +99,8 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": [
-    "changes"
+    "changes",
+    "worktime"
   ]
 }
 ```
@@ -113,14 +114,15 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `archive_id` | Kennung des Archivs ([`archive_meta`](40-schema.md#archive_meta)); ändert sie sich, ist es ein anderes Archiv |
 | `revision` | Stand des [Änderungszählers](40-schema.md#changed_rev); er steigt mit jeder Änderung |
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
-| `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name: immer `changes`, `tenants` nur, wenn Mandanten konfiguriert sind |
+| `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name: immer `changes` und `worktime`, `tenants` nur, wenn Mandanten konfiguriert sind |
 
 Mit konfigurierten Mandanten nennt `features` auch den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
 
 ```json
   "features": [
     "changes",
-    "tenants"
+    "tenants",
+    "worktime"
   ]
 ```
 
@@ -357,6 +359,110 @@ Ordnet jemand eine Session von globex einem anderen Mandanten zu (hier `tenant s
 ```
 
 Ein Lesen von vorn läuft nach einem Aufräumen nie ab, denn seine Basis ist der Stand der ersten Antwort. Die Austrittsvermerke hält das Archiv unbefristet; nur die Wartung räumt sie auf.
+### `GET /v1/worktime` { #worktime }
+
+Die Arbeitszeit **eines Mandanten** je Tag und Projekt, für einen Zeitraum von höchstens 92 Tagen. Gerechnet wird wie bei [`stats --worktime --tenant NAME`](10-befehle.md#stats-worktime): erst nach dem Mandanten gefiltert, dann aus den eigenen Nachrichten in seinen Sessions, mit den Einstellungen aus [`[worktime]`](20-konfiguration.md#worktime); beide rufen dieselbe Funktion, die Zahlen sind gleich (ein Test vergleicht sie). Sessions anderer Mandanten zählen weder für die Zeit noch für die Revision. Den Endpunkt gibt es immer (ab Schema v16), auch ohne konfigurierte Mandanten.
+
+| Parameter | Bedeutung |
+|---|---|
+| `tenant` | Pflicht: der Name des Mandanten, Buchstaben, Ziffern, `.`, `_` und `-` (sonst `400` `usage`). Jeder gültige Name wird beantwortet: Ein Mandant ohne Sessions, auch einer, den die Konfiguration nicht oder nicht mehr kennt, hat Tage mit 0, so wie `/v1/changes` für ihn nichts liefert; wer einen Mandanten aus der Konfiguration streicht, sieht seine Tage weiter, bis die Sessions anderswo liegen |
+| `from`, `to` | Pflicht: erster und letzter Tag, `YYYY-MM-DD` in der konfigurierten Zeitzone, ein Tag beginnt um `day_start`; `to` nicht vor `from`, höchstens 92 Tage (sonst `400` `usage`) |
+
+Gegen das Demo-Archiv mit seinen Mandanten:
+
+```console
+$ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/worktime?tenant=acme&from=2026-10-27&to=2026-10-28'
+{
+  "tenant": "acme",
+  "from": "2026-10-27",
+  "to": "2026-10-28",
+  "timezone": "Europe/Berlin",
+  "day_start": "04:00",
+  "grid_seconds": 900,
+  "rounding": "up",
+  "rounding_scope": "category",
+  "revision": 2885,
+  "days": [
+    {
+      "day": "2026-10-27",
+      "raw_seconds": 11325,
+      "rounded_seconds": 11700,
+      "revision": 2851,
+      "projects": [
+        {
+          "project": "kompass",
+          "project_key": "/home/mara/src/kompass",
+          "project_source": "git_root",
+          "repo_path": "/home/mara/src/kompass",
+          "repo_paths": [
+            "/home/mara/src/kompass"
+          ],
+          "sessions": 5,
+          "raw_seconds": 11325,
+          "rounded_seconds": 11700
+        }
+      ]
+    },
+    {
+      "day": "2026-10-28",
+      "raw_seconds": 10335,
+      "rounded_seconds": 10800,
+      "revision": 2658,
+      "projects": [
+        {
+          "project": "kompass",
+          "project_key": "/home/mara/src/kompass",
+          "project_source": "git_root",
+          "repo_path": "/home/mara/src/kompass",
+          "repo_paths": [
+            "/home/mara/src/kompass"
+          ],
+          "sessions": 8,
+          "raw_seconds": 10335,
+          "rounded_seconds": 10800
+        }
+      ]
+    }
+  ],
+  "raw_seconds": 21660,
+  "rounded_seconds": 22500
+}
+```
+
+Dieselben Tage in der CLI:
+
+```console
+$ total-recall stats --worktime --tenant acme --since 2026-10-27 --until 2026-10-28
+2026-10-27 04:00 – 2026-10-29 03:59 (Europe/Berlin, day starts 04:00, human events of tenant acme only)
+gaps up to 20m count in full, longer ones 3m · rounded up to 15m per category and day · holidays Baden-Württemberg
+a lower bound: meetings and work without an agent leave no messages
+
+DATE        DAY  CATEGORY  RAW    ROUNDED  HOLIDAY
+2026-10-27  Tue  kompass   3h08m  3h15m    -
+2026-10-28  Wed  kompass   2h52m  3h00m    -
+
+CATEGORY  RAW    ROUNDED  DAYS
+kompass   6h01m  6h15m    2
+total     6h01m  6h15m    2
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `tenant`, `from`, `to` | wie angefragt |
+| `timezone`, `day_start` | Zeitzone und Tagesgrenze, nach denen die Tage gezählt werden |
+| `grid_seconds`, `rounding`, `rounding_scope` | das Raster der Rundung (0 = keine), die Richtung (`up`, `down`, `nearest`) und was gerundet wird (`category`: die Summe je Kategorie und Tag; `project`: jedes Projekt) |
+| `revision` | Stand des Änderungszählers, gelesen vor allem anderen |
+| `days` | jeder Tag des Zeitraums in Reihenfolge, auch ohne Zeit (dann 0 und keine Projekte) |
+| `days[].raw_seconds`, `rounded_seconds` | die angerechnete und die zu buchende Zeit des Tages, gleich dem Tag von `stats --worktime --tenant` |
+| `days[].revision` | die höchste Revision dessen, woraus der Tag des Mandanten gerechnet ist: der Events des Tages in Sessions, die jetzt beim Mandanten sind, dieser Sessions selbst, und der Austrittsvermerke des Mandanten für Sessions mit Events an dem Tag (die Session gehört inzwischen woanders hin). 0 für einen Tag ohne all das. Ein Leser, der für einen Tag eine kleinere Revision kennt, liest ihn neu; ein Wechsel des Mandanten erhöht sie beim alten und beim neuen |
+| `days[].projects` | je Projekt mit Zeit am Tag `project` (Name wie bei `stats --by project`), `project_key`, `project_source`, `repo_path`, `repo_paths`, `sessions` (Sessions mit eigenen Nachrichten), `raw_seconds` und `rounded_seconds` (das Projekt allein gerundet) |
+| `project_key` | die **Identität** des Projekts: der Name der [`[[project]]`](20-konfiguration.md#project)-Definition, die trifft, sonst `repo_path`. Eine Definition über mehrere Verzeichnisse ist ein Projekt, wie bei `stats --by project` |
+| `project_source` | woher `project_key` kommt: `rule` (eine Definition), `git_root` (das Git-Root der Sessions) oder `cwd` (ihr Arbeitsverzeichnis, ohne Repository) |
+| `repo_path` | das Git-Root, sonst das Arbeitsverzeichnis; `null` bei `project_source` `rule`, denn eine Definition kann mehrere Verzeichnisse umfassen |
+| `repo_paths` | die Git-Roots bzw. Arbeitsverzeichnisse, die an dem Tag Zeit beigetragen haben, sortiert; bei `git_root` und `cwd` genau eines, dasselbe wie `repo_path`, bei einer Definition eines oder mehrere |
+| `raw_seconds`, `rounded_seconds` | die Summe der Tage |
+
+Die `raw_seconds` der Projekte ergeben die des Tages. Ihre `rounded_seconds` ergeben die des Tages nur mit `rounding_scope` `project`; mit `category` wird die Summe je Kategorie einmal gerundet, dann zählt `rounded_seconds` des Tages.
 
 ## Fehler { #fehler }
 

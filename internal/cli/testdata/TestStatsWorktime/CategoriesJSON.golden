@@ -1,6 +1,7 @@
 {
   "since": "2025-12-15T03:00:00.000Z",
   "until": "2025-12-22T03:00:00.000Z",
+  "tenant": null,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "max_gap_seconds": 1200,

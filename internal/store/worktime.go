@@ -13,6 +13,11 @@ type HumanEventsFilter struct {
 	// Since/Until select events by time in [Since, Until); a zero bound is
 	// open.
 	Since, Until time.Time
+	// Tenant keeps the events of the sessions of this tenant (schema v16);
+	// "" keeps all. The working time of a tenant is computed from its
+	// sessions alone: the gaps to messages of other tenants' sessions do
+	// not count for it.
+	Tenant string
 }
 
 // HumanEvent is one own message (actor human) with its session and
@@ -36,6 +41,13 @@ type HumanEvent struct {
 func (s *Store) HumanEvents(ctx context.Context, f HumanEventsFilter) ([]HumanEvent, error) {
 	cond := []string{"e.actor = 'human'"}
 	var args []any
+	if f.Tenant != "" {
+		if err := s.needTenants(); err != nil {
+			return nil, err
+		}
+		cond = append(cond, "e.session_id IN (SELECT id FROM sessions WHERE tenant = ?)")
+		args = append(args, f.Tenant)
+	}
 	if !f.Since.IsZero() {
 		cond = append(cond, "e.ts >= ?")
 		args = append(args, formatTime(f.Since))
@@ -78,6 +90,77 @@ func (s *Store) HumanEvents(ctx context.Context, f HumanEventsFilter) ([]HumanEv
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: human events: %w", err)
+	}
+	return out, nil
+}
+
+// TenantDayRevisions returns, per day of [since, until) with events in
+// sessions of the tenant (local midnight in loc, days beginning at
+// dayStart), the revision of that day for a reader of the tenant's
+// working time: the highest of (a) the changed_rev of the day's events in
+// sessions that are the tenant's now, (b) the changed_rev of those
+// sessions, and (c) the revision of the tenant's exits (tenant_exits) of
+// sessions with events on the day, whatever tenant they have now. A
+// reader that saw a lower revision for a day reads the day again. Days
+// without any of them are absent. Schema v16.
+func (s *Store) TenantDayRevisions(ctx context.Context, tenant string, since, until time.Time, loc *time.Location, dayStart time.Duration) (map[time.Time]int64, error) {
+	if err := s.needTenants(); err != nil {
+		return nil, err
+	}
+	out := map[time.Time]int64{}
+	note := func(ts sql.NullString, rev int64) {
+		t := parseTime(ts)
+		if t.IsZero() {
+			return
+		}
+		d := DayOf(t, loc, dayStart)
+		if rev > out[d] {
+			out[d] = rev
+		}
+	}
+	rng := func(col string) (string, []any) {
+		var cond string
+		var args []any
+		if !since.IsZero() {
+			cond += " AND " + col + " >= ?"
+			args = append(args, formatTime(since))
+		}
+		if !until.IsZero() {
+			cond += " AND " + col + " < ?"
+			args = append(args, formatTime(until))
+		}
+		return cond, args
+	}
+	cond, rargs := rng("e.ts")
+	for _, q := range []string{
+		// (a) and (b): the events of the tenant's sessions.
+		`SELECT e.ts, max(COALESCE(e.changed_rev, 0), COALESCE(s.changed_rev, 0))
+			FROM events e JOIN sessions s ON s.id = e.session_id
+			WHERE s.tenant = ?` + cond,
+		// (c): the events of the sessions that left the tenant.
+		`SELECT e.ts, x.rev
+			FROM (SELECT session_id, max(rev) AS rev FROM tenant_exits WHERE tenant = ? GROUP BY session_id) x
+			JOIN events e ON e.session_id = x.session_id
+			WHERE 1` + cond,
+	} {
+		rows, err := s.db().QueryContext(ctx, q, append([]any{tenant}, rargs...)...)
+		if err != nil {
+			return nil, fmt.Errorf("store: tenant day revisions: %w", err)
+		}
+		for rows.Next() {
+			var ts sql.NullString
+			var rev int64
+			if err := rows.Scan(&ts, &rev); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("store: tenant day revisions: %w", err)
+			}
+			note(ts, rev)
+		}
+		err = rows.Err()
+		_ = rows.Close()
+		if err != nil {
+			return nil, fmt.Errorf("store: tenant day revisions: %w", err)
+		}
 	}
 	return out, nil
 }
