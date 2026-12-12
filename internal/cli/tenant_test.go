@@ -116,8 +116,15 @@ func TestStatsByTenantSumsEqualTotal(t *testing.T) {
 			t.Errorf("--tenant acme = %+v, --by tenant acme = %+v", acme.Total, k)
 		}
 	}
-	if r := e.run(t, "", "--db", db, "stats", "--tenant", "acme", "--worktime"); r.code == 0 {
-		t.Error("--tenant with --worktime: no usage error")
+	// With --worktime the tenant's working time alone (#527).
+	wt := decode[struct {
+		Tenant string `json:"tenant"`
+	}](t, e.mustRun(t, append([]string{"--db", db, "stats", "--json", "--tenant", "acme", "--worktime"}, accRange...)...))
+	if wt.Tenant != "acme" {
+		t.Errorf("--tenant with --worktime: tenant %q", wt.Tenant)
+	}
+	if r := e.run(t, "", "--db", db, "stats", "--tenant", "acme", "--workday"); r.code == 0 {
+		t.Error("--tenant with --workday: no usage error")
 	}
 }
 

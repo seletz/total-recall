@@ -182,6 +182,10 @@ type Event struct {
 	// Text is the message, the source of the references (FindRefs) and
 	// of the booking text.
 	Text string
+	// root and rootDir are Project and Dir before a [[project]]
+	// definition renamed the key (Compute sets them).
+	root    string
+	rootDir bool
 }
 
 // Options are the day rule and the range of Compute.
@@ -265,7 +269,21 @@ type Project struct {
 	Name, Key, Remote string
 	Raw, Rounded      time.Duration
 	Refs              []Ref
+	// Source says what Key is: SourceRule (the name of a [[project]]
+	// definition), SourceGitRoot or SourceCwd (the path).
+	Source string
+	// Roots are the git roots or working directories the project's time
+	// of the day comes from, sorted: one for a path, one or more for a
+	// definition that covers several.
+	Roots []string
 }
+
+// The sources of a project key (Project.Source).
+const (
+	SourceRule    = "rule"
+	SourceGitRoot = "git_root"
+	SourceCwd     = "cwd"
+)
 
 // Session is one session within a category on one day. Project is the
 // key of its project, Prompt the first own message of the day with text,
@@ -302,6 +320,7 @@ func Compute(events []Event, s Settings, opts Options) Report {
 		// the output cuts fractions (timestamps of the archive have
 		// milliseconds). The error is below a second per day.
 		sorted[i].Time = sorted[i].Time.Truncate(time.Second)
+		sorted[i].root, sorted[i].rootDir = sorted[i].Project, sorted[i].Dir
 		if key := opts.Projects.Key(sorted[i].Project, sorted[i].Dir, sorted[i].Remote); key != sorted[i].Project {
 			sorted[i].Project, sorted[i].Dir = key, false
 		}
@@ -315,8 +334,9 @@ func Compute(events []Event, s Settings, opts Options) Report {
 		refs                       []Ref
 	}
 	type projAcc struct {
-		key, remote string
-		raw         time.Duration
+		key, remote, source string
+		raw                 time.Duration
+		roots               map[string]bool
 	}
 	type catAcc struct {
 		raw      time.Duration
@@ -351,9 +371,18 @@ func Compute(events []Event, s Settings, opts Options) Report {
 		c.raw += credit
 		p := c.projects[e.Project]
 		if p == nil {
-			p = &projAcc{key: e.Project, remote: e.Remote}
+			p = &projAcc{key: e.Project, remote: e.Remote, roots: map[string]bool{}}
+			switch {
+			case e.root != e.Project:
+				p.source = SourceRule
+			case e.rootDir:
+				p.source = SourceCwd
+			default:
+				p.source = SourceGitRoot
+			}
 			c.projects[e.Project] = p
 		}
+		p.roots[e.root] = true
 		p.raw += credit
 		sa := c.sessions[e.Session]
 		if sa == nil {
@@ -395,7 +424,13 @@ func Compute(events []Event, s Settings, opts Options) Report {
 		for name, c := range days[day] {
 			cat := Category{Name: name, Raw: c.raw}
 			for _, p := range c.projects {
-				cat.Projects = append(cat.Projects, Project{Name: names[p.key], Key: p.key, Remote: p.remote, Raw: p.raw, Rounded: Round(p.raw, s.Grid, s.Rounding)})
+				roots := make([]string, 0, len(p.roots))
+				for r := range p.roots {
+					roots = append(roots, r)
+				}
+				sort.Strings(roots)
+				cat.Projects = append(cat.Projects, Project{Name: names[p.key], Key: p.key, Remote: p.remote, Raw: p.raw, Rounded: Round(p.raw, s.Grid, s.Rounding),
+					Source: p.source, Roots: roots})
 			}
 			sort.Slice(cat.Projects, func(i, j int) bool { return cat.Projects[i].Name < cat.Projects[j].Name })
 			for _, sa := range c.sessions {

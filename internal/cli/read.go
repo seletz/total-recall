@@ -1498,8 +1498,8 @@ messages: the values are a lower bound.`,
 		if host != "" && (tools || workday || worktime || dayArg != "") {
 			return usagef("--host cannot be combined with --tools, --workday, --worktime or --day")
 		}
-		if tenantName != "" && (tools || workday || worktime || dayArg != "") {
-			return usagef("--tenant cannot be combined with --tools, --workday, --worktime or --day")
+		if tenantName != "" && (tools || workday || dayArg != "") {
+			return usagef("--tenant cannot be combined with --tools, --workday or --day")
 		}
 		series := !tools && (period != "" || by != "" || cmd.Flags().Changed("top"))
 		if tools && (workday || worktime || tokens || period != "") {
@@ -1534,7 +1534,7 @@ messages: the values are a lower bound.`,
 			return usagef("--tokens belongs to the plain stats tables: it cannot be combined with --workday, --worktime, --period, --by or --top")
 		}
 		if worktime {
-			return e.runWorktime(cmd, cfg, o, rng, month, sinceArg, untilArg, sessions, summary)
+			return e.runWorktime(cmd, cfg, o, rng, month, sinceArg, untilArg, tenantName, sessions, summary)
 		}
 		if workday {
 			if cmd.Flags().Changed("human-only") {
@@ -1663,7 +1663,7 @@ messages: the values are a lower bound.`,
 	c.Flags().StringVar(&period, "period", "", "time series per day, week or month (instead of the day/repo/hour tables)")
 	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group, host or tenant (implies --period day)")
 	c.Flags().StringVar(&host, "host", "", "only the sessions of this host of a pool (central archive); not with --tools, --workday, --worktime or --day")
-	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant; not with --tools, --workday, --worktime or --day")
+	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant (with --worktime: its working time alone); not with --tools, --workday or --day")
 	c.Flags().StringVar(&accountGroup, "account-group", "", "only the logins of this group ([[account]] group or the registry); not with --tools, --workday, --worktime or --day")
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")

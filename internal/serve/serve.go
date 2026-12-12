@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/worktime"
 )
 
 // Protocol is the version of the API, the prefix /v1 of its paths.
@@ -36,9 +37,10 @@ const Protocol = 1
 
 // Paths of protocol v1.
 const (
-	HealthPath  = "/v1/health"
-	TenantsPath = "/v1/tenants"
-	ChangesPath = "/v1/changes"
+	HealthPath   = "/v1/health"
+	TenantsPath  = "/v1/tenants"
+	ChangesPath  = "/v1/changes"
+	WorktimePath = "/v1/worktime"
 )
 
 // Feature names in the health answer: the endpoints beside health a
@@ -49,6 +51,9 @@ const (
 	// FeatureChanges: /v1/changes; always, so a reader can still collect
 	// the removes of a tenant the configuration no longer has.
 	FeatureChanges = "changes"
+	// FeatureWorktime: /v1/worktime; with a working-time function, whether
+	// tenants are configured or not (any valid tenant name).
+	FeatureWorktime = "worktime"
 )
 
 // Kind is the kind of an error, with its HTTP status (Status).
@@ -122,6 +127,14 @@ type Options struct {
 	// matches ("" for none); CatalogProjects builds it. nil leaves project
 	// null and project_key the repo path.
 	Projects func(ctx context.Context) (func(store.ProjectRef) (name, rule string), error)
+	// Location and DayStartOffset are the time zone and the day boundary
+	// as offset after midnight (04:00 = 4h) /v1/worktime counts days by.
+	Location       *time.Location
+	DayStartOffset time.Duration
+	// Worktime computes the working time of a tenant's sessions in
+	// [since, until) as stats --worktime --tenant does (ops.Worktime);
+	// nil: no /v1/worktime.
+	Worktime func(ctx context.Context, tenant string, since, until time.Time) (worktime.Report, worktime.Settings, error)
 	// Logf receives one line per refused request and per internal error.
 	Logf func(format string, args ...any)
 }
@@ -155,9 +168,10 @@ type route struct {
 // Handler serves protocol v1.
 func (s *Server) Handler() http.Handler {
 	routes := map[string]route{
-		HealthPath:  {handle: s.health, archive: true},
-		TenantsPath: {handle: s.tenants, archive: true},
-		ChangesPath: {handle: s.changes, archive: true, params: []string{"tenant", "review", "cursor", "limit"}},
+		HealthPath:   {handle: s.health, archive: true},
+		TenantsPath:  {handle: s.tenants, archive: true},
+		ChangesPath:  {handle: s.changes, archive: true, params: []string{"tenant", "review", "cursor", "limit"}},
+		WorktimePath: {handle: s.worktime, archive: true, params: []string{"tenant", "from", "to"}},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rt, ok := routes[r.URL.Path]
@@ -308,6 +322,9 @@ func (s *Server) health(r *http.Request) (any, error) {
 	features := []string{FeatureChanges}
 	if s.o.Tenants != nil && s.o.Tenants() {
 		features = append(features, FeatureTenants)
+	}
+	if s.o.Worktime != nil {
+		features = append(features, FeatureWorktime)
 	}
 	sort.Strings(features)
 	return Health{Status: "ok", Protocol: Protocol, Version: s.o.Version, Schema: s.o.Store.Version(), ArchiveID: a.ID,
