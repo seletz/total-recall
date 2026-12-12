@@ -291,6 +291,7 @@ total-recall sessions --repo seletz/total-recall
 total-recall sessions --name release --json
 total-recall sessions --account kompass-solo          # Name aus [[account]], [accounts] oder Registry, ID oder ID-Präfix
 total-recall sessions --account-group firma           # alle Logins einer Gruppe
+total-recall sessions --tenant globex                 # nur ein Mandant
 total-recall sessions --limit 10
 ```
 
@@ -309,6 +310,7 @@ START             DUR    ID        NAME                        REPO             
 | `--name TEXT` | Teilstring des Namens (eigener Titel, KI-Titel oder Agent-Name) |
 | `--account A` | Sessions dieses Logins (Account in einer Organisation): ein Name aus [`[[account]]`](20-konfiguration.md#account), [`[accounts]`](20-konfiguration.md#accounts) oder der [Registry](20-konfiguration.md#account-registry), `<account_id>/<organization_id>`, die Account-ID oder ein Präfix davon. Ein Name gilt für alle Logins, die er benennt (ein Account-Name für alle Organisationen des Accounts) |
 | `--account-group G` | Sessions aller Logins dieser Gruppe ([`group`](20-konfiguration.md#account) in `[[account]]` oder der Registry). Eine Gruppe, die nirgends konfiguriert ist, ist ein `usage`-Fehler mit den bekannten Gruppen; mit `--account` müssen beide Filter passen |
+| `--tenant NAME` | nur Sessions dieses [Mandanten](#tenant) (genauer Name; seit v1.17.0, Schema v16) |
 | `--project P` | nur dieses Projekt: der Name wie bei [`stats --by project`](#stats-period), sonst ein Teil von Name, Pfad oder Remote-URL |
 | `--has-attachment[=ART]` | nur Sessions mit einem Anhang (Bild oder Dokument, [Anhänge](#anhaenge-finden)); `ART` ist `any` (Default), `image` oder `document` und folgt mit `=`: `--has-attachment=image` |
 | `--actor A` | mit `--has-attachment`: wessen Event den Anhang trägt (`human` für das, was der Mensch eingefügt hat, `tool` für Screenshots aus Tool-Ergebnissen); ohne `--has-attachment` ein `usage`-Fehler |
@@ -321,6 +323,15 @@ Mit `--has-attachment` kommt die Spalte `ATTACHMENTS` dazu, in JSON hat jede Ses
 Spalten: `ID` ist ein Präfix der nativen Session-ID, das `show` versteht. `NAME` ist der eigene Titel (`/rename`), sonst der von Claude Code erzeugte Titel, sonst der Agent-Name. `REPO` ist `owner/repo` der Remote-URL, sonst der Ordnername. `HUMAN`/`AGENT` zählen Events nach Actor. `DUR` ist Ende minus Start, inklusive Pausen.
 
 Die JSON-Ausgabe hat zusätzlich je Session `continued_in` (die Session, in der diese fortgesetzt wurde, volle ID; sie muss nicht archiviert sein), `continued_from` (die Session, die in dieser fortgesetzt wurde), `account_id` und `organization_id` (Account und Organisation, auf denen die Session lief; Claude Code schreibt sie seit 2.1.317) sowie `account` (der Name des Logins aus der Konfiguration: das Paar, sonst der Account, sonst die Organisation), `organization` (der Name der Organisation allein) und `account_group` (die Gruppe des Logins). Alle acht sind `null`, wenn nichts bekannt ist. Subagent-Sessions haben kein `session-owner`-Record: `account_id` und `organization_id` sind bei ihnen `null`, `account`, `organization` und `account_group` kommen von der Eltern-Session (seit v1.8.0), ebenso die Filter `--account` und `--account-group`. Die Textliste zeigt die Spalte `ACCOUNT`, sobald ein Login der Liste einen Namen hat. Eine fortgesetzte Session ist eine neue Session mit eigener ID; der Verlauf einer Arbeit über mehrere Sessions folgt der Kette `continued_in`.
+
+Seit v1.17.0 hat jede Session in JSON auch ihren [Mandanten](#tenant): `tenant` (Name), `tenant_source` (`rule`, `account` oder `manual`), `review_reason` (`ambiguous` oder `no_match`, wenn sie auf der Prüfliste steht) und `review_candidates` (bei `ambiguous` die Mandanten der passenden Regeln, sonst `[]`); ohne Zuordnung sind die drei ersten `null`. Die Textliste zeigt die Spalte `TENANT` (Mandant oder `(review)`), sobald eine Session der Liste zugeordnet ist (Demo-Archiv):
+
+```text
+START             DUR  ID        NAME                            REPO              BRANCH  HUMAN  AGENT  ACCOUNT       TENANT
+2026-10-30 21:00  2m   c4a1c003  Grafana-Panel für Niederschlag  mara/wetterwarte          1      3                    globex
+2026-10-29 21:20  10m  c4a1b002  CSV-Export der Messwerte        mara/wetterwarte          2      4                    globex
+2026-10-28 17:26  32m  7d1e02cd  Zeitzone im Chart               mara/wetterwarte  main    3      6      kompass-solo  globex
+```
 
 ## `show` { #show }
 
@@ -530,6 +541,131 @@ wetterwarte                /home/mara/src/wetterwarte             sensors.md    
 
 **Projektzuordnung.** Das Archiv kennt das Projekt über den Schlüssel der Harness. Das Verzeichnis dazu liest der Adapter aus einem Transkript des Projekts; gibt es keins mehr, sucht er unter den Sessions im Archiv ein Arbeitsverzeichnis, das zu dem Schlüssel passt. Findet er keins, bleibt `cwd` leer, und das Projekt heißt wie sein Schlüssel; ein späterer Lauf trägt das Verzeichnis nach, sobald eine Session dafür auftaucht.
 
+## `tenant` { #tenant }
+
+Die Mandanten der Sessions ([`[[tenant]]`](20-konfiguration.md#tenant), `tenant` in [`[[account]]`](20-konfiguration.md#account); seit v1.17.0, Schema v16): wem eine Session gehört, welche auf der Prüfliste stehen, und die Zuordnung von Hand. Jedes Einlesen ordnet die Sessions zu, die es schreibt, und die noch nicht zugeordneten; nach einer Änderung der Regeln ordnet `tenant recompute` alle neu zu.
+
+```sh
+total-recall tenant list                     # Mandanten mit ihren Sessions, die Prüfliste
+total-recall tenant review                   # die Sessions der Prüfliste mit Grund und Kandidaten
+total-recall tenant review --reason ambiguous
+total-recall tenant set b7d2f5a8 privat      # von Hand zuordnen
+total-recall tenant unset b7d2f5a8           # zurück an die Regeln
+total-recall tenant recompute                # alle neu zuordnen, nach einer Änderung der Regeln
+```
+
+### `tenant list` { #tenant-list }
+
+Je Mandant die Zahl seiner Sessions (alle, auch Subagenten), dazu die Prüfliste und, wenn es welche gibt, die nicht zugeordneten Sessions (`(none)`); zusammen ergeben sie `total`, die Zahl aller Sessions. Konfigurierte Mandanten ohne Session erscheinen mit 0, ein Name, der nur von Hand vergeben wurde, mit dem Hinweis `set by hand, not in the config`. Ohne jeden Mandanten in der Konfiguration ordnet total-recall nichts zu; `tenant list` sagt das auf stderr. Demo-Archiv:
+
+```text
+TENANT    SESSIONS  
+acme      414       
+globex    274       
+hooli     0         
+privat    261       
+(review)  2         tenant review lists them
+total     951       
+```
+
+```console
+$ total-recall tenant list --json
+{
+  "tenants": [
+    {
+      "name": "acme",
+      "sessions": 414,
+      "configured": true
+    },
+    {
+      "name": "globex",
+      "sessions": 274,
+      "configured": true
+    },
+    {
+      "name": "hooli",
+      "sessions": 0,
+      "configured": true
+    },
+    {
+      "name": "privat",
+      "sessions": 261,
+      "configured": true
+    }
+  ],
+  "review": 2,
+  "unassigned": 0,
+  "sessions": 951
+}
+```
+
+JSON: `tenants` (je `name`, `sessions`, `configured`: eine Regel oder ein `[[account]]` nennt den Mandanten), `review` (Sessions der Prüfliste), `unassigned` (Sessions ohne jede Zuordnung), `sessions` (alle; Summe der übrigen).
+
+### `tenant review` { #tenant-review }
+
+Die Sessions ohne Mandanten, neueste zuerst, auch Subagenten, mit dem Grund: `ambiguous` (Regeln mehrerer Mandanten passen, `CANDIDATES` sind deren Mandanten) oder `no_match` (keine Regel passt, und das Login nennt keinen Mandanten).
+
+```text
+START             ID        NAME                       REPO          REASON     CANDIDATES
+2026-10-06 12:15  c3e6a9d2  Rezept für sechs Personen  claude.ai     no_match   
+2026-09-17 21:10  b7d2f5a8  Herbstwanderung planen     Reiseplanung  ambiguous  hooli, privat
+```
+
+| Option | Bedeutung |
+|---|---|
+| `--reason R` | nur `ambiguous` oder `no_match`; ein anderer Wert ist ein `usage`-Fehler |
+| `--json` | die Sessions wie bei [`sessions --json`](#sessions), mit `review_reason` und `review_candidates` |
+
+### `tenant set` / `tenant unset` { #tenant-set }
+
+`tenant set SESSION NAME` ordnet eine Session von Hand einem Mandanten zu (`tenant_source` `manual`); `SESSION` ist die ID, die native ID oder ein eindeutiger Präfix wie bei [`show`](#show). Kein Einlesen und keine Neuberechnung ändert das, bis `tenant unset SESSION` die Zuordnung wieder den Regeln überlässt. `NAME` besteht aus Buchstaben, Ziffern, `.`, `_` und `-`; ein Name, den die Konfiguration nicht kennt, ist erlaubt, mit einer Warnung. Wer den alten Mandanten (oder die Prüfliste) liest, bekommt einen [Austrittsvermerk](40-schema.md).
+
+```console
+$ total-recall tenant set b7d2f5a8 privat
+claude-ai:b7d2f5a8-3c6e-4f9b-8a1d-7e2c5f8b3d46: privat (manual) (was review: ambiguous (hooli, privat))
+$ total-recall tenant set c3e6a9d2 initech
+warning: tenant "initech" is not configured ([[tenant]] or tenant in [[account]])
+claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67: initech (manual) (was review: no_match)
+$ total-recall tenant unset c3e6a9d2 --json
+{
+  "session_id": "claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67",
+  "tenant": null,
+  "tenant_source": null,
+  "review_reason": "no_match",
+  "review_candidates": [],
+  "before": {
+    "tenant": "initech",
+    "tenant_source": "manual",
+    "review_reason": null,
+    "review_candidates": []
+  }
+}
+```
+
+JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_reason`, `review_candidates`) und dieselben Felder davor unter `before`. Ein ungültiger Name ist ein `usage`-Fehler, eine unbekannte Session `not_found`, ein mehrdeutiger Präfix `ambiguous`. `unset` auf einer Session ohne Zuordnung von Hand ändert nichts und sagt das auf stderr.
+
+### `tenant recompute` { #tenant-recompute }
+
+Ordnet jede Session mit den aktuellen Regeln neu zu und schreibt, was sich ändert; mit derselben Konfiguration noch einmal ändert es nichts. Zuordnungen von Hand bleiben, ebenso Sessions, die ein zentrales Archiv von einem anderen Host bekam (der Host ordnet sie zu). Ohne jeden Mandanten in der Konfiguration nimmt es alle Zuordnungen außer denen von Hand zurück. Nötig nach einer Änderung von `[[tenant]]` oder `tenant` in `[[account]]`: Das Einlesen ordnet nur die Sessions zu, die es schreibt, und die noch nicht zugeordneten.
+
+Nach den Beispielen oben (eine Session von Hand bei `privat`):
+
+```console
+$ total-recall tenant recompute
+950 sessions checked, 0 changed, 1 manual left alone
+$ total-recall tenant recompute --json
+{
+  "configured": true,
+  "checked": 950,
+  "changed": 0,
+  "manual": 1
+}
+```
+
+JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v16 ein `db`-Fehler mit dem Hinweis auf `migrate`.
+
+`show` nennt den Mandanten im Kopf der Session (`tenant  acme (rule)` oder `tenant  review: ambiguous (hooli, privat)`). In der TUI gibt es noch keine Ansicht der Mandanten; die Seite mit Prüfliste und Zuordnung folgt mit [#524](https://github.com/seletz/total-recall/issues/524).
+
 ## `search` { #search }
 
 Volltextsuche (SQLite FTS5) mit Textausschnitten, beste Treffer zuerst. Ohne `--type` sucht sie in den Events, also in Nachrichten, Tool-Aufrufen und Tool-Ergebnissen. Mit `--type` grenzt sie auf feinere Objekttypen ein: was du getippt hast (`input`), was der Agent geantwortet hat (`answer`), Tool-Aufrufe und -Ergebnisse, Bilder, Dokumente, die Sicherungskopien bearbeiteter Dateien (`file`), Sessions und das Projekt-Gedächtnis, siehe [Typen](#search-types). In der TUI sind es dieselben Typen als Umschalter in der Typ-Zeile ([Typen und Projekt](30-tui.md#typen-und-projekt)).
@@ -567,7 +703,7 @@ FIRST             LAST              HITS  ID                  NAME              
 |---|---|
 | `--type T[,T…]` | was durchsucht wird, siehe [Typen](#search-types): `event` (Default), `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` |
 | `--tool NAME` | nur Aufrufe dieses Tools (`Bash`, `Edit`, …), ohne Rücksicht auf Groß- und Kleinschreibung (`--tool bash` findet `Bash`). Ohne `--type` heißt `--tool` automatisch `--type tool_call`; mit einem anderen Typ (außer `tool_call`) ist es ein `usage`-Fehler |
-| Filter wie `sessions` | auch `--host` (nicht für `memory`); `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
+| Filter wie `sessions` | auch `--host` und `--tenant` (nicht für `memory`); `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
 | `--project P` | nur dieses Projekt, bei jedem Typ: der Name wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst), ein Pfad oder der Schlüssel der Harness eines Gedächtnis-Projekts; ohne genauen Treffer alle, deren Name, Pfad oder Remote-URL `P` enthält. Kein Treffer ist `not_found` |
 | `--actor A` | nur `human`, `agent`, `peer`, `automation` oder `tool`; gilt für `event`, bei `image` und `document` für das Event mit dem Anhang. Die Typen `input`, `answer`, `tool_call` und `tool_result` legen den Actor selbst fest, dort ist `--actor` ein `usage`-Fehler |
 | `--session ID` | nur in dieser Session; volle ID, native ID oder ein eindeutiges Präfix wie bei `show`, ein mehrdeutiges Präfix ist ein Fehler |
@@ -730,7 +866,7 @@ LOCAL                UTC        SESSION   NAME                   PROJECT  TEXT
 |---|---|
 | `--since`, `--until` | Zeitfenster, lokale Zeit: `YYYY-MM-DD` oder `YYYY-MM-DDTHH:MM`. `--since` ist inklusiv, `--until` exklusiv; ein Datum als `--until` schließt den ganzen Tag ein. `--since` muss vor `--until` liegen, sonst ist es ein `usage`-Fehler (auch im MCP-Tool) |
 | `--project P` | nur dieses Projekt: der Name wie bei [`stats --by project`](#stats-period), sonst ein Teil von Name, Pfad oder Remote-URL; Subagenten gehören zum Projekt ihrer Eltern-Session |
-| `--repo R`, `--harness H`, `--host H`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account`, `--account-group` und `--host` gelten für die Typen `event`, `file` und `session`, bei `--type memory` sind sie ein `usage`-Fehler |
+| `--repo R`, `--harness H`, `--host H`, `--tenant NAME`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account`, `--account-group`, `--host` und `--tenant` gelten für die Typen `event`, `file` und `session`, bei `--type memory` sind sie ein `usage`-Fehler |
 | `--actor A` | wessen Events: `human` (Default), `agent`, `peer`, `automation`, `tool` oder `all`; ein anderer Wert ist ein `usage`-Fehler mit den erlaubten Werten |
 | `--all` | auch Tool-Aufrufe und -Ergebnisse, System- und Meta-Events; Default nur Nachrichten. Ohne ausdrückliches `--actor` gilt dann `--actor all` (der Default `human` hätte keine Tool-Aufrufe); ein gesetztes `--actor`, auch `human`, gewinnt |
 | `--text-width N` | Zeichen des Textes je Event (Default 160, 0 = ganzer Text) |
@@ -858,6 +994,29 @@ total-recall stats --period month --by account-group --since 2026-09-01   # firm
 total-recall stats --account-group firma --month 2026-10                 # die Tabellen nur für eine Gruppe
 total-recall stats --period month --since 2026-01-01          # nur je Monat, ohne Aufschlüsselung
 total-recall stats --period month --by host --since 2026-10-01 --until 2026-10-31   # zentrales Archiv eines Pools
+total-recall stats --period month --by tenant --since 2026-08-01 --until 2026-11-30   # je Mandant
+```
+
+Je Mandant (Demo-Archiv); `(review)` sind die Sessions der Prüfliste, die Schlüssel ergeben zusammen die Summe `*`:
+
+```text
+PERIOD   KEY       SESSIONS  HUMAN  AGENT
+2026-08  acme      15        49     226
+2026-08  globex    36        118    349
+2026-08  privat    25        83     229
+2026-09  acme      77        272    958
+2026-09  globex    48        160    572
+2026-09  privat    51        159    614
+2026-09  (review)  1         1      1
+2026-10  acme      108       351    1195
+2026-10  globex    53        160    601
+2026-10  privat    25        85     279
+2026-10  (review)  1         1      2
+total    acme      200       672    2379
+total    globex    137       438    1522
+total    privat    101       327    1122
+total    (review)  2         2      3
+total    *         440       1439   5026
 ```
 
 Im zentralen Archiv eines Pools ([Agenten-Pool live abgleichen](../how-to/71-pool-live.md)) teilt `--by host` nach den Hosts; sie ergeben zusammen die Summe:
@@ -874,9 +1033,10 @@ total    *       187       597    2077
 | Option | Bedeutung |
 |---|---|
 | `--period day\|week\|month` | Breite der Perioden. Ohne `--by` eine Zeile je Periode mit Sessions, human- und agent-Events, leere Perioden mit 0, zuletzt eine Zeile `total` für den ganzen Zeitraum |
-| `--by project\|agent\|directory\|account\|account-group\|host` | zusätzlich je Periode nach Schlüssel aufschlüsseln; ohne `--period` gilt `day`. `project`: Projektname, zuerst aus den Definitionen [`[[project]]`](20-konfiguration.md#project) (die erste passende gewinnt; mehrere Repositories mit derselben Definition sind ein Schlüssel, auch für `--top`), sonst der Basisname des Git-Roots (bei gleichen Namen so viele übergeordnete Verzeichnisse wie nötig), Worktrees zählen zum Hauptrepository. Verzeichnisse ohne Repository erscheinen als Pfad, im Text mit `~` für das Home-Verzeichnis (`~/notes`), in JSON als voller Pfad (`/Users/me/notes`), damit Skripte nicht vom Home des Aufrufers abhängen. `agent`: `claude main` oder `claude subagent`. `directory`: Arbeitsverzeichnis. `account`: das Login, auf dem die Session lief, also der Account **in einer Organisation** (ein Einzel- und ein Team-Abo derselben Person haben dieselbe Account-ID und sind zwei Schlüssel), mit dem Namen aus der [Konfiguration](20-konfiguration.md#accounts), sonst `<account_id>/<organization_id>`; Sessions ohne Login (vor Claude Code 2.1.317 bzw. vor einem `ingest --reread`) stehen unter `unknown`. `account-group`: die Gruppe des Logins; Logins ohne Gruppe stehen unter `ungrouped`, Sessions ohne Login unter `unknown`. `host`: der Host eines Pools, im [zentralen Archiv](../how-to/71-pool-live.md) der Host, von dem die Session kam (eine hier eingelesene Session: der Host des Archivs). Jede Session hat genau einen Schlüssel, die Schlüssel ergeben also zusammen den Gesamtwert ohne `--by`. Subagent-Sessions zählen bei `project`, `directory`, `account` und `account-group` zu ihrer Eltern-Session |
+| `--by project\|agent\|directory\|account\|account-group\|host\|tenant` | zusätzlich je Periode nach Schlüssel aufschlüsseln; ohne `--period` gilt `day`. `project`: Projektname, zuerst aus den Definitionen [`[[project]]`](20-konfiguration.md#project) (die erste passende gewinnt; mehrere Repositories mit derselben Definition sind ein Schlüssel, auch für `--top`), sonst der Basisname des Git-Roots (bei gleichen Namen so viele übergeordnete Verzeichnisse wie nötig), Worktrees zählen zum Hauptrepository. Verzeichnisse ohne Repository erscheinen als Pfad, im Text mit `~` für das Home-Verzeichnis (`~/notes`), in JSON als voller Pfad (`/Users/me/notes`), damit Skripte nicht vom Home des Aufrufers abhängen. `agent`: `claude main` oder `claude subagent`. `directory`: Arbeitsverzeichnis. `account`: das Login, auf dem die Session lief, also der Account **in einer Organisation** (ein Einzel- und ein Team-Abo derselben Person haben dieselbe Account-ID und sind zwei Schlüssel), mit dem Namen aus der [Konfiguration](20-konfiguration.md#accounts), sonst `<account_id>/<organization_id>`; Sessions ohne Login (vor Claude Code 2.1.317 bzw. vor einem `ingest --reread`) stehen unter `unknown`. `account-group`: die Gruppe des Logins; Logins ohne Gruppe stehen unter `ungrouped`, Sessions ohne Login unter `unknown`. `host`: der Host eines Pools, im [zentralen Archiv](../how-to/71-pool-live.md) der Host, von dem die Session kam (eine hier eingelesene Session: der Host des Archivs). `tenant`: der [Mandant](#tenant) der Session; Sessions auf der Prüfliste stehen unter `(review)`, nicht zugeordnete unter `(none)`. Jede Session hat genau einen Schlüssel, die Schlüssel ergeben also zusammen den Gesamtwert ohne `--by`. Subagent-Sessions zählen bei `project`, `directory`, `account` und `account-group` zu ihrer Eltern-Session |
 | `--account-group G` | nur die Logins dieser Gruppe, in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
 | `--host H` | nur die Sessions dieses Hosts eines Pools (wie bei [`sessions`](#sessions)), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
+| `--tenant NAME` | nur die Sessions dieses [Mandanten](#tenant), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` (seit v1.17.0) |
 | `--top N` | nur mit `--by`: die N größten Schlüssel über den ganzen Zeitraum, der Rest je Periode als `other` (immer zuletzt). Default 0 = alle |
 
 Die Textausgabe ist ein Langformat ohne Kopfzeilen über der Tabelle, damit sie sich mit `sort`, `awk` oder `column` weiterverarbeiten lässt. Mit `--by` erscheint je Periode nur, was Aktivität hat; Schlüssel sind nach Gesamtvolumen sortiert, `other` zuletzt. Den Schluss bilden Zeilen mit der Periode `total`: ohne `--by` eine für den Zeitraum, mit `--by` eine je Schlüssel und eine über alle Schlüssel (KEY `*`).

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -324,5 +326,141 @@ func TestTenantCounts(t *testing.T) {
 	empty, _ := openTestStore(t)
 	if got, err := empty.TenantCounts(ctx); err != nil || got.Tenants == nil || len(got.Tenants) != 0 || got.Review != 0 {
 		t.Errorf("empty archive = %+v, %v (Tenants must be an empty list, not nil)", got, err)
+	}
+}
+
+// tenantActivity writes one human and one agent message in each session
+// of tenantSessions and assigns the tenants: acme (a, a-sub), globex (g),
+// the review list (s, n) and unassigned (h).
+func tenantActivity(t *testing.T, s *Store) {
+	t.Helper()
+	tenantSessions(t, s)
+	var evs []model.Event
+	for i, id := range []string{"claude:a", "claude:a-sub", "claude:g", "claude:s", "claude:n", "claude:h"} {
+		at := time.Date(2026, 11, 2, 9, i, 0, 0, time.UTC)
+		evs = append(evs,
+			ev(id+"-1", id, at.Format(time.RFC3339), model.ActorHuman, model.KindMessage, "user", "q"),
+			ev(id+"-2", id, at.Add(30*time.Second).Format(time.RFC3339), model.ActorAgent, model.KindMessage, "assistant", "a"))
+	}
+	if err := s.WriteBatch(ctx, SourceState{}, nil, evs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AssignTenants(ctx, TenantScope{}, assignTest(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTenantFilters(t *testing.T) {
+	t.Parallel()
+	s, _ := openTestStore(t)
+	tenantActivity(t, s)
+	ids := func(list []SessionInfo) []string {
+		var out []string
+		for _, si := range list {
+			out = append(out, si.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, c := range []struct {
+		f    SessionFilter
+		want []string
+	}{
+		{SessionFilter{Tenant: "acme"}, []string{"claude:a", "claude:a-sub"}},
+		{SessionFilter{Tenant: "globex"}, []string{"claude:g"}},
+		{SessionFilter{Tenant: "hooli"}, nil},
+		{SessionFilter{Review: true}, []string{"claude:n", "claude:s"}},
+	} {
+		list, err := s.Sessions(ctx, c.f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := ids(list); !slices.Equal(got, c.want) {
+			t.Errorf("%+v = %v, want %v", c.f, got, c.want)
+		}
+	}
+	// The session carries its assignment.
+	list, _ := s.Sessions(ctx, SessionFilter{Review: true})
+	for _, si := range list {
+		if si.ID == "claude:s" && (si.TenantReview != "ambiguous" || !slices.Equal(si.TenantCandidates, []string{"acme", "globex"}) || si.Tenant != "") {
+			t.Errorf("claude:s = %+v", si)
+		}
+	}
+	list, _ = s.Sessions(ctx, SessionFilter{Tenant: "acme"})
+	if list[0].TenantSource != "rule" {
+		t.Errorf("acme session = %+v", list[0])
+	}
+	// Stats of a tenant count its sessions only.
+	st, err := s.Stats(ctx, StatsFilter{Tenant: "acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Total != (Activity{Sessions: 2, Human: 2, Agent: 2}) {
+		t.Errorf("stats acme = %+v", st.Total)
+	}
+}
+
+// TestActivityByTenant: --by tenant splits the activity into the tenants,
+// the review list and the unassigned sessions, which add up to the whole.
+func TestActivityByTenant(t *testing.T) {
+	t.Parallel()
+	s, _ := openTestStore(t)
+	tenantActivity(t, s)
+	as, err := s.ActivitySeries(ctx, ActivityFilter{Period: PeriodDay, Dimension: DimTenant})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// By volume (4, 4, 2, 2 events), then by key: "(" sorts before letters.
+	want := []string{TenantReviewKey, "acme", TenantNoneKey, "globex"}
+	if !slices.Equal(as.Keys, want) {
+		t.Errorf("keys = %v, want %v", as.Keys, want)
+	}
+	sum := 0
+	for _, n := range as.KeySessions {
+		sum += n
+	}
+	if sum != as.Sessions || as.Sessions != 6 {
+		t.Errorf("sessions per key %v (sum %d), total %d, want 6", as.KeySessions, sum, as.Sessions)
+	}
+	if as, err := s.ActivitySeries(ctx, ActivityFilter{Period: PeriodDay, Dimension: DimProject, Tenant: "globex"}); err != nil || as.Sessions != 1 {
+		t.Errorf("project series of globex = %d sessions, %v", as.Sessions, err)
+	}
+	if d, err := ParseDimension("tenant"); err != nil || d != DimTenant {
+		t.Errorf("ParseDimension(tenant) = %v, %v", d, err)
+	}
+}
+
+// TestTenantsOldSchema: an archive before v16 (a backup or copy opened
+// read-only) has no tenants: listing sessions works, a tenant query is
+// ErrSchemaOutdated, never an SQL error.
+func TestTenantsOldSchema(t *testing.T) {
+	t.Parallel()
+	p := filepath.Join(t.TempDir(), "old.db")
+	openAtVersion(t, p, TenantVersion-1)
+	s, err := OpenReadOnly(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if _, err := s.Sessions(ctx, SessionFilter{}); err != nil {
+		t.Errorf("Sessions on v%d: %v", TenantVersion-1, err)
+	}
+	if _, err := s.ActivitySeries(ctx, ActivityFilter{Period: PeriodDay, Dimension: DimTenant}); err != nil {
+		t.Errorf("--by tenant on v%d: %v (all sessions are unassigned)", TenantVersion-1, err)
+	}
+	for name, err := range map[string]error{
+		"counts": func() error { _, err := s.TenantCounts(ctx); return err }(),
+		"review": func() error { _, err := s.Sessions(ctx, SessionFilter{Review: true}); return err }(),
+		"filter": func() error { _, err := s.Sessions(ctx, SessionFilter{Tenant: "acme"}); return err }(),
+		"stats":  func() error { _, err := s.Stats(ctx, StatsFilter{Tenant: "acme"}); return err }(),
+		"tokens": func() error { _, err := s.TokenStats(ctx, StatsFilter{Tenant: "acme"}); return err }(),
+		"activity": func() error {
+			_, err := s.ActivitySeries(ctx, ActivityFilter{Period: PeriodDay, Tenant: "acme"})
+			return err
+		}(),
+	} {
+		if !errors.Is(err, ErrSchemaOutdated) {
+			t.Errorf("%s on v%d = %v, want ErrSchemaOutdated", name, TenantVersion-1, err)
+		}
 	}
 }

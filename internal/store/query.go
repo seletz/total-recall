@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -46,6 +47,12 @@ type SessionFilter struct {
 	// v13); a session ingested here belongs to the archive's own host
 	// (archive_meta key host). Empty does not filter.
 	Host string
+	// Tenant keeps the sessions of this tenant (sessions.tenant, schema
+	// v16); empty does not filter.
+	Tenant string
+	// Review keeps the sessions on the review list: no tenant, a review
+	// reason (ambiguous, no_match).
+	Review bool
 	// Projects keeps the sessions of these raw project keys (see
 	// ProjectRef) in session lists (Sessions, the session search); empty
 	// does not filter. The event search has SearchFilter.ProjectKeys.
@@ -74,6 +81,10 @@ type SessionInfo struct {
 	// Host is the host of the session in a pool: sessions.host of a
 	// central archive, else the archive's own host ("" without one).
 	Host string
+	// Tenant, TenantSource, TenantReview and TenantCandidates are the
+	// tenant assignment (schema v16; empty before, and while unassigned).
+	Tenant, TenantSource, TenantReview string
+	TenantCandidates                   []string
 }
 
 // Repo returns the session's repository identity: remote URL, else git root, else cwd.
@@ -131,6 +142,13 @@ func (f SessionFilter) where(eventTime bool) ([]string, []any) {
 	if f.Host != "" {
 		cond = append(cond, hostSQL("s")+" = ?")
 		args = append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		cond = append(cond, "s.tenant = ?")
+		args = append(args, f.Tenant)
+	}
+	if f.Review {
+		cond = append(cond, reviewSQL("s"))
 	}
 	if f.HideEmpty {
 		cond = append(cond, "(COALESCE(s.started_at, '') <> '' OR EXISTS (SELECT 1 FROM events x WHERE x.session_id = s.id))")
@@ -205,7 +223,7 @@ func (s *Store) hostExpr(alias string) string {
 }
 
 func (s *Store) querySessions(ctx context.Context, cond []string, args []any, limit int) ([]SessionInfo, error) {
-	q := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + ", " + s.hostExpr("s") + " FROM sessions s"
+	q := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + ", " + s.hostExpr("s") + ", " + s.tenantCols("s") + " FROM sessions s"
 	if len(cond) > 0 {
 		q += " WHERE " + strings.Join(cond, " AND ")
 	}
@@ -222,9 +240,16 @@ func (s *Store) querySessions(ctx context.Context, cond []string, args []any, li
 	for rows.Next() {
 		var si SessionInfo
 		var from, pAccount, pOrg sql.NullString
-		m, err := scanSession(rows, &si.HumanEvents, &si.AgentEvents, &si.Events, &from, &pAccount, &pOrg, &si.Host)
+		var tn, tsrc, trev, tcand sql.NullString
+		m, err := scanSession(rows, &si.HumanEvents, &si.AgentEvents, &si.Events, &from, &pAccount, &pOrg, &si.Host, &tn, &tsrc, &trev, &tcand)
 		if err != nil {
 			return nil, fmt.Errorf("store: sessions: %w", err)
+		}
+		si.Tenant, si.TenantSource, si.TenantReview = tn.String, tsrc.String, trev.String
+		if tcand.String != "" {
+			if err := json.Unmarshal([]byte(tcand.String), &si.TenantCandidates); err != nil {
+				return nil, fmt.Errorf("store: session %s: tenant candidates: %w", m.ID, err)
+			}
 		}
 		si.Session, si.ContinuedFrom = m, from.String
 		si.ParentAccountID, si.ParentOrganizationID = pAccount.String, pOrg.String
@@ -235,6 +260,11 @@ func (s *Store) querySessions(ctx context.Context, cond []string, args []any, li
 
 // Sessions lists sessions matching f, newest start first.
 func (s *Store) Sessions(ctx context.Context, f SessionFilter) ([]SessionInfo, error) {
+	if f.Tenant != "" || f.Review {
+		if err := s.needTenants(); err != nil {
+			return nil, err
+		}
+	}
 	cond, args := f.where(false)
 	list, err := s.querySessions(ctx, cond, args, f.Limit)
 	if err != nil {
@@ -611,6 +641,8 @@ type StatsFilter struct {
 	Owners *OwnerSet
 	// Host keeps the sessions of this host (see SessionFilter.Host).
 	Host string
+	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant).
+	Tenant string
 }
 
 // Activity counts sessions (distinct, with at least one human or agent
@@ -667,6 +699,11 @@ func (b *bucket) activity() Activity {
 // repo. Day and hour boundaries are computed in Go in f.Location, since
 // SQLite has no time zone database.
 func (s *Store) Stats(ctx context.Context, f StatsFilter) (Stats, error) {
+	if f.Tenant != "" {
+		if err := s.needTenants(); err != nil {
+			return Stats{}, err
+		}
+	}
 	loc := f.Location
 	if loc == nil {
 		loc = time.UTC
@@ -687,6 +724,9 @@ func (s *Store) Stats(ctx context.Context, f StatsFilter) (Stats, error) {
 	}
 	if f.Host != "" {
 		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+repoExpr+`
 		FROM events e JOIN sessions s ON s.id = e.session_id

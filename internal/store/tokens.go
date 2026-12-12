@@ -74,6 +74,11 @@ type TokenStats struct {
 // per local day (f.Location) and per model. It counts every event with
 // counts, whatever its actor.
 func (s *Store) TokenStats(ctx context.Context, f StatsFilter) (TokenStats, error) {
+	if f.Tenant != "" {
+		if err := s.needTenants(); err != nil {
+			return TokenStats{}, err
+		}
+	}
 	loc := f.Location
 	if loc == nil {
 		loc = time.UTC
@@ -89,7 +94,7 @@ func (s *Store) TokenStats(ctx context.Context, f StatsFilter) (TokenStats, erro
 		args = append(args, formatTime(f.Until))
 	}
 	from := "events e"
-	if f.Owners != nil || f.Host != "" {
+	if f.Owners != nil || f.Host != "" || f.Tenant != "" {
 		from += " JOIN sessions s ON s.id = e.session_id LEFT JOIN sessions p ON p.id = s.parent_id"
 	}
 	if f.Owners != nil {
@@ -98,6 +103,9 @@ func (s *Store) TokenStats(ctx context.Context, f StatsFilter) (TokenStats, erro
 	}
 	if f.Host != "" {
 		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.model, e.tokens_in, e.tokens_out, e.tokens_cache_read, e.tokens_cache_write
 		FROM `+from+` WHERE `+strings.Join(cond, " AND "), args...)
@@ -171,6 +179,9 @@ func (s *Store) withoutEventTokens(ctx context.Context, f StatsFilter) ([]Harnes
 	}
 	if f.Host != "" {
 		cond, args = append(cond, hostSQL("s")+" = ?"), append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT harness, count(*) FROM (
 		SELECT s.harness AS harness, e.session_id

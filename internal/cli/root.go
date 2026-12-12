@@ -167,6 +167,7 @@ func newRoot(app *App) (*cobra.Command, *env) {
 		e.showCmd(),
 		e.blobCmd(),
 		e.memoryCmd(),
+		e.tenantCmd(),
 		e.searchCmd(),
 		e.timelineCmd(),
 		e.statsCmd(),

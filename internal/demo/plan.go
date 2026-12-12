@@ -66,6 +66,34 @@ id = "` + AccountPersonal + `"
 group = "privat"
 `
 
+// TenantsTOML assigns the demo sessions to invented tenants (#524): the
+// organization's project to acme, the weather project to globex, the
+// personal ones to privat (also the default of the personal login). Two
+// rules match the claude.ai project Reiseplanung (hooli and privat): that
+// chat is ambiguous; the chat without a project matches none and has no
+// login: no_match. hooli has no session of its own.
+const TenantsTOML = `
+[[account]]
+id = "` + AccountPersonal + `"
+tenant = "privat"
+
+[[tenant]]
+name = "acme"
+match = ["~/src/kompass*"]
+
+[[tenant]]
+name = "globex"
+match = "~/src/wetterwarte"
+
+[[tenant]]
+name = "privat"
+match = ["~/dotfiles", "~/notizen", "~/src/fahrtenbuch", "/claude.ai/Reiseplanung"]
+
+[[tenant]]
+name = "hooli"
+match = "/claude.ai/*"
+`
+
 // OwnerSince is the first day whose sessions carry an account.
 var OwnerSince = time.Date(2026, 9, 1, 0, 0, 0, 0, Location)
 
