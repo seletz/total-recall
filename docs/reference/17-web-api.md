@@ -6,7 +6,7 @@ icon: lucide/plug
 
 `total-recall serve` beantwortet HTTP-Anfragen mit JSON unter `/v1`, für Werkzeuge auf demselben Rechner, etwa einen persönlichen Assistenten oder eine Statusleiste ([#521](https://github.com/seletz/total-recall/issues/521)). Das Archiv ist dabei **nur lesend** geöffnet; die API schreibt nichts, Hooks, `ingest` und `maintenance` laufen daneben weiter. Nachrichten, Tool-Aufrufe und Rohzeilen gibt sie nicht heraus.
 
-Seit v1.17.0. Dieser Stand hat `/v1/health`; die Mandanten (`/v1/tenants`), die Änderungsabfrage und die Arbeitszeit je Mandant folgen in v1.17.0 ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
+Seit v1.17.0. Dieser Stand hat `/v1/health` und `/v1/tenants` (die [Mandanten](20-konfiguration.md#tenant)); die Änderungsabfrage und die Arbeitszeit je Mandant folgen in v1.17.0 ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
 
 ## Starten
 
@@ -66,6 +66,64 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
 | `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name; `tenants` nur, wenn Mandanten konfiguriert sind. Leer: nur `health` |
 
+Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit den Regeln aus dem nächsten Abschnitt):
+
+```json
+  "features": [
+    "tenants"
+  ]
+```
+
+### `GET /v1/tenants` { #tenants }
+
+Die Mandanten mit der Zahl ihrer Sessions, dazu die Prüfliste. Nur mit konfigurierten Mandanten ([`[[tenant]]`](20-konfiguration.md#tenant) oder `tenant` in [`[[account]]`](20-konfiguration.md#account)); ohne ist die Antwort `404` mit `kind` `not_found`, und `features` in `health` nennt `tenants` nicht. Keine Parameter.
+
+Gegen eine Kopie des Demo-Archivs mit diesen Regeln, nach einem `ingest --all`, das die Sessions zuordnet:
+
+```toml
+[[tenant]]
+name = "acme"
+match = ["kompass", "fahrtenbuch"]
+
+[[tenant]]
+name = "globex"
+match = "wetterwarte"
+
+[[tenant]]
+name = "hooli"
+match = "fahrtenbuch"
+```
+
+```console
+$ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/tenants
+{
+  "tenants": [
+    {
+      "name": "acme",
+      "sessions": 414
+    },
+    {
+      "name": "globex",
+      "sessions": 274
+    }
+  ],
+  "review": 263,
+  "unassigned": 0,
+  "revision": 2885
+}
+```
+
+fahrtenbuch passt zu Regeln von acme und hooli und kommt deshalb auf die Prüfliste (`ambiguous`), ebenso jede Session, zu der keine Regel passt (`no_match`), etwa die übrigen Projekte und die Chats aus claude.ai; hooli hat darum keine Session und fehlt in der Liste.
+
+| Feld | Bedeutung |
+|---|---|
+| `tenants` | je Mandant mit mindestens einer Session `name` und `sessions`, nach Name; eine leere Liste, solange keiner eine hat |
+| `review` | Sessions auf der Prüfliste: ohne Mandant, weil Regeln verschiedener Mandanten passen (`ambiguous`) oder nichts passt (`no_match`) |
+| `unassigned` | Sessions weder zugeordnet noch auf der Prüfliste: noch nicht zugeordnet (vor dem ersten Einlesen mit Mandanten) oder von einem Host ohne Mandanten empfangen |
+| `revision` | Stand des Änderungszählers, gelesen vor den Zahlen; sie sind mindestens so neu |
+
+`sessions`, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
+
 ## Fehler { #fehler }
 
 Ein Fehler ist ein Objekt mit `kind` und `message`, der HTTP-Status folgt aus `kind`:
@@ -82,7 +140,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 
 | `kind` | Status | Wann |
 |---|---|---|
-| `usage` | 400 | ungültige Parameter |
+| `usage` | 400 | ungültige oder unbekannte Parameter (`unknown parameter "tenant" for /v1/tenants`) |
 | `unauthorized` | 401 | Token fehlt oder falsch (nur über TCP) |
 | `forbidden` | 403 | `Host`-Header nicht erlaubt (nur über TCP) |
 | `not_found` | 404 | unbekannter Pfad oder unbekanntes Objekt |

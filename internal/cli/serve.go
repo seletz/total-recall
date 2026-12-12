@@ -32,6 +32,9 @@ one is an error.
 
   GET /v1/health   status, protocol, version, schema, archive_id, revision,
                    timezone, day_start and features (the further endpoints)
+  GET /v1/tenants  sessions per tenant, the review list and the unassigned
+                   (only with tenants configured: [[tenant]] or tenant in
+                   [[account]])
 
 An error is {"error":{"kind":…,"message":…}} with the HTTP status of its
 kind: usage 400, not_found 404, method 405, busy and schema 503, internal
@@ -66,7 +69,7 @@ SIGINT/SIGTERM.
 			}
 			srv := &http.Server{
 				Handler: serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart,
-					Logf: logf}).Handler(),
+					Tenants: cfg.HasTenants, Logf: logf}).Handler(),
 				ReadHeaderTimeout: 10 * time.Second,
 				ReadTimeout:       30 * time.Second,
 				WriteTimeout:      5 * time.Minute,

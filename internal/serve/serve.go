@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -34,7 +35,8 @@ const Protocol = 1
 
 // Paths of protocol v1.
 const (
-	HealthPath = "/v1/health"
+	HealthPath  = "/v1/health"
+	TenantsPath = "/v1/tenants"
 )
 
 // Feature names in the health answer: the endpoints beside health a
@@ -131,12 +133,16 @@ type route struct {
 	handle func(r *http.Request) (any, error)
 	// archive: the handler reads the archive, so the schema must fit.
 	archive bool
+	// params are the query parameters the endpoint takes; any other is a
+	// usage error.
+	params []string
 }
 
 // Handler serves protocol v1.
 func (s *Server) Handler() http.Handler {
 	routes := map[string]route{
-		HealthPath: {handle: s.health, archive: true},
+		HealthPath:  {handle: s.health, archive: true},
+		TenantsPath: {handle: s.tenants, archive: true},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rt, ok := routes[r.URL.Path]
@@ -148,6 +154,12 @@ func (s *Server) Handler() http.Handler {
 			w.Header().Set("Allow", "GET, HEAD")
 			s.fail(w, r, errorf(KindMethod, "%s is not allowed, only GET", r.Method))
 			return
+		}
+		for k := range r.URL.Query() {
+			if !slices.Contains(rt.params, k) {
+				s.fail(w, r, errorf(KindUsage, "unknown parameter %q for %s", k, r.URL.Path))
+				return
+			}
 		}
 		if rt.archive {
 			if err := s.ready(r.Context()); err != nil {
@@ -284,4 +296,47 @@ func (s *Server) health(r *http.Request) (any, error) {
 	sort.Strings(features)
 	return Health{Status: "ok", Protocol: Protocol, Version: s.o.Version, Schema: s.o.Store.Version(), ArchiveID: a.ID,
 		Revision: rev.Revision, Timezone: s.o.Timezone, DayStart: s.o.DayStart, Features: features}, nil
+}
+
+// Tenants is the answer of GET /v1/tenants.
+type Tenants struct {
+	// Tenants are the tenants with sessions, by name.
+	Tenants []Tenant `json:"tenants"`
+	// Review counts the sessions on the review list: no tenant, because
+	// rules of different tenants match (ambiguous) or nothing does
+	// (no_match).
+	Review int64 `json:"review"`
+	// Unassigned counts the sessions neither assigned nor on the review
+	// list (not assigned yet, or received from a host without tenants).
+	Unassigned int64 `json:"unassigned"`
+	// Revision is the archive's change counter, read before the counts:
+	// they are at least that new.
+	Revision int64 `json:"revision"`
+}
+
+// Tenant is one tenant of /v1/tenants.
+type Tenant struct {
+	Name     string `json:"name"`
+	Sessions int64  `json:"sessions"`
+}
+
+func (s *Server) tenants(r *http.Request) (any, error) {
+	if s.o.Tenants == nil || !s.o.Tenants() {
+		return nil, errorf(KindNotFound, "no tenants configured ([[tenant]] or tenant in [[account]]); health lists the features")
+	}
+	ctx := r.Context()
+	// The revision first: the counts are at least as new.
+	rev, err := s.o.Store.Revision(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.o.Store.TenantCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := Tenants{Tenants: make([]Tenant, 0, len(c.Tenants)), Review: c.Review, Unassigned: c.Unassigned, Revision: rev.Revision}
+	for _, t := range c.Tenants {
+		out.Tenants = append(out.Tenants, Tenant{Name: t.Name, Sessions: t.Sessions})
+	}
+	return out, nil
 }
