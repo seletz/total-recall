@@ -133,6 +133,8 @@ var Catalog = []Key{
 	{"central.ca", KindPath, nil, "PEM file of the CA of the receiver's certificate; empty = system CAs"},
 	{"central.push", KindEnum, CentralPush, "When to deliver to the receiver: off, manual (push only) or hook (also after every hook)"},
 	{"serve.socket", KindPath, nil, "Unix socket of the read-only web API (serve), mode 0600; empty = serve.sock next to the database"},
+	{"serve.listen", KindString, nil, "Also serve the API on this loopback address (127.0.0.1:PORT), with serve.token_file; empty = socket only"},
+	{"serve.token_file", KindPath, nil, "File with the token clients on serve.listen send (Authorization: Bearer), mode 0600; total-recall serve token writes one"},
 	{"accounts", KindTable, nil, "Names for account and organization IDs (or \"account/organization\" for one login); edit them in the file"},
 	{"account", KindTable, nil, "Names, groups and tenants of logins [[account]]: id, organization, name, group, tenant; edit them in the file"},
 	{"account_registry", KindString, nil, "JSON login registry whose names and groups complete [[account]] and [accounts] (read only)"},

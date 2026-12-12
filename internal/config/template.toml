@@ -343,6 +343,11 @@ push = "off"
 # a Unix socket that only this user can open (mode 0600).
 # Empty = serve.sock next to the database.
 # socket = ""
+# Optionally also on a loopback address, for clients that cannot use a
+# Unix socket; every request then needs the token of token_file
+# (Authorization: Bearer). total-recall serve token writes the file.
+# listen = "127.0.0.1:8788"
+# token_file = "~/.config/total-recall/serve.token"
 
 [keys]
 # Key bindings of the TUI: action = key or list of keys. Only listed

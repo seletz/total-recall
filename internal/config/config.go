@@ -496,6 +496,12 @@ type Serve struct {
 	// Socket is the Unix socket it listens on (mode 0600); empty means
 	// serve.sock next to the database (ServeSocket).
 	Socket string `toml:"socket"`
+	// Listen is an additional loopback address ("127.0.0.1:8788") the API
+	// is served on, with TokenFile; empty: only the socket (#528).
+	Listen string `toml:"listen"`
+	// TokenFile holds the token a client on Listen sends as
+	// "Authorization: Bearer"; mode 0600.
+	TokenFile string `toml:"token_file"`
 }
 
 // ServeSocket returns the Unix socket of `total-recall serve`:
@@ -722,6 +728,8 @@ var fields = []struct {
 	{"central.ca", func(c *Config) string { return c.Central.CA }},
 	{"central.push", func(c *Config) string { return c.Central.Push }},
 	{"serve.socket", func(c *Config) string { return c.Serve.Socket }},
+	{"serve.listen", func(c *Config) string { return c.Serve.Listen }},
+	{"serve.token_file", func(c *Config) string { return c.Serve.TokenFile }},
 	{"accounts", func(c *Config) string { return formatAccounts(c.Accounts) }},
 	{"account", func(c *Config) string { return formatAccountEntries(c.AccountEntries) }},
 	{"account_registry", func(c *Config) string { return c.AccountRegistry }},
@@ -1073,7 +1081,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA, &c.Serve.Socket} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA, &c.Serve.Socket, &c.Serve.TokenFile} {
 		*p = expand(*p)
 	}
 	for i, p := range c.Harness.Claude.ProjectsDirs {
