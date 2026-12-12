@@ -26,6 +26,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -37,6 +38,7 @@ const Protocol = 1
 const (
 	HealthPath  = "/v1/health"
 	TenantsPath = "/v1/tenants"
+	ChangesPath = "/v1/changes"
 )
 
 // Feature names in the health answer: the endpoints beside health a
@@ -44,6 +46,9 @@ const (
 const (
 	// FeatureTenants: /v1/tenants; only with tenants configured.
 	FeatureTenants = "tenants"
+	// FeatureChanges: /v1/changes; always, so a reader can still collect
+	// the removes of a tenant the configuration no longer has.
+	FeatureChanges = "changes"
 )
 
 // Kind is the kind of an error, with its HTTP status (Status).
@@ -108,6 +113,15 @@ type Options struct {
 	// Tenants reports whether tenants are configured; only then does
 	// health name the feature tenants (nil: never).
 	Tenants func() bool
+	// Account names a login (account and organization ID) as the
+	// configuration does; "" without a name. nil names none: the session
+	// objects show "account/organization".
+	Account func(account, organization string) string
+	// Projects returns the namer of projects for one request: the name
+	// stats --by project uses and the name of the [[project]] rule that
+	// matches ("" for none); CatalogProjects builds it. nil leaves project
+	// null and project_key the repo path.
+	Projects func(ctx context.Context) (func(store.ProjectRef) (name, rule string), error)
 	// Logf receives one line per refused request and per internal error.
 	Logf func(format string, args ...any)
 }
@@ -143,6 +157,7 @@ func (s *Server) Handler() http.Handler {
 	routes := map[string]route{
 		HealthPath:  {handle: s.health, archive: true},
 		TenantsPath: {handle: s.tenants, archive: true},
+		ChangesPath: {handle: s.changes, archive: true, params: []string{"tenant", "review", "cursor", "limit"}},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rt, ok := routes[r.URL.Path]
@@ -290,7 +305,7 @@ func (s *Server) health(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	features := []string{}
+	features := []string{FeatureChanges}
 	if s.o.Tenants != nil && s.o.Tenants() {
 		features = append(features, FeatureTenants)
 	}
@@ -340,4 +355,12 @@ func (s *Server) tenants(r *http.Request) (any, error) {
 		out.Tenants = append(out.Tenants, Tenant{Name: t.Name, Sessions: t.Sessions})
 	}
 	return out, nil
+}
+
+// isoTime is t as the archive stores it (UTC, milliseconds), "" for zero.
+func isoTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(store.TimeFormat)
 }

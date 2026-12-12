@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/seletz/total-recall/internal/demo"
+	"github.com/seletz/total-recall/internal/store"
 )
 
 // tenantEnv is a test environment on the demo archive with the logins and
@@ -266,5 +269,41 @@ func TestSearchTimelineTenant(t *testing.T) {
 		if p, _ := ev["project"].(string); p != "kompass" {
 			t.Errorf("acme timeline event of %q", p)
 		}
+	}
+}
+
+// TestMaintenancePruneTenantExits: maintenance --prune-tenant-exits REV
+// backs up, deletes the exits up to REV and names the count and the new
+// pruned revision; below an earlier prune it is an error.
+func TestMaintenancePruneTenantExits(t *testing.T) {
+	t.Parallel()
+	e, db := tenantCopy(t)
+	review := decode[[]SessionJSON](t, e.mustRun(t, "--db", db, "tenant", "review", "--json"))
+	for _, s := range review {
+		e.mustRun(t, "--db", db, "tenant", "set", s.ID, "privat")
+	}
+	ro, err := store.OpenReadOnly(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := ro.Revision(context.Background())
+	_ = ro.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev := strconv.FormatInt(r.Revision, 10)
+	out := decode[PruneJSON](t, e.mustRun(t, "--db", db, "maintenance", "--prune-tenant-exits", rev, "--json"))
+	if out.Deleted != int64(len(review)) || strconv.FormatInt(out.PrunedRev, 10) != rev || out.Backup == "" {
+		t.Errorf("prune = %+v", out)
+	}
+	text := e.mustRun(t, "--db", db, "maintenance", "--prune-tenant-exits", rev)
+	if !strings.Contains(text, "0 tenant exits deleted, pruned up to revision "+rev) {
+		t.Errorf("text = %q", text)
+	}
+	if r := e.run(t, "", "--db", db, "maintenance", "--prune-tenant-exits", "1"); r.code == 0 {
+		t.Error("prune below the last prune: no error")
+	}
+	if r := e.run(t, "", "--db", db, "maintenance", "--prune-tenant-exits", rev, "--dry-run"); r.code == 0 {
+		t.Error("--prune-tenant-exits with --dry-run: no usage error")
 	}
 }

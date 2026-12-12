@@ -89,7 +89,19 @@ SIGINT/SIGTERM.
 				return errKind(ErrKindDB, err)
 			}
 			defer func() { _ = st.Close() }()
-			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf})
+			accounts, err := e.accountResolver(cfg)
+			if err != nil {
+				return err
+			}
+			projects, err := cfg.ProjectResolver()
+			if err != nil {
+				return errKind(ErrKindConfig, err)
+			}
+			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf,
+				// The session objects of /v1/changes name logins and
+				// projects as sessions and stats --by project do.
+				Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
+				Projects: serve.CatalogProjects(st, projects)})
 			ln, err := serve.ListenUnix(socket)
 			if err != nil {
 				return err

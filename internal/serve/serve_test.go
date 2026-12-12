@@ -93,9 +93,9 @@ func TestHealth(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Health{Status: "ok", Protocol: 1, Version: "1.17.0", Schema: store.LatestSchemaVersion(), ArchiveID: demo.ArchiveID,
-			Revision: rev.Revision, Timezone: "Europe/Berlin", DayStart: "04:00", Features: []string{}}
+			Revision: rev.Revision, Timezone: "Europe/Berlin", DayStart: "04:00", Features: []string{FeatureChanges}}
 		if tenants {
-			want.Features = []string{FeatureTenants}
+			want.Features = []string{FeatureChanges, FeatureTenants}
 		}
 		if h.Revision == 0 || !slices.Equal(h.Features, want.Features) {
 			t.Errorf("health = %+v, want %+v", h, want)
@@ -112,8 +112,10 @@ func TestHealth(t *testing.T) {
 				t.Errorf("health lacks %s: %s", k, body)
 			}
 		}
-		if !tenants && string(raw["features"]) != "[]" {
-			t.Errorf("features = %s, want []", raw["features"])
+		// changes is always there: a reader can collect the removes of a
+		// tenant the configuration no longer has.
+		if !tenants && strings.Join(strings.Fields(string(raw["features"])), "") != `["changes"]` {
+			t.Errorf("features = %s, want [\"changes\"]", raw["features"])
 		}
 	}
 }
