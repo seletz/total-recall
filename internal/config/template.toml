@@ -327,6 +327,12 @@ lang = "en"
 # the background; a failure is logged and retried with a backoff).
 push = "off"
 
+[serve]
+# Read-only web API for local tools (total-recall serve): JSON under /v1 on
+# a Unix socket that only this user can open (mode 0600).
+# Empty = serve.sock next to the database.
+# socket = ""
+
 [keys]
 # Key bindings of the TUI: action = key or list of keys. Only listed
 # actions change; the docs (TUI, "Tastenbelegung anpassen") list every

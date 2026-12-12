@@ -165,6 +165,9 @@ lang = "en"                      # Sprache der Beschriftungen: en | de (--lang)
 # ca = ""                        # PEM der CA des Empfängers; leer = System-CAs
 push = "off"                     # off | manual | hook
 
+[serve]                          # lesende Web-API (total-recall serve)
+# socket = ""                    # Unix-Socket, Modus 0600; leer = serve.sock neben der Datenbank
+
 [keys]
 # Tastenbelegung der TUI, Aktion = Taste oder Liste; siehe TUI, „Tastenbelegung anpassen“
 # global_quit = ["q", "ctrl+q"]
@@ -584,6 +587,13 @@ Der Live-Abgleich eines Agenten-Pools: wohin dieser Host sein Archiv liefert ([`
 :   Wann geliefert wird: `off` (Default, kein Push), `manual` (nur `total-recall push`) oder `hook` (zusätzlich nach jedem Hook im losgelösten Hook-Prozess, höchstens 20 s, mit wachsendem Abstand nach Fehlschlägen). `manual` und `hook` brauchen `url`, eine `https://`-URL auch `token_file`; sonst meldet [`config show`/`doctor`](#pruefung) den Fehler.
 
 Den Empfänger konfiguriert keine Datei: `receive` nimmt Adresse, Zertifikat, Hosts-Datei und Regeln als Optionen (siehe [`receive`](10-befehle.md#receive)).
+
+### `[serve]` { #serve }
+
+Die lesende [Web-API](17-web-api.md) für Werkzeuge auf demselben Rechner ([`serve`](10-befehle.md#serve)).
+
+`socket`
+:   Der Unix-Socket, auf dem `serve` lauscht; er bekommt die Rechte `0600`, nur der eigene Benutzer kann sich verbinden. Höchstens 103 Bytes lang (Grenze von Unix-Sockets). `~` und Umgebungsvariablen werden aufgelöst. Leer (Default): `serve.sock` im Verzeichnis der Datenbank. `--socket` geht vor.
 
 ### `[keys]` { #keys }
 

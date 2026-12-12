@@ -121,6 +121,8 @@ type Config struct {
 	// Central configures the live sync of this host to the central
 	// archive of a pool (push, experimental).
 	Central Central `toml:"central"`
+	// Serve configures the read-only web API (`total-recall serve`).
+	Serve Serve `toml:"serve"`
 	// Keys overrides key bindings of the TUI: action name → keys; see
 	// package keys for the names. Only listed actions change.
 	Keys map[string]KeyList `toml:"keys"`
@@ -469,6 +471,22 @@ type Central struct {
 	Push string `toml:"push"`
 }
 
+// Serve configures `total-recall serve`, the read-only web API (#525).
+type Serve struct {
+	// Socket is the Unix socket it listens on (mode 0600); empty means
+	// serve.sock next to the database (ServeSocket).
+	Socket string `toml:"socket"`
+}
+
+// ServeSocket returns the Unix socket of `total-recall serve`:
+// serve.socket, else serve.sock in the directory of the database.
+func (c *Config) ServeSocket() string {
+	if c.Serve.Socket != "" {
+		return c.Serve.Socket
+	}
+	return filepath.Join(filepath.Dir(c.DB), "serve.sock")
+}
+
 // CentralPush lists the values of central.push.
 var CentralPush = []string{"off", "manual", "hook"}
 
@@ -683,6 +701,7 @@ var fields = []struct {
 	{"central.token_file", func(c *Config) string { return c.Central.TokenFile }},
 	{"central.ca", func(c *Config) string { return c.Central.CA }},
 	{"central.push", func(c *Config) string { return c.Central.Push }},
+	{"serve.socket", func(c *Config) string { return c.Serve.Socket }},
 	{"accounts", func(c *Config) string { return formatAccounts(c.Accounts) }},
 	{"account", func(c *Config) string { return formatAccountEntries(c.AccountEntries) }},
 	{"account_registry", func(c *Config) string { return c.AccountRegistry }},
@@ -1020,7 +1039,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for id := range c.Accounts {
 		c.fileKeys["accounts."+id] = struct{}{}
 	}
-	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA} {
+	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA, &c.Serve.Socket} {
 		*p = expand(*p)
 	}
 	for i, p := range c.Harness.Claude.ProjectsDirs {
