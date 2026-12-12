@@ -192,6 +192,11 @@ func TestServeWorktimeNoTenants(t *testing.T) {
 	if err := json.Unmarshal(body, &health); err != nil || code != 200 || !slices.Equal(health.Features, []string{"changes", "worktime"}) {
 		t.Fatalf("health = %d %s", code, body)
 	}
+	// The hash of the configuration the server was built with.
+	cfg, err := config.Load(config.Options{ConfigFile: e.configPath, Home: e.home, Getenv: func(string) string { return "" }})
+	if err != nil || len(health.ConfigHash) != 64 || health.ConfigHash != cfg.APIHash() {
+		t.Errorf("config_hash = %q, want %q (%v)", health.ConfigHash, cfg.APIHash(), err)
+	}
 	if code, _ := apiGet(t, h, serve.TenantsPath); code != 404 {
 		t.Errorf("tenants without tenants = %d, want 404", code)
 	}

@@ -101,7 +101,8 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "features": [
     "changes",
     "worktime"
-  ]
+  ],
+  "config_hash": "7d9d2004c775ff7e34f9561d3076678a8d0fe4c18d390bb85750351ddc825be8"
 }
 ```
 
@@ -115,6 +116,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `revision` | Stand des [Änderungszählers](40-schema.md#changed_rev); er steigt mit jeder Änderung |
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
 | `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name: immer `changes` und `worktime`, `tenants` nur, wenn Mandanten konfiguriert sind |
+| `config_hash` | SHA-256 über alles in der Konfiguration, was Antworten ändert, ohne dass die Revision steigt: [`[[project]]`](20-konfiguration.md#project) (Name und Muster, in Reihenfolge), [`[[tenant]]`](20-konfiguration.md#tenant), [`[[account]]`](20-konfiguration.md#account) und `[accounts]`, `timezone`, `day_start` und [`[worktime]`](20-konfiguration.md#worktime) (`grid`, `rounding`, `scope`, die Kategorien, `max_gap`, `min_credit`). Farben, Beschreibungen und alles andere zählen nicht. Gerechnet über die gelesenen Werte in fester Form, darum gleich nach einem Neustart und unabhängig von Formatierung, Kommentaren und Reihenfolge der Schlüssel in der Datei; `serve` liest die Konfiguration beim Start, eine Änderung wirkt nach einem Neustart von `serve` |
 
 Mit konfigurierten Mandanten nennt `features` auch den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
 
@@ -463,6 +465,8 @@ total     6h01m  6h15m    2
 | `raw_seconds`, `rounded_seconds` | die Summe der Tage |
 
 Die `raw_seconds` der Projekte ergeben die des Tages. Ihre `rounded_seconds` ergeben die des Tages nur mit `rounding_scope` `project`; mit `category` wird die Summe je Kategorie einmal gerundet, dann zählt `rounded_seconds` des Tages.
+
+**Konfiguration geändert.** Eine neue Regel für Projekte oder Mandanten, eine andere Zeitzone oder Tagesgrenze, andere Einstellungen der Arbeitszeit ändern Antworten, ohne dass die Revision des Archivs steigt: Ein Projekt heißt anders, eine Session gehört zu einem anderen Tag, eine Rundung fällt anders aus. Ein Leser merkt sich darum auch `config_hash` aus `health`; ändert er sich, verwirft er, was er sich gemerkt hat, und liest von vorn.
 
 ## Fehler { #fehler }
 
