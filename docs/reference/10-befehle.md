@@ -1570,6 +1570,14 @@ serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archiv
 | Option | Bedeutung |
 |---|---|
 | `--socket PFAD` | der Unix-Socket; Default [`[serve] socket`](20-konfiguration.md#serve), sonst `serve.sock` im Verzeichnis der Datenbank |
+| `--listen ADRESSE` | zusätzlich auf dieser Loopback-Adresse (`127.0.0.1:8788`) lauschen, mit dem Token aus `serve.token_file`; Default [`[serve] listen`](20-konfiguration.md#serve), leer: nur der Socket ([Über TCP mit Token](17-web-api.md#tcp)) |
+
+`total-recall serve token [--token-file DATEI]` schreibt ein zufälliges Token in `DATEI`, sonst in `serve.token_file`, mit Modus `0600`; eine vorhandene Datei ersetzt es nie (`conflict`). Das Token wird nicht ausgegeben:
+
+```text
+$ total-recall serve token
+token written to /home/mara/.config/total-recall/serve.token (mode 0600)
+```
 
 Ein Socket, den kein laufender Server mehr bedient, wird ersetzt; antwortet dort einer, endet `serve` mit einem Fehler (`serve runs already`), ebenso, wenn dort eine andere Datei liegt. In der TUI gibt es kein Gegenstück, siehe [Web-API](17-web-api.md#in-der-tui).
 
