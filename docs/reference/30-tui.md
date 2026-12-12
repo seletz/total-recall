@@ -755,7 +755,27 @@ kompass   34m  45m      1
 total     34m  45m      1
 ```
 
-Für die erste und letzte Aktivität und die Spanne eines Mandanten gibt es auf der Kommandozeile kein Gegenstück: [`stats --workday`](10-befehle.md#stats-workday) nimmt `--tenant` nicht an.
+Die Tage der Aktivität mit Mandanten-Filter liefert [`stats --workday --tenant`](10-befehle.md#stats-workday); es ist die Woche des Screenshots oben, Tag für Tag dieselben Zeiten und dieselbe Summe (4h44m an 4 Tagen):
+
+```sh
+total-recall stats --workday --tenant acme --since 2026-06-01 --until 2026-06-07
+```
+
+```text
+2026-06-01 04:00 – 2026-06-08 03:59 (Europe/Berlin, day starts 04:00, human events of tenant acme only)
+core hours 09:00-17:00, target 8h00m per workday, holidays Baden-Württemberg
+
+DATE        DAY  FIRST  LAST   SPAN   DIFF    HOLIDAY
+2026-06-01  Mon  14:21  15:51  1h30m  -6h30m  -
+2026-06-02  Tue  16:17  18:20  2h03m  -5h57m  -
+2026-06-03  Wed  13:21  14:02  41m    -7h19m  -
+2026-06-04  Thu  -      -      -      -       Fronleichnam
+2026-06-05  Fri  12:45  13:15  30m    -7h30m  -
+2026-06-06  Sat  -      -      -      -       -
+2026-06-07  Sun  -      -      -      -       -
+
+total: 4 days with activity, 4h44m · target 32h00m (4 workdays × 8h00m) · balance -27h16m · 1 holiday
+```
 
 ## Config { #config }
 

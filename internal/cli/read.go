@@ -1498,8 +1498,8 @@ messages: the values are a lower bound.`,
 		if host != "" && (tools || workday || worktime || dayArg != "") {
 			return usagef("--host cannot be combined with --tools, --workday, --worktime or --day")
 		}
-		if tenantName != "" && (tools || workday || dayArg != "") {
-			return usagef("--tenant cannot be combined with --tools, --workday or --day")
+		if tenantName != "" && (tools || dayArg != "") {
+			return usagef("--tenant cannot be combined with --tools or --day")
 		}
 		series := !tools && (period != "" || by != "" || cmd.Flags().Changed("top"))
 		if tools && (workday || worktime || tokens || period != "") {
@@ -1560,7 +1560,7 @@ messages: the values are a lower bound.`,
 				blockGap = cfg.Work.BlockGap.Duration
 			}
 			days, err := st.Workday(cmd.Context(), store.WorkdayFilter{
-				Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, BlockGap: blockGap,
+				Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, BlockGap: blockGap, Tenant: tenantName,
 			})
 			if err != nil {
 				return err
@@ -1572,7 +1572,7 @@ messages: the values are a lower bound.`,
 					return errKind(ErrKindConfig, err)
 				}
 				projectDays, err = st.ProjectDays(cmd.Context(), store.WorkdayFilter{
-					Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, Project: res.Key,
+					Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, Project: res.Key, Tenant: tenantName,
 				})
 				if err != nil {
 					return err
@@ -1582,6 +1582,7 @@ messages: the values are a lower bound.`,
 				projects: projectDays, withProj: projects, res: res, home: cfg.Home,
 				days: days, since: since, until: until, loc: loc, tz: cfg.Timezone, dayStart: cfg.DayStart, humanOnly: humanOnly,
 				work: work, hours: cfg.Work.Hours, region: cal.Region(), asOf: store.DayOf(e.app.Now(), loc, cfg.DayStartOffset()), blockGap: blockGap,
+				tenant: tenantName,
 			}
 			if o.format.IsJSON() {
 				return o.object(r.json())
@@ -1663,7 +1664,7 @@ messages: the values are a lower bound.`,
 	c.Flags().StringVar(&period, "period", "", "time series per day, week or month (instead of the day/repo/hour tables)")
 	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group, host or tenant (implies --period day)")
 	c.Flags().StringVar(&host, "host", "", "only the sessions of this host of a pool (central archive); not with --tools, --workday, --worktime or --day")
-	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant (with --worktime: its working time alone); not with --tools, --workday or --day")
+	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant (with --worktime: its working time alone, with --workday: its days alone); not with --tools or --day")
 	c.Flags().StringVar(&accountGroup, "account-group", "", "only the logins of this group ([[account]] group or the registry); not with --tools, --workday, --worktime or --day")
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")

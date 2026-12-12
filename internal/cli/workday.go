@@ -32,6 +32,9 @@ type workdayReport struct {
 	withProj bool
 	res      project.Resolver
 	home     string
+	// tenant is the tenant whose sessions were counted (--tenant), "" for
+	// all sessions.
+	tenant string
 }
 
 // Range names of stats --workday --range.
@@ -45,6 +48,9 @@ type WorkdayJSON struct {
 	Timezone  string     `json:"timezone"`
 	DayStart  string     `json:"day_start"`  // HH:MM, activity before it counts for the previous day
 	HumanOnly bool       `json:"human_only"` // only human events were counted
+	// Tenant is the tenant whose sessions were counted (--tenant), null
+	// for all sessions.
+	Tenant NullString `json:"tenant"`
 	// WorkHours are the core hours ("09:00-17:00") and TargetSeconds the
 	// daily target on workdays the days are measured against.
 	WorkHours     string `json:"work_hours"`
@@ -200,7 +206,7 @@ func isDate(s string) bool {
 // json converts the report to its JSON form.
 func (r workdayReport) json() WorkdayJSON {
 	out := WorkdayJSON{
-		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Timezone: r.tz, DayStart: r.dayStart, HumanOnly: r.humanOnly,
+		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Timezone: r.tz, DayStart: r.dayStart, HumanOnly: r.humanOnly, Tenant: NullString(r.tenant),
 		WorkHours: r.hours, TargetSeconds: int(r.work.Target.Seconds()), HolidayRegion: r.region,
 		Days: make([]WorkdayDayJSON, 0, len(r.days)),
 	}
@@ -322,6 +328,12 @@ func (r workdayReport) table(w io.Writer) error {
 	counted := "human and agent events"
 	if r.humanOnly {
 		counted = "human events only"
+	}
+	if r.tenant != "" {
+		counted = strings.Replace(counted, " events", " events of tenant "+r.tenant, 1)
+		if !r.humanOnly {
+			counted += " only"
+		}
 	}
 	_, _ = fmt.Fprintf(w, "%s (%s, day starts %s, %s)\n", rng, r.loc, r.dayStart, counted)
 	_, _ = fmt.Fprintf(w, "core hours %s, target %s per workday, holidays %s\n", r.hours, store.FormatSpan(r.work.Target), r.region)
