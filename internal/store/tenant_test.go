@@ -370,6 +370,8 @@ func TestTenantFilters(t *testing.T) {
 		{SessionFilter{Tenant: "globex"}, []string{"claude:g"}},
 		{SessionFilter{Tenant: "hooli"}, nil},
 		{SessionFilter{Review: true}, []string{"claude:n", "claude:s"}},
+		{SessionFilter{TenantSource: "rule"}, []string{"claude:a", "claude:a-sub", "claude:g"}},
+		{SessionFilter{TenantSource: "manual"}, nil},
 	} {
 		list, err := s.Sessions(ctx, c.f)
 		if err != nil {

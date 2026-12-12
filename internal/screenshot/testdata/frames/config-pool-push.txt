@@ -1,6 +1,6 @@
  total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- status settings projects actions setup [pool]                                       ~/.config/total-recall/config.toml
+ status settings projects tenants actions setup [pool]                               ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  push       hook  to https://central.example:8787
  target     https://central.example:8787

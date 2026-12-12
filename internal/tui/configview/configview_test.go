@@ -193,7 +193,7 @@ func TestStatus(t *testing.T) {
 	m := drive(t, New(h.options(t)))
 	f := frame(m)
 	v := itoa(store.LatestSchemaVersion())
-	requireContains(t, f, "[status] settings projects actions setup", "~/.config/total-recall/config.toml",
+	requireContains(t, f, "[status] settings projects tenants actions setup", "~/.config/total-recall/config.toml",
 		"maintenance rebuilds with 16384 and saves space",
 		"2026-10-20 09:00  hook Stop: boom", "1 error older")
 	requireRow(t, f, "problems", "none")
@@ -225,6 +225,8 @@ func TestPages(t *testing.T) {
 	requireContains(t, frame(m), "status [settings]", "KEY", "VALUE", "ORIGIN")
 	m = press(t, m, "tab")
 	requireContains(t, frame(m), "[projects]", "no project definitions")
+	m = press(t, m, "tab")
+	requireContains(t, frame(m), "[tenants]", "no tenants configured")
 	m = press(t, m, "tab")
 	requireContains(t, frame(m), "[actions]", "ACTION", "backup", "doctor")
 	m = press(t, m, "tab")
@@ -348,7 +350,7 @@ func TestActionsBackupSameDay(t *testing.T) {
 	if err := os.WriteFile(first, []byte("the copy of the morning"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
 	next, err := store.NextBackupName(h.cfg.Backup.Dir, m.opts.Now().In(h.cfg.Location()))
 	if err != nil || !strings.HasPrefix(next, "archive-2026-10-20-") {
 		t.Fatalf("NextBackupName = %q %v", next, err)
@@ -360,7 +362,7 @@ func TestActionsBackupSameDay(t *testing.T) {
 	if b, err := os.ReadFile(first); err != nil || string(b) != "the copy of the morning" {
 		t.Errorf("first copy: %q %v", b, err)
 	}
-	m = press(t, m, "shift+tab", "shift+tab", "shift+tab")
+	m = press(t, m, "shift+tab", "shift+tab", "shift+tab", "shift+tab")
 	requireRow(t, frame(m), "last backup", "~/Documents/total-recall/"+next)
 }
 
@@ -384,7 +386,7 @@ func TestRetentionText(t *testing.T) {
 // nothing is written, y runs it; a reading one runs right away.
 func TestActionsConfirm(t *testing.T) {
 	h := newTestEnv(t, "")
-	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
 	requireContains(t, frame(m), "▸ backup", "write a compressed copy to ~/Documents/total-recall, keep 7 daily and a")
 	m = press(t, m, "enter")
 	requireContains(t, frame(m), "backup: write archive-2026-10-20.db.zst to ~/Documents/total-recall and prune older backups", "y confirms, esc cancels")
@@ -407,10 +409,10 @@ func TestActionsConfirm(t *testing.T) {
 		t.Error("still busy")
 	}
 	// The status knows the backup now.
-	m = press(t, m, "shift+tab", "shift+tab", "shift+tab")
+	m = press(t, m, "shift+tab", "shift+tab", "shift+tab", "shift+tab")
 	requireRow(t, frame(m), "last backup", "~/Documents/total-recall/archive-2026-10-20.db.zst")
 	// A dry run needs no confirmation.
-	m = press(t, m, "tab", "tab", "tab", "down", "enter")
+	m = press(t, m, "tab", "tab", "tab", "tab", "down", "enter")
 	requireContains(t, frame(m), "maintenance (dry run): would be rebuilt:", "page size 4096 → 16384")
 	// migrate is disabled: nothing pending.
 	m = press(t, m, "down", "down", "enter")
@@ -765,14 +767,14 @@ func TestBackupActionPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.reload(t)
-	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
 	m = press(t, m, "enter", "y")
 	requireContains(t, frame(m), "backup: backup written: archive-2026-10-20.db.zst · pool copy: host-b/archive-2026-10-20.db.zst",
 		"pool copy: ~/pool/host-b/archive-2026-10-20.db.zst")
 	if _, err := os.Stat(filepath.Join(pool, "host-b", "archive-2026-10-20.db.zst")); err != nil {
 		t.Errorf("no pool copy: %v", err)
 	}
-	m = press(t, m, "shift+tab", "shift+tab", "shift+tab")
+	m = press(t, m, "shift+tab", "shift+tab", "shift+tab", "shift+tab")
 	requireRow(t, frame(m), "pool", "~/pool/host-b/archive-2026-10-20.db.zst")
 }
 
@@ -825,7 +827,7 @@ func TestActionsBackupPoolConflict(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, pool.MarkerName), []byte(name+" 25 "+foreign+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
 	m = press(t, m, "enter", "y")
 	f := frame(m)
 	flat := strings.Join(strings.Fields(f), " ")
@@ -872,7 +874,7 @@ func TestWrapWords(t *testing.T) {
 // results) stay.
 func TestActionsProgress(t *testing.T) {
 	h := newTestEnv(t, "")
-	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
 	p := actionsPage{running: true, current: "backup", seq: 7}
 	view := func(p actionsPage) string { return ansi.Strip(p.view(&m, 100, 30)) }
 	for _, msg := range []tea.Msg{

@@ -1,6 +1,6 @@
  total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- status settings projects actions [setup]                                            ~/.config/total-recall/config.toml
+ status settings projects tenants actions [setup]                                    ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  CHECK            STATE
   config          √ ~/.config/total-recall/config.toml loaded

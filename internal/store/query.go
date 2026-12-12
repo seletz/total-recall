@@ -53,6 +53,9 @@ type SessionFilter struct {
 	// Review keeps the sessions on the review list: no tenant, a review
 	// reason (ambiguous, no_match).
 	Review bool
+	// TenantSource keeps the sessions whose tenant comes from there
+	// (account, rule, manual); empty does not filter.
+	TenantSource string
 	// Projects keeps the sessions of these raw project keys (see
 	// ProjectRef) in session lists (Sessions, the session search); empty
 	// does not filter. The event search has SearchFilter.ProjectKeys.
@@ -149,6 +152,10 @@ func (f SessionFilter) where(eventTime bool) ([]string, []any) {
 	}
 	if f.Review {
 		cond = append(cond, reviewSQL("s"))
+	}
+	if f.TenantSource != "" {
+		cond = append(cond, "s.tenant_source = ?")
+		args = append(args, f.TenantSource)
 	}
 	if f.HideEmpty {
 		cond = append(cond, "(COALESCE(s.started_at, '') <> '' OR EXISTS (SELECT 1 FROM events x WHERE x.session_id = s.id))")
@@ -260,7 +267,7 @@ func (s *Store) querySessions(ctx context.Context, cond []string, args []any, li
 
 // Sessions lists sessions matching f, newest start first.
 func (s *Store) Sessions(ctx context.Context, f SessionFilter) ([]SessionInfo, error) {
-	if f.Tenant != "" || f.Review {
+	if f.Tenant != "" || f.Review || f.TenantSource != "" {
 		if err := s.needTenants(); err != nil {
 			return nil, err
 		}
