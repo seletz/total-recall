@@ -160,7 +160,7 @@ Subagents are separate sessions with `parent_id` set and a native id like `agent
 
 A resumed session is a new session: `continued_in` of the old one holds the full id of the new one (the new one may not be archived yet), and `sessions --json` derives `continued_from` the other way round. Follow the chain with `show` to read a piece of work that spans several sessions. `account_id` and `organization_id` say which harness account the session ran on; one account can belong to several organizations (a single and a team subscription), so a login is the pair. `sessions --account NAME|ID` filters by it, `stats --by account` groups by it, and the accounts can be named and put into groups (`[[account]]`, `[accounts]` or a login registry): `--account-group G` filters `sessions`, `search` and `stats`, `stats --by account-group` groups by it. In a central archive of a pool (live sync), `--host H` keeps the sessions of one host in `sessions`, `search`, `timeline` and `stats`, `stats --by host` groups by host, and `show` names the host of a session that came from another host; the hosts sum to the total. Subagent sessions count with the login of their parent. `unknown` is a session without any login, i.e. archived before the harness wrote the record. Archives written before schema v4 get both after `total-recall ingest --all --reread`.
 
-A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME` and `stats --tenant NAME` keep one tenant, `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
+A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME` and `stats --tenant NAME` keep one tenant (also with `--workday` and `--worktime`: that tenant's days and working time alone), `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
 
 ### Computed fields of `sessions --json`
 
@@ -727,6 +727,7 @@ One object per memory file whose current content matches, best first.
 | `timezone` | |
 | `day_start` | `HH:MM`; activity before it counts for the previous day |
 | `human_only` | whether only the user's own messages were counted |
+| `tenant` | with `--tenant`: the tenant whose sessions were counted, else `null` |
 | `work_hours` | configured core hours |
 | `target_seconds` | daily target |
 | `holiday_region` | region of the public holidays |

@@ -123,8 +123,8 @@ func TestStatsByTenantSumsEqualTotal(t *testing.T) {
 	if wt.Tenant != "acme" {
 		t.Errorf("--tenant with --worktime: tenant %q", wt.Tenant)
 	}
-	if r := e.run(t, "", "--db", db, "stats", "--tenant", "acme", "--workday"); r.code == 0 {
-		t.Error("--tenant with --workday: no usage error")
+	if r := e.run(t, "", "--db", db, "stats", "--tenant", "acme", "--tools"); r.code == 0 {
+		t.Error("--tenant with --tools: no usage error")
 	}
 }
 

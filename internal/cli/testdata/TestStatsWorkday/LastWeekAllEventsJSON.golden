@@ -4,6 +4,7 @@
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "human_only": false,
+  "tenant": null,
   "work_hours": "09:00-17:00",
   "target_seconds": 28800,
   "holiday_region": "Baden-Württemberg",
