@@ -1554,6 +1554,25 @@ Liest die Changeset-Dateien des Datei-Transports (`push --to DIR`) ins Archiv, i
 total-recall receive import --host host-c /media/stick/outbox
 ```
 
+## `serve` { #serve }
+
+Beantwortet HTTP-Anfragen mit JSON unter `/v1` für Werkzeuge auf demselben Rechner; das Archiv ist nur lesend geöffnet. Lauscht auf einem Unix-Socket mit den Rechten `0600`, bis ++ctrl+c++ oder `SIGTERM`. Endpunkte, Felder, Fehler und das Verhalten bei Wartung und Migration: [Web-API](17-web-api.md).
+
+```sh
+total-recall serve
+curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/health
+```
+
+```text
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v15)
+```
+
+| Option | Bedeutung |
+|---|---|
+| `--socket PFAD` | der Unix-Socket; Default [`[serve] socket`](20-konfiguration.md#serve), sonst `serve.sock` im Verzeichnis der Datenbank |
+
+Ein Socket, den kein laufender Server mehr bedient, wird ersetzt; antwortet dort einer, endet `serve` mit einem Fehler (`serve runs already`), ebenso, wenn dort eine andere Datei liegt. In der TUI gibt es kein Gegenstück, siehe [Web-API](17-web-api.md#in-der-tui).
+
 ## `restore` { #restore }
 
 Stellt eine Backup-Kopie wieder her: entpackt `archive-YYYY-MM-DD.db.zst` oder `archive-YYYY-MM-DD-HHMM.db.zst` (oder eine `.db.gz` von bis v1.2, oder kopiert eine alte, unkomprimierte `.db`) in eine Datenbankdatei. Das Format erkennt der Befehl an der Endung.
