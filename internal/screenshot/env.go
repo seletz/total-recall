@@ -500,7 +500,7 @@ func newHome(home, dbPath string, v int) (*Env, error) {
 	} else if err := store.CreateAtVersion(paths["db"], v); err != nil {
 		return nil, fmt.Errorf("screenshot: %w", err)
 	}
-	if err := os.WriteFile(paths["config"], []byte(config.Template+projects), 0o644); err != nil {
+	if err := os.WriteFile(paths["config"], []byte(config.Template+projects+demo.TenantsTOML), 0o644); err != nil {
 		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	if err := os.WriteFile(paths["settings"], settingsJSON(), 0o644); err != nil {
@@ -540,7 +540,7 @@ func newHome(home, dbPath string, v int) (*Env, error) {
 		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	return &Env{
-		Store: st, Home: home, Config: cfg, configText: []byte(config.Template + projects),
+		Store: st, Home: home, Config: cfg, configText: []byte(config.Template + projects + demo.TenantsTOML),
 		View: configview.Options{
 			Version:      Version,
 			SettingsFile: paths["settings"],

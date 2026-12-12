@@ -654,9 +654,9 @@ Hält das Archiv Sessions mehrerer Hosts, etwa das zentrale Archiv eines [live a
 
 ## Config { #config }
 
-Die vierte Ansicht (`4`, `total-recall tui config`) bündelt, was sonst `status`, `doctor`, `config show`, `backup`, `maintenance`, `reindex` und `hooks print` erledigen, auf fünf Seiten: **status**, **settings**, **projects**, **actions** und **setup**; ist der Live-Abgleich eines Pools in Gebrauch, kommt als sechste **pool** dazu ([Pool](#pool)). Die Seiten wechseln mit ++tab++ / ++shift+tab++ (ebenso ++right++ / ++left++) oder einem Klick auf den Namen in der Umschaltzeile; rechts in dieser Zeile steht die Config-Datei. Auf jeder Seite bewegen ++up++/++down++ (`k`/`j`) und das Mausrad die Markierung, ein Klick auf eine Zeile markiert sie. Die Fußzeile zeigt die Tasten der aktiven Seite.
+Die vierte Ansicht (`4`, `total-recall tui config`) bündelt, was sonst `status`, `doctor`, `config show`, `backup`, `maintenance`, `reindex` und `hooks print` erledigen, auf sechs Seiten: **status**, **settings**, **projects**, **tenants**, **actions** und **setup**; ist der Live-Abgleich eines Pools in Gebrauch, kommt als siebte **pool** dazu ([Pool](#pool)). Die Seiten wechseln mit ++tab++ / ++shift+tab++ (ebenso ++right++ / ++left++) oder einem Klick auf den Namen in der Umschaltzeile; rechts in dieser Zeile steht die Config-Datei. Auf jeder Seite bewegen ++up++/++down++ (`k`/`j`) und das Mausrad die Markierung, ein Klick auf eine Zeile markiert sie. Die Fußzeile zeigt die Tasten der aktiven Seite.
 
-Es ist die einzige Ansicht, die schreibt: in die Config-Datei (Settings, Projects, Setup) und über die Aktionen in das Archiv. Jede schreibende Aktion fragt vorher nach (`y` bestätigt, ++esc++ bricht ab) und nimmt dieselben Sperren wie der gleichnamige Befehl; außer der eigenen Config-Datei und dem Backup-Verzeichnis schreibt die Ansicht in keine Datei, insbesondere nie in `~/.claude/settings.json`.
+Es ist die einzige Ansicht, die schreibt: in die Config-Datei (Settings, Projects, Setup) und über die Aktionen und die Seite Tenants in das Archiv. Jede schreibende Aktion fragt vorher nach (`y` bestätigt, ++esc++ bricht ab) und nimmt dieselben Sperren wie der gleichnamige Befehl; außer der eigenen Config-Datei und dem Backup-Verzeichnis schreibt die Ansicht in keine Datei, insbesondere nie in `~/.claude/settings.json`.
 
 ### Status
 
@@ -725,6 +725,30 @@ Tasten der Liste: ++enter++ (`config_select`) öffnet die markierte Definition i
 **Vorschau.** Die Zeile unter der Linie rechnet den Entwurf gegen das Archiv: Ist ein Muster markiert oder in der Eingabezeile, zeigt `pattern <muster>` die Pfade, die genau dieses Muster trifft, mit ihrer Sessionzahl und den Namen, die sie ohne Definition hätten; sonst zeigt `preview` dasselbe für alle Muster der Definition. Ein Pfad, den eine frühere Definition bekommt, steht als `… goes to <name> (earlier)` dabei. Fehlt noch der Name oder ein Muster, sagt die Zeile das; ein doppelter Name erscheint hier, bevor er geschrieben wird. Die Vorschau zählt wie `UNMATCHED` Sessions der obersten Ebene, Subagenten zählen zur Eltern-Session.
 
 **Schreiben.** Jede Änderung geht wie auf der Seite Settings in die Config-Datei: Anlegen hängt eine Tabelle `[[project]]` ans Ende der Liste (ein Muster als Text, mehrere als Liste), Bearbeiten ändert die Schlüssel der Tabelle und kommentiert eine geleerte Beschreibung oder Farbe aus, Löschen entfernt die Tabelle, Verschieben setzt sie an die andere Stelle; Kommentare und alle übrigen Zeilen bleiben, vorher entsteht `config.toml.bak`, geschrieben wird atomar und nur, was die Prüfung beim Laden besteht. Ein abgelehnter Entwurf (ohne Namen, ohne Muster, leeres Muster, unbekannte Farbe, doppelter Name) lässt die Datei unverändert, die Meldung steht in der untersten Zeile. Nach dem Schreiben übernimmt die TUI die Definitionen sofort: Statistik und Aktivität tauschen die Zuordnung aus, vergeben die Farben neu (konfigurierte zuerst, dann die freien der Palette in der Reihenfolge des Erscheinens) und laden neu; ein Neustart ist nicht nötig, die Meldung sagt `stats and activity reload`. Rezept: [Projekte definieren](../how-to/67-projekte-definieren.md).
+
+### Tenants { #tenants }
+
+![Config, Seite Tenants: die Mandanten mit ihren Sessions, darunter die Prüfliste mit Grund und Kandidaten](../assets/screenshots/config-tenants.png)
+
+*Seite Tenants: die Mandanten mit ihren Sessions, darunter die Prüfliste mit Grund und Kandidaten*
+
+Die [Mandanten](20-konfiguration.md#tenant) des Archivs wie [`tenant list`](10-befehle.md#tenant-list): je Mandant die Zahl seiner Sessions, konfigurierte ohne Session mit 0, ein nur von Hand vergebener Name mit `set by hand, not in the config`. Darunter `REVIEW LIST`, die Sessions ohne Mandanten wie [`tenant review`](10-befehle.md#tenant-review), neueste zuerst: Start, Kurz-ID, Titel, Repository, Grund (`ambiguous`, `no_match`) und bei `ambiguous` die Kandidaten. Gibt es Zuordnungen von Hand, folgen sie unter `SET BY HAND` mit ihrem Mandanten. Unter der Linie steht zur markierten Zeile, warum die Session auf der Prüfliste steht (`ambiguous: rules of hooli and privat match`) und was die Tasten mit ihr tun. Die Marke steht beim Öffnen auf der ersten Session der Prüfliste. Ohne Mandanten in der Konfiguration sagt die Seite, wie man welche einträgt.
+
+++up++/++down++ (`k`/`j`), das Mausrad und ein Klick bewegen die Markierung. ++enter++ (`config_select`) auf einer Session der Prüfliste oder unter `SET BY HAND`, ebenso ein zweiter Klick, öffnet die Wahl des Mandanten in der untersten Zeile: zuerst die Kandidaten, dann die übrigen konfigurierten Mandanten, zuletzt `other…` für einen anderen Namen.
+
+![Config, Seite Tenants: enter auf dem mehrdeutigen Chat wählt den Mandanten, die Kandidaten zuerst](../assets/screenshots/config-tenants-pick.png)
+
+*++enter++ auf dem mehrdeutigen Chat: die Kandidaten zuerst, `other…` für einen anderen Namen*
+
+In der Wahl wählen ++left++/++right++ (auch ++tab++/++shift+tab++, ++up++/++down++) oder ein Klick auf einen Namen; ++enter++ nimmt ihn, ++esc++ schließt die Wahl. `other…` öffnet eine Eingabezeile; ein ungültiger Name (erlaubt sind Buchstaben, Ziffern, `.`, `_` und `-`) wird mit der Meldung darüber abgelehnt. Vor dem Schreiben fragt die Seite nach:
+
+![Config, Seite Tenants: vor dem Schreiben ins Archiv fragt die Seite nach](../assets/screenshots/config-tenants-confirm.png)
+
+*Vor dem Schreiben: `y` ordnet von Hand zu, ++esc++ bricht ab*
+
+`y` (`config_confirm`) schreibt die Zuordnung von Hand ins Archiv wie [`tenant set`](10-befehle.md#tenant-set): Die Session verlässt die Prüfliste und erscheint unter `SET BY HAND`, die Meldung bestätigt es (`b7d2f5a8 "Herbstwanderung planen" assigned to privat by hand`). `x` (`config_remove`) auf einer Session unter `SET BY HAND` gibt sie nach derselben Rückfrage an die Regeln zurück wie [`tenant unset`](10-befehle.md#tenant-set); die Meldung nennt die neue Zuordnung (`manual assignment dropped, now review: ambiguous (hooli, privat)`). Während des Schreibens pausiert das automatische Neuladen der TUI, danach lädt die Seite neu.
+
+Geschrieben wird nur, wenn das Archiv bereit ist: Wartet es auf seine Migration (Status `migration pending`), öffnet ++enter++ die Wahl nicht, die Zeile sagt `the archive needs a migration first (actions page, migrate)`. Läuft gerade eine Wartung oder hat das Archiv ein älteres Schema, schreibt die Seite nichts und meldet `the archive is in maintenance; nothing written, try again when it is done` bzw. den Hinweis auf die Migration. `tenant recompute` hat keine Taste auf dieser Seite; nach einer Änderung der Regeln ruft man es auf der Kommandozeile auf.
 
 ### Actions
 

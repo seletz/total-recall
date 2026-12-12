@@ -99,7 +99,7 @@ func TestSelectedRowKeepsBackground(t *testing.T) {
 			requireBackdrop(t, line, bg)
 			requireStyled(t, line, "file", accent, bg)
 
-			m = start("tab", "tab", "tab")
+			m = start("tab", "tab", "tab", "tab")
 			line = rawLine(t, m, "▸")
 			requireBackdrop(t, line, bg)
 

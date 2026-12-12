@@ -179,6 +179,7 @@ const (
 	pageStatus = iota
 	pageSettings
 	pageProjects
+	pageTenants
 	pageActions
 	pageSetup
 	// The pool page follows setup where the live sync is in use (usesPool).
@@ -205,7 +206,7 @@ type Model struct {
 func New(opts Options) Model {
 	opts.defaults()
 	m := Model{opts: opts, keys: newKeyMap(opts.Keys), th: theme.New(true), loading: true}
-	m.pages = []page{newStatusPage(), newSettingsPage(&m), newProjectsPage(), newActionsPage(), newSetupPage()}
+	m.pages = []page{newStatusPage(), newSettingsPage(&m), newProjectsPage(), newTenantsPage(), newActionsPage(), newSetupPage()}
 	if usesPool(opts) {
 		m.pages = append(m.pages, poolPage{})
 	}
