@@ -11,6 +11,7 @@ Die Rezepte sind in der Reihenfolge nummeriert, in der man sie braucht:
 
 - [Installieren](10-installieren.md): Homebrew oder Quellcode; Aktualisieren mit Backup und `migrate`.
 - [Hooks einrichten](20-hooks-einrichten.md): der Block für Claude Code, erstes Einlesen, Prüfen, nach einem Claude-Code-Update.
+- [Mehrere Konten mit eigenen Ordnern](21-mehrere-konten.md): Konten mit eigenem `CLAUDE_CONFIG_DIR` und eigenem projects-Ordner statt eines geteilten: Ordner eintragen, umstellen ohne Verlust, Hooks je Konto, Gedächtnis je Konto, in CLI und TUI.
 - [Crush anbinden](25-crush-anbinden.md): die Sessions von Crush mitarchivieren: einschalten, einlesen, Hooks in `crush.json`, prüfen.
 - [OpenCode anbinden](26-opencode-anbinden.md): die Sessions von OpenCode mitarchivieren: einschalten, einlesen, Plugin statt Hooks, prüfen, in der TUI.
 - [Cowork-Sessions einlesen](27-cowork-einlesen.md): die lokal abgelegten Sessions von Cowork (Claude Desktop) mitarchivieren: einschalten, einlesen, Projekt aus dem verbundenen Ordner, prüfen, in der TUI.

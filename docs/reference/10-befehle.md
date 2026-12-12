@@ -228,14 +228,14 @@ database                 /home/mara/.local/share/total-recall/archive.db
 host                     host-a  archive de00000000000000000000000000a001
 size                     11.1 MiB
 page size                4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                   v14 (binary supports v14)
+schema                   v15 (binary supports v15)
 sessions                 951
 events                   22026
 sources                  943
 raw                      1.7 MiB in 22026 events, compressed 4.2x (estimated from 2000 rows)
-blobs                    22 blobs, 5.1 KiB (4.1 KiB stored): 17 attachments 3.4 KiB, 5 files 735 B
+blobs                    24 blobs, 5.4 KiB (4.3 KiB stored): 19 attachments 3.6 KiB, 5 files 735 B
 meta records             0.0 MiB in 20 records
-memory                   9 files in 7 projects (1 deleted), 16 versions, 2.9 KiB (2.2 KiB stored)
+memory                   11 files in 8 projects (1 deleted), 18 versions, 3.2 KiB (2.5 KiB stored)
 last ingest (claude)     2026-11-02 10:00  (25d17h ago)
 last ingest (claude-ai)  2026-11-02 10:00  (25d17h ago)
 last ingest (cowork)     2026-11-02 10:00  (25d17h ago)
@@ -262,7 +262,7 @@ recent errors (last 24h, since 2026-11-27 03:55): none
   "pool_copy_at": null,
   "db_size_bytes": 11603968,
   "page_size": 4096,
-  "schema_version": 13,
+  "schema_version": 15,
 ```
 
 **Letztes Backup.** `last backup` hat drei Zustände. Mit Backup steht der Pfad mit Alter da (`ok`). Ist das Verzeichnis lesbar und leer oder fehlt es, steht `none in <Verzeichnis>` (`none`). Kann `status` das Verzeichnis nicht lesen (jeder Fehler beim Lesen außer „nicht vorhanden“ zählt: `operation not permitted`, `permission denied`, Ein-/Ausgabefehler), etwa weil es unter `~/Documents` liegt und der aufrufenden App die macOS-Freigabe fehlt (`operation not permitted`), ist der Zustand `unknown`, und das sagt **nichts** über die Backups: Die Zeile nennt den Grund, darunter steht ein Hinweis (`hint:`). Der Hinweis hängt vom Verzeichnis ab: Nur wenn es unter macOS wirklich in `~/Documents`, `~/Desktop` oder `~/Downloads` liegt **und** der Fehler `operation not permitted` ist (so meldet macOS die Datenschutz-Sperre), nennt er die Freigabe und den betroffenen Ordner; sonst, auch bei `permission denied` in einem dieser Ordner (das sind gewöhnliche Dateirechte), heißt er „Dateirechte prüfen“. „Die Backups sind in Ordnung“ steht nur darin, wenn die Statusdatei (siehe unten) ein Backup der letzten 48 Stunden belegt. Die Abhilfe bei der Freigabe: der App (Terminal) unter Datenschutz & Sicherheit → Dateien und Ordner den Zugriff auf „Dokumente“ geben und **danach das Terminal bzw. die App neu starten**, denn laufende Prozesse behalten die alten Rechte; oder `[backup] dir` außerhalb von `~/Documents` legen. Die Zeit des letzten Backups kennt `status` trotzdem: Jedes Backup schreibt neben die Datenbank die kleine Statusdatei `<db>.backup.json` (Zeit, Datei, Größe), und `status` liest sie, wenn das Verzeichnis nicht lesbar ist (auch ein übersprungener Lauf von `backup --if-older` legt sie an, wenn sie fehlt). Ein lesbares Verzeichnis gilt immer mehr als die Statusdatei. Im JSON stehen dafür `last_backup_state` (`ok`, `none` oder `unknown`), bei `unknown` `last_backup_reason` (`no access: operation not permitted`) und `last_backup_hint`, sonst `null`; `last_backup` und `last_backup_at` bleiben wie bisher (bei `unknown` aus der Statusdatei oder `null`). Der Exit-Code ändert sich nicht.
@@ -419,14 +419,14 @@ Ohne `--out` gehen die Bytes nach stdout, Binärdaten aber nur in eine Pipe oder
 
 ## `memory` { #memory }
 
-Zeigt das Projekt-Gedächtnis der Harness, wie es im Archiv liegt. Claude Code führt je Projekt Notizen als Markdown-Dateien (`~/.claude/projects/<projekt>/memory/*.md` mit dem Index `MEMORY.md`), die der Agent laufend schreibt, ändert und löscht. Sie stehen nicht in den Transkripten; `ingest --all` und jeder Hook archivieren sie **versioniert**: eine neue Fassung, wenn sich der Inhalt ändert, ein eigener Eintrag, wenn eine Datei verschwindet. Der Inhalt wird vorher [maskiert](../explanation/datenschutz.md#gedaechtnis). Frühere Stände gibt es ab dem ersten Lauf mit v1.4.0; was vorher geändert oder gelöscht wurde, ist nicht im Archiv.
+Zeigt das Projekt-Gedächtnis der Harness, wie es im Archiv liegt. Claude Code führt je Projekt Notizen als Markdown-Dateien (`~/.claude/projects/<projekt>/memory/*.md` mit dem Index `MEMORY.md`), die der Agent laufend schreibt, ändert und löscht. Sie stehen nicht in den Transkripten; `ingest --all` und jeder Hook archivieren sie **versioniert**: eine neue Fassung, wenn sich der Inhalt ändert, ein eigener Eintrag, wenn eine Datei verschwindet. Der Inhalt wird vorher [maskiert](../explanation/datenschutz.md#gedaechtnis). Frühere Stände gibt es ab dem ersten Lauf mit v1.4.0; was vorher geändert oder gelöscht wurde, ist nicht im Archiv. Ein Konto mit eigenem Konfigurationsordner (`CLAUDE_CONFIG_DIR`) hat einen eigenen projects-Ordner und darin ein eigenes Gedächtnis; liest total-recall mehrere Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), sind es für dasselbe Projekt zwei Gedächtnisse, und Tabelle und Reiter nennen das Konto in Klammern: `kompass (.claude)` und `kompass (arbeit)` im Demo-Archiv (der Name des Ordners, der den projects-Ordner enthält). Siehe [Mehrere Konten mit eigenen Ordnern](../how-to/21-mehrere-konten.md).
 
 ```sh
 total-recall memory                                # alle Dateien aller Projekte, wie sie jetzt sind
 total-recall memory --project kompass              # nur ein Projekt
 total-recall memory --at 2026-10-01                # wie sie am Ende dieses Tages waren
 total-recall memory --deleted                      # gelöschte Dateien mit anzeigen
-total-recall memory --history MEMORY.md --project /home/mara/src/kompass   # alle Fassungen einer Datei
+total-recall memory --history MEMORY.md --project "kompass (.claude)"   # alle Fassungen einer Datei
 total-recall memory --timeline                     # alle Änderungen aller Dateien, neueste zuerst
 total-recall memory --grep "release workflow"      # Volltextsuche im aktuellen Inhalt
 total-recall blob 5e0c9a41d2b7                     # Inhalt einer Fassung
@@ -437,9 +437,11 @@ PROJECT                    PATH                                   FILE          
 -home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
 fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
 fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
-kompass                    /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
-kompass                    /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
-kompass                    /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
+kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
+kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
+kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
+kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1
+kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1
 kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1
 wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1
 wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1
@@ -449,58 +451,64 @@ Die Zeitleiste und der Verlauf einer Datei (Demo-Archiv):
 
 ```sh
 total-recall memory --timeline | head -5
-total-recall memory --history MEMORY.md --project /home/mara/src/kompass
+total-recall memory --history MEMORY.md --project "kompass (.claude)"
 ```
 
 ```text
 CHANGED           KIND     PROJECT                    FILE                BYTES
-2026-10-31 22:40  changed  kompass                    MEMORY.md           +47
-2026-10-31 22:35  changed  kompass                    release-process.md  +333
-2026-10-30 11:20  added    kompass                    MEMORY.md           +85
-2026-10-28 10:00  deleted  kompass                    old-notes.md        -195
-CHANGED           OBSERVED          SIZE   SHA256        PROJECT  FILE
-2026-10-12 21:50  2026-10-12 22:00  68 B   14d4af6cd6e4  kompass  MEMORY.md
-2026-10-15 17:58  2026-10-15 18:00  140 B  41a759c47d98  kompass  MEMORY.md
-2026-10-28 09:35  2026-10-28 10:00  130 B  25659949b520  kompass  MEMORY.md
-2026-10-31 22:40  2026-11-02 10:00  177 B  91a028d70acc  kompass  MEMORY.md
+2026-11-01 17:05  added    kompass (arbeit)           MEMORY.md           +70
+2026-11-01 17:00  added    kompass (arbeit)           review.md           +238
+2026-10-31 22:40  changed  kompass (.claude)          MEMORY.md           +47
+2026-10-31 22:35  changed  kompass (.claude)          release-process.md  +333
+CHANGED           OBSERVED          SIZE   SHA256        PROJECT            FILE
+2026-10-12 21:50  2026-10-12 22:00  68 B   14d4af6cd6e4  kompass (.claude)  MEMORY.md
+2026-10-15 17:58  2026-10-15 18:00  140 B  41a759c47d98  kompass (.claude)  MEMORY.md
+2026-10-28 09:35  2026-10-28 10:00  130 B  25659949b520  kompass (.claude)  MEMORY.md
+2026-10-31 22:40  2026-11-02 10:00  177 B  91a028d70acc  kompass (.claude)  MEMORY.md
 ```
 
-Mit `--project kompass` allein ist der Verlauf nicht eindeutig: Das Repository und sein Worktree `gpx` heißen beide kompass und haben je ein `MEMORY.md`. Der Fehler nennt die Projekte mit Pfad; der Pfad in Klammern wählt eines aus:
+Mit `--project kompass` allein ist der Verlauf nicht eindeutig: Das Repository hat ein Gedächtnis in den projects-Ordnern zweier Konten, sein Worktree `gpx` heißt ebenfalls kompass, und alle drei haben ein `MEMORY.md`. Auch der Pfad `/home/mara/src/kompass` trifft noch zwei. Der Fehler nennt die Projekte so, dass jede Angabe genau eines wählt: mit dem Konto wie in der Tabelle, sonst mit dem Pfad in Klammern:
 
 ```console
 $ total-recall memory --history MEMORY.md --project kompass
-total-recall: "MEMORY.md" is in the memory of 2 projects: kompass (/home/mara/src/kompass), kompass (/home/mara/src/kompass__worktrees/gpx); choose one with --project and the name, or the path or key in parentheses
+total-recall: "MEMORY.md" is in the memory of 3 projects: kompass (.claude), kompass (arbeit), kompass (/home/mara/src/kompass__worktrees/gpx); choose one with --project and a label as listed (the name alone, or the path or key in parentheses)
 ```
 
 | Option | Bedeutung |
 |---|---|
-| `--project P` | nur Projekte, deren Name, Pfad oder Schlüssel der Harness `P` ist; ohne genauen Treffer die, die `P` enthalten. Ein genauer Treffer auf Pfad oder Schlüssel geht vor: `/home/mara/src/kompass` wählt nur das Repository, nicht auch seine Worktrees, die dasselbe Git-Root und denselben Namen haben. Der Name ist derselbe wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst); ein Projekt, dessen Verzeichnis unbekannt ist, heißt wie der Schlüssel der Harness (bei Claude Code der Verzeichnisname, etwa `-Users-me-src-kompass`). Kein Treffer ist `not_found` |
+| `--project P` | nur Projekte, deren Name, Pfad oder Schlüssel der Harness `P` ist; ohne genauen Treffer die, die `P` enthalten. Ein genauer Treffer auf Pfad oder Schlüssel geht vor: `/home/mara/src/kompass` wählt nur das Repository, nicht auch seine Worktrees, die dasselbe Git-Root und denselben Namen haben. Hat ein Projekt Gedächtnis in mehreren projects-Ordnern, wählt die Angabe aus der Tabelle mit dem Konto (`"kompass (arbeit)"`) oder das Gedächtnis-Verzeichnis (`/home/mara/.claude-accounts/arbeit/projects/-home-mara-src-kompass`, mit oder ohne `/memory`) genau eines. Der Name ist derselbe wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst); ein Projekt, dessen Verzeichnis unbekannt ist, heißt wie der Schlüssel der Harness (bei Claude Code der Verzeichnisname, etwa `-Users-me-src-kompass`). Kein Treffer ist `not_found` |
 | `--at ZEIT` | der Stand zu dieser Zeit (lokale Zeit, `YYYY-MM-DD` meint das Ende des Tages, sonst `YYYY-MM-DDTHH:MM`): je Datei die letzte Fassung bis dahin |
 | `--deleted` | gelöschte Dateien mit anzeigen (`SIZE` `deleted`, JSON `deleted: true`, `sha256: null`) |
-| `--history DATEI` | alle Fassungen einer Datei, älteste zuerst, Löschungen eingeschlossen; `DATEI` ist der Pfad im Gedächtnis-Verzeichnis. Liegt die Datei in mehreren der gewählten Projekte (`MEMORY.md` fast immer), ist das ein `ambiguous`-Fehler, der die Projekte nennt; teilen sich mehrere einen Namen, mit dem Pfad in Klammern, teilen sie auch den Pfad (zwei Harnesses in einem Ordner), mit dem Schlüssel der Harness. Was in Klammern steht, wählt mit `--project` genau ein Projekt. Mit `--at` nur die Fassungen bis dahin |
+| `--history DATEI` | alle Fassungen einer Datei, älteste zuerst, Löschungen eingeschlossen; `DATEI` ist der Pfad im Gedächtnis-Verzeichnis. Liegt die Datei in mehreren der gewählten Projekte (`MEMORY.md` fast immer), ist das ein `ambiguous`-Fehler, der die Projekte nennt; teilen sich mehrere einen Namen, mit dem Pfad in Klammern, teilen sie auch den Pfad (zwei Harnesses in einem Ordner), mit dem Schlüssel der Harness; liegt dasselbe Projekt in mehreren projects-Ordnern, mit dem Konto wie in der Tabelle (`kompass (arbeit)`). Mit `--project` wählt die Angabe mit dem Konto als Ganzes genau ein Projekt, sonst der Name allein oder was in Klammern steht. Mit `--at` nur die Fassungen bis dahin |
 | `--timeline` | jede Änderung jeder Datei in einem Aufruf, neueste zuerst, wie die Zeitleiste der TUI (dieselbe Funktion `memview.Timeline`): `added` (erste Fassung oder wieder da nach einer Löschung), `changed`, `deleted`, dazu die Größenänderung. Mit `--at` nur bis dahin, mit `--project` nur diese Projekte. Geht nicht zusammen mit `--history`, `--grep` und `--deleted` (Löschungen sind immer dabei) |
 | `--grep WÖRTER` | Volltextsuche (FTS5) im aktuellen Inhalt der vorhandenen Dateien, beste Treffer zuerst, mit Textausschnitt; alle Wörter müssen vorkommen. Ein eigener Index, getrennt von dem der Events; dieselbe Suche ist [`search --type memory`](#search) |
 | `--raw`, `--limit N` | mit `--grep`: Anfrage unverändert an FTS5 wie bei `search --raw`; höchstens N Treffer (0 = alle) |
 | `--format`, `--json` | wie bei den [lesenden Befehlen](#ausgabe) |
 
-**In der TUI.** Die Liste der Projekte mit Gedächtnis, die der Aufruf ohne Option zeigt, ist der Reiter **`5 memory`** (`total-recall tui memory` startet dort): je Verzeichnis Name, Pfad, Harness, Zahl der Dateien (und gelöschten) und letzte Änderung; ++enter++ oder ein zweiter Klick öffnet den [Memory-Viewer](30-tui.md#memory) des Projekts, ohne Suche. Aus einer Session führt `M` zum Gedächtnis ihres Projekts. Die Spalte `PATH` ist dieselbe wie im Reiter (Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis) und unterscheidet zwei Verzeichnisse desselben Projekts; in `--json` heißt das Feld `project_path`. **Der Pfad wird nie geraten:** Hat ein Projekt keine Session im Archiv, kennt nur der Schlüssel der Harness das Verzeichnis, und der ist verlustbehaftet (Claude Code schreibt jedes Zeichen außer Buchstaben und Ziffern als `-`; aus `mein-projekt/web-app` wird `mein-projekt-web-app`). `total-recall` setzt den Pfad daraus nur zusammen, wenn er auf diesem Rechner als Verzeichnis existiert und der einzige ist, der zum Schlüssel passt (`project_path_source` `key`); sonst steht `(path unknown)`, `project_path` ist `null` (`project_path_source` `unknown`) und der Name ist der Schlüssel, im Demo-Archiv das Projekt `-home-mara-src-archiv-alt` ohne Session. Gedächtnis auf einem anderen Rechner als dem, der es erzeugt hat, hat deshalb oft keinen Pfad. Die Ausgabe von `total-recall memory` gegen das Demo-Archiv:
+**In der TUI.** Die Liste der Projekte mit Gedächtnis, die der Aufruf ohne Option zeigt, ist der Reiter **`5 memory`** (`total-recall tui memory` startet dort): je Verzeichnis Name (mit dem Konto in Klammern, wenn das Projekt in mehreren projects-Ordnern ein Gedächtnis hat), Pfad, Harness, Zahl der Dateien (und gelöschten) und letzte Änderung; ++enter++ oder ein zweiter Klick öffnet den [Memory-Viewer](30-tui.md#memory) des Projekts, ohne Suche. Aus einer Session führt `M` zum Gedächtnis ihres Projekts, bei mehreren Konten zu dem im projects-Ordner, in dem ihr Transkript liegt. Die Spalte `PATH` ist dieselbe wie im Reiter (Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis) und unterscheidet zwei Verzeichnisse desselben Projekts; in `--json` heißt das Feld `project_path`. **Der Pfad wird nie geraten:** Hat ein Projekt keine Session im Archiv, kennt nur der Schlüssel der Harness das Verzeichnis, und der ist verlustbehaftet (Claude Code schreibt jedes Zeichen außer Buchstaben und Ziffern als `-`; aus `mein-projekt/web-app` wird `mein-projekt-web-app`). `total-recall` setzt den Pfad daraus nur zusammen, wenn er auf diesem Rechner als Verzeichnis existiert und der einzige ist, der zum Schlüssel passt (`project_path_source` `key`); sonst steht `(path unknown)`, `project_path` ist `null` (`project_path_source` `unknown`) und der Name ist der Schlüssel, im Demo-Archiv das Projekt `-home-mara-src-archiv-alt` ohne Session. Gedächtnis auf einem anderen Rechner als dem, der es erzeugt hat, hat deshalb oft keinen Pfad. Die Ausgabe von `total-recall memory` gegen das Demo-Archiv:
 
 ```text
 PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS
 -home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
 fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
 fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
-kompass                    /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
-kompass                    /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
-kompass                    /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
+kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
+kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
+kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
+kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1
+kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1
 kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1
 wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1
 wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1
 ```
 
-![Reiter memory: die Projekte des Demo-Archivs mit Pfad, Harness, Zahl der Dateien und letzter Änderung; `kompass` steht zweimal, die Pfade unterscheiden die beiden Verzeichnisse](../assets/screenshots/memory-tab.png)
+![Reiter memory: die Projekte des Demo-Archivs mit Pfad, Harness, Zahl der Dateien und letzter Änderung; `kompass` steht dreimal, das Konto in Klammern und der Pfad unterscheiden die Zeilen](../assets/screenshots/memory-tab.png)
 
 *Reiter `5 memory`: die Projekte mit Gedächtnis, wie `total-recall memory` sie zählt*
+
+![Das Gedächtnis von kompass im projects-Ordner des zweiten Kontos arbeit: eigene Dateien, der Kopf nennt das Konto in Klammern](../assets/screenshots/memory-tab-account.png)
+
+*`kompass (arbeit)` im Reiter mit ++enter++ geöffnet: das Gedächtnis desselben Projekts im projects-Ordner des zweiten Kontos, mit eigenen Dateien; `total-recall memory --project "kompass (arbeit)"` zeigt dieselben*
 
 `--timeline` ist die Zeitleiste der [Memory-Ansicht](30-tui.md#memory): im Reiter `5 memory` ein Projekt mit ++enter++ öffnen (oder in der Suche (`1`) den Typ `memory` mit `m` einschalten, einen Treffer mit ++enter++ öffnen), im Viewer `t`. Eine Zeile je Änderung, neueste oben, mit `+` (`added`), `~` (`changed`) oder `✗` (`deleted`), Pfad und Größenänderung (`delta_bytes`); rechts der Diff der markierten Änderung, ++enter++ oder ein zweiter Klick öffnet den Verlauf der Datei. Die TUI zeigt die Zeitleiste je Projekt, die CLI ohne `--project` alle Projekte in einem Aufruf.
 
@@ -518,7 +526,7 @@ wetterwarte                /home/mara/src/wetterwarte             sensors.md    
 
 **Zeiten.** `CHANGED` (JSON `changed`, bei `--history` `ts`) ist die Änderungszeit der Datei, als das Archiv die Fassung sah; bei einer Löschung die Zeit des Laufs, der sie bemerkte. `--history` zeigt daneben `OBSERVED` (`observed_at`), wann der Lauf die Fassung aufgenommen hat. Ändert der Agent eine Datei zweimal zwischen zwei Läufen, kennt das Archiv nur die zweite Fassung; da jeder Hook nachsieht, ist das selten.
 
-**JSON.** Ohne Option je Datei ein Objekt: `project`, `project_path` (lesbarer Ort des Gedächtnis-Verzeichnisses: Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis; dieselbe Spalte wie im Reiter `5 memory`, sie unterscheidet zwei Verzeichnisse desselben Projekts; `null`, solange der Ort nicht feststeht, siehe `project_path_source`), `project_path_source` (`cwd`, `git_root`, `key` oder `unknown`), `project_key` (Schlüssel der Harness), `harness`, `cwd` und `git_root` des Projekts (`null`, solange unbekannt), `path`, `sha256` (`null` bei gelöschten), `bytes`, `deleted`, `changed` (UTC), `versions` (Fassungen bis dahin, Löschungen mitgezählt). `--history`: je Fassung `project`, `project_key`, `harness`, `path`, `ts`, `observed_at`, `sha256` (`null` bei einer Löschung), `bytes`, `deleted`. `--timeline`: je Änderung `project`, `project_key`, `harness`, `path`, `kind`, `ts`, `observed_at`, `sha256` (`null` bei einer Löschung), `bytes`, `prev_ts` und `prev_sha256` (`null`, außer bei `changed`), `delta_bytes`; die `delta_bytes` einer Datei ergeben ihre Größe jetzt (0 nach einer Löschung), ein Test prüft das an der `--json`-Ausgabe. `--grep`: je Treffer `project`, `project_key`, `harness`, `path`, `sha256`, `changed`, `snippet` (Treffer in `[…]`).
+**JSON.** Ohne Option je Datei ein Objekt: `project`, `project_path` (lesbarer Ort des Gedächtnis-Verzeichnisses: Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis; dieselbe Spalte wie im Reiter `5 memory`, sie unterscheidet zwei Verzeichnisse desselben Projekts; `null`, solange der Ort nicht feststeht, siehe `project_path_source`), `project_path_source` (`cwd`, `git_root`, `key` oder `unknown`), `project_key` (Schlüssel der Harness), `memory_root` (der Ordner, in dem das Gedächtnis liegt, bei Claude Code der projects-Ordner mit aufgelösten Links; er unterscheidet die Gedächtnisse desselben Projekts in mehreren Konten; `null`, solange unbekannt), `harness`, `cwd` und `git_root` des Projekts (`null`, solange unbekannt), `path`, `sha256` (`null` bei gelöschten), `bytes`, `deleted`, `changed` (UTC), `versions` (Fassungen bis dahin, Löschungen mitgezählt). `--history`: je Fassung `project`, `project_key`, `memory_root`, `harness`, `path`, `ts`, `observed_at`, `sha256` (`null` bei einer Löschung), `bytes`, `deleted`. `--timeline`: je Änderung `project`, `project_key`, `memory_root`, `harness`, `path`, `kind`, `ts`, `observed_at`, `sha256` (`null` bei einer Löschung), `bytes`, `prev_ts` und `prev_sha256` (`null`, außer bei `changed`), `delta_bytes`; die `delta_bytes` einer Datei ergeben ihre Größe jetzt (0 nach einer Löschung), ein Test prüft das an der `--json`-Ausgabe. `--grep`: je Treffer `project`, `project_key`, `memory_root`, `harness`, `path`, `sha256`, `changed`, `snippet` (Treffer in `[…]`).
 
 **Projektzuordnung.** Das Archiv kennt das Projekt über den Schlüssel der Harness. Das Verzeichnis dazu liest der Adapter aus einem Transkript des Projekts; gibt es keins mehr, sucht er unter den Sessions im Archiv ein Arbeitsverzeichnis, das zu dem Schlüssel passt. Findet er keins, bleibt `cwd` leer, und das Projekt heißt wie sein Schlüssel; ein späterer Lauf trägt das Verzeichnis nach, sobald eine Session dafür auftaucht.
 
@@ -1349,7 +1357,7 @@ $ total-recall backup --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": true,
-  "size_bytes": 2003349,
+  "size_bytes": 2003372,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1364,7 +1372,7 @@ $ total-recall backup --if-older 24h --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": false,
-  "size_bytes": 2003349,
+  "size_bytes": 2003372,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1429,17 +1437,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v15     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v14     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v14     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v15     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1496,14 +1504,14 @@ total-recall receive --listen 127.0.0.1:8787 --no-tls          # hinter einem TL
 ```
 
 ```text
-receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v14)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v15)
 receive: host-a: 206229 bytes, 86 sessions, 2000 events, 12 meta records, 0 memory versions, 0 blobs new, 0 updated, 0 renamed, 0 reclassified, 0 redacted, 0 blobs refused in 208ms
 ```
 
 Mit nur einem Host in der Hosts-Datei, ohne TLS:
 
 ```text
-receive: listening on http://127.0.0.1:8787 for 1 host, archive /home/mara/.local/share/total-recall/archive.db (schema v14)
+receive: listening on http://127.0.0.1:8787 for 1 host, archive /home/mara/.local/share/total-recall/archive.db (schema v15)
 ```
 
 | Option | Bedeutung |
@@ -1747,7 +1755,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {

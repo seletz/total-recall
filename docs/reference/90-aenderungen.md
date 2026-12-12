@@ -6,6 +6,17 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.17.0 (unveröffentlicht)
+
+!!! note "Upgrade"
+    Neues Schema v15. Nach dem Update der Binaries `total-recall backup`, dann `total-recall migrate` (Millisekunden; baut nur die Tabelle der Gedächtnis-Projekte neu auf). Wer Konten mit eigenem `CLAUDE_CONFIG_DIR` nutzt: [Mehrere Konten mit eigenen Ordnern](../how-to/21-mehrere-konten.md).
+
+### Neu
+
+- **Mehrere projects-Ordner für Claude Code** ([#530](https://github.com/seletz/total-recall/issues/530)): Ein Konto mit eigenem Konfigurationsordner (`CLAUDE_CONFIG_DIR`) hat seinen eigenen projects-Ordner. [`[harness.claude] projects_dirs`](20-konfiguration.md#projects_dirs) nennt weitere Ordner, [`projects_from_registry`](20-konfiguration.md#projects_from_registry) nimmt `<dir>/projects` jedes Logins aus `account_registry` dazu. `ingest --all`, jeder Hook und `doctor` gehen über alle, jeden Ordner einmal (ein Link auf einen schon gelesenen zählt nicht doppelt); die Sicherungskopien bearbeiteter Dateien kommen aus dem `file-history` neben dem jeweiligen Ordner. `doctor --setup` und die Seite setup der TUI nennen in `transcripts` alle Ordner und prüfen in einer Zeile `hooks <Konto>` die Hooks jedes weiteren Kontos. Anleitung: [Mehrere Konten mit eigenen Ordnern](../how-to/21-mehrere-konten.md).
+- **Gedächtnis je projects-Ordner** ([#530](https://github.com/seletz/total-recall/issues/530)): Dasselbe Projekt mit Gedächtnis in den Ordnern zweier Konten sind zwei Gedächtnisse mit eigenen Dateien und Fassungen (Schema v15). Bisher zog es bei jedem Lauf zwischen den Ordnern um und bekam abwechselnd die Fassung des einen und des anderen. [`memory`](10-befehle.md#memory) und der Reiter `5 memory` nennen das Konto in Klammern (`kompass (arbeit)`), `--project "kompass (arbeit)"` wählt es, das JSON hat das neue Feld `memory_root`; `M` aus einer Session öffnet das Gedächtnis im Ordner ihres Transkripts. `push` und `receive` tragen den Ordner mit.
+- **Demo-Archiv:** ein zweites Konto `arbeit` mit eigenem Gedächtnis von kompass (ohne Sessions, die Zahlen von Sessions und Events bleiben); neue Screenshots der Seite setup und des Gedächtnisses eines Kontos.
+
 ## v1.16.0
 
 Zwei neue Quellen für das Archiv und eine Fehlerbehebung beim Projekt-Gedächtnis. `total-recall` liest jetzt auch die Sessions von **Cowork**, dem Agentenmodus von Claude Desktop, soweit Claude Desktop sie lokal abgelegt hat, und importiert den **Datenexport von claude.ai**: So kommen auch Chats aus claude.ai und Sessions von Cowork, die in der Cloud liefen, ins Archiv, durchsuchbar und in der Statistik wie die von Claude Code. Beides geschieht nur, wenn man es einschaltet oder aufruft. Das neue Schema v14 behebt einen Fehler, durch den ein Lauf unter einem zweiten Konto das Gedächtnis aller übrigen Projekte als gelöscht markierte. Wer nur Claude Code nutzt, migriert einmal und merkt sonst nichts davon.
