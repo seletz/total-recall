@@ -113,6 +113,7 @@ Seit Schema v12 ([#419](https://github.com/seletz/total-recall/issues/419)) zäh
 - Trigger halten beides aktuell. Jedes Einfügen und jede Änderung, die einen Wert wirklich ändert, erhöht `revision` und stempelt die Zeile. Ein Ingest stempelt alle Events und Meta-Records eines Stapels mit einer einzigen Revision; das spart einen zweiten Schreibvorgang je Zeile. Ein Ingest, der eine Session unverändert wieder schreibt, stempelt nichts.
 - Wer löscht, setzt `deleted_rev`. Eine Kopie, deren Stand darunter liegt, muss alles neu laden; total-recall selbst löscht heute keine Events und Sessions.
 - Zeilen von vor der Migration haben `changed_rev` `NULL`: unverändert, seit es den Zähler gibt. Die Migration schreibt keine Zeile um.
+- Seit Schema v15 zählen auch die Austrittsvermerke `tenant_exits` mit (Spalte `rev`, je Vermerk eine eigene Revision). `archive_meta` hält dazu `tenant_exits_pruned_rev`: die höchste Revision, bis zu der eine Wartung alte Vermerke aufgeräumt hat (`0`: nie). Ein Leser, dessen Durchlauf vor dieser Revision begann, muss von vorn lesen.
 
 `blobs` braucht keinen Zähler: Ein Blob ist über seinen SHA-256 adressiert und ändert sich nie. `sources` und `dirs` zählen nicht mit.
 

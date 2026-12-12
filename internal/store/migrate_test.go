@@ -332,7 +332,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				checks["SELECT count(*) FROM events WHERE changed_rev IS NULL"] = 0
 				checks["SELECT count(*) FROM sessions WHERE changed_rev IS NULL"] = 0
 			}
-			checks["SELECT count(*) FROM archive_meta"] = 3
+			checks["SELECT count(*) FROM archive_meta"] = 4 // archive_id, revision, deleted_rev, tenant_exits_pruned_rev
 			checks["SELECT count(*) FROM archive_meta WHERE key = 'deleted_rev' AND value = '0'"] = 1
 			for _, tb := range []string{"sessions", "events", "session_meta", "memory_files", "memory_versions"} {
 				checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '"+tb+"' AND name GLOB '*_revision_*'"] = 3
@@ -381,6 +381,7 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			checks["SELECT count(*) FROM pragma_table_info('sessions') WHERE name IN ('tenant', 'tenant_source', 'tenant_review', 'tenant_candidates')"] = 4
 			checks["SELECT count(*) FROM sessions WHERE tenant IS NOT NULL OR tenant_source IS NOT NULL OR tenant_review IS NOT NULL OR tenant_candidates IS NOT NULL"] = 0
 			checks["SELECT count(*) FROM tenant_exits"] = 0
+			checks["SELECT count(*) FROM archive_meta WHERE key = 'tenant_exits_pruned_rev' AND value = '0'"] = 1
 			checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('sessions_tenant_exit_au', 'sessions_tenant_exit_ad')"] = 2
 			checks["SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('sessions_tenant', 'sessions_tenant_review', 'sessions_tenant_unassigned', 'tenant_exits_tenant_rev')"] = 4
 			for q, want := range checks {

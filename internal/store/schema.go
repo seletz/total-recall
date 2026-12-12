@@ -478,7 +478,9 @@ ALTER TABLE memory_projects_v15 RENAME TO memory_projects;
 	// recompute assigns it). tenant_exits records every time a session
 	// leaves a tenant or the review list (tenant NULL), with its own
 	// revision, so a reader of one tenant learns of the session that is no
-	// longer his; written by triggers, whoever changes the session. The
+	// longer his; archive_meta tenant_exits_pruned_rev is the highest
+	// revision a maintenance prune of the exits removed (0: none), below
+	// which a reader's cursor has expired; written by triggers, whoever changes the session. The
 	// new columns stamp the session like the others: its revision
 	// triggers are recreated with them.
 	`
@@ -498,6 +500,7 @@ CREATE TABLE tenant_exits (
 	reason     TEXT NOT NULL CHECK (reason IN ('deleted', 'tenant_changed'))
 );
 CREATE INDEX tenant_exits_tenant_rev ON tenant_exits(tenant, rev);
+INSERT INTO archive_meta (key, value) VALUES ('tenant_exits_pruned_rev', '0');
 
 CREATE TRIGGER sessions_tenant_exit_au AFTER UPDATE OF tenant, tenant_review ON sessions
 WHEN (old.tenant IS NOT NULL OR old.tenant_review IS NOT NULL)
