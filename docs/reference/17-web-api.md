@@ -6,7 +6,7 @@ icon: lucide/plug
 
 `total-recall serve` beantwortet HTTP-Anfragen mit JSON unter `/v1`, für Werkzeuge auf demselben Rechner, etwa einen persönlichen Assistenten oder eine Statusleiste ([#521](https://github.com/seletz/total-recall/issues/521)). Das Archiv ist dabei **nur lesend** geöffnet; die API schreibt nichts, Hooks, `ingest` und `maintenance` laufen daneben weiter. Nachrichten, Tool-Aufrufe und Rohzeilen gibt sie nicht heraus.
 
-Seit v1.17.0. Dieser Stand hat `/v1/health` und `/v1/tenants` (die [Mandanten](20-konfiguration.md#tenant)); die Änderungsabfrage und die Arbeitszeit je Mandant folgen in v1.17.0 ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
+Seit v1.17.0. Dieser Stand hat `/v1/health` und `/v1/tenants` (die [Mandanten](20-konfiguration.md#tenant)), über einen Unix-Socket oder, nur per Konfiguration, über TCP mit Token; die Änderungsabfrage und die Arbeitszeit je Mandant folgen in v1.17.0 ([#522](https://github.com/seletz/total-recall/issues/522)). Welche Endpunkte ein Server beantwortet, nennt `features` in der Antwort von `health`.
 
 ## Starten
 
@@ -30,6 +30,53 @@ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/he
 
 Der Host-Teil der URL ist bei einem Unix-Socket beliebig. Abgelehnte Anfragen schreibt `serve` ins Log (`total-recall.log`) und auf stderr, etwa `serve: refused POST /v1/health: POST is not allowed, only GET (method)`.
 
+### Über TCP mit Token { #tcp }
+
+Für Werkzeuge, die keinen Unix-Socket öffnen können, lauscht `serve` zusätzlich auf einer Loopback-Adresse, aber nur, wenn die Konfiguration es sagt ([`[serve] listen`](20-konfiguration.md#serve) oder `--listen`). Erlaubt sind nur `127.0.0.1`, eine andere Adresse aus `127.0.0.0/8`, `::1` und `localhost`, jeweils mit Port; jede andere Adresse lehnt `serve` beim Start ab. Der Socket bleibt daneben bestehen.
+
+Jede Anfrage über TCP, auch `health`, braucht
+
+- das **Token** aus [`token_file`](20-konfiguration.md#serve) als `Authorization: Bearer <token>`. Die Datei darf nur für den Besitzer lesbar sein (Modus `0600`), sonst startet `serve` nicht. Verglichen wird in konstanter Zeit (über den SHA-256 beider Werte). Ohne oder mit falschem Token ist die Antwort `401` mit `kind` `unauthorized`;
+- einen **`Host`-Header**, der die Adresse nennt, auf der `serve` lauscht (`127.0.0.1:8788`), oder `localhost` mit demselben Port. Jeder andere Name ergibt `403` mit `kind` `forbidden`, auch mit richtigem Token: So erreicht eine Webseite im Browser die API nicht über einen Namen, der auf `127.0.0.1` zeigt (DNS-Rebinding).
+
+`total-recall serve token` schreibt ein zufälliges Token in die Datei (Modus `0600`, ein vorhandenes ersetzt es nie; zum Wechseln die Datei löschen, neu schreiben und `serve` neu starten). Das Token erscheint nie in Ausgabe oder Log. Einrichten und prüfen, gegen das Demo-Archiv:
+
+```console
+$ total-recall config set serve.listen 127.0.0.1:8788
+serve.listen = 127.0.0.1:8788 (file)
+$ total-recall config set serve.token_file ~/.config/total-recall/serve.token
+serve.token_file = /home/mara/.config/total-recall/serve.token (file)
+$ total-recall serve token
+token written to /home/mara/.config/total-recall/serve.token (mode 0600)
+$ total-recall serve
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock and http://127.0.0.1:8788 (token), archive /home/mara/.local/share/total-recall/archive.db (schema v15)
+```
+
+```console
+$ curl -H "Authorization: Bearer $(cat ~/.config/total-recall/serve.token)" http://127.0.0.1:8788/v1/health
+{
+  "status": "ok",
+  "protocol": 1,
+  …
+}
+$ curl http://127.0.0.1:8788/v1/health
+{
+  "error": {
+    "kind": "unauthorized",
+    "message": "missing or wrong token (Authorization: Bearer <token from serve.token_file>)"
+  }
+}
+$ curl -H "Authorization: Bearer $(cat ~/.config/total-recall/serve.token)" -H "Host: evil.example:8788" http://127.0.0.1:8788/v1/health
+{
+  "error": {
+    "kind": "forbidden",
+    "message": "host \"evil.example:8788\" is not allowed; use 127.0.0.1:8788"
+  }
+}
+```
+
+Die Verbindung ist unverschlüsselt; sie verlässt den Rechner nicht.
+
 **Wartung und Migration.** `serve` läuft über beide hinweg. Vor jeder Anfrage prüft es das Archiv: Hat [`maintenance`](10-befehle.md#maintenance) die Datei durch eine neu aufgebaute ersetzt, öffnet es die neue. Hat das Archiv ein anderes Schema als das Programm, beantwortet es jede Anfrage, die das Archiv liest (auch `health`), mit `503` und `kind` `schema`: vor [`migrate`](10-befehle.md#migrate) mit dem Hinweis, zu sichern und zu migrieren, nach einem Update des Archivs durch ein neueres Programm mit dem Hinweis, `total-recall` zu aktualisieren und `serve` neu zu starten. Nach der Migration antwortet derselbe Server ohne Neustart. Hält ein Schreiber das Archiv länger als zehn Sekunden gesperrt, ist die Antwort `503` mit `kind` `busy`; ein Client versucht es später noch einmal.
 
 ## Endpunkte
@@ -48,7 +95,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "version": "1.17.0",
   "schema": 15,
   "archive_id": "de00000000000000000000000000a001",
-  "revision": 1934,
+  "revision": 2885,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": []
@@ -66,7 +113,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
 | `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name; `tenants` nur, wenn Mandanten konfiguriert sind. Leer: nur `health` |
 
-Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit den Regeln aus dem nächsten Abschnitt):
+Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
 
 ```json
   "features": [
@@ -78,20 +125,28 @@ Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das 
 
 Die Mandanten mit der Zahl ihrer Sessions, dazu die Prüfliste. Nur mit konfigurierten Mandanten ([`[[tenant]]`](20-konfiguration.md#tenant) oder `tenant` in [`[[account]]`](20-konfiguration.md#account)); ohne ist die Antwort `404` mit `kind` `not_found`, und `features` in `health` nennt `tenants` nicht. Keine Parameter.
 
-Gegen eine Kopie des Demo-Archivs mit diesen Regeln, nach einem `ingest --all`, das die Sessions zuordnet:
+Gegen das Demo-Archiv mit seinen Mandanten, dieselben Zahlen wie [`tenant list`](10-befehle.md#tenant-list):
 
 ```toml
+[[account]]
+id = "bbbbbbbb-0000-4000-8000-00000000000b"
+tenant = "privat"
+
 [[tenant]]
 name = "acme"
-match = ["kompass", "fahrtenbuch"]
+match = ["~/src/kompass*"]
 
 [[tenant]]
 name = "globex"
-match = "wetterwarte"
+match = "~/src/wetterwarte"
+
+[[tenant]]
+name = "privat"
+match = ["~/dotfiles", "~/notizen", "~/src/fahrtenbuch", "/claude.ai/Reiseplanung"]
 
 [[tenant]]
 name = "hooli"
-match = "fahrtenbuch"
+match = "/claude.ai/*"
 ```
 
 ```console
@@ -105,15 +160,19 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     {
       "name": "globex",
       "sessions": 274
+    },
+    {
+      "name": "privat",
+      "sessions": 261
     }
   ],
-  "review": 263,
+  "review": 2,
   "unassigned": 0,
   "revision": 2885
 }
 ```
 
-fahrtenbuch passt zu Regeln von acme und hooli und kommt deshalb auf die Prüfliste (`ambiguous`), ebenso jede Session, zu der keine Regel passt (`no_match`), etwa die übrigen Projekte und die Chats aus claude.ai; hooli hat darum keine Session und fehlt in der Liste.
+Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli und steht deshalb auf der Prüfliste (`ambiguous`), ebenso der Chat ohne Projekt, zu dem keine Regel passt und dessen Login keinen Mandanten nennt (`no_match`). hooli hat keine eigene Session und fehlt deshalb in der Liste (anders als bei `tenant list`, das konfigurierte Mandanten mit 0 zeigt).
 
 | Feld | Bedeutung |
 |---|---|
@@ -122,7 +181,7 @@ fahrtenbuch passt zu Regeln von acme und hooli und kommt deshalb auf die Prüfli
 | `unassigned` | Sessions weder zugeordnet noch auf der Prüfliste: noch nicht zugeordnet (vor dem ersten Einlesen mit Mandanten) oder von einem Host ohne Mandanten empfangen |
 | `revision` | Stand des Änderungszählers, gelesen vor den Zahlen; sie sind mindestens so neu |
 
-`sessions`, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
+Die `sessions` der Mandanten, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
 
 ## Fehler { #fehler }
 

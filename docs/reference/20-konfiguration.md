@@ -172,6 +172,8 @@ push = "off"                     # off | manual | hook
 
 [serve]                          # lesende Web-API (total-recall serve)
 # socket = ""                    # Unix-Socket, Modus 0600; leer = serve.sock neben der Datenbank
+# listen = "127.0.0.1:8788"      # zusätzlich über TCP, nur Loopback, mit Token
+# token_file = "~/.config/total-recall/serve.token"   # Token für listen, Modus 0600 (serve token)
 
 [keys]
 # Tastenbelegung der TUI, Aktion = Taste oder Liste; siehe TUI, „Tastenbelegung anpassen“
@@ -632,6 +634,12 @@ Die lesende [Web-API](17-web-api.md) für Werkzeuge auf demselben Rechner ([`ser
 
 `socket`
 :   Der Unix-Socket, auf dem `serve` lauscht; er bekommt die Rechte `0600`, nur der eigene Benutzer kann sich verbinden. Höchstens 103 Bytes lang (Grenze von Unix-Sockets). `~` und Umgebungsvariablen werden aufgelöst. Leer (Default): `serve.sock` im Verzeichnis der Datenbank. `--socket` geht vor.
+
+`listen`
+:   Eine Loopback-Adresse mit Port (`127.0.0.1:8788`, `[::1]:8788`, `localhost:8788`), auf der `serve` zusätzlich zum Socket lauscht, für Werkzeuge ohne Unix-Socket. Jede Anfrage dort braucht das Token aus `token_file` und einen passenden `Host`-Header ([Über TCP mit Token](17-web-api.md#tcp)). Eine andere Adresse lehnt `serve` ab. Leer (Default): nur der Socket. `--listen` geht vor.
+
+`token_file`
+:   Datei mit dem Token für `listen`; nur für den Besitzer lesbar (Modus 0600), sonst startet `serve` nicht. [`total-recall serve token`](10-befehle.md#serve) schreibt eine. `~` und Umgebungsvariablen werden aufgelöst. Mit `listen` Pflicht.
 
 ### `[keys]` { #keys }
 

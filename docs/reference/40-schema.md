@@ -101,7 +101,7 @@ key                      value
 archive_id               de00000000000000000000000000a001
 deleted_rev              0
 host                     host-a
-revision                 1934
+revision                 2885
 tenant_exits_pruned_rev  0
 ```
 
