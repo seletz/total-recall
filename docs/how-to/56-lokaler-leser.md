@@ -85,13 +85,15 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     "changes",
     "tenants",
     "worktime"
-  ]
+  ],
+  "config_hash": "4f011023bdc9b1c4bcdbf5f7e753b086ca956c3fce3c1db26d4952d9792c996c"
 }
 ```
 
 - `features` sagt, welche Endpunkte es gibt. Ohne `tenants` sind keine Mandanten konfiguriert; der Leser zeigt dann keine Mandanten an statt eines Fehlers. `worktime` steht immer da.
 - `archive_id` merkt sich der Leser. Ändert sie sich, ist es ein anderes Archiv (etwa nach einem Umzug auf einen neuen Rechner), und alles Gemerkte gilt nicht mehr.
 - `timezone` und `day_start` sagen, wie das Archiv Tage zählt: Ein Tag beginnt hier um 04:00 in Europe/Berlin. Wer Tage anfragt, meint diese Tage.
+- `config_hash` merkt sich der Leser ebenfalls. Er ändert sich, wenn jemand die Regeln für Projekte oder Mandanten, die Logins, die Zeitzone, die Tagesgrenze oder die Einstellungen der Arbeitszeit ändert (und `serve` neu startet): Dann ändern sich Antworten, ohne dass eine Revision steigt. Der Leser verwirft dann alles Gemerkte, auch die Cursor, und liest von vorn.
 
 ## 4. Die Mandanten lesen
 

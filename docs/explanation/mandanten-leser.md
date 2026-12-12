@@ -28,6 +28,10 @@ Wechselt eine Session den Mandanten oder wird sie gelöscht, bleibt beim alten M
 
 Die Vermerke werden nicht befristet. Ein Leser, der lange nicht gefragt hat, bekommt sie beim nächsten Mal noch. Aufgeräumt werden sie nur durch eine ausdrückliche Wartung; das Archiv merkt sich dann in `tenant_exits_pruned_rev`, bis zu welcher Revision es aufgeräumt hat, und ein Leser, dessen Stand älter ist, bekommt `410 cursor_expired` und liest von vorn (siehe unten).
 
+## Wenn sich die Konfiguration ändert
+
+Revisionen zählen Änderungen im Archiv. Eine neue Regel für Projekte oder Mandanten, eine andere Zeitzone, Tagesgrenze oder Rundung ändert aber Antworten, ohne dass das Archiv sich ändert: Ein Projekt heißt anders, eine Nachricht fällt auf einen anderen Tag, eine Summe wird anders gerundet. Darum nennt `health` `config_hash`, eine Prüfsumme über genau diese Teile der Konfiguration. Ändert sie sich, liest ein Leser von vorn. Sie hängt nur am Inhalt, nicht an der Formatierung der Datei, und bleibt über Neustarts gleich; Farben und Beschreibungen zählen nicht, weil sie keine Antwort ändern.
+
 ## Der Cursor
 
 `/v1/changes` liefert je Mandant zuerst alle Sessions und danach nur, was sich geändert hat: ein `upsert` mit dem neuen Stand der Session oder ein `remove` aus einem Austrittsvermerk. Die Einträge sind nach Revision und dann Session-ID geordnet; darum kann ein Leser in Seiten lesen und an jeder Stelle aufhören. Der Cursor hält genau diese Stelle fest, dazu die Kennung des Archivs und den Stand, an dem der Durchlauf begann. Er ist undurchsichtig: Der Leser speichert ihn und gibt ihn unverändert zurück; er geht nie zurück, und eine leere Seite gibt ihn unverändert zurück.
