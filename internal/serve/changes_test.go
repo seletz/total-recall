@@ -260,3 +260,18 @@ func TestChangesParams(t *testing.T) {
 		t.Errorf("review = %+v", c)
 	}
 }
+
+// TestChangesWithoutTenants: /v1/changes does not depend on the feature
+// tenants: after the last tenant left the configuration (and tenant
+// recompute) a reader still collects its removes. Only /v1/tenants is 404.
+func TestChangesWithoutTenants(t *testing.T) {
+	st, _ := demoCopy(t)
+	h := newServer(st, false).Handler()
+	code, _, body := get(t, h, http.MethodGet, ChangesPath+"?tenant=acme&limit=1")
+	if code != http.StatusOK {
+		t.Errorf("changes without tenants = %d %s", code, body)
+	}
+	if code, _, _ := get(t, h, http.MethodGet, TenantsPath); code != http.StatusNotFound {
+		t.Errorf("tenants without tenants = %d, want 404", code)
+	}
+}
