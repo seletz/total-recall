@@ -170,7 +170,7 @@ func serveOptions(cfg *config.Config, st *store.Store, logf func(string, ...any)
 		return serve.Options{}, errKind(ErrKindConfig, err)
 	}
 	return serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart,
-		Location: cfg.Location(), DayStartOffset: cfg.DayStartOffset(), Tenants: cfg.HasTenants,
+		Location: cfg.Location(), DayStartOffset: cfg.DayStartOffset(), Tenants: cfg.HasTenants, ConfigHash: cfg.APIHash(),
 		Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
 		Projects: serve.CatalogProjects(st, projects),
 		Worktime: func(ctx context.Context, tenant string, since, until time.Time) (worktime.Report, worktime.Settings, error) {

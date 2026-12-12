@@ -135,6 +135,9 @@ type Options struct {
 	// [since, until) as stats --worktime --tenant does (ops.Worktime);
 	// nil: no /v1/worktime.
 	Worktime func(ctx context.Context, tenant string, since, until time.Time) (worktime.Report, worktime.Settings, error)
+	// ConfigHash is the hash of the configuration that shapes the
+	// answers (config.APIHash), as read at the start.
+	ConfigHash string
 	// Logf receives one line per refused request and per internal error.
 	Logf func(format string, args ...any)
 }
@@ -307,6 +310,11 @@ type Health struct {
 	// Features are the endpoints beside health this server answers, by
 	// name.
 	Features []string `json:"features"`
+	// ConfigHash is the SHA-256 of the configuration that changes answers
+	// without a new revision (config.APIHash): projects, tenants, logins,
+	// time zone, day start, working-time settings. A reader that sees it
+	// change reads from the start.
+	ConfigHash string `json:"config_hash"`
 }
 
 func (s *Server) health(r *http.Request) (any, error) {
@@ -328,7 +336,7 @@ func (s *Server) health(r *http.Request) (any, error) {
 	}
 	sort.Strings(features)
 	return Health{Status: "ok", Protocol: Protocol, Version: s.o.Version, Schema: s.o.Store.Version(), ArchiveID: a.ID,
-		Revision: rev.Revision, Timezone: s.o.Timezone, DayStart: s.o.DayStart, Features: features}, nil
+		Revision: rev.Revision, Timezone: s.o.Timezone, DayStart: s.o.DayStart, Features: features, ConfigHash: s.o.ConfigHash}, nil
 }
 
 // Tenants is the answer of GET /v1/tenants.

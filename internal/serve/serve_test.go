@@ -52,8 +52,11 @@ func copyFile(t *testing.T, src, dst string) {
 
 func newServer(st *store.Store, tenants bool) *Server {
 	return New(Options{Store: st, Version: "1.17.0", Timezone: "Europe/Berlin", DayStart: "04:00",
-		Tenants: func() bool { return tenants }})
+		Tenants: func() bool { return tenants }, ConfigHash: testConfigHash})
 }
+
+// testConfigHash stands for config.APIHash in the tests of the server.
+const testConfigHash = "5f6c0e0d8a1b3c2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5"
 
 // get sends a request to h and returns the status, the headers and the
 // body.
@@ -93,7 +96,7 @@ func TestHealth(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Health{Status: "ok", Protocol: 1, Version: "1.17.0", Schema: store.LatestSchemaVersion(), ArchiveID: demo.ArchiveID,
-			Revision: rev.Revision, Timezone: "Europe/Berlin", DayStart: "04:00", Features: []string{FeatureChanges}}
+			Revision: rev.Revision, Timezone: "Europe/Berlin", DayStart: "04:00", Features: []string{FeatureChanges}, ConfigHash: testConfigHash}
 		if tenants {
 			want.Features = []string{FeatureChanges, FeatureTenants}
 		}
@@ -107,7 +110,7 @@ func TestHealth(t *testing.T) {
 		// Every field is there, features as a list even when empty.
 		var raw map[string]json.RawMessage
 		_ = json.Unmarshal(body, &raw)
-		for _, k := range []string{"status", "protocol", "version", "schema", "archive_id", "revision", "timezone", "day_start", "features"} {
+		for _, k := range []string{"status", "protocol", "version", "schema", "archive_id", "revision", "timezone", "day_start", "features", "config_hash"} {
 			if _, ok := raw[k]; !ok {
 				t.Errorf("health lacks %s: %s", k, body)
 			}
