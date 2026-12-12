@@ -190,9 +190,10 @@ func memoryProjects(ctx context.Context, st *store.Store, cfg *config.Config) ([
 }
 
 // selectProjects returns the projects --project names: exact matches of
-// the native key, the cwd or the directory of the memory in its projects
-// dir (<root>/<key>, with or without /memory: the one way to name one
-// account's memory when the same project has memory in two) first, else exact
+// the native key, the cwd, the directory of the memory in its projects
+// dir (<root>/<key>, with or without /memory) or the label of a table row
+// with the account ("kompass (arbeit)"), which name one account's memory
+// when the same project has memory in two (#530), first, else exact
 // matches of the name or git root (a worktree shares the git root of its
 // repository), else every project with ref in one of them or in the remote
 // URL. Empty ref selects all. ref is cleaned like a path first, so the
@@ -208,6 +209,8 @@ func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 		case ref == p.Key, ref == p.Cwd:
 			dir = append(dir, p)
 		case p.Root != "" && (ref == filepath.Join(p.Root, p.Key) || ref == filepath.Join(p.Root, p.Key, "memory")):
+			dir = append(dir, p)
+		case p.RootLabel != "" && ref == p.display():
 			dir = append(dir, p)
 		}
 		switch ref {
@@ -234,28 +237,34 @@ func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 
 // projectLabels names the projects for a message: the name; with the path
 // when several share the name; with the native key when several share name
-// and path (two harnesses in one directory); with the memory directory
-// when the key is the same too (one projects dir per account, #530). Each
-// label tells one project apart, and the name alone or the part in
-// parentheses selects it with --project.
+// and path (two harnesses in one directory). A project with memory in the
+// projects dirs of two accounts (#530) is named as in the table, with the
+// account ("kompass (arbeit)"), or, when that is not unique either, with
+// its memory directory. Each label tells one project apart: the label of
+// an account, the name alone or the part in parentheses selects it with
+// --project.
 func projectLabels(ps []memProject) []string {
-	names, paths := map[string]int{}, map[[2]string]int{}
+	names, paths, shown := map[string]int{}, map[[2]string]int{}, map[string]int{}
 	for _, p := range ps {
 		names[p.Name]++
 		paths[[2]string{p.Name, p.Path}]++
+		shown[p.display()]++
 	}
 	out := make([]string, len(ps))
 	for i, p := range ps {
-		out[i] = p.Name
-		if names[p.Name] > 1 {
+		switch {
+		case p.RootLabel != "" && shown[p.display()] == 1:
+			out[i] = p.display()
+		case p.RootLabel != "":
+			out[i] = p.Name + " (" + filepath.Join(p.Root, p.Key) + ")"
+		case names[p.Name] > 1:
 			where := p.Path
 			if where == "" || paths[[2]string{p.Name, p.Path}] > 1 {
 				where = p.Key
-				if p.RootLabel != "" {
-					where = filepath.Join(p.Root, p.Key)
-				}
 			}
-			out[i] += " (" + where + ")"
+			out[i] = p.Name + " (" + where + ")"
+		default:
+			out[i] = p.Name
 		}
 	}
 	return out
@@ -381,7 +390,15 @@ versioned, redacted, deletions included.
 				Path: f.Path, SHA256: NullString(f.SHA256), Bytes: f.Bytes, Deleted: f.Deleted, Changed: isoTime(f.Changed), Versions: f.Versions, display: p.display()})
 		}
 		// By project name (the store orders by ID), then path.
-		sort.SliceStable(out, func(i, j int) bool { return out[i].display < out[j].display })
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Project != out[j].Project {
+				return out[i].Project < out[j].Project
+			}
+			if out[i].ProjectPath != out[j].ProjectPath {
+				return out[i].ProjectPath < out[j].ProjectPath
+			}
+			return out[i].display < out[j].display
+		})
 		if o.format.IsJSON() {
 			return writeList(o, out)
 		}
@@ -434,7 +451,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 		return errKind(ErrKindNotFound, fmt.Errorf("no memory file %q", file))
 	case 1:
 	default:
-		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of %d projects: %s; choose one with --project and the name, or the path or key in parentheses", file, len(found), strings.Join(projectLabels(found), ", ")))
+		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of %d projects: %s; choose one with --project and a label as listed (the name alone, or the path or key in parentheses)", file, len(found), strings.Join(projectLabels(found), ", ")))
 	}
 	p := found[0]
 	out := []MemoryVersionJSON{}

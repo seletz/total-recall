@@ -84,7 +84,8 @@ func TestProjectLabels(t *testing.T) {
 // TestSelectProjectsTwoRoots: the same project with memory in the
 // projects dirs of two accounts (#530). Name, path and key select both;
 // the memory directory (<root>/<key>, with or without /memory) selects
-// one, and the labels of an ambiguous file name it.
+// one, as does the label of the table with the account, which an
+// ambiguous file's message uses.
 func TestSelectProjectsTwoRoots(t *testing.T) {
 	t.Parallel()
 	mk := func(id int64, root string) memProject {
@@ -102,6 +103,8 @@ func TestSelectProjectsTwoRoots(t *testing.T) {
 		{"/h/.claude-accounts/zweit/projects/-w-kompass", []int64{2}},
 		{"/h/.claude-accounts/zweit/projects/-w-kompass/memory/", []int64{2}},
 		{"/h/.claude/projects/-w-kompass", []int64{1}},
+		{"kompass (zweit)", []int64{2}},
+		{"kompass (.claude)", []int64{1}},
 	} {
 		got, err := selectProjects(ps, c.ref)
 		if err != nil {
@@ -116,11 +119,26 @@ func TestSelectProjectsTwoRoots(t *testing.T) {
 			t.Errorf("%q = %v, want %v", c.ref, ids, c.want)
 		}
 	}
-	want := []string{"kompass (/h/.claude/projects/-w-kompass)", "kompass (/h/.claude-accounts/zweit/projects/-w-kompass)"}
+	want := []string{"kompass (.claude)", "kompass (zweit)"}
 	if got := projectLabels(ps); !slices.Equal(got, want) {
 		t.Errorf("labels = %q, want %q", got, want)
 	}
 	if got := ps[1].display(); got != "kompass (zweit)" {
 		t.Errorf("display = %q", got)
+	}
+}
+
+// TestProjectLabelsSameAccountLabel: two projects of one account label
+// (a repository and its worktree, both with memory in two dirs) get the
+// memory directory, which selects one.
+func TestProjectLabelsSameAccountLabel(t *testing.T) {
+	t.Parallel()
+	mk := func(key, root string) memProject {
+		return memProject{MemoryProject: store.MemoryProject{Harness: "claude", Key: key, Root: root}, Name: "kompass", RootLabel: filepath.Base(filepath.Dir(root))}
+	}
+	ps := []memProject{mk("-w-kompass", "/h/.claude/projects"), mk("-w-kompass-gpx", "/h/.claude/projects"), mk("-w-kompass", "/h/zweit/projects")}
+	want := []string{"kompass (/h/.claude/projects/-w-kompass)", "kompass (/h/.claude/projects/-w-kompass-gpx)", "kompass (zweit)"}
+	if got := projectLabels(ps); !slices.Equal(got, want) {
+		t.Errorf("labels = %q, want %q", got, want)
 	}
 }
