@@ -85,6 +85,9 @@ type Options struct {
 	// (store.Hosts); with more than one (a central archive of a pool) the
 	// view offers the host dimension.
 	Hosts []string
+	// Tenants are the tenants of the archive's sessions (schema v16); with
+	// any the view offers the tenant dimension and the tenant filter.
+	Tenants []string
 	// Projects assigns the keys of the project dimension to the configured
 	// projects ([[project]]) and supplies their colours; the zero value
 	// leaves the keys and uses the palette.
@@ -119,6 +122,7 @@ type filter struct {
 	period store.Period
 	since  int64 // unix seconds
 	until  int64
+	tenant string
 }
 
 // resultMsg is the answer of one load; it is shown only when seq is still
@@ -133,8 +137,9 @@ type resultMsg struct {
 
 // heatFilter is one cache key of the heatmap: the window.
 type heatFilter struct {
-	since int64 // unix seconds
-	until int64
+	since  int64 // unix seconds
+	until  int64
+	tenant string
 }
 
 // heatResultMsg is the answer of one heatmap load; it is shown only when
@@ -165,6 +170,8 @@ type Model struct {
 	dim    store.Dimension
 	window window.Window
 	metric chart.Metric
+	// tenant is the tenant filter: 0 all, i opts.Tenants[i-1].
+	tenant int
 
 	// seq counts changes of the filter; results carry the value they were
 	// started for and are ignored when it moved on.
@@ -272,6 +279,10 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.setDimension(store.DimDirectory)
 	case key.Matches(msg, k.Host) && m.pool():
 		return m.setDimension(store.DimHost)
+	case key.Matches(msg, k.Tenant) && m.tenants():
+		return m.setDimension(store.DimTenant)
+	case key.Matches(msg, k.TenantFilter) && m.tenants():
+		return m.nextTenant()
 	case key.Matches(msg, k.Earlier):
 		return m.setWindow(m.window.Shift(-1))
 	case key.Matches(msg, k.Later):
@@ -304,6 +315,9 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	}
 	if sp := m.heatSpan(); msg.X >= sp.Start && msg.X < sp.End {
 		return m.toggleHeatmap()
+	}
+	if sp := m.tenantSpan(); msg.X >= sp.Start && msg.X < sp.End {
+		return m.nextTenant()
 	}
 	_, periods, dims := m.switches()
 	if i := zone.At(periods, msg.X); i >= 0 {
@@ -345,11 +359,50 @@ func (m Model) setDimension(d store.Dimension) (tea.Model, tea.Cmd) {
 	return m.load()
 }
 
+// nextTenant steps the tenant filter (all, then every tenant) and loads
+// the chart, and the heatmap when it is on, again.
+func (m Model) nextTenant() (tea.Model, tea.Cmd) {
+	m.tenant = (m.tenant + 1) % (len(m.opts.Tenants) + 1)
+	return m.reloadFilter()
+}
+
+// SetTenants replaces the tenants the view offers (the app reads them
+// again on a reload); the tenant kept stays when it is still one of them,
+// otherwise the filter goes back to all and the chart loads again. Without
+// tenants the tenant dimension gives way to the project.
+func (m Model) SetTenants(names []string) (tea.Model, tea.Cmd) {
+	cur := m.tenantName()
+	m.opts.Tenants = names
+	m.tenant = slices.Index(names, cur) + 1
+	if len(names) == 0 && m.dim == store.DimTenant {
+		m.dim = store.DimProject
+		return m.reloadFilter()
+	}
+	if cur == "" || m.tenant > 0 {
+		return m, nil
+	}
+	return m.reloadFilter()
+}
+
+// tenantName is the tenant the view keeps, "" for all.
+func (m Model) tenantName() string {
+	if m.tenant == 0 || m.tenant > len(m.opts.Tenants) {
+		return ""
+	}
+	return m.opts.Tenants[m.tenant-1]
+}
+
 func (m Model) setWindow(w window.Window) (tea.Model, tea.Cmd) {
 	if w.Equal(m.window) {
 		return m, nil
 	}
 	m.window = w
+	return m.reloadFilter()
+}
+
+// reloadFilter loads the chart, and the heatmap when it is on, for the
+// changed window or tenant.
+func (m Model) reloadFilter() (tea.Model, tea.Cmd) {
 	var cmd, heatCmd tea.Cmd
 	m, cmd = m.load()
 	if m.heat.on {
@@ -360,7 +413,7 @@ func (m Model) setWindow(w window.Window) (tea.Model, tea.Cmd) {
 
 // filter is the cache key of the current state.
 func (m Model) filter() filter {
-	return filter{dim: m.dim, period: m.window.Period, since: m.window.Since().Unix(), until: m.window.Until().Unix()}
+	return filter{dim: m.dim, period: m.window.Period, since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName()}
 }
 
 // load shows the cached series of the current filter, or starts loading it.
@@ -423,7 +476,7 @@ func (m Model) fetch(f filter, quiet bool) (Model, tea.Cmd) {
 	seq, now, l := m.seq, m.opts.Now, m.opts.Loader
 	af := store.ActivityFilter{
 		Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location,
-		Period: m.window.Period, Dimension: m.dim, TopN: TopN, Project: m.opts.Projects.Key,
+		Period: m.window.Period, Dimension: m.dim, TopN: TopN, Project: m.opts.Projects.Key, Tenant: m.tenantName(),
 	}
 	return m, func() tea.Msg {
 		start := now()
@@ -443,7 +496,7 @@ func (m *Model) stop() {
 
 // heatFilter is the heatmap cache key of the current window.
 func (m Model) heatFilter() heatFilter {
-	return heatFilter{since: m.window.Since().Unix(), until: m.window.Until().Unix()}
+	return heatFilter{since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName()}
 }
 
 // loadHeat shows the cached stats of the current window, or starts loading
@@ -471,7 +524,7 @@ func (m Model) fetchHeat(f heatFilter, quiet bool) (Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.heat.cancel = cancel
 	seq, l := m.heat.seq, m.opts.Loader
-	sf := store.StatsFilter{Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location}
+	sf := store.StatsFilter{Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location, Tenant: m.tenantName()}
 	return m, func() tea.Msg {
 		s, err := l.Stats(ctx, sf)
 		return heatResultMsg{seq: seq, filter: f, stats: s, err: err}
@@ -584,11 +637,16 @@ func (m Model) chartSize() (w, h int) {
 // ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
 
-// FullHelp implements help.KeyMap; the host key only on a pool archive.
+// FullHelp implements help.KeyMap; the host key only on a pool archive,
+// the tenant keys only with tenants.
 func (m Model) FullHelp() [][]key.Binding {
 	h := m.keys.FullHelp()
 	if m.pool() {
 		h[1] = append(h[1], m.keys.Host)
+	}
+	if m.tenants() {
+		h[1] = append(h[1], m.keys.Tenant)
+		h[2] = append(h[2], m.keys.TenantFilter)
 	}
 	return h
 }
@@ -596,13 +654,20 @@ func (m Model) FullHelp() [][]key.Binding {
 // pool reports whether the archive holds the sessions of several hosts.
 func (m Model) pool() bool { return len(m.opts.Hosts) > 1 }
 
+// tenants reports whether the archive's sessions have tenants.
+func (m Model) tenants() bool { return len(m.opts.Tenants) > 0 }
+
 // dimensions are the names and values of the dimension switches: host
-// joins them on a pool archive.
+// joins them on a pool archive, tenant with tenants.
 func (m Model) dimensions() ([]string, []store.Dimension) {
-	if !m.pool() {
-		return dimensionNames, dimensionValues
+	names, values := dimensionNames, dimensionValues
+	if m.pool() {
+		names, values = append(slices.Clone(names), "host"), append(slices.Clone(values), store.DimHost)
 	}
-	return append(slices.Clone(dimensionNames), "host"), append(slices.Clone(dimensionValues), store.DimHost)
+	if m.tenants() {
+		names, values = append(slices.Clone(names), "tenant"), append(slices.Clone(values), store.DimTenant)
+	}
+	return names, values
 }
 
 // View implements tea.Model: the switches, the tiles, the chart, a rule,
@@ -657,7 +722,7 @@ func (m Model) switches() (string, []zone.Span, []zone.Span) {
 	if m.heat.on {
 		heat = m.th.Active.Render("[heatmap]")
 	}
-	left += heat
+	left += heat + m.tenantLabel()
 	right := m.window.String()
 	gap := max(m.width-lipgloss.Width(left)-lipgloss.Width(right), 1)
 	line := left + strings.Repeat(" ", gap) + right
@@ -671,18 +736,66 @@ func (m Model) switches() (string, []zone.Span, []zone.Span) {
 // heatSpan is the columns of the heatmap toggle on the switches line,
 // clipped like the line.
 func (m Model) heatSpan() zone.Span {
+	start, w := m.heatColumns()
+	sp := zone.Span{Start: start, End: start + w}
+	if start+w > m.width {
+		sp = sp.Clip(max(m.width-1, 0))
+	}
+	return sp
+}
+
+// heatColumns is the unclipped first column and the width of the heatmap
+// toggle on the switches line.
+func (m Model) heatColumns() (start, w int) {
 	left := " period: "
 	periods, _ := zone.Toggles(m.th.Active, periodNames, slices.Index(periodValues, m.window.Period), lipgloss.Width(left))
 	left += periods + "  by: "
 	names, values := m.dimensions()
 	dims, _ := zone.Toggles(m.th.Active, names, slices.Index(values, m.dim), lipgloss.Width(left))
-	start := lipgloss.Width(left + dims + "  ")
-	w := len("heatmap")
+	w = len("heatmap")
 	if m.heat.on {
 		w += 2
 	}
-	sp := zone.Span{Start: start, End: start + w}
-	if start+w > m.width {
+	return lipgloss.Width(left + dims + "  "), w
+}
+
+// tenantLabel is the tenant filter of the switches line, empty without
+// tenants or while it gives way (see showTenantFilter): "  tenant: *", the tenant kept in brackets on the accent.
+func (m Model) tenantLabel() string {
+	if !m.showTenantFilter() {
+		return ""
+	}
+	label := "*"
+	if t := m.tenantName(); t != "" {
+		label = m.th.Active.Render("[" + t + "]")
+	}
+	return "  tenant: " + label
+}
+
+// showTenantFilter reports whether the switches line shows the tenant
+// filter: always while a tenant is kept; set to all (*) only when the
+// window still fits beside it, so a narrow line keeps the window.
+func (m Model) showTenantFilter() bool {
+	if !m.tenants() {
+		return false
+	}
+	if m.tenantName() != "" {
+		return true
+	}
+	hs, hw := m.heatColumns()
+	return hs+hw+lipgloss.Width("  tenant: *")+1+lipgloss.Width(m.window.String()) <= m.width
+}
+
+// tenantSpan is the columns of the tenant filter's value on the switches
+// line, clipped like the line; empty without tenants.
+func (m Model) tenantSpan() zone.Span {
+	if !m.showTenantFilter() {
+		return zone.Span{}
+	}
+	hs, hw := m.heatColumns()
+	start := hs + hw + lipgloss.Width("  tenant: ")
+	sp := zone.Span{Start: start, End: hs + hw + lipgloss.Width(m.tenantLabel())}
+	if sp.End > m.width {
 		sp = sp.Clip(max(m.width-1, 0))
 	}
 	return sp
@@ -846,7 +959,12 @@ func (m Model) status() string {
 		return mode
 	}
 	n := len(m.series.Buckets)
-	return fmt.Sprintf("%s · %d %ss · %d ms%s", mode, n, m.window.Period, m.took.Milliseconds(), m.heatStatus())
+	// The tenant kept is named here too: the switches line may cut it.
+	tenant := ""
+	if t := m.tenantName(); t != "" {
+		tenant = " · tenant " + t
+	}
+	return fmt.Sprintf("%s · %d %ss · %d ms%s%s", mode, n, m.window.Period, m.took.Milliseconds(), tenant, m.heatStatus())
 }
 
 // heatStatus is the heatmap's part of the status line: nothing while it is

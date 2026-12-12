@@ -137,3 +137,41 @@ func worktimeDay(ctx context.Context, st *store.Store, o dayreport.Options, day 
 	rep := worktime.Compute(in, o.Worktime, worktime.Options{Location: o.Location, DayStart: o.DayStart, Projects: o.Projects, From: day, To: day})
 	return rep.Days[0], nil
 }
+
+// TestTenant: the report of a tenant counts the events of its sessions
+// only, as stats --workday of that tenant gives them, and its projects
+// add up to its working time.
+func TestTenant(t *testing.T) {
+	st, _ := fixturedb.Demo(t)
+	ctx := context.Background()
+	o := opts(false)
+	o.Tenant = "acme"
+	all, err := st.Workday(ctx, store.WorkdayFilter{Location: o.Location, DayStart: o.DayStart, Holidays: o.Holidays, BlockGap: o.BlockGap, Tenant: o.Tenant})
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := 0
+	for _, want := range all {
+		if !want.Active() {
+			continue
+		}
+		active++
+		r, err := dayreport.Load(ctx, st, want.Day, o)
+		if err != nil {
+			t.Fatalf("%s: %v", want.Label, err)
+		}
+		if r.Workday.Human != want.Human || r.Workday.Agent != want.Agent || r.Workday.Span() != want.Span() {
+			t.Errorf("%s: %d/%d events, want %d/%d", want.Label, r.Workday.Human, r.Workday.Agent, want.Human, want.Agent)
+		}
+		var raw time.Duration
+		for _, p := range r.Projects {
+			raw += p.Raw
+		}
+		if raw != r.Worktime.Raw {
+			t.Errorf("%s: project sum %s, worktime %s", want.Label, raw, r.Worktime.Raw)
+		}
+	}
+	if active == 0 {
+		t.Fatal("acme has no active day in the demo archive")
+	}
+}

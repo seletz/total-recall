@@ -90,6 +90,10 @@ type Options struct {
 	// Hosts are the hosts of the archive's sessions (store.Hosts); with
 	// more than one (a pool archive) the view has a host filter.
 	Hosts []string
+	// Tenants are the tenants of the archive's sessions (schema v16);
+	// with any the view has a tenant filter, which the day view takes
+	// over.
+	Tenants []string
 	// Location is the time zone of the days; nil means UTC.
 	Location *time.Location
 	// Now is the clock the initial window contains; nil means time.Now.
@@ -147,11 +151,18 @@ func (o *Options) defaults() {
 	}
 }
 
-// dayKey identifies a cached day: its local midnight and the counting
-// mode it was counted under.
+// dayKey identifies a cached day: its local midnight, the counting mode
+// and the filter (host, tenant) it was counted under.
 type dayKey struct {
 	day       int64 // unix seconds of the local midnight
 	humanOnly bool
+	scope     scope
+}
+
+// scope is the filter of the counted sessions: the host of a pool and the
+// tenant, "" for all.
+type scope struct {
+	host, tenant string
 }
 
 // margin is the least number of days a query fetches in front of and
@@ -164,15 +175,16 @@ type query struct {
 	id           uint64
 	since, until time.Time // local midnights, the days [since, until)
 	humanOnly    bool
+	scope        scope
 	projects     bool
 	cancel       context.CancelFunc
 }
 
 // covers reports whether the query's answer will hold every day of
-// [since, until) counted as humanOnly says, with the project days when
-// projects is set.
-func (q *query) covers(since, until time.Time, humanOnly, projects bool) bool {
-	return q != nil && q.humanOnly == humanOnly && (q.projects || !projects) && !since.Before(q.since) && !until.After(q.until)
+// [since, until) counted as humanOnly says under the filter sc, with the
+// project days when projects is set.
+func (q *query) covers(since, until time.Time, humanOnly bool, sc scope, projects bool) bool {
+	return q != nil && q.humanOnly == humanOnly && q.scope == sc && (q.projects || !projects) && !since.Before(q.since) && !until.After(q.until)
 }
 
 // resultMsg is the answer of one query. gen is the cache generation it
@@ -184,6 +196,7 @@ type resultMsg struct {
 	gen, id      uint64
 	since, until time.Time
 	humanOnly    bool
+	scope        scope
 	days         []store.Workday
 	projects     []store.ProjectDay
 	took         time.Duration
@@ -206,6 +219,7 @@ type data struct {
 type shown struct {
 	span      span
 	humanOnly bool
+	scope     scope // the filter the days were counted under
 	data
 	byProject bool // the bars are by project
 	loaded    bool // data holds the window (false until the first answer)
@@ -220,6 +234,7 @@ type Model struct {
 	opts      Options
 	keys      KeyMap
 	host      int  // host filter on a pool archive: 0 all, i opts.Hosts[i-1]
+	tenant    int  // tenant filter: 0 all, i opts.Tenants[i-1]
 	span      span // the days wanted; shown.span once they are at hand
 	humanOnly bool
 	figures   bool     // the summary figures are shown (week and month)
@@ -354,6 +369,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.toggleOrder(), nil
 	case key.Matches(msg, k.Host) && len(m.opts.Hosts) > 1:
 		return m.nextHost()
+	case key.Matches(msg, k.Tenant) && len(m.opts.Tenants) > 0:
+		return m.nextTenant()
 	case key.Matches(msg, k.Up):
 		return m.up()
 	case key.Matches(msg, k.Down):
@@ -429,8 +446,8 @@ func (m Model) openDay() (tea.Model, tea.Cmd) {
 	if i < 0 {
 		return m, nil
 	}
-	day, human := m.rows()[i].day.Day, m.humanOnly
-	return m, func() tea.Msg { return dayview.Open{Day: day, HumanOnly: human} }
+	day, human, tenant := m.rows()[i].day.Day, m.humanOnly, m.tenantName()
+	return m, func() tea.Msg { return dayview.Open{Day: day, HumanOnly: human, Tenant: tenant} }
 }
 
 // click handles a left click: on the switches line a period name sets the
@@ -444,9 +461,12 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.Y == 0 {
-		_, periods, counts, bars, host := m.switches()
+		_, periods, counts, bars, host, tenant := m.switches()
 		if msg.X >= host.Start && msg.X < host.End {
 			return m.nextHost()
+		}
+		if msg.X >= tenant.Start && msg.X < tenant.End {
+			return m.nextTenant()
 		}
 		if i := zone.At(periods, msg.X); i >= 0 {
 			return m.setSpan(m.span.withPeriod(periodValues[i]))
@@ -595,7 +615,7 @@ func (m Model) cached() (data, bool) {
 	var d data
 	since, until := m.wanted()
 	for day := since; day.Before(until); day = day.AddDate(0, 0, 1) {
-		k := dayKey{day: day.Unix(), humanOnly: m.humanOnly}
+		k := dayKey{day: day.Unix(), humanOnly: m.humanOnly, scope: m.scope()}
 		wd, ok := m.cache[k]
 		if !ok {
 			return data{}, false
@@ -650,7 +670,7 @@ func (m Model) load() (Model, tea.Cmd) {
 		m = m.show(d, 0)
 		return m, nil
 	}
-	if since, until := m.wanted(); m.pending.covers(since, until, m.humanOnly, m.proj.on) {
+	if since, until := m.wanted(); m.pending.covers(since, until, m.humanOnly, m.scope(), m.proj.on) {
 		return m, nil
 	}
 	since, until := m.prefetch()
@@ -690,18 +710,18 @@ func (m Model) fetch(since, until time.Time) (Model, tea.Cmd) {
 	m.stop()
 	m.seq++
 	ctx, cancel := context.WithCancel(context.Background())
-	q := &query{id: m.seq, since: since, until: until, humanOnly: m.humanOnly, projects: m.proj.on, cancel: cancel}
+	q := &query{id: m.seq, since: since, until: until, humanOnly: m.humanOnly, scope: m.scope(), projects: m.proj.on, cancel: cancel}
 	m.pending = q
 	gen, now, l := m.gen, m.opts.Now, m.opts.Loader
 	qs, qu := m.bounds(since, until)
 	wf := store.WorkdayFilter{
 		Since: qs, Until: qu, Location: m.opts.Location,
 		DayStart: m.opts.DayStart, HumanOnly: m.humanOnly, Holidays: m.opts.Holidays, Project: m.opts.Projects.Key,
-		Host: m.hostName(),
+		Host: m.hostName(), Tenant: m.tenantName(),
 	}
 	return m, func() tea.Msg {
 		start := now()
-		msg := resultMsg{gen: gen, id: q.id, since: since, until: until, humanOnly: q.humanOnly}
+		msg := resultMsg{gen: gen, id: q.id, since: since, until: until, humanOnly: q.humanOnly, scope: q.scope}
 		msg.days, msg.err = l.Workday(ctx, wf)
 		if msg.err == nil && q.projects {
 			msg.projects, msg.err = l.ProjectDays(ctx, wf)
@@ -729,7 +749,7 @@ func (m Model) show(d data, took time.Duration) Model {
 			}
 		}
 	}
-	m.shown = shown{span: m.span, humanOnly: m.humanOnly, data: d, byProject: m.proj.on, loaded: true}
+	m.shown = shown{span: m.span, humanOnly: m.humanOnly, scope: m.scope(), data: d, byProject: m.proj.on, loaded: true}
 	m.took = took
 	m.clampOffset()
 	return m
@@ -754,10 +774,10 @@ func (m Model) result(msg resultMsg) Model {
 		return m
 	}
 	for _, d := range msg.days {
-		m.cache[dayKey{day: d.Day.Unix(), humanOnly: msg.humanOnly}] = d
+		m.cache[dayKey{day: d.Day.Unix(), humanOnly: msg.humanOnly, scope: msg.scope}] = d
 	}
 	for _, d := range msg.projects {
-		m.proj.cache[dayKey{day: d.Day.Unix(), humanOnly: msg.humanOnly}] = d
+		m.proj.cache[dayKey{day: d.Day.Unix(), humanOnly: msg.humanOnly, scope: msg.scope}] = d
 	}
 	if d, ok := m.cached(); ok {
 		m = m.show(d, msg.took)
@@ -850,11 +870,15 @@ func (m *Model) clampOffset() {
 // ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
 
-// FullHelp implements help.KeyMap; the host key only on a pool archive.
+// FullHelp implements help.KeyMap; the host key only on a pool archive,
+// the tenant key only with tenants.
 func (m Model) FullHelp() [][]key.Binding {
 	h := m.keys.FullHelp()
 	if len(m.opts.Hosts) > 1 {
 		h[len(h)-1] = append(h[len(h)-1], m.keys.Host)
+	}
+	if len(m.opts.Tenants) > 0 {
+		h[len(h)-1] = append(h[len(h)-1], m.keys.Tenant)
 	}
 	return h
 }
@@ -875,7 +899,7 @@ func (m Model) View() tea.View {
 		return tea.NewView("")
 	}
 	line := func(s string) string { return ansi.Truncate(s, m.width, "…") }
-	switches, _, _, _, _ := m.switches()
+	switches, _, _, _, _, _ := m.switches()
 	parts := []string{switches}
 	if m.showHeadline() {
 		parts = append(parts, line(" "+m.headline()))
@@ -941,7 +965,7 @@ var (
 // window on the right. It returns the columns of every period, counting
 // mode and bar mode name, clipped like the line, so a click lands on what
 // is shown.
-func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.Span) {
+func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.Span, zone.Span) {
 	active, bar := 0, 0
 	if m.shown.humanOnly {
 		active = 1
@@ -978,6 +1002,24 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.S
 	if id := m.windowID(); id != "" {
 		cands = append(cands, id)
 	}
+	// The tenant filter always shows while a tenant is kept; set to all
+	// (*) it gives way to the shortest window label on a narrow line.
+	var tSpan zone.Span
+	if len(m.opts.Tenants) > 0 {
+		seg, label := "  tenant: ", "*"
+		if t := m.tenantName(); t != "" {
+			label = m.styles.active.Render("[" + t + "]")
+		}
+		short := ""
+		if len(cands) > 0 {
+			short = cands[len(cands)-1] + " "
+		}
+		if m.tenantName() != "" || lipgloss.Width(left+seg+label)+1+lipgloss.Width(short) <= m.width {
+			left += seg
+			tSpan = zone.Span{Start: lipgloss.Width(left), End: lipgloss.Width(left) + lipgloss.Width(label)}
+			left += label
+		}
+	}
 	right := ""
 	for _, c := range cands {
 		right = c + " "
@@ -991,9 +1033,9 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.S
 		line = ansi.Truncate(line, m.width, "…")
 		w := max(m.width-1, 0)
 		pSpans, cSpans, bSpans = zone.Clip(pSpans, w), zone.Clip(cSpans, w), zone.Clip(bSpans, w)
-		hSpan = hSpan.Clip(w)
+		hSpan, tSpan = hSpan.Clip(w), tSpan.Clip(w)
 	}
-	return line, pSpans, cSpans, bSpans, hSpan
+	return line, pSpans, cSpans, bSpans, hSpan, tSpan
 }
 
 // hostName is the host the view keeps on a pool archive, "" for all.
@@ -1009,6 +1051,37 @@ func (m Model) nextHost() (tea.Model, tea.Cmd) {
 	m.host = (m.host + 1) % (len(m.opts.Hosts) + 1)
 	return m.load()
 }
+
+// tenantName is the tenant the view keeps, "" for all.
+func (m Model) tenantName() string {
+	if m.tenant == 0 || m.tenant > len(m.opts.Tenants) {
+		return ""
+	}
+	return m.opts.Tenants[m.tenant-1]
+}
+
+// nextTenant steps the tenant filter (all, then every tenant) and loads
+// again.
+func (m Model) nextTenant() (tea.Model, tea.Cmd) {
+	m.tenant = (m.tenant + 1) % (len(m.opts.Tenants) + 1)
+	return m.load()
+}
+
+// SetTenants replaces the tenants the filter offers (the app reads them
+// again on a reload); the tenant kept stays when it is still one of them,
+// otherwise the filter goes back to all and the days load again.
+func (m Model) SetTenants(names []string) (tea.Model, tea.Cmd) {
+	cur := m.tenantName()
+	m.opts.Tenants = names
+	m.tenant = slices.Index(names, cur) + 1
+	if cur == "" || m.tenant > 0 {
+		return m, nil
+	}
+	return m.load()
+}
+
+// scope is the filter the days are counted under now.
+func (m Model) scope() scope { return scope{host: m.hostName(), tenant: m.tenantName()} }
 
 // windowParts names the shown window, as the parts the switches line
 // joins with " · ": its relation to now when it is the current or the
@@ -1198,6 +1271,10 @@ func (m Model) status() string {
 		s += fmt.Sprintf(" + %d before", n)
 	}
 	s += fmt.Sprintf(" · %d ms · %s", m.took.Milliseconds(), m.countMode())
+	// The tenant kept is named here too: the switches line may cut it.
+	if t := m.shown.scope.tenant; t != "" {
+		s += " · tenant " + t
+	}
 	if n := m.opts.Work.Balance(days, time.Time{}).Holidays; n > 0 {
 		s += " · " + plural(n, "holiday")
 	}

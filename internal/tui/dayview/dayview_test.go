@@ -360,3 +360,39 @@ func TestScrollsToTheProjects(t *testing.T) {
 		t.Errorf("did not scroll back:\n%s", f)
 	}
 }
+
+// TestTenant (#540): an Open with the activity view's tenant shows the
+// day of that tenant: the title names it, the numbers are those of the
+// day report of the tenant (stats --worktime --tenant), and it stays when
+// the day changes.
+func TestTenant(t *testing.T) {
+	st, _ := fixturedb.Demo(t)
+	o := reportOptions(false)
+	o.Tenant = "acme"
+	days, err := st.Workday(context.Background(), store.WorkdayFilter{Location: o.Location, DayStart: o.DayStart, Holidays: o.Holidays, BlockGap: o.BlockGap, Tenant: o.Tenant})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var day store.Workday
+	for _, d := range days {
+		if d.Active() {
+			day = d
+		}
+	}
+	rep, err := dayreport.Load(context.Background(), st, day.Day, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := tuitest.Send(t, view(t, st, 140, 80, false), Open{Day: day.Day, Tenant: "acme"}).(Model)
+	frame := plain(m)
+	for _, want := range []string{"tenant acme", fmt.Sprintf("booked %s (%s)", store.FormatSpan(rep.Worktime.Raw), store.FormatSpan(rep.Worktime.Rounded)),
+		fmt.Sprintf("%d events", day.Human+day.Agent)} {
+		if !strings.Contains(frame, want) {
+			t.Errorf("frame lacks %q:\n%s", want, frame)
+		}
+	}
+	m = tuitest.Send(t, m, Open{Day: day.Day}).(Model)
+	if strings.Contains(plain(m), "tenant acme") {
+		t.Error("an Open without tenant keeps the tenant")
+	}
+}

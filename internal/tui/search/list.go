@@ -11,6 +11,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/tui/session"
 	"github.com/seletz/total-recall/internal/tui/viewer"
 )
 
@@ -257,8 +258,8 @@ func (m Model) entryEvent(h store.Hit, mark string, base lipgloss.Style, w int) 
 }
 
 // entrySession renders a session hit: a mark, the start time (muted) and
-// the name that matched with the words highlighted, then the size and the
-// project, muted.
+// the name that matched with the words highlighted, then the size, the
+// project and the tenant (or "review"), muted.
 func (m Model) entrySession(h store.Hit, mark string, base lipgloss.Style, w int) []string {
 	s := h.Session
 	ts := h.TS.In(m.opts.Location).Format("2006-01-02 15:04")
@@ -268,6 +269,9 @@ func (m Model) entrySession(h store.Hit, mark string, base lipgloss.Style, w int
 	info := fmt.Sprintf("%d events", s.Events)
 	if p := m.projectName(h); p != "" {
 		info += "  " + p
+	}
+	if t := session.TenantLabel(*s); t != "" {
+		info += "  " + t
 	}
 	return []string{ansi.Truncate(head, w, ""), "  " + m.th.Muted.Render(ansi.Truncate(info, max(w-2, 0), "…"))}
 }

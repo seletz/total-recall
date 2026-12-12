@@ -37,6 +37,9 @@ type WorkdayFilter struct {
 	// Host keeps the sessions of this host of a pool (see
 	// SessionFilter.Host); empty does not filter.
 	Host string
+	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant;
+	// schema v16); empty does not filter.
+	Tenant string
 }
 
 // Holidays names public holidays; *holiday.Calendar implements it.
@@ -260,6 +263,13 @@ func (s *Store) Workday(ctx context.Context, f WorkdayFilter) ([]Workday, error)
 	if f.Host != "" {
 		cond = append(cond, "session_id IN (SELECT s.id FROM sessions s WHERE "+hostSQL("s")+" = ?)")
 		args = append(args, f.Host)
+	}
+	if f.Tenant != "" {
+		if err := s.needTenants(); err != nil {
+			return nil, err
+		}
+		cond = append(cond, "session_id IN (SELECT id FROM sessions WHERE tenant = ?)")
+		args = append(args, f.Tenant)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT ts, actor, session_id FROM events WHERE `+strings.Join(cond, " AND "), args...)
 	if err != nil {

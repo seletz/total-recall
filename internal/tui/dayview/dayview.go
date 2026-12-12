@@ -43,10 +43,12 @@ import (
 
 // Open asks the app to show the view for a day (any time of it); the
 // activity view sends it. HumanOnly is the counting mode of the activity
-// view.
+// view, Tenant its tenant filter ("" for every session): the day counts
+// the sessions of that tenant alone.
 type Open struct {
 	Day       time.Time
 	HumanOnly bool
+	Tenant    string
 }
 
 // Back is sent when the user leaves the view; Day is the day it showed,
@@ -101,10 +103,12 @@ type Model struct {
 
 	day       time.Time // local midnight of the day shown
 	humanOnly bool
-	seq       uint64 // numbers the loads; an older answer is dropped
-	rep       *dayreport.Report
-	err       error
-	loaded    bool // a load was started for day
+	// tenant is the tenant of the last Open, "" for every session.
+	tenant string
+	seq    uint64 // numbers the loads; an older answer is dropped
+	rep    *dayreport.Report
+	err    error
+	loaded bool // a load was started for day
 
 	expanded       map[int]bool // blocks whose sessions are listed
 	cursor, offset int
@@ -181,6 +185,7 @@ func (m Model) fetch() (Model, tea.Cmd) {
 	}
 	seq, day, o := m.seq, m.day, m.opts.Report
 	o.HumanOnly = m.humanOnly
+	o.Tenant = m.tenant
 	src := m.opts.Source
 	return m, func() tea.Msg {
 		rep, err := dayreport.Load(context.Background(), src, day, o)
@@ -201,7 +206,7 @@ func (m Model) show(day time.Time) (Model, tea.Cmd) {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case Open:
-		m.humanOnly = msg.HumanOnly
+		m.humanOnly, m.tenant = msg.HumanOnly, msg.Tenant
 		return m.show(msg.Day)
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -440,6 +445,9 @@ func (m Model) title() (string, zone.Span, zone.Span) {
 		mode = "human events only"
 	}
 	line += "  " + m.th.Muted.Render("· "+mode+" ["+keys.Display(m.opts.Keys.First(keys.DayHuman))+"]")
+	if m.tenant != "" {
+		line += "  " + m.th.Muted.Render("· tenant ") + m.th.AccentText.Render(m.tenant)
+	}
 	return line, prev, next
 }
 

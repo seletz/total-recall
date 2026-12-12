@@ -664,7 +664,7 @@ $ total-recall tenant recompute --json
 
 JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v16 ein `db`-Fehler mit dem Hinweis auf `migrate`.
 
-`show` nennt den Mandanten im Kopf der Session (`tenant  acme (rule)` oder `tenant  review: ambiguous (hooli, privat)`). In der TUI zeigt die Seite [Tenants](30-tui.md#tenants) der Config-Ansicht dieselben Zahlen und die Prüfliste; dort ordnet ++enter++ eine Session von Hand zu und `x` gibt sie an die Regeln zurück, beides nach einer Rückfrage.
+`show` nennt den Mandanten im Kopf der Session (`tenant  acme (rule)` oder `tenant  review: ambiguous (hooli, privat)`). In der TUI zeigt die Seite [Tenants](30-tui.md#tenants) der Config-Ansicht dieselben Zahlen und die Prüfliste; dort ordnet ++enter++ eine Session von Hand zu und `x` gibt sie an die Regeln zurück, beides nach einer Rückfrage. Statistik, Suche, Aktivität und Tagesansicht werten nach [Mandanten](30-tui.md#mandanten) aus und filtern nach ihnen wie `--by tenant` und `--tenant`.
 
 ## `search` { #search }
 

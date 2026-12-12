@@ -238,8 +238,12 @@ func New(opts Options) (App, error) {
 		}
 	}
 	so.Hosts, ao.Hosts = hosts, hosts
+	// The tenants of the archive's sessions: with any the views offer the
+	// tenant as filter (and the stats as dimension).
+	tenants := archiveTenants(opts.Store)
+	so.Tenants, ao.Tenants = tenants, tenants
 	sro := searchOptions(opts)
-	sro.Hosts = hosts
+	sro.Hosts, sro.Tenants = hosts, tenants
 	views := []View{search.New(sro), stats.New(so), activity.New(ao), configview.New(configOptions(opts, colors)), memtab.New(memtabOptions(opts))}
 	active := -1
 	for i, v := range views {
@@ -262,7 +266,7 @@ func New(opts Options) (App, error) {
 	attach := attview.New(attview.Options{Loader: attLoader, Location: opts.Location, External: &attview.SystemViewer{}, Keys: opts.Keys, Images: opts.Images})
 	a := App{opts: opts, views: views, active: active, detail: detail, memory: memview.New(memLoader, opts.Location, opts.Keys), attach: attach,
 		keys: newKeyMap(opts.Keys), th: theme.New(true), stale: make([]bool, len(views)+4), updated: opts.Now(),
-		day: dayview.New(dayOptions(opts, colors)), colors: colors}
+		day: dayview.New(dayOptions(opts, colors)), colors: colors, tenants: tenants}
 	if opts.Store != nil {
 		// The baseline of the change check is taken before the views load
 		// for the first time, so nothing written in between is missed.
@@ -343,16 +347,38 @@ func activityOptions(opts Options, colors *chart.Colors) (activity.Options, erro
 	return ao, nil
 }
 
+// archiveTenants are the names of the tenants the archive's sessions
+// belong to, sorted; nil without a store, without assigned sessions or on
+// an archive before schema v16.
+func archiveTenants(st *store.Store) []string {
+	if st == nil {
+		return nil
+	}
+	c, err := st.TenantCounts(context.Background())
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, t := range c.Tenants {
+		out = append(out, t.Name)
+	}
+	return out
+}
+
+// DayReportOptions are the rules the day view counts a day under, from
+// the app options: the same as of stats --workday and --worktime. The
+// day view sets the tenant of the activity view's filter on top.
+func DayReportOptions(opts Options) dayreport.Options {
+	return dayreport.Options{
+		Location: opts.Location, DayStart: opts.DayStart, BlockGap: opts.BlockGap, HumanOnly: opts.HumanOnly, Work: opts.Work, Holidays: opts.Holidays,
+		Worktime: opts.Worktime, Projects: opts.Projects, Home: opts.Home,
+	}
+}
+
 // dayOptions is what the day view gets from the app options; a nil store
 // stays a nil Source.
 func dayOptions(opts Options, colors *chart.Colors) dayview.Options {
-	do := dayview.Options{
-		Now: opts.Now, Keys: opts.Keys, Colors: colors,
-		Report: dayreport.Options{
-			Location: opts.Location, DayStart: opts.DayStart, BlockGap: opts.BlockGap, HumanOnly: opts.HumanOnly, Work: opts.Work, Holidays: opts.Holidays,
-			Worktime: opts.Worktime, Projects: opts.Projects, Home: opts.Home,
-		},
-	}
+	do := dayview.Options{Now: opts.Now, Keys: opts.Keys, Colors: colors, Report: DayReportOptions(opts)}
 	if opts.Store != nil {
 		do.Source = opts.Store
 	}
