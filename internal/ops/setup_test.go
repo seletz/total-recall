@@ -33,6 +33,9 @@ projects_dir = "` + filepath.Join(home, ".claude", "projects") + `"
 	bin := filepath.Join(home, "bin", "total-recall")
 	return SetupEnv{
 		Config: cfg, Home: home, Version: "1.2.3", ProjectDir: filepath.Join(home, "proj"),
+		// No CLAUDE_CONFIG_DIR, whatever the shell running the tests has
+		// set (#519); TestSetupChecksClaudeConfigDir sets it.
+		Getenv:     func(string) string { return "" },
 		LookPath:   func(string) (string, error) { return bin, nil },
 		Executable: func() (string, error) { return bin, nil },
 		VersionOf:  func(string) (string, error) { return "1.2.3", nil },
@@ -124,6 +127,39 @@ func TestSetupChecksInstalled(t *testing.T) {
 	env.VersionOf = func(string) (string, error) { return "1.0.0", nil }
 	if c := byName(SetupChecks(env, time.Now()))["binary"]; !c.OK || !c.Warn || !strings.Contains(c.Text, "is 1.0.0, this is 1.2.3") {
 		t.Errorf("binary = %+v", c)
+	}
+}
+
+// TestSetupChecksClaudeConfigDir: with CLAUDE_CONFIG_DIR the hooks are
+// read from $CLAUDE_CONFIG_DIR/settings.json and the MCP entry from
+// $CLAUDE_CONFIG_DIR/.claude.json, not from ~/.claude (#519).
+func TestSetupChecksClaudeConfigDir(t *testing.T) {
+	env, home := setupEnv(t)
+	dir := filepath.Join(home, "account-b")
+	env.Getenv = func(k string) string {
+		if k == "CLAUDE_CONFIG_DIR" {
+			return dir
+		}
+		return ""
+	}
+	// The default place has everything; it must not count.
+	write(t, filepath.Join(home, ".claude", "settings.json"), allHooks)
+	write(t, filepath.Join(home, ".claude.json"), `{"mcpServers":{"total-recall":{"command":"total-recall","args":["mcp"]}}}`)
+	m := byName(SetupChecks(env, time.Now()))
+	if c := m["hooks"]; c.OK || !strings.Contains(c.Text, "~/account-b/settings.json not found") {
+		t.Errorf("hooks without the account's settings = %+v", c)
+	}
+	if c := m["mcp"]; c.OK {
+		t.Errorf("mcp without the account's .claude.json = %+v", c)
+	}
+	write(t, filepath.Join(dir, "settings.json"), allHooks)
+	write(t, filepath.Join(dir, ".claude.json"), `{"mcpServers":{"total-recall":{"command":"total-recall","args":["mcp"]}}}`)
+	m = byName(SetupChecks(env, time.Now()))
+	if c := m["hooks"]; !c.OK || c.Text != "~/account-b/settings.json: SessionStart, Stop, SubagentStop, SessionEnd" {
+		t.Errorf("hooks = %+v", c)
+	}
+	if c := m["mcp"]; !c.OK {
+		t.Errorf("mcp = %+v", c)
 	}
 }
 
