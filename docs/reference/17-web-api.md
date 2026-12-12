@@ -93,12 +93,14 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "status": "ok",
   "protocol": 1,
   "version": "1.17.0",
-  "schema": 15,
+  "schema": 16,
   "archive_id": "de00000000000000000000000000a001",
   "revision": 2885,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
-  "features": []
+  "features": [
+    "changes"
+  ]
 }
 ```
 
@@ -111,15 +113,18 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 | `archive_id` | Kennung des Archivs ([`archive_meta`](40-schema.md#archive_meta)); ändert sie sich, ist es ein anderes Archiv |
 | `revision` | Stand des [Änderungszählers](40-schema.md#changed_rev); er steigt mit jeder Änderung |
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze aus der [Konfiguration](20-konfiguration.md), nach denen die Tage gezählt werden |
-| `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name; `tenants` nur, wenn Mandanten konfiguriert sind. Leer: nur `health` |
+| `features` | die Endpunkte neben `health`, die dieser Server beantwortet, nach Name: immer `changes`, `tenants` nur, wenn Mandanten konfiguriert sind |
 
-Mit konfigurierten Mandanten nennt `features` den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
+Mit konfigurierten Mandanten nennt `features` auch den Endpunkt `tenants` (gegen das Demo-Archiv mit seinen Mandanten aus dem nächsten Abschnitt):
 
 ```json
   "features": [
+    "changes",
     "tenants"
   ]
 ```
+
+`changes` steht immer da, auch ohne Mandanten in der Konfiguration: Ein Leser muss die Austrittsvermerke eines Mandanten auch dann noch abholen können, wenn der Mandant aus der Konfiguration gestrichen ist.
 
 ### `GET /v1/tenants` { #tenants }
 
@@ -183,6 +188,161 @@ Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli 
 
 Die `sessions` der Mandanten, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
 
+### `GET /v1/changes` { #changes }
+
+Was sich bei einem Mandanten oder auf der Prüfliste geändert hat, in Seiten mit Cursor. Ein Leser holt damit alle Sessions eines Mandanten einmal ab und danach nur noch, was dazukam, sich änderte oder den Mandanten verließ; nach einer Pause des Rechners macht er am Cursor weiter.
+
+| Parameter | Bedeutung |
+|---|---|
+| `tenant=NAME` | die Sessions dieses Mandanten; ein gültiger Name, den die Konfiguration nicht (mehr) kennt, liefert, was es von ihm gibt (auch nichts), keinen Fehler |
+| `review=true` | stattdessen die Sessions der Prüfliste |
+| `cursor=C` | weiter nach dem Cursor einer früheren Antwort; ohne: von vorn |
+| `limit=N` | Einträge je Seite, Default 500, höchstens 5000 |
+
+Genau eins von `tenant` und `review=true` ist Pflicht; beide, keins, `review` mit einem anderen Wert als `true`, ein ungültiger Name, ein `limit` außerhalb von 1–5000 oder ein Cursor, der nicht von dieser API stammt, sind `400` mit `kind` `usage`.
+
+Die erste Seite von globex im Demo-Archiv, zwei Einträge:
+
+```console
+$ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/changes?tenant=globex&limit=2'
+{
+  "tenant": "globex",
+  "review": false,
+  "changes": [
+    {
+      "op": "upsert",
+      "reason": null,
+      "revision": 1918,
+      "session_id": "claude:7d1e0001-0001-4000-8000-000000000001",
+      "session": {
+        "id": "claude:7d1e0001-0001-4000-8000-000000000001",
+        "harness": "claude",
+        "parent_id": null,
+        "title": "Sensorwerte glätten",
+        "account": null,
+        "tenant": "globex",
+        "tenant_source": "rule",
+        "review_reason": null,
+        "review_candidates": [],
+        "project": "wetterwarte",
+        "repo_path": "/home/mara/src/wetterwarte",
+        "git_remote_url": "https://git.invalid/mara/wetterwarte",
+        "started_at": "2026-05-04T07:02:00.000Z",
+        "ended_at": "2026-05-04T08:36:00.000Z"
+      }
+    },
+    {
+      "op": "upsert",
+      "reason": null,
+      "revision": 1919,
+      "session_id": "claude:7d1e0002-0002-4000-8000-000000000002",
+      "session": {
+        "id": "claude:7d1e0002-0002-4000-8000-000000000002",
+        "harness": "claude",
+        "parent_id": null,
+        "title": "Dashboard-Layout",
+        "account": null,
+        "tenant": "globex",
+        "tenant_source": "rule",
+        "review_reason": null,
+        "review_candidates": [],
+        "project": "wetterwarte",
+        "repo_path": "/home/mara/src/wetterwarte",
+        "git_remote_url": "https://git.invalid/mara/wetterwarte",
+        "started_at": "2026-05-04T09:06:00.000Z",
+        "ended_at": "2026-05-04T10:15:00.000Z"
+      }
+    }
+  ],
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoxOTE5LCJzIjoiY2xhdWRlOjdkMWUwMDAyLTAwMDItNDAwMC04MDAwLTAwMDAwMDAwMDAwMiIsImIiOjI4ODV9",
+  "has_more": true,
+  "revision": 2885
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `tenant` | der gelesene Mandant; `null` bei `review=true` |
+| `review` | `true` bei der Prüfliste |
+| `changes` | die Einträge, nach `revision`, dann `session_id`; eine leere Liste, wenn nichts Neues da ist |
+| `next_cursor` | der Cursor für die nächste Anfrage; er geht nie zurück |
+| `has_more` | `true`: es gibt weitere Einträge, sofort weiterlesen |
+| `revision` | Stand des Änderungszählers, aus derselben Lesetransaktion wie die Seite |
+
+Ein Eintrag hat `op`, `reason`, `revision`, `session_id` und `session`:
+
+- `op` `upsert`: Die Session gehört jetzt zum Mandanten (bzw. steht auf der Prüfliste), `session` ist ihr Stand. `revision` ist ihre letzte Änderung, die der Session oder eines ihrer Events: neue Events, eine Korrektur (`reindex --actors`), ein neuer Titel oder eine neue Zuordnung lassen sie wieder erscheinen. `reason` ist `null`.
+- `op` `remove`: Die Session hat den Mandanten (bzw. die Prüfliste) zur `revision` verlassen, `session` ist `null`. `reason` ist `tenant_changed` (neue Zuordnung, von Hand oder durch geänderte Regeln) oder `deleted` (die Session wurde gelöscht; das Archiv löscht heute keine Sessions, der Grund steht für später im Format).
+
+Ein Leser wendet die Einträge in ihrer Reihenfolge an: `upsert` ersetzt seinen Stand der Session, `remove` entfernt ihn. Eine Session, die den Mandanten verlässt und später zurückkommt, erscheint als `remove` und danach als `upsert`.
+
+Das Objekt `session` enthält keine Nachrichten und keine Rohzeilen. Ein unbekannter Wert ist `null`, `review_candidates` ist immer eine Liste.
+
+| Feld | Bedeutung |
+|---|---|
+| `id`, `harness`, `parent_id` | ID der Session, Harness, bei einem Subagenten die Eltern-Session |
+| `title` | der Titel wie in [`sessions`](10-befehle.md#sessions) (eigener Name, sonst KI-Titel, sonst Agent-Name) |
+| `account` | das Login: sein Name aus der [Konfiguration](20-konfiguration.md#account), sonst `<account_id>/<organization_id>`; ein Subagent hat das seiner Eltern-Session; `null` ohne Login |
+| `tenant`, `tenant_source` | Mandant und Herkunft (`rule`, `account`, `manual`) |
+| `review_reason`, `review_candidates` | auf der Prüfliste der Grund (`ambiguous`, `no_match`) und bei `ambiguous` die Kandidaten |
+| `project` | der Projektname wie bei [`stats --by project`](10-befehle.md#stats-period) |
+| `repo_path`, `git_remote_url` | Git-Root (ohne Repository das Arbeitsverzeichnis) und Remote-URL |
+| `started_at`, `ended_at` | Start und Ende (UTC) |
+
+Subagenten erscheinen als eigene Einträge, denn sie haben einen eigenen Mandanten. Sessions, die weder einem Mandanten zugeordnet sind noch auf der Prüfliste stehen, erscheinen nirgends.
+
+**Cursor.** Der Cursor ist ein undurchsichtiger Text; er nennt das Archiv, die Position (Revision und Session-ID des letzten Eintrags) und die Basis, den Stand, an dem der Durchlauf des Lesers begann. Ein Durchlauf ist die Folge von Seiten bis `has_more: false`; ohne Cursor ist die Basis die Revision der Antwort, und jeder Folgecursor behält sie. Endet ein Durchlauf, wird die Basis des `next_cursor` die Revision dieser Antwort. Das gilt auch für eine leere Seite: Sie behält die Position, ihr `next_cursor` ist trotzdem ein anderer Text als der übergebene. Wer regelmäßig nachfragt, hält damit seine Basis aktuell, auch wenn bei seinem Mandanten nichts passiert:
+
+```console
+$ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/changes?tenant=globex&cursor=…'
+{
+  "tenant": "globex",
+  "review": false,
+  "changes": [],
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyODYxLCJzIjoiY3J1c2g6Y2FsbC1yYWluLTMiLCJiIjoyODg1fQ",
+  "has_more": false,
+  "revision": 2885
+}
+```
+
+Ordnet jemand eine Session von globex einem anderen Mandanten zu (hier `tenant set 7d1e02cd acme`), bekommt der Leser von globex mit seinem Cursor einen Austrittsvermerk, der Leser von acme ein `upsert` der Session:
+
+```json
+{
+  "tenant": "globex",
+  "review": false,
+  "changes": [
+    {
+      "op": "remove",
+      "reason": "tenant_changed",
+      "revision": 2887,
+      "session_id": "claude:7d1e02cd-02cd-4000-8000-0000000002cd",
+      "session": null
+    }
+  ],
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyODg3LCJzIjoiY2xhdWRlOjdkMWUwMmNkLTAyY2QtNDAwMC04MDAwLTAwMDAwMDAwMDJjZCIsImIiOjI4ODd9",
+  "has_more": false,
+  "revision": 2887
+}
+```
+
+**Abgelaufener Cursor.** Die Antwort ist `410` mit `kind` `cursor_expired`, und der Leser liest von vorn (ohne Cursor), wenn
+
+- der Cursor von einem anderen Archiv stammt (eine andere `archive_id`),
+- seine Position über der aktuellen Revision liegt (das Archiv wurde aus einem älteren Backup zurückgeholt), oder
+- seine Basis unter dem Stand liegt, bis zu dem die Austrittsvermerke aufgeräumt wurden ([`maintenance --prune-tenant-exits`](10-befehle.md#maintenance)): Der Durchlauf begann, bevor Vermerke gelöscht wurden, die er vielleicht noch nicht gesehen hat.
+
+```json
+{
+  "error": {
+    "kind": "cursor_expired",
+    "message": "the exits up to revision 2887 were pruned after this pass began (2885); read from the beginning"
+  }
+}
+```
+
+Ein Lesen von vorn läuft nach einem Aufräumen nie ab, denn seine Basis ist der Stand der ersten Antwort. Die Austrittsvermerke hält das Archiv unbefristet; nur die Wartung räumt sie auf.
+
 ## Fehler { #fehler }
 
 Ein Fehler ist ein Objekt mit `kind` und `message`, der HTTP-Status folgt aus `kind`:
@@ -215,4 +375,4 @@ Innerhalb von `/v1` kommen Felder und Endpunkte nur dazu; ein Client ignoriert F
 
 ## In der TUI
 
-Die API hat kein Gegenstück in der TUI, sie ist für Programme. Was `health` meldet, zeigt die TUI in der Ansicht **4 config** auf der Seite **status**: Schema, Archiv-ID und Host (Zeile `host`), Zeitzone und Tagesgrenze stehen auf der Seite **settings**.
+Die API hat kein Gegenstück in der TUI, sie ist für Programme. Was `health` meldet, zeigt die TUI in der Ansicht **4 config** auf der Seite **status**: Schema, Archiv-ID und Host (Zeile `host`), Zeitzone und Tagesgrenze stehen auf der Seite **settings**. Die Zahlen von `tenants`, die Prüfliste und die Zuordnungen von Hand zeigt die Seite [**tenants**](30-tui.md#tenants); was `changes` einem Leser liefert, sind dieselben Sessions mit ihrem Änderungsstand, den die TUI nicht zeigt. Das Aufräumen der Austrittsvermerke (`maintenance --prune-tenant-exits`) gibt es nur auf der Kommandozeile.

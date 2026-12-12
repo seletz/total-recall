@@ -1806,6 +1806,22 @@ Ablauf, jeder Schritt bricht bei einem Fehler ab und lässt das Archiv unveränd
 
 Ein Abbruch, auch mit `Ctrl-C`, löscht die Temporärdatei; Reste einer abgestürzten Wartung räumt der nächste Lauf weg. Hat die Wartung die Datei einmal ausgetauscht, ist sie fertig: Das Backup aus Schritt 2 ist nur eine Absicherung, [`restore`](#restore) spielt es bei Bedarf zurück.
 
+### Austrittsvermerke aufräumen: `--prune-tenant-exits` { #prune-tenant-exits }
+
+```sh
+total-recall maintenance --prune-tenant-exits 2887
+```
+
+Statt des Neuaufbaus löscht die Wartung die [Austrittsvermerke](40-schema.md) der Mandanten bis zur Revision `REV` (`tenant_exits` mit `rev <= REV`) und merkt sich `REV` als Aufräumstand (`archive_meta` `tenant_exits_pruned_rev`). Vorher schreibt sie ein Backup wie `backup` und nimmt dieselbe Sperre wie der Neuaufbau: Hooks überspringen währenddessen ihren Lauf. Es ist eine Wartung, weil sie Änderungsinformation löscht: Ein Leser von [`serve`](17-web-api.md#changes), dessen Durchlauf vor `REV` begann, bekommt danach `410 cursor_expired` und liest von vorn. Ein sinnvoller Wert für `REV` ist deshalb der älteste Stand, den die Leser noch brauchen (die Revision ihres letzten vollständigen Durchlaufs); `revision` in [`/v1/health`](17-web-api.md#health) zeigt den aktuellen.
+
+```text
+backup written: /home/mara/Documents/total-recall/archive-2026-12-12.db.zst
+pruning the tenant exits up to revision 2887
+1 tenant exits deleted, pruned up to revision 2887
+```
+
+Mit `--json`: `db`, `backup`, `deleted` (gelöschte Vermerke), `pruned_rev` (der neue Aufräumstand) und `duration_ms`. `REV` unter einem früheren Aufräumstand oder über der aktuellen Revision ist ein `usage`-Fehler; mit `--dry-run` oder `--page-size` zusammen ebenso. Ohne diese Option räumt nichts die Vermerke auf: Das Archiv hält sie unbefristet.
+
 ## `migrate` { #migrate }
 
 Bringt die Datenbank auf das Schema dieser Programmversion. Das ist der einzige Weg dahin: Kein anderer Befehl migriert, auch kein Hook. Nach einem Update auf eine Version mit neuem Schema schreiben die Hooks nichts, bis dieser Befehl gelaufen ist; [`status`](#status), [`doctor`](#doctor) und die [TUI](30-tui.md) weisen darauf hin. Rezept: [Aktualisieren](../how-to/10-installieren.md#aktualisieren).

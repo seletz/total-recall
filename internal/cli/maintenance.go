@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"github.com/seletz/total-recall/internal/config"
 	"os"
 	"os/signal"
 	"syscall"
@@ -38,6 +40,7 @@ func (e *env) maintenanceCmd() *cobra.Command {
 	var pageSize int
 	var dryRun bool
 	var wait time.Duration
+	var pruneRev int64
 	c := &cobra.Command{
 		Use:   "maintenance",
 		Short: "Rebuild the archive with a new page size (VACUUM) after a backup",
@@ -53,7 +56,11 @@ checkpoint; close them first. Needs free space of about twice the archive
 size next to the database.
 
   --dry-run                build and measure the copy only, then delete it:
-                           no backup, no lock, the archive is not changed`,
+                           no backup, no lock, the archive is not changed
+  --prune-tenant-exits REV instead of the rebuild: after a backup and under
+                           the same lock, delete the tenant exits up to
+                           revision REV (serve readers whose pass began
+                           below it must read from the beginning)`,
 		Args: usageArgs(cobra.NoArgs),
 	}
 	c.RunE = e.readRun(&of, func(cmd *cobra.Command, _ []string, o *output) error {
@@ -69,6 +76,12 @@ size next to the database.
 		}
 		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		if cmd.Flags().Changed("prune-tenant-exits") {
+			if dryRun || cmd.Flags().Changed("page-size") {
+				return usagef("--prune-tenant-exits cannot be combined with --dry-run or --page-size")
+			}
+			return e.pruneTenantExits(ctx, cfg, o, pruneRev, wait)
+		}
 		opts := ops.MaintainOptions(cfg, e.app.Now(), pageSize, dryRun, wait)
 		log := logfile.New(cfg.LogPath(), e.app.Now)
 		opts.Logf = func(f string, a ...any) {
@@ -96,7 +109,47 @@ size next to the database.
 	c.Flags().IntVar(&pageSize, "page-size", RecommendedPageSize, "page size of the rebuilt archive (power of two, 512 to 65536)")
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "measure only: build and delete the copy, change nothing")
 	c.Flags().DurationVar(&wait, "wait", 60*time.Second, "how long to wait for running hooks to release the archive")
+	c.Flags().Int64Var(&pruneRev, "prune-tenant-exits", 0, "instead of the rebuild: delete the tenant exits up to this revision after a backup (readers of serve whose pass began below it read from the beginning)")
 	return c
+}
+
+// pruneTenantExits runs maintenance --prune-tenant-exits.
+func (e *env) pruneTenantExits(ctx context.Context, cfg *config.Config, o *output, rev int64, wait time.Duration) error {
+	start := time.Now()
+	opts := ops.MaintainOptions(cfg, e.app.Now(), RecommendedPageSize, false, wait)
+	log := logfile.New(cfg.LogPath(), e.app.Now)
+	opts.Logf = func(f string, a ...any) {
+		log.Infof(f, a...)
+		if !o.format.IsJSON() {
+			_, _ = fmt.Fprintf(o.w, f+"\n", a...)
+		}
+	}
+	res, err := store.PruneExits(ctx, cfg.DB, rev, opts)
+	if err != nil {
+		if errors.Is(err, store.ErrPruneRevision) {
+			return usagef("%v", err)
+		}
+		return maintenanceError(err)
+	}
+	out := PruneJSON{DB: cfg.DB, Backup: NullString(res.Backup), Deleted: res.Deleted, PrunedRev: res.PrunedRev, DurationMS: time.Since(start).Milliseconds()}
+	if o.format.IsJSON() {
+		return o.object(out)
+	}
+	_, err = fmt.Fprintf(o.w, "%d tenant exits deleted, pruned up to revision %d\n", out.Deleted, out.PrunedRev)
+	return err
+}
+
+// PruneJSON is the JSON output of maintenance --prune-tenant-exits.
+type PruneJSON struct {
+	DB string `json:"db"`
+	// Backup is the backup written first.
+	Backup NullString `json:"backup"`
+	// Deleted counts the exits deleted, PrunedRev is the new pruned
+	// revision: a reader whose pass began below it reads from the
+	// beginning (410 cursor_expired from serve).
+	Deleted    int64 `json:"deleted"`
+	PrunedRev  int64 `json:"pruned_rev"`
+	DurationMS int64 `json:"duration_ms"`
 }
 
 // maintenanceError tags a Maintain error with its kind.

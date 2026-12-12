@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/seletz/total-recall/internal/project"
 	"io/fs"
 	"net"
 	"net/http"
@@ -89,7 +90,25 @@ SIGINT/SIGTERM.
 				return errKind(ErrKindDB, err)
 			}
 			defer func() { _ = st.Close() }()
-			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf})
+			accounts, err := e.accountResolver(cfg)
+			if err != nil {
+				return err
+			}
+			projects, err := cfg.ProjectResolver()
+			if err != nil {
+				return errKind(ErrKindConfig, err)
+			}
+			api := serve.New(serve.Options{Store: st, Version: version.Version, Timezone: cfg.Timezone, DayStart: cfg.DayStart, Tenants: cfg.HasTenants, Logf: logf,
+				// The session objects of /v1/changes name logins and
+				// projects as sessions and stats --by project do.
+				Account: func(acc, org string) string { return accounts.Resolve(acc, org).Name },
+				Projects: func(ctx context.Context) (func(store.ProjectRef) string, error) {
+					cat, err := project.LoadCatalog(ctx, st, projects, cfg.Home)
+					if err != nil {
+						return nil, err
+					}
+					return cat.Name, nil
+				}})
 			ln, err := serve.ListenUnix(socket)
 			if err != nil {
 				return err

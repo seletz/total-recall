@@ -230,15 +230,26 @@ func (s *Store) hostExpr(alias string) string {
 }
 
 func (s *Store) querySessions(ctx context.Context, cond []string, args []any, limit int) ([]SessionInfo, error) {
-	q := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + ", " + s.hostExpr("s") + ", " + s.tenantCols("s") + " FROM sessions s"
+	return s.querySessionsOn(ctx, s.db(), cond, args, limit)
+}
+
+// rowsQueryer is a *sql.DB or a *sql.Tx.
+type rowsQueryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// querySessionsOn is querySessions on q, a transaction for a consistent
+// read with other queries.
+func (s *Store) querySessionsOn(ctx context.Context, q rowsQueryer, cond []string, args []any, limit int) ([]SessionInfo, error) {
+	query := "SELECT " + prefixed(sessionCols, "s") + ", " + countCols + ", " + s.hostExpr("s") + ", " + s.tenantCols("s") + " FROM sessions s"
 	if len(cond) > 0 {
-		q += " WHERE " + strings.Join(cond, " AND ")
+		query += " WHERE " + strings.Join(cond, " AND ")
 	}
-	q += " ORDER BY s.started_at DESC, s.id"
+	query += " ORDER BY s.started_at DESC, s.id"
 	if limit > 0 {
-		q += fmt.Sprintf(" LIMIT %d", limit)
+		query += fmt.Sprintf(" LIMIT %d", limit)
 	}
-	rows, err := s.db().QueryContext(ctx, q, args...)
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: sessions: %w", err)
 	}
