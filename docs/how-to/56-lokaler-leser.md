@@ -183,7 +183,12 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
       "projects": [
         {
           "project": "kompass",
+          "project_key": "/home/mara/src/kompass",
+          "project_source": "git_root",
           "repo_path": "/home/mara/src/kompass",
+          "repo_paths": [
+            "/home/mara/src/kompass"
+          ],
           "sessions": 5,
           "raw_seconds": 11325,
           "rounded_seconds": 11700
@@ -198,7 +203,12 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
       "projects": [
         {
           "project": "kompass",
+          "project_key": "/home/mara/src/kompass",
+          "project_source": "git_root",
           "repo_path": "/home/mara/src/kompass",
+          "repo_paths": [
+            "/home/mara/src/kompass"
+          ],
           "sessions": 8,
           "raw_seconds": 10335,
           "rounded_seconds": 10800
