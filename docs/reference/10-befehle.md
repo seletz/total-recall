@@ -646,7 +646,15 @@ JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_rea
 
 ### `tenant recompute` { #tenant-recompute }
 
-Ordnet jede Session mit den aktuellen Regeln neu zu und schreibt, was sich ändert; mit derselben Konfiguration noch einmal ändert es nichts. Zuordnungen von Hand bleiben, ebenso Sessions, die ein zentrales Archiv von einem anderen Host bekam (der Host ordnet sie zu). Ohne jeden Mandanten in der Konfiguration nimmt es alle Zuordnungen außer denen von Hand zurück. Nötig nach einer Änderung von `[[tenant]]` oder `tenant` in `[[account]]`: Das Einlesen ordnet nur die Sessions zu, die es schreibt, und die noch nicht zugeordneten.
+Ordnet jede Session mit den aktuellen Regeln neu zu und schreibt, was sich ändert; mit derselben Konfiguration noch einmal ändert es nichts. Zuordnungen von Hand bleiben, ebenso Sessions, die ein zentrales Archiv von einem anderen Host bekam (der Host ordnet sie zu). Nötig nach einer Änderung von `[[tenant]]` oder `tenant` in `[[account]]`: Das Einlesen ordnet nur die Sessions zu, die es schreibt, und die noch nicht zugeordneten.
+
+**Ohne Mandanten.** Steht in der Konfiguration kein `[[tenant]]` und kein `tenant` in `[[account]]` mehr, nimmt `tenant recompute` alle Zuordnungen außer denen von Hand zurück und nennt ihre Zahl; die Sessions stehen danach unter `(none)`. Das Einlesen tut das nie von selbst: Wer die letzte Regel löscht, behält die alten Zuordnungen, bis er `tenant recompute` aufruft.
+
+```console
+$ total-recall tenant recompute
+no tenants configured ([[tenant]] or tenant in [[account]]): 951 assignments taken back, manual ones kept
+951 sessions checked, 951 changed, 0 manual left alone
+```
 
 Nach den Beispielen oben (eine Session von Hand bei `privat`):
 
@@ -658,11 +666,12 @@ $ total-recall tenant recompute --json
   "configured": true,
   "checked": 950,
   "changed": 0,
-  "manual": 1
+  "manual": 1,
+  "taken_back": 0
 }
 ```
 
-JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v16 ein `db`-Fehler mit dem Hinweis auf `migrate`.
+JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet), `taken_back` (ohne Mandanten die zurückgenommenen Zuordnungen, sonst 0). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v16 ein `db`-Fehler mit dem Hinweis auf `migrate`.
 
 `show` nennt den Mandanten im Kopf der Session (`tenant  acme (rule)` oder `tenant  review: ambiguous (hooli, privat)`). In der TUI gibt es noch keine Ansicht der Mandanten; die Seite mit Prüfliste und Zuordnung folgt mit [#524](https://github.com/seletz/total-recall/issues/524).
 

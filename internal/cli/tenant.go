@@ -64,6 +64,9 @@ type TenantRecomputeJSON struct {
 	Checked int `json:"checked"`
 	Changed int `json:"changed"`
 	Manual  int `json:"manual"`
+	// TakenBack counts the assignments a recompute without tenants
+	// removed (= Changed then; 0 with tenants configured).
+	TakenBack int `json:"taken_back"`
 }
 
 func tenantState(s store.SessionInfo) TenantStateJSON {
@@ -166,7 +169,7 @@ func (e *env) tenantListCmd() *cobra.Command {
 		}
 		rows = append(rows, []string{store.TenantReviewKey, strconv.FormatInt(out.Review, 10), "tenant review lists them"})
 		if out.Unassigned > 0 {
-			rows = append(rows, []string{store.TenantNoneKey, strconv.FormatInt(out.Unassigned, 10), "not assigned yet"})
+			rows = append(rows, []string{store.TenantNoneKey, strconv.FormatInt(out.Unassigned, 10), "not assigned"})
 		}
 		rows = append(rows, []string{"total", strconv.FormatInt(out.Sessions, 10), ""})
 		if !cfg.HasTenants() {
@@ -390,11 +393,14 @@ the sessions it writes and those not assigned yet.`,
 			return err
 		}
 		out.Checked, out.Changed, out.Manual = res.Checked, res.Changed, res.Manual
+		if !out.Configured {
+			out.TakenBack = res.Changed
+		}
 		if o.format.IsJSON() {
 			return o.object(out)
 		}
 		if !out.Configured {
-			_, _ = fmt.Fprintln(o.w, "no tenants configured ([[tenant]] or tenant in [[account]]): assignments other than manual taken back")
+			_, _ = fmt.Fprintf(o.w, "no tenants configured ([[tenant]] or tenant in [[account]]): %d assignments taken back, manual ones kept\n", out.TakenBack)
 		}
 		_, err = fmt.Fprintf(o.w, "%d sessions checked, %d changed, %d manual left alone\n", out.Checked, out.Changed, out.Manual)
 		return err

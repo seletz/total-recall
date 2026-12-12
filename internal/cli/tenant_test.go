@@ -227,6 +227,25 @@ func TestTenantRecomputeWithoutTenants(t *testing.T) {
 	if rc.Configured || rc.Changed == 0 || l.Review != 0 || len(l.Tenants) != 1 || l.Tenants[0].Sessions != 1 || l.Unassigned != l.Sessions-1 {
 		t.Errorf("recompute = %+v, list = %+v", rc, l)
 	}
+	// Every session but the manual one lost its assignment: the count
+	// says so (JSON taken_back, text "N assignments taken back").
+	if rc.TakenBack != rc.Changed || rc.TakenBack != int(l.Sessions-1) {
+		t.Errorf("taken_back = %d, changed %d, sessions %d", rc.TakenBack, rc.Changed, l.Sessions)
+	}
+	if rc := decode[TenantRecomputeJSON](t, e.mustRun(t, "--db", db, "tenant", "recompute", "--json")); rc.TakenBack != 0 {
+		t.Errorf("second recompute took back %d", rc.TakenBack)
+	}
+	e2, db2 := tenantCopy(t)
+	if err := os.WriteFile(e2.configPath, []byte(cut), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := e2.mustRun(t, "--db", db2, "tenant", "recompute")
+	if !strings.Contains(out, "951 assignments taken back") {
+		t.Errorf("text output lacks the count:\n%s", out)
+	}
+	if rc := decode[TenantRecomputeJSON](t, e2.mustRun(t, "--db", db2, "tenant", "recompute", "--json")); rc.TakenBack != 0 || rc.Configured {
+		t.Errorf("again = %+v", rc)
+	}
 }
 
 // TestShowTenant: show names the tenant of a session in its header and
