@@ -1,9 +1,9 @@
- total-recall            updated 10:00:00              1 search   2 stats   3 activity   4 config  [5 memory] › kompass
+ total-recall       updated 10:00:00         1 search   2 stats   3 activity   4 config  [5 memory] › kompass (.claude)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- kompass  memory  claude
+ kompass (.claude)  memory  claude
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ▸ MEMORY.md                                4× │ MEMORY.md
-   conventions.md                           1× │ kompass  claude
+   conventions.md                           1× │ kompass (.claude)  claude
    release-process.md                       3× │ 2026-10-31 22:40
    ✗ old-notes.md                      deleted │────────────────────────────────────────────────────────────────────────
                                                │ Memory

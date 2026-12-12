@@ -274,6 +274,38 @@ func replayMemory(ctx context.Context, projects string, deps ingest.Deps, clock 
 	return nil
 }
 
+// accountMemory is the memory of kompass in the projects dir of the
+// second login (AccountProjects, #530): the same project, its own files.
+var accountMemory = map[*project][]memoryFile{
+	kompass: {
+		{"MEMORY.md", `# Memory
+
+- [Review](review.md) — what a review in the team expects
+`, at(time.November, 1, 17, 5)},
+		{"review.md", `---
+name: review
+description: What a review in the team expects
+metadata:
+  type: feedback
+---
+
+Every pull request names the issue it closes and shows the output of
+` + "`kompass route --gpx`" + ` for a changed route. Two approvals before a merge.
+`, at(time.November, 1, 17, 0)},
+	},
+}
+
+// writeAccountMemory writes the memory of the second login below its
+// projects dir.
+func writeAccountMemory(accounts string) error {
+	for pr, files := range accountMemory {
+		if err := writeMemoryFiles(filepath.Join(accounts, projectDir(pr.cwd), "memory"), files); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // writeMemory writes the memory files of every project below the
 // project directory of its working directory.
 func writeMemory(projects string) error {

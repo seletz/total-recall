@@ -156,3 +156,36 @@ func RootLabels(ps []store.MemoryProject) map[int64]string {
 	}
 	return out
 }
+
+// MemoryOfSource picks, of the memory projects ids of one project, the one
+// whose root holds the transcript source (Claude Code: the projects dir
+// the session was written to, one per account, #530), symbolic links of
+// the transcript's directory resolved when it exists; else the first.
+func MemoryOfSource(ids []int64, ps []store.MemoryProject, source string) int64 {
+	if len(ids) == 0 {
+		return 0
+	}
+	if source == "" {
+		return ids[0]
+	}
+	paths := []string{source}
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(source)); err == nil {
+		paths = append(paths, filepath.Join(dir, filepath.Base(source)))
+	}
+	roots := make(map[int64]string, len(ps))
+	for _, p := range ps {
+		roots[p.ID] = p.Root
+	}
+	for _, id := range ids {
+		r := roots[id]
+		if r == "" {
+			continue
+		}
+		for _, p := range paths {
+			if strings.HasPrefix(p, r+string(filepath.Separator)) {
+				return id
+			}
+		}
+	}
+	return ids[0]
+}

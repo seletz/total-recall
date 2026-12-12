@@ -51,6 +51,19 @@ type Row struct {
 	// PathKey, PathUnknown); Path is unknownPath for the last, never a
 	// guess.
 	PathSource string
+	// Account names the projects dir (project.RootLabel) when the same
+	// project has memory in more than one, one per account (#530); ""
+	// otherwise.
+	Account string
+}
+
+// label is the project as the list and the viewer show it: the name, with
+// the account in parentheses when it has one.
+func (r Row) label() string {
+	if r.Account == "" {
+		return r.Name
+	}
+	return r.Name + " (" + r.Account + ")"
 }
 
 // unknownPath stands in the path column when the directory of a project
@@ -152,13 +165,10 @@ func (m Model) load() tea.Cmd {
 			}
 			path, src := project.MemoryPath(p, o.Home)
 			name := project.MemoryLabel(cat.MemoryProjectName(p.ID), p, path, src)
-			if l, ok := roots[p.ID]; ok {
-				name += " (" + l + ")"
-			}
 			if src == project.PathUnknown {
 				path = unknownPath
 			}
-			rows = append(rows, Row{MemoryProject: p, Name: name, Path: path, PathSource: src})
+			rows = append(rows, Row{MemoryProject: p, Name: name, Path: path, PathSource: src, Account: roots[p.ID]})
 		}
 		slices.SortStableFunc(rows, func(a, b Row) int {
 			// Projects whose directory is unknown (named by their raw key)
@@ -173,6 +183,9 @@ func (m Model) load() tea.Cmd {
 				return c
 			}
 			if c := strings.Compare(a.Path, b.Path); c != 0 {
+				return c
+			}
+			if c := strings.Compare(a.Account, b.Account); c != 0 {
 				return c
 			}
 			return strings.Compare(a.Harness, b.Harness)
@@ -279,7 +292,7 @@ func (m Model) openMarked() tea.Cmd {
 	if r == nil {
 		return nil
 	}
-	o := memview.Open{ProjectID: r.ID, Project: r.Name, Harness: r.Harness}
+	o := memview.Open{ProjectID: r.ID, Project: r.label(), Harness: r.Harness}
 	return func() tea.Msg { return o }
 }
 
@@ -370,7 +383,7 @@ func (m Model) columns() columns {
 	var c columns
 	c.last = len("2006-01-02 15:04")
 	for _, r := range m.rows {
-		c.name = max(c.name, ansi.StringWidth(r.Name))
+		c.name = max(c.name, ansi.StringWidth(r.label()))
 		c.path = max(c.path, ansi.StringWidth(r.Path))
 		c.harness = max(c.harness, ansi.StringWidth(r.Harness))
 		c.files = max(c.files, ansi.StringWidth(filesText(r)))
@@ -398,7 +411,7 @@ func (m Model) row(i int) string {
 	if rs := []rune(path); len(rs) > c.path && c.path > 1 {
 		path = "…" + string(rs[len(rs)-c.path+1:])
 	}
-	text := " " + mark + cell(r.Name, c.name) + " " + cell(path, c.path) + " " +
+	text := " " + mark + cell(r.label(), c.name) + " " + cell(path, c.path) + " " +
 		cell(r.Harness, c.harness) + " " + cell(filesText(r), c.files) + " " + m.lastText(r) + " "
 	text = ansi.Truncate(text, m.width, "")
 	if i == m.cursor {

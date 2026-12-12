@@ -46,6 +46,9 @@ type Shot struct {
 	// Cowork renders against the home with [harness.cowork] enabled
 	// (Env.Cowork).
 	Cowork bool
+	// Accounts renders against the home that reads the projects dir of a
+	// second login (Env.Accounts).
+	Accounts bool
 	// Pool renders against the home whose pool folder holds the copy of
 	// another archive (Env.Pool).
 	Pool bool
@@ -141,6 +144,8 @@ var Shots = []Shot{
 		Caption: "Reiter 5 memory: die Projekte mit Gedächtnis, je Projekt Harness, Zahl der Dateien und letzte Änderung; Enter oder ein zweiter Klick öffnet das Gedächtnis"},
 	{Name: "memory-tab-viewer", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Keys: []string{"j", "j", "enter"}, Caption: "Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste"},
+	{Name: "memory-tab-account", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys: []string{"j", "j", "j", "enter"}, Caption: "Das Gedächtnis von kompass im projects-Ordner des zweiten Kontos arbeit: eigene Dateien, der Kopf nennt das Konto in Klammern"},
 	{Name: "session-memory", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.Query, Now: searchNow,
 		Keys: []string{"enter", "M"}, Caption: "Taste M im Session-Detail: das Gedächtnis des Projekts der Session, esc führt zurück in die Session"},
 	{Name: "search-attachment", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "image", Now: searchNow,
@@ -267,6 +272,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin in ~/.config/opencode/plugins fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank"},
 	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Cowork: true,
 		Caption: "Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben; eine Zeile für Hooks gibt es nicht, Cowork kennt keine"},
+	{Name: "config-setup-accounts", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Accounts: true,
+		Caption: "Config, Seite setup mit dem projects-Ordner eines zweiten Kontos: transcripts nennt beide Ordner, die Zeile hooks arbeit meldet, dass in dessen settings.json die Hooks fehlen, darunter der Hook-Block zum Kopieren (c)"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
 		Caption: "Config, Seite Setup: die Zeile mcp markiert; darunter der Eintrag für den MCP-Server von Claude Code"},
 }
@@ -292,6 +299,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.OpenCode
 	case s.Cowork && env != nil:
 		env = env.Cowork
+	case s.Accounts && env != nil:
+		env = env.Accounts
 	case s.Pool && env != nil:
 		env = env.Pool
 	case s.Central && env != nil:

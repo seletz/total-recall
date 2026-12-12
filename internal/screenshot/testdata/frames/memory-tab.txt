@@ -4,7 +4,8 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ▸ fahrtenbuch              /home/mara/src/fahrtenbuch            claude 1 file             2026-09-09 20:15
    fahrtenbuch              /home/mara/src/fahrtenbuch            cowork 1 file             2026-08-04 09:25
-   kompass                  /home/mara/src/kompass                claude 3 files, 1 deleted 2026-10-31 22:40
+   kompass (.claude)        /home/mara/src/kompass                claude 3 files, 1 deleted 2026-10-31 22:40
+   kompass (arbeit)         /home/mara/src/kompass                claude 2 files            2026-11-01 17:05
    kompass                  /home/mara/src/kompass__worktrees/gpx claude 1 file             2026-10-30 11:20
    wetterwarte              /home/mara/src/wetterwarte            claude 2 files            2026-10-14 18:05
    -home-mara-src-archiv-a… (path unknown)                        claude 1 file             2026-08-18 14:10
@@ -30,7 +31,6 @@
 
 
 
-
- 6 projects, 9 files, 16 versions (1 without files)
+ 7 projects, 11 files, 18 versions (1 without files)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ↑/↓ move • enter open memory • 1 search • 2 stats • 3 activity • ? help • q quit

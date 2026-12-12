@@ -531,6 +531,7 @@ func (a App) openProjectMemory(o session.OpenMemory) (tea.Model, tea.Cmd) {
 	id := sc.MemoryProjectIDs[0]
 	harness := ""
 	if ps, err := a.opts.Store.MemoryProjects(ctx); err == nil {
+		id = project.MemoryOfSource(sc.MemoryProjectIDs, ps, o.Source)
 		for _, p := range ps {
 			if p.ID == id {
 				harness = p.Harness
