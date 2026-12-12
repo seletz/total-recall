@@ -375,6 +375,14 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				// Revisions from before the rebuild are kept.
 				checks["SELECT count(*) FROM events WHERE changed_rev IS NULL"] = 0
 			}
+			// Migration 15: the tenant columns exist and stay NULL (the
+			// migration knows no configuration; the next ingest or tenant
+			// recompute assigns); no exits; the exit triggers exist.
+			checks["SELECT count(*) FROM pragma_table_info('sessions') WHERE name IN ('tenant', 'tenant_source', 'tenant_review', 'tenant_candidates')"] = 4
+			checks["SELECT count(*) FROM sessions WHERE tenant IS NOT NULL OR tenant_source IS NOT NULL OR tenant_review IS NOT NULL OR tenant_candidates IS NOT NULL"] = 0
+			checks["SELECT count(*) FROM tenant_exits"] = 0
+			checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('sessions_tenant_exit_au', 'sessions_tenant_exit_ad')"] = 2
+			checks["SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('sessions_tenant', 'sessions_tenant_review', 'sessions_tenant_unassigned', 'tenant_exits_tenant_rev')"] = 4
 			for q, want := range checks {
 				if got := countRows(t, s, q); got != want {
 					t.Errorf("%s = %d, want %d", q, got, want)
@@ -420,6 +428,20 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				if got := countRows(t, s, q.check); got != want {
 					t.Errorf("after %s: %s = %d, want %d", q.q, q.check, got, want)
 				}
+			}
+			// The tenant columns stamp the session, a change of tenant
+			// leaves an exit.
+			if err := s.SetTenant(ctx, "claude:s1", "acme"); err != nil {
+				t.Fatal(err)
+			}
+			if got := countRows(t, s, "SELECT count(*) FROM sessions WHERE id = 'claude:s1' AND tenant = 'acme' AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')"); got != 1 {
+				t.Error("claude:s1 not stamped by its tenant")
+			}
+			if err := s.SetTenant(ctx, "claude:s1", "globex"); err != nil {
+				t.Fatal(err)
+			}
+			if got := countRows(t, s, "SELECT count(*) FROM tenant_exits WHERE tenant = 'acme' AND session_id = 'claude:s1' AND reason = 'tenant_changed'"); got != 1 {
+				t.Error("no exit for claude:s1 leaving acme")
 			}
 			if k >= 8 {
 				if _, err := s.db().ExecContext(ctx, "UPDATE memory_files SET size = 9 WHERE id = 5"); err != nil {
