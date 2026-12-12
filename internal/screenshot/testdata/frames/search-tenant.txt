@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Streaming                                                              actor: all  since: all  repo: *  tenant: acme
+─ e event u input g answer c tool_call o tool_result I image D document f file [s session] m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-10-31 11:58  Streaming-Parser                        │ Streaming-Parser
+  18 events  kompass  tenant acme                          │ claude:7d1e02d7-02d7-4000-8000-0000000002d7  mara/kompass
+ 2026-10-28 09:02  Streaming-Parser                        │ 2026-10-31 11:58 – 12:31 (33m)  main
+  16 events  kompass  tenant acme                          │────────────────────────────────────────────────────────────
+ 2026-10-23 10:26  Streaming-Parser                        │ 18 events (3 human, 9 agent)  claude
+  28 events  kompass  tenant acme                          │
+ 2026-10-20 13:53  Streaming-Parser                        │── 11:58  human
+  22 events  kompass  tenant acme                          │Füge einen Test für die Wegpunkt-Sortierung hinzu, siehe
+ 2026-10-16 09:11  Streaming-Parser für große Dateien      │#31.
+  56 events  kompass  tenant acme                          │
+ 2026-10-09 16:47  Streaming-Parser                        │── 12:03  agent
+  20 events  kompass  tenant acme                          │Most of the time is spent in the heap of the shortest-path
+ 2026-10-08 11:03  Streaming-Parser für große Dateien      │search; the benchmark is in route/bench_test.go.
+  14 events  kompass  tenant acme                          │
+ 2026-10-06 12:13  Streaming-Parser für große Dateien      │── 12:15  human
+  22 events  kompass  tenant acme                          │Füge einen Test für die Wegpunkt-Sortierung hinzu, siehe
+ 2026-10-05 13:30  Streaming-Parser für große Dateien      │#31.
+  22 events  kompass  tenant acme                          │
+ 2026-10-01 14:59  Streaming-Parser                        │── 12:20  agent
+  22 events  kompass  tenant acme                          │The profile used the raw GPS altitude; it now takes the
+ 2026-09-29 11:54  Streaming-Parser                        │smoothed series, which removes the offset.
+  20 events  kompass  tenant acme                          │
+ 2026-09-17 15:32  Streaming-Parser                        │── 12:26  human
+  24 events  kompass  tenant acme                          │Warum ist der Tiles-Cache nach einem Neustart leer?
+ 2026-09-15 09:33  Streaming-Parser                        │
+  6 events  kompass  tenant acme                           │
+ 2026-09-11 08:44  Streaming-Parser für große Dateien      │
+  36 events  kompass  tenant acme                          │
+ 30 hits (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open • a actor • i attached • t time • r repo • ^r raw fts • tab/esc input • 2 stats • ? help • q quit

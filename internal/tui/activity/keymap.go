@@ -18,6 +18,7 @@ type KeyMap struct {
 	Projects         key.Binding
 	Order            key.Binding
 	Host             key.Binding
+	Tenant           key.Binding
 	Up, Down         key.Binding
 	SelUp, SelDown   key.Binding
 	Open             key.Binding
@@ -40,6 +41,7 @@ func newKeyMap(m keys.Map) KeyMap {
 		Projects: m.Binding(keys.ActivityProjects),
 		Order:    m.Binding(keys.ActivityOrder),
 		Host:     m.Binding(keys.ActivityHost),
+		Tenant:   m.Binding(keys.ActivityTenant),
 		Up:       m.Binding(keys.ActivityUp),
 		Down:     m.Binding(keys.ActivityDown),
 		SelUp:    m.Binding(keys.ActivitySelUp),

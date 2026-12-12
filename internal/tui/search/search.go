@@ -20,6 +20,7 @@ package search
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -66,6 +67,9 @@ type Options struct {
 	// Hosts are the hosts of the archive's sessions (store.Hosts); with
 	// more than one (a pool archive) the list has a host filter.
 	Hosts []string
+	// Tenants are the tenants of the archive's sessions (schema v16); with
+	// any the list has a tenant filter.
+	Tenants []string
 	// Projects and Resolver name the projects (the pin, the project
 	// column of memory hits); Projects nil means no project list, Home
 	// shortens paths in derived names.
@@ -210,6 +214,9 @@ func New(opts Options) Model {
 	if len(opts.Hosts) > 1 {
 		m.filters.hosts = opts.Hosts
 	}
+	if len(opts.Tenants) > 0 {
+		m.filters.tenants = opts.Tenants
+	}
 	return m
 }
 
@@ -311,6 +318,8 @@ func (m Model) clickFilter(kind string) (tea.Model, tea.Cmd) {
 		m.filters.attach = (m.filters.attach + 1) % len(attachKinds)
 	case "host":
 		m.filters.nextHost()
+	case "tenant":
+		m.filters.nextTenant()
 	case "raw":
 		m.filters.raw = false
 	case "repo":
@@ -377,6 +386,9 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.refilter()
 		case key.Matches(msg, m.keys.Host) && len(m.filters.hosts) > 1:
 			m.filters.nextHost()
+			return m.refilter()
+		case key.Matches(msg, m.keys.Tenant) && len(m.filters.tenants) > 0:
+			m.filters.nextTenant()
 			return m.refilter()
 		default:
 			for _, t := range searchableTypes() {
@@ -688,6 +700,9 @@ func searchTypes(ctx context.Context, s Searcher, query string, f store.SearchFi
 		if store.Supports(t, store.FilterHost) {
 			q.Host = f.Host
 		}
+		if store.Supports(t, store.FilterTenant) {
+			q.Tenant = f.Tenant
+		}
 		if store.Supports(t, store.FilterActor) {
 			q.Actor = f.Actor
 		}
@@ -911,11 +926,32 @@ func (m Model) ShortHelp() []key.Binding {
 	return []key.Binding{m.keys.List, m.keys.Open, m.keys.Raw}
 }
 
-// filterHelp are the filter keys; the host filter only on a pool archive.
+// SetTenants replaces the tenants the filter offers (the app reads them
+// again on a reload); the tenant kept stays when it is still one of them,
+// otherwise the filter goes back to all and the search runs again.
+func (m Model) SetTenants(names []string) (tea.Model, tea.Cmd) {
+	f := &m.filters
+	cur := ""
+	if f.tenant > 0 {
+		cur = f.tenants[f.tenant-1]
+	}
+	f.tenants = names
+	f.tenant = slices.Index(names, cur) + 1
+	if cur == "" || f.tenant > 0 {
+		return m, nil
+	}
+	return m.refilter()
+}
+
+// filterHelp are the filter keys; the host filter only on a pool archive,
+// the tenant filter only with tenants.
 func (m Model) filterHelp() []key.Binding {
 	h := []key.Binding{m.keys.Actor, m.keys.HasAttach, m.keys.Time, m.keys.Repo, m.keys.Raw}
 	if len(m.filters.hosts) > 1 {
 		h = append(h, m.keys.Host)
+	}
+	if len(m.filters.tenants) > 0 {
+		h = append(h, m.keys.Tenant)
 	}
 	return h
 }

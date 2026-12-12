@@ -14,6 +14,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/ops"
+	"github.com/seletz/total-recall/internal/store"
 )
 
 // mark is appended to the separator of the marked event; it reads without
@@ -119,6 +120,20 @@ func (m Model) View() tea.View {
 	return tea.NewView(lipgloss.NewStyle().MaxWidth(m.width).MaxHeight(m.height).Render(body))
 }
 
+// TenantLabel names the tenant of a session as the TUI shows it: "tenant
+// acme", "tenant (review)" for a session on the review list, "" while it
+// is unassigned or the archive has no tenants (like the TENANT column of
+// sessions).
+func TenantLabel(s store.SessionInfo) string {
+	switch {
+	case s.Tenant != "":
+		return "tenant " + s.Tenant
+	case s.TenantReview != "":
+		return "tenant " + store.TenantReviewKey
+	}
+	return ""
+}
+
 // header is the name (title style) with the ID (muted) on the right, then
 // repo, branch, time span and the counts in the actors' colours, and, for
 // a session that continues another one or was continued, a third line
@@ -146,6 +161,9 @@ func (m Model) header() string {
 			m.th.Actor(model.ActorAgent).Render(fmt.Sprintf("%d agent", s.AgentEvents)))
 	if m.pool && s.Host != "" {
 		parts = append(parts, "host "+s.Host)
+	}
+	if t := TenantLabel(s); t != "" {
+		parts = append(parts, t)
 	}
 	if s.ParentID != "" {
 		parts = append(parts, "parent "+s.ParentID)

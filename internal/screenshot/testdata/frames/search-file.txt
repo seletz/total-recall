@@ -1,6 +1,6 @@
  total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- > smoothed                                                                             actor: all  since: all  repo: *
+ > smoothed                                                                  actor: all  since: all  repo: *  tenant: *
 ─ e event u input g answer c tool_call o tool_result I image D document [f file] s session m memory ────────────────────
 ───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
 ▸2026-10-28 09:09  …/kompass/route/elevation.go  Höhenprofi│ /home/mara/src/kompass/route/elevation.go

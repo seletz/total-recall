@@ -43,6 +43,8 @@ type KeyMap struct {
 	HasAttach key.Binding
 	// Host cycles the host filter of a pool archive.
 	Host key.Binding
+	// Tenant cycles the tenant filter, only with tenants.
+	Tenant key.Binding
 	// Confirm and Cancel apply while the repo filter is typed.
 	Confirm key.Binding
 	Cancel  key.Binding
@@ -82,6 +84,7 @@ func newKeyMap(m keys.Map) KeyMap {
 		Attach:    m.Binding(keys.SearchAttach),
 		HasAttach: m.Binding(keys.SearchHasAttach),
 		Host:      m.Binding(keys.SearchHost),
+		Tenant:    m.Binding(keys.SearchTenant),
 
 		Confirm: key.NewBinding(key.WithKeys(slices.Concat(open, focus)...), key.WithHelp(keys.Display(open[0]), "apply")),
 		Cancel:  key.NewBinding(key.WithKeys(back...), key.WithHelp(keys.Display(back[0]), "cancel")),

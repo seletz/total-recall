@@ -91,6 +91,9 @@ type App struct {
 	stale     []bool
 	updated   time.Time
 	reloadErr error
+	// tenants are the tenants of the archive's sessions the views offer;
+	// read again on every reload (see tenantsMsg).
+	tenants []string
 	// busy is set while an action of the config view writes to the
 	// archive: the checks pause, so a maintenance run is not disturbed by
 	// a reader, and everything reloads when the action is done.
@@ -168,7 +171,44 @@ func (a *App) reload() tea.Cmd {
 		a.stale[i] = true
 	}
 	a.updated = a.opts.Now()
-	return a.reloadCurrent()
+	return tea.Batch(a.reloadCurrent(), a.readTenants())
+}
+
+// tenantsMsg is the answer of readTenants: the tenants of the archive's
+// sessions now.
+type tenantsMsg struct{ names []string }
+
+// tenantsView is a view that offers the tenants (stats, search, activity).
+type tenantsView interface {
+	SetTenants([]string) (tea.Model, tea.Cmd)
+}
+
+// readTenants reads the tenants of the archive's sessions again, so the
+// first assignment (the tenants page of the config view, tenant
+// recompute) shows in the views without a restart.
+func (a *App) readTenants() tea.Cmd {
+	st := a.opts.Store
+	if st == nil {
+		return nil
+	}
+	return func() tea.Msg { return tenantsMsg{names: archiveTenants(st)} }
+}
+
+// setTenants hands changed tenants to the views that offer them.
+func (a App) setTenants(names []string) (tea.Model, tea.Cmd) {
+	if slices.Equal(names, a.tenants) {
+		return a, nil
+	}
+	a.tenants = names
+	var cmds []tea.Cmd
+	for i, v := range a.views {
+		if tv, ok := v.(tenantsView); ok {
+			m, cmd := tv.SetTenants(names)
+			a.views = a.replace(i, m)
+			cmds = append(cmds, cmd)
+		}
+	}
+	return a, tea.Batch(cmds...)
 }
 
 // reloadCurrent reloads the view on screen (the detail while it is shown)
@@ -315,6 +355,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a.polled(msg)
 	case reopenMsg:
 		return a.reopened(msg)
+	case tenantsMsg:
+		return a.setTenants(msg.names)
 	case tea.BackgroundColorMsg:
 		a.th = theme.New(msg.IsDark())
 		return a, a.broadcast(msg)

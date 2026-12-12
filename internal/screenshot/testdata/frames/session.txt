@@ -1,7 +1,7 @@
  total-recall            updated 10:00:00             [1 search] › session  2 stats   3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Release v0.3.0                                                             claude:7d1e4c20-0001-4000-8000-000000000001
- mara/kompass  main  2026-10-31 22:14 – 22:20 (6m)  2 human  4 agent
+ mara/kompass  main  2026-10-31 22:14 – 22:20 (6m)  2 human  4 agent  tenant acme
  continued from claude:7d1e4c20-0006-4000-8000-000000000006
 ── 1/8 events · hit 1/8 · top · tools ──────────────────────────────────────────────────────────────────────────────────
 ── 2026-10-31 22:14:00  human ◄

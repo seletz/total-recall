@@ -1,0 +1,36 @@
+ total-recall              updated 12:00:00                1 search   2 stats  [3 activity] › day  4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ‹ Tue 2026-06-02 ›  · human events only [h]  · tenant acme
+ 16:17–18:20 · span 2h03m · work 2h03m · breaks 0s · -5h57m vs 8h00m · booked 34m (45m) · 6 events
+
+  ████████████████████████████████████████████████████████████████████████████████████████████████████████████████████
+  ████████████████████████████████████████████████████████████████████████████████████████████████████████████████████
+  16:17                                                                                                          18:20
+
+▸1  16:17–18:20    2h03m    6 ev  1 session                                                            █ kompass 2h03m
+
+ projects
+                 time  rounded   human   agent
+   █ kompass      34m      45m       6       0
+     total        34m        -       6       0
+
+ categories
+                  time  rounded
+     kompass       34m      45m
+     total         34m      45m
+     rounded is per category; per project it does not add up
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open session • space sessions • ←/→ prev/next day • h human/all events • esc back • ? help • q quit

@@ -19,29 +19,34 @@ type KeyMap struct {
 	Graphics                  key.Binding
 	// Host is the host dimension, only on a pool archive (see Model.pool).
 	Host key.Binding
+	// Tenant is the tenant dimension, TenantFilter steps the tenant
+	// filter; both only with tenants (see Model.tenants).
+	Tenant, TenantFilter key.Binding
 	// Footer groups.
 	Period, Dimension, Range key.Binding
 }
 
 func newKeyMap(m keys.Map) KeyMap {
 	return KeyMap{
-		Day:       m.Binding(keys.StatsDays),
-		Week:      m.Binding(keys.StatsWeeks),
-		Month:     m.Binding(keys.StatsMonths),
-		Project:   m.Binding(keys.StatsProject),
-		Agent:     m.Binding(keys.StatsAgent),
-		Directory: m.Binding(keys.StatsDirectory),
-		Earlier:   m.Binding(keys.StatsEarlier),
-		Later:     m.Binding(keys.StatsLater),
-		ZoomOut:   m.Binding(keys.StatsZoomOut),
-		ZoomIn:    m.Binding(keys.StatsZoomIn),
-		Metric:    m.Binding(keys.StatsMetric),
-		Heatmap:   m.Binding(keys.StatsHeatmap),
-		Graphics:  m.Binding(keys.StatsGraphics),
-		Host:      m.Binding(keys.StatsHost),
-		Period:    m.Group("period", keys.StatsDays, keys.StatsWeeks, keys.StatsMonths),
-		Dimension: m.Group("by", keys.StatsProject, keys.StatsAgent, keys.StatsDirectory),
-		Range:     m.Group("range", keys.StatsEarlier, keys.StatsLater, keys.StatsZoomOut, keys.StatsZoomIn),
+		Day:          m.Binding(keys.StatsDays),
+		Week:         m.Binding(keys.StatsWeeks),
+		Month:        m.Binding(keys.StatsMonths),
+		Project:      m.Binding(keys.StatsProject),
+		Agent:        m.Binding(keys.StatsAgent),
+		Directory:    m.Binding(keys.StatsDirectory),
+		Earlier:      m.Binding(keys.StatsEarlier),
+		Later:        m.Binding(keys.StatsLater),
+		ZoomOut:      m.Binding(keys.StatsZoomOut),
+		ZoomIn:       m.Binding(keys.StatsZoomIn),
+		Metric:       m.Binding(keys.StatsMetric),
+		Heatmap:      m.Binding(keys.StatsHeatmap),
+		Graphics:     m.Binding(keys.StatsGraphics),
+		Host:         m.Binding(keys.StatsHost),
+		Tenant:       m.Binding(keys.StatsTenant),
+		TenantFilter: m.Binding(keys.StatsTenantSel),
+		Period:       m.Group("period", keys.StatsDays, keys.StatsWeeks, keys.StatsMonths),
+		Dimension:    m.Group("by", keys.StatsProject, keys.StatsAgent, keys.StatsDirectory),
+		Range:        m.Group("range", keys.StatsEarlier, keys.StatsLater, keys.StatsZoomOut, keys.StatsZoomIn),
 	}
 }
 

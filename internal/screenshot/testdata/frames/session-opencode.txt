@@ -1,7 +1,7 @@
  total-recall            updated 10:00:00             [1 search] › session  2 stats   3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Kilometersprung beim Import                                                    opencode:ses_e7c502f1fffeKmSprungDemo01
- mara/fahrtenbuch  2026-10-28 19:05 – 19:10 (5m)  3 human  6 agent
+ mara/fahrtenbuch  2026-10-28 19:05 – 19:10 (5m)  3 human  6 agent  tenant privat
 ── 1/13 events · hit 1/3 · top · tools ─────────────────────────────────────────────────────────────────────────────────
 ── 2026-10-28 19:05:00  human ◄
 Beim Import aus der Tacho-App gibt es einen Kilometersprung nach hinten. Finde die betroffenen Fahrten.

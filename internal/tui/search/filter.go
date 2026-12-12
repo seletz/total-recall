@@ -38,10 +38,17 @@ type filters struct {
 	// host is 0 for all, i for hosts[i-1].
 	hosts []string
 	host  int
+	// tenants are the tenants of the archive's sessions (nil without);
+	// tenant is 0 for all, i for tenants[i-1].
+	tenants []string
+	tenant  int
 }
 
 // nextHost steps the host filter: all, then every host.
 func (f *filters) nextHost() { f.host = (f.host + 1) % (len(f.hosts) + 1) }
+
+// nextTenant steps the tenant filter: all, then every tenant.
+func (f *filters) nextTenant() { f.tenant = (f.tenant + 1) % (len(f.tenants) + 1) }
 
 // segment is one filter of the label: its kind (actor, since, repo, attach,
 // raw) and its text.
@@ -66,6 +73,13 @@ func (f filters) segments() []segment {
 			host = f.hosts[f.host-1]
 		}
 		out = append(out, segment{"host", "host: " + host})
+	}
+	if len(f.tenants) > 0 {
+		tenant := "*"
+		if f.tenant > 0 {
+			tenant = f.tenants[f.tenant-1]
+		}
+		out = append(out, segment{"tenant", "tenant: " + tenant})
 	}
 	if k := attachKinds[f.attach]; k != "" {
 		out = append(out, segment{"attach", "attach: " + k})
@@ -106,6 +120,9 @@ func (f filters) apply(sf *store.SearchFilter, now time.Time) {
 	if f.host > 0 {
 		sf.Host = f.hosts[f.host-1]
 	}
+	if f.tenant > 0 {
+		sf.Tenant = f.tenants[f.tenant-1]
+	}
 	if d := spans[f.span].d; d > 0 {
 		sf.Since = now.Add(-d)
 	}
@@ -137,7 +154,7 @@ func terms(query string, raw bool) []string {
 
 // filterNames maps the kind of a label segment to the filter of the store
 // that the types may not apply.
-var filterNames = map[string]string{"actor": store.FilterActor, "attach": store.FilterAttachment, "raw": store.FilterRaw}
+var filterNames = map[string]string{"actor": store.FilterActor, "attach": store.FilterAttachment, "raw": store.FilterRaw, "tenant": store.FilterTenant}
 
 // filterSegments are the segments of the label with a note on every active
 // filter that a selected type does not apply: "actor: agent (not input)".
@@ -146,7 +163,7 @@ func (m Model) filterSegments() []segment {
 	segs := m.filters.segments()
 	for i, s := range segs {
 		name, ok := filterNames[s.kind]
-		if !ok || (s.kind == "actor" && m.filters.actor == 0) {
+		if !ok || (s.kind == "actor" && m.filters.actor == 0) || (s.kind == "tenant" && m.filters.tenant == 0) {
 			continue
 		}
 		var ignored []string
