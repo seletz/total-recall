@@ -249,6 +249,17 @@ resolve = true
 # organization = "cccccccc-0000-4000-8000-00000000000c"
 # name = "kompass-team"
 # group = "firma"
+# tenant = "acme"           # default tenant of the login's sessions; a [[tenant]] rule beats it
+
+# Tenants: who a session belongs to. A rule matches like [[project]] (git
+# root or working directory as a path and with "~", remote URL, project
+# name); rules of different tenants that match the same session put it on
+# the review list (ambiguous), as does a session neither a rule nor its
+# login assigns (no_match). There is no default tenant. Names: letters,
+# digits, ".", "_", "-"; lower case recommended.
+# [[tenant]]
+# name = "acme"
+# match = ["~/src/acme/*", "https://github.com/acme/*"]
 
 [tui]
 # Start-up defaults of `total-recall tui`; flags and the view argument
