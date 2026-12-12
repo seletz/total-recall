@@ -2,6 +2,8 @@ package project
 
 import (
 	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -63,5 +65,73 @@ func TestMemoryLabel(t *testing.T) {
 	}
 	if got := MemoryLabel("kompass", p, "~/src/kompass", PathCwd); got != "kompass" {
 		t.Errorf("label = %q", got)
+	}
+}
+
+// TestRootLabels: only projects whose harness and key have memory in more
+// than one root get a label, the name of the configuration directory.
+func TestRootLabels(t *testing.T) {
+	ps := []store.MemoryProject{
+		{ID: 1, Harness: "claude", Key: "-w-kompass", Root: "/h/.claude/projects"},
+		{ID: 2, Harness: "claude", Key: "-w-kompass", Root: "/h/.claude-accounts/zweit/projects"},
+		{ID: 3, Harness: "claude", Key: "-w-wetterwarte", Root: "/h/.claude/projects"},
+		{ID: 4, Harness: "cowork", Key: "-w-kompass", Root: "/h/cowork"},
+		{ID: 5, Harness: "claude", Key: "-w-alt", Root: "/h/.claude/projects"},
+		{ID: 6, Harness: "claude", Key: "-w-alt"},
+	}
+	got := RootLabels(ps)
+	want := map[int64]string{1: ".claude", 2: "zweit", 5: ".claude", 6: "unknown"}
+	if len(got) != len(want) {
+		t.Errorf("RootLabels = %v, want %v", got, want)
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("RootLabels[%d] = %q, want %q", id, got[id], w)
+		}
+	}
+}
+
+// TestMemoryOfSource: of the memory projects of one project the one whose
+// root holds the session's transcript, also through a link to the root;
+// else the first.
+func TestMemoryOfSource(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, ".claude", "projects")
+	second := filepath.Join(dir, "accounts", "arbeit", "projects")
+	for _, d := range []string{filepath.Join(first, "-w-kompass"), filepath.Join(second, "-w-kompass")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(dir, "accounts", "geteilt")
+	if err := os.MkdirAll(link, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(first, filepath.Join(link, "projects")); err != nil {
+		t.Fatal(err)
+	}
+	realFirst, _ := filepath.EvalSymlinks(first)
+	realSecond, _ := filepath.EvalSymlinks(second)
+	ps := []store.MemoryProject{{ID: 1, Root: realFirst}, {ID: 2, Root: realSecond}, {ID: 3}}
+	ids := []int64{1, 2, 3}
+	for _, tc := range []struct {
+		source string
+		want   int64
+	}{
+		{"", 1},
+		{filepath.Join(second, "-w-kompass", "s.jsonl"), 2},
+		{filepath.Join(first, "-w-kompass", "s.jsonl"), 1},
+		{filepath.Join(link, "projects", "-w-kompass", "s.jsonl"), 1},
+		{"/elsewhere/-w-kompass/s.jsonl", 1},
+	} {
+		if got := MemoryOfSource(ids, ps, tc.source); got != tc.want {
+			t.Errorf("MemoryOfSource(%q) = %d, want %d", tc.source, got, tc.want)
+		}
+	}
+	if got := MemoryOfSource([]int64{2, 1}, ps, filepath.Join(link, "projects", "-w-kompass", "s.jsonl")); got != 1 {
+		t.Errorf("through the link = %d, want 1", got)
+	}
+	if got := MemoryOfSource(nil, ps, ""); got != 0 {
+		t.Errorf("no ids = %d", got)
 	}
 }

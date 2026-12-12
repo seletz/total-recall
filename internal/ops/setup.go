@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/store"
 )
 
@@ -275,13 +276,10 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 	case !cfg.Harness.Claude.Enabled:
 		c.OK, c.Warn, c.Text = true, true, "harness claude is disabled"
 	default:
-		if fi, err := os.Stat(cfg.Harness.Claude.ProjectsDir); err == nil && fi.IsDir() {
-			c.OK, c.Text = true, tilde(cfg.Harness.Claude.ProjectsDir)
-		} else {
-			c.Text = tilde(cfg.Harness.Claude.ProjectsDir) + " not found; is Claude Code installed?"
-		}
+		c = transcriptsCheck(cfg, tilde)
 	}
 	out = append(out, c)
+	out = append(out, accountHookChecks(cfg, opts, tilde)...)
 	out = append(out, setupHarnessChecks(opts, harnessData)...)
 
 	// archive
@@ -385,3 +383,97 @@ func sameFile(a, b string) bool {
 // TildeHome is p with the home directory written as "~" (the form the
 // setup lines show; the OpenCode plugin expands it again).
 func TildeHome(p, home string) string { return tildeHome(p, home) }
+
+// transcriptsCheck is the line transcripts: the projects dir, or with
+// further projects dirs (#530) all of them, each once however many
+// configured paths lead to it. OK when the first exists; a further one
+// that is missing is a warning (an account that has not run yet).
+func transcriptsCheck(cfg *config.Config, tilde func(string) string) Check {
+	c := Check{Name: "transcripts"}
+	paths, err := cfg.ClaudeProjectsDirs()
+	dirs, derr := claude.New(paths[0], claude.WithProjectsDirs(paths[1:]...)).ProjectsDirs()
+	if derr != nil || len(dirs) == 0 {
+		c.Text = tilde(cfg.Harness.Claude.ProjectsDir) + ": " + fmt.Sprint(derr)
+		return c
+	}
+	if len(dirs) == 1 && err == nil {
+		if dirs[0].Exists {
+			c.OK, c.Text = true, tilde(cfg.Harness.Claude.ProjectsDir)
+		} else {
+			c.Text = tilde(cfg.Harness.Claude.ProjectsDir) + " not found; is Claude Code installed?"
+		}
+		return c
+	}
+	parts := make([]string, len(dirs))
+	missing := 0
+	for i, d := range dirs {
+		parts[i] = tilde(d.Path)
+		if !d.Exists {
+			parts[i] += " (missing)"
+			missing++
+		}
+	}
+	c.OK = dirs[0].Exists
+	c.Text = fmt.Sprintf("%d projects dirs: %s", len(dirs), strings.Join(parts, ", "))
+	if !c.OK {
+		c.Text = tilde(cfg.Harness.Claude.ProjectsDir) + " not found; is Claude Code installed? " + c.Text
+	}
+	if missing > 0 {
+		c.Warn = true
+	}
+	if err != nil {
+		c.Warn, c.Text = true, c.Text+"; "+err.Error()
+	}
+	return c
+}
+
+// accountHookChecks are the lines "hooks <account>" for the further
+// projects dirs whose configuration directory (the parent of the projects
+// dir) is not the one of the line hooks: a session of that account runs
+// the hooks of its own settings.json. Without them its sessions arrive
+// with the next ingest --all (or a SessionStart hook of another account),
+// so a missing hook is a warning.
+func accountHookChecks(cfg *config.Config, opts SetupEnv, tilde func(string) string) []Check {
+	paths, _ := cfg.ClaudeProjectsDirs()
+	if len(paths) < 2 {
+		return nil
+	}
+	dirs, err := claude.New(paths[0], claude.WithProjectsDirs(paths[1:]...)).ProjectsDirs()
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{filepath.Dir(opts.SettingsFile): true}
+	var out []Check
+	for _, d := range dirs[1:] {
+		if !d.Exists {
+			continue
+		}
+		conf := filepath.Dir(d.Path)
+		if seen[conf] {
+			continue
+		}
+		seen[conf] = true
+		settings := filepath.Join(conf, "settings.json")
+		c := Check{Name: "hooks " + filepath.Base(conf), OK: true}
+		present, err := hooksIn(settings)
+		var missing []string
+		for _, ev := range HookEvents {
+			if !present[ev] {
+				missing = append(missing, ev)
+			}
+		}
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			c.Warn, c.Text = true, tilde(settings)+" not found; its sessions arrive with ingest --all (c copies the hook block)"
+		case err != nil:
+			c.Warn, c.Text = true, tilde(settings)+": "+err.Error()
+		case len(missing) == 0:
+			c.Text = tilde(settings) + ": " + strings.Join(HookEvents, ", ")
+		default:
+			c.Warn, c.Text = true, tilde(settings)+" lacks "+strings.Join(missing, ", ")+"; its sessions arrive with ingest --all (c copies the hook block)"
+		}
+		c.Block, c.BlockTitle = jsonBlock(ClaudeHooks("total-recall")), "hook block for "+tilde(settings)
+		out = append(out, c)
+	}
+	return out
+}

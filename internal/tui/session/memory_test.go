@@ -41,7 +41,14 @@ func TestMemoryKey(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("no command")
 			}
-			if got, ok := cmd().(OpenMemory); !ok || got != tt.want {
+			got, ok := cmd().(OpenMemory)
+			// The transcript of the session goes along (#530).
+			if ok && strings.HasSuffix(got.Source, ".jsonl") {
+				got.Source = ""
+			} else {
+				t.Errorf("Source = %q, want the transcript", got.Source)
+			}
+			if !ok || got != tt.want {
 				t.Errorf("M sends %+v, want %+v", got, tt.want)
 			}
 		})

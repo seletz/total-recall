@@ -33,14 +33,18 @@ const DefaultToolInputMaxBytes = 1024
 // Adapter reads Claude Code transcripts. It is safe for concurrent use.
 type Adapter struct {
 	// name is the harness name in IDs (HarnessName unless WithHarnessName).
-	name          string
+	name string
+	// dir is the projects dir, extra the further ones (WithProjectsDirs).
 	dir           string
+	extra         []string
 	toolResultMax int
 	toolInputMax  int
 	classifier    Classifier
 	skip          map[string]bool
 	// fileHistory is the directory of the backup copies of edited files
-	// (WithFileHistoryDir); empty leaves them out.
+	// next to dir (WithFileHistoryDir); empty leaves them out. The copies
+	// of a transcript below an extra projects dir are in the file-history
+	// directory next to that one.
 	fileHistory    string
 	fileHistoryMax int64
 	logf           func(format string, args ...any)
@@ -176,28 +180,35 @@ func (a *Adapter) Stats() Stats {
 	return s
 }
 
-// Sources implements harness.Adapter: every *.jsonl below the projects dir,
-// as absolute paths in lexical order. A missing projects dir yields no sources.
+// Sources implements harness.Adapter: every *.jsonl below the projects
+// dirs, as absolute paths in lexical order. A missing projects dir yields
+// no sources; one that is a symbolic link is walked at its target.
 func (a *Adapter) Sources() ([]string, error) {
-	dir, err := a.root()
+	dirs, err := a.projectsDirs()
 	if err != nil {
 		return nil, err
 	}
 	var out []string
-	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == dir && errors.Is(err, fs.ErrNotExist) {
-				return fs.SkipAll
+	for _, pd := range dirs {
+		if !pd.Exists {
+			continue
+		}
+		dir := pd.walk()
+		err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if p == dir && errors.Is(err, fs.ErrNotExist) {
+					return fs.SkipAll
+				}
+				return err
 			}
-			return err
+			if !d.IsDir() && strings.HasSuffix(d.Name(), ".jsonl") {
+				out = append(out, p)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("claude: walk %s: %w", dir, err)
 		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".jsonl") {
-			out = append(out, p)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("claude: walk %s: %w", dir, err)
 	}
 	sort.Strings(out)
 	return out, nil

@@ -1,0 +1,36 @@
+ total-recall        updated 10:00:00         1 search   2 stats   3 activity   4 config  [5 memory] › kompass (arbeit)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ kompass (arbeit)  memory  claude
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ▸ MEMORY.md                                1× │ MEMORY.md
+   review.md                                1× │ kompass (arbeit)  claude
+                                               │ 2026-11-01 17:05
+                                               │────────────────────────────────────────────────────────────────────────
+                                               │ Memory
+                                               │
+                                               │ • [Review](review.md) — what a review in the team expects
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+                                               │
+ 2 files
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter history of file • t timeline • b/f scroll text • esc back • 1 search • 2 stats • ? help • q quit

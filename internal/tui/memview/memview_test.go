@@ -14,7 +14,9 @@ import (
 	"github.com/seletz/total-recall/internal/tui/tuitest"
 )
 
-// kompass is the demo project with several versions and a deletion.
+// kompass is the demo project with several versions and a deletion (in
+// the projects dir of the first login; the second has memory of kompass
+// of its own, #530).
 func kompass(t *testing.T, st *store.Store) store.MemoryProject {
 	t.Helper()
 	ps, err := st.MemoryProjects(context.Background())
@@ -22,7 +24,7 @@ func kompass(t *testing.T, st *store.Store) store.MemoryProject {
 		t.Fatal(err)
 	}
 	for _, p := range ps {
-		if strings.HasSuffix(p.Key, "-kompass") {
+		if strings.HasSuffix(p.Key, "-kompass") && p.Root == demo.Projects {
 			return p
 		}
 	}

@@ -109,10 +109,19 @@ func TestSynthetic(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
 		t.Errorf("%d sources outside %s and the Crush and OpenCode databases", n, demo.Projects)
 	}
-	// The memory was scanned in the demo's projects dir (#495) and
-	// Cowork's sessions directory (#498).
-	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE root NOT IN (?, ?)", demo.Projects, demo.CoworkDir); n != 0 {
+	// The memory was scanned in the demo's projects dir (#495), the one
+	// of the second login (#530) and Cowork's sessions directory (#498).
+	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE root NOT IN (?, ?, ?)", demo.Projects, demo.AccountProjects, demo.CoworkDir); n != 0 {
 		t.Errorf("%d memory projects with a root other than %s", n, demo.Projects)
+	}
+	// kompass has memory in both projects dirs: two projects, one per
+	// root, each with its own files and the cwd of the archived sessions.
+	if n := count(t, db, "SELECT count(*) FROM memory_projects WHERE harness = 'claude' AND key = '-home-mara-src-kompass' AND cwd = ? AND root IN (?, ?)",
+		demo.Home+"/src/kompass", demo.Projects, demo.AccountProjects); n != 2 {
+		t.Errorf("%d memory projects of kompass, want one per projects dir", n)
+	}
+	if n := count(t, db, "SELECT count(*) FROM memory_files f JOIN memory_projects p ON p.id = f.project_id WHERE p.root = ?", demo.AccountProjects); n != 2 {
+		t.Errorf("%d memory files of the second login, want 2", n)
 	}
 	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ? AND s.path <> ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
 		t.Errorf("%d events without a source or with one outside %s and the Crush and OpenCode databases", n, demo.Projects)

@@ -52,6 +52,10 @@ const (
 	// the origin of its transcripts. The generator writes them to a
 	// temporary directory, whose path never ends up in the archive.
 	Projects = Home + "/.claude/projects"
+	// AccountProjects is the projects directory of a second login with
+	// its own configuration directory (CLAUDE_CONFIG_DIR, #530): it holds
+	// memory of kompass of its own, no transcripts.
+	AccountProjects = Home + "/.claude-accounts/arbeit/projects"
 	// Query is the search of the search and session screenshots; the
 	// conversations of October answer it, the invented filler never does.
 	Query = "goreleaser cask"
@@ -117,6 +121,9 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
+	// The second login's projects dir; its memory is written after the
+	// replay, so the scans of the earlier states do not see it.
+	accounts := filepath.Join(tmp, "accounts", "arbeit", "projects")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
@@ -139,7 +146,7 @@ func Build(ctx context.Context, path string) (Summary, error) {
 		// Cowork right after Claude Code: the sequence numbers end with
 		// the OpenCode sessions, as before Cowork joined (the analytics
 		// tests hold back the last events of a session).
-		Adapters: []harness.Adapter{claude.New(projects, claude.WithFileHistoryDir(fileHistoryDir(projects))),
+		Adapters: []harness.Adapter{claude.New(projects, claude.WithProjectsDirs(accounts), claude.WithFileHistoryDir(fileHistoryDir(projects))),
 			cowork.New(coworkDir),
 			claudeai.New([]string{aiExport}, claudeai.WithProjectFolders(claudeAIFolders())),
 			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)),
@@ -162,6 +169,9 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := writeMemory(projects); err != nil {
 		return Summary{}, err
 	}
+	if err := writeAccountMemory(accounts); err != nil {
+		return Summary{}, err
+	}
 	clock = Now
 	sum, err := ingest.All(ctx, deps)
 	if err != nil {
@@ -173,10 +183,10 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	moves := [][2]string{{projects, Projects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}, {aiExport, ClaudeAIExport}}
+	moves := [][2]string{{projects, Projects}, {accounts, AccountProjects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}, {aiExport, ClaudeAIExport}}
 	// The memory keeps its root with symbolic links resolved (macOS: /var
 	// is /private/var).
-	for _, m := range [][2]string{{projects, Projects}, {coworkDir, CoworkDir}} {
+	for _, m := range [][2]string{{projects, Projects}, {accounts, AccountProjects}, {coworkDir, CoworkDir}} {
 		if real, err := filepath.EvalSymlinks(m[0]); err == nil && real != m[0] {
 			moves = append(moves, [2]string{real, m[1]})
 		}

@@ -46,6 +46,10 @@ type OpenAttachments struct {
 type OpenMemory struct {
 	Key, Remote string
 	Dir         bool
+	// Source is the transcript of the session (the first event that
+	// names one), "" without: with memory of the project in more than
+	// one projects dir it picks the one the transcript lies in (#530).
+	Source string
 }
 
 // Notice is the answer of the app to OpenMemory when the project has no
@@ -406,6 +410,12 @@ func (m Model) memory() (tea.Model, tea.Cmd) {
 	if o.Key == "" {
 		m.notice = "no project for this session"
 		return m, nil
+	}
+	for _, e := range m.events {
+		if e.SourcePath != "" {
+			o.Source = e.SourcePath
+			break
+		}
 	}
 	return m, func() tea.Msg { return o }
 }

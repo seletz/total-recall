@@ -56,6 +56,11 @@ type Env struct {
 	// of them with a local transcript. The setup shot of Cowork renders
 	// against it. nil in Cowork itself.
 	Cowork *Env
+	// Accounts is a home whose config reads a second projects dir, the
+	// one of the login arbeit (projects_dirs, #530), which has no hooks
+	// in its settings.json yet. The setup shot of several accounts
+	// renders against it. nil in Accounts itself.
+	Accounts *Env
 	// Central is a home on the central archive of the demo pool (host
 	// central, both demo hosts delivered to it): the shots of the host
 	// filter and dimension and of the pool page of a receiver render
@@ -111,6 +116,11 @@ func (e *Env) Reset() error {
 	}
 	if e.Cowork != nil {
 		if err := e.Cowork.Reset(); err != nil {
+			return err
+		}
+	}
+	if e.Accounts != nil {
+		if err := e.Accounts.Reset(); err != nil {
 			return err
 		}
 	}
@@ -178,6 +188,10 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		_ = e.Close()
 		return nil, err
 	}
+	if e.Accounts, err = newAccountsHome(filepath.Join(dir, "home-accounts"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
 	if e.Central, err = newConfiguredHome(filepath.Join(dir, "home-central"), pool.Central,
 		"# host = \"host-a\"", "host = \""+demo.CentralHost+"\""); err != nil {
 		_ = e.Close()
@@ -219,6 +233,23 @@ func newConfiguredHome(home, dbPath string, pairs ...string) (*Env, error) {
 	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
 		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
 		return fail(err)
+	}
+	return e, nil
+}
+
+// newAccountsHome lays out the home of the setup shot of several
+// accounts: the demo archive, projects_dirs naming the projects dir of the
+// login arbeit (demo.AccountProjects below the home), which exists, and
+// no settings.json of that login.
+func newAccountsHome(home, dbPath string) (*Env, error) {
+	const rel = ".claude-accounts/arbeit/projects"
+	e, err := newConfiguredHome(home, dbPath, "projects_dirs = []", `projects_dirs = ["~/`+rel+`"]`)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Join(home, filepath.FromSlash(rel)), 0o755); err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	return e, nil
 }
@@ -540,6 +571,9 @@ func (e *Env) Close() error {
 	}
 	if e.Cowork != nil {
 		err = errors.Join(err, e.Cowork.Store.Close())
+	}
+	if e.Accounts != nil {
+		err = errors.Join(err, e.Accounts.Store.Close())
 	}
 	for _, h := range []*Env{e.Central, e.PoolHost} {
 		if h != nil {

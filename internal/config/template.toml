@@ -86,6 +86,11 @@ store_file_history = true
 enabled = true
 # Default: $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects.
 # projects_dir = "~/.claude/projects"
+# Further projects dirs, e.g. of accounts with their own CLAUDE_CONFIG_DIR;
+# a link to a dir already read is read once.
+projects_dirs = []
+# Also read <dir>/projects of every login in account_registry.
+projects_from_registry = false
 # Record types to skip in addition to the built-in exclusions.
 skip_record_types = []
 

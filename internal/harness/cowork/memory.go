@@ -41,6 +41,10 @@ func (a *Adapter) Memory() ([]harness.MemoryProject, bool, error) {
 	} else if err != nil {
 		return nil, false, fmt.Errorf("cowork: memory: %w", err)
 	}
+	resolved, err := a.memoryRoot()
+	if err != nil {
+		return nil, true, err
+	}
 	sessions, err := a.sessionDirs()
 	if err != nil {
 		return nil, true, err
@@ -76,15 +80,25 @@ func (a *Adapter) Memory() ([]harness.MemoryProject, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		out = append(out, harness.MemoryProject{Key: filepath.ToSlash(key), Files: files})
+		out = append(out, harness.MemoryProject{Key: filepath.ToSlash(key), Root: resolved, Files: files})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out, true, nil
 }
 
-// MemoryRoot implements harness.MemoryRooter: the sessions directory,
+// MemoryRoots implements harness.MemoryRooter: the sessions directory,
 // absolute and with symbolic links resolved.
-func (a *Adapter) MemoryRoot() (string, error) {
+func (a *Adapter) MemoryRoots() ([]string, error) {
+	r, err := a.memoryRoot()
+	if err != nil {
+		return nil, err
+	}
+	return []string{r}, nil
+}
+
+// memoryRoot is the sessions directory, absolute and with symbolic links
+// resolved.
+func (a *Adapter) memoryRoot() (string, error) {
 	root, err := filepath.Abs(a.dir)
 	if err != nil {
 		return "", err

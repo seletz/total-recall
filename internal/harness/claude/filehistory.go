@@ -82,7 +82,7 @@ func WithLogf(f func(format string, args ...any)) Option {
 // of another type, or one without copies to add, comes back as it is.
 func (p *parser) fileHistory(typ string, line []byte) ([]byte, []blobref.Attachment) {
 	prefix, ok := fileHistoryTypes[typ]
-	if !ok || p.a.fileHistory == "" || !bytes.Contains(line, []byte("backupFileName")) {
+	if !ok || p.history == "" || !bytes.Contains(line, []byte("backupFileName")) {
 		return line, nil
 	}
 	out, atts, err := blobref.Annotate(line, func(path string, f blobref.Fields) (string, string, []byte, bool) {
@@ -115,7 +115,7 @@ func validBackupName(name string) bool {
 // false (and the counters updated) when it is missing, over the cap or
 // unreadable.
 func (p *parser) readBackup(name string) (data []byte, mediaType string, ok bool) {
-	path := filepath.Join(p.a.fileHistory, p.file.base, name)
+	path := filepath.Join(p.history, p.file.base, name)
 	fi, err := os.Stat(path)
 	if err != nil {
 		p.missing++

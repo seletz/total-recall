@@ -89,7 +89,7 @@ func TestWriteMemoryVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ps := state[memKey]
+	ps := state[MemoryRef{Key: memKey}]
 	if ps.Cwd != "/w/kompass" || len(ps.Files) != 2 || !ps.Files["build.md"].MTime.Equal(ts("2026-10-02T09:00:00Z")) ||
 		ps.Files["build.md"].SHA256 != blobref.Hash([]byte(memBuild)) || ps.Files["build.md"].Size != int64(len(memBuild)) {
 		t.Errorf("state = %+v", ps)
@@ -343,7 +343,7 @@ func TestWriteMemoryCwd(t *testing.T) {
 	// An empty cwd keeps the stored one.
 	writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Observed: ts("2026-10-03T10:00:00Z")})
 	state, err := s.MemoryState(ctx, memHarness)
-	if err != nil || state[memKey].Cwd != "/w/kompass" || len(state[memKey].Files) != 0 {
+	if err != nil || state[MemoryRef{Key: memKey}].Cwd != "/w/kompass" || len(state[MemoryRef{Key: memKey}].Files) != 0 {
 		t.Errorf("state = %+v, %v", state, err)
 	}
 	if other, _ := s.MemoryState(ctx, "other"); len(other) != 0 {
@@ -351,21 +351,40 @@ func TestWriteMemoryCwd(t *testing.T) {
 	}
 }
 
-// TestWriteMemoryRoot: the root a project was seen in is kept, an empty
-// one keeps the stored root, a new one replaces it (#495).
+// TestWriteMemoryRoot: a project is named by harness, root and key
+// (#530): the same key in two roots is two projects with their own
+// files; a project stored before the root was kept (root "") goes to the
+// first root that names its key, keeping its id and files (#495).
 func TestWriteMemoryRoot(t *testing.T) {
 	s, _ := openTestStore(t)
-	for _, tc := range []struct{ root, want string }{
-		{"", ""},
-		{"/home/a/.claude/projects", "/home/a/.claude/projects"},
-		{"", "/home/a/.claude/projects"},
-		{"/home/b/.claude/projects", "/home/b/.claude/projects"},
-	} {
-		writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Root: tc.root, Observed: ts("2026-10-01T10:00:00Z")})
-		state, err := s.MemoryState(ctx, memHarness)
-		if err != nil || state[memKey].Root != tc.want {
-			t.Errorf("root %q: state = %+v, %v; want root %q", tc.root, state[memKey], err, tc.want)
+	const rootA, rootB = "/home/a/.claude/projects", "/home/b/.claude/projects"
+	file := func(content string) []MemoryChange {
+		return []MemoryChange{{Path: "MEMORY.md", Size: int64(len(content)), MTime: ts("2026-10-01T09:00:00Z"), Content: []byte(content)}}
+	}
+	writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Observed: ts("2026-10-01T10:00:00Z"), Changes: file("old")})
+	writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Root: rootA, Observed: ts("2026-10-02T10:00:00Z")})
+	writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Root: rootB, Observed: ts("2026-10-03T10:00:00Z"), Changes: file("b")})
+	// The second account's project does not take the first one's.
+	writeMemory(t, s, MemoryUpdate{Harness: memHarness, Key: memKey, Root: rootA, Observed: ts("2026-10-04T10:00:00Z"), Changes: file("a")})
+	state, err := s.MemoryState(ctx, memHarness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state) != 2 {
+		t.Fatalf("state = %+v, want the projects of two roots", state)
+	}
+	for root, want := range map[string]string{rootA: "a", rootB: "b"} {
+		if got := state[MemoryRef{Root: root, Key: memKey}].Files["MEMORY.md"].SHA256; got != blobref.Hash([]byte(want)) {
+			t.Errorf("%s: MEMORY.md = %s, want the hash of %q", root, got, want)
 		}
+	}
+	ps, err := s.MemoryProjects(ctx)
+	if err != nil || len(ps) != 2 {
+		t.Fatalf("MemoryProjects = %+v, %v", ps, err)
+	}
+	// The project from before keeps its id and its two versions in root A.
+	if ps[0].Root != rootA || ps[0].ID != 1 || ps[0].Versions != 2 || ps[1].Root != rootB || ps[1].Versions != 1 {
+		t.Errorf("MemoryProjects = %+v", ps)
 	}
 }
 

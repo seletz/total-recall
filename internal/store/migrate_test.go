@@ -168,6 +168,12 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 					}
 				}
 			}
+			// From v14 on a project has a root; migration 15 keeps it.
+			if k >= 14 {
+				if _, err := db.ExecContext(ctx, `UPDATE memory_projects SET root = '/r' WHERE id = 7`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			// A source of a database harness (cursor, not a byte offset) on
 			// the same path name as nothing else: id and cursor survive.
 			if k >= 5 {
@@ -343,12 +349,21 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			checks["SELECT count(*) FROM sessions WHERE host <> ''"] = 0
 			checks["SELECT count(*) FROM pragma_index_list('sources') WHERE \"unique\" = 1"] = 1
 			checks["SELECT count(*) FROM pragma_index_list('memory_projects') WHERE \"unique\" = 1"] = 1
+			// Migration 15: unique per host, harness, root and key.
+			checks["SELECT count(*) FROM pragma_index_list('memory_projects') l, pragma_index_info(l.name) i WHERE l.\"unique\" = 1"] = 4
+			checks["SELECT count(*) FROM sqlite_master WHERE name = 'memory_projects_v15'"] = 0
 			checks["SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('push_state', 'pool_hosts')"] = 2
 			checks["SELECT count(*) FROM sqlite_master WHERE name IN ('sources_v13', 'memory_projects_v13')"] = 0
 			if k >= 8 {
 				checks["SELECT count(*) FROM memory_projects WHERE id = 7 AND host = '' AND key = '-w' AND cwd = '/w'"] = 1
 				checks["SELECT count(*) FROM memory_files f JOIN memory_projects p ON p.id = f.project_id WHERE f.id = 5 AND p.id = 7"] = 1
 				checks["SELECT count(*) FROM memory_versions WHERE file_id = 5"] = 1
+				// Migration 15: the root survives the rebuild ('' before v14).
+				root := ""
+				if k >= 14 {
+					root = "/r"
+				}
+				checks["SELECT count(*) FROM memory_projects WHERE id = 7 AND root = '"+root+"'"] = 1
 				stamped := "IS NULL"
 				if k >= 12 {
 					stamped = "IS NOT NULL"
@@ -463,15 +478,17 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				t.Errorf("meta rows after migration = %d", n)
 			}
 			// Migration 8: memory is written, versioned and searchable on the
-			// migrated archive; its content shares the blobs table.
-			if _, err := s.WriteMemory(ctx, MemoryUpdate{Harness: "claude", Key: "-w", Cwd: "/w", Changes: []MemoryChange{
+			// migrated archive; its content shares the blobs table. The
+			// project of root /r is the sample's (a row from before v14
+			// takes the root).
+			if _, err := s.WriteMemory(ctx, MemoryUpdate{Harness: "claude", Key: "-w", Root: "/r", Cwd: "/w", Changes: []MemoryChange{
 				{Path: "MEMORY.md", Content: []byte("migration memory"), MTime: ts("2026-10-01T12:00:00Z")}}}); err != nil {
 				t.Fatalf("memory after migration: %v", err)
 			}
 			if hits, err := s.SearchMemory(ctx, "migration", MemorySearchOptions{}); err != nil || len(hits) != 1 {
 				t.Errorf("memory search after migration = %+v, %v", hits, err)
 			}
-			if ps, err := s.MemoryProjects(ctx); err != nil || len(ps) != 1 || ps[0].GitRoot != "/w" {
+			if ps, err := s.MemoryProjects(ctx); err != nil || len(ps) != 1 || ps[0].GitRoot != "/w" || ps[0].Root != "/r" {
 				t.Errorf("memory projects after migration = %+v, %v", ps, err)
 			}
 			// Migration 5 reports its progress per batch and at the end

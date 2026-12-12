@@ -3,6 +3,7 @@ package project
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/seletz/total-recall/internal/store"
@@ -119,4 +120,72 @@ func MemoryLabel(name string, p store.MemoryProject, path, source string) string
 		return path[strings.LastIndex(path, "/")+1:]
 	}
 	return name
+}
+
+// RootLabel names the root of a memory project briefly: the name of the
+// configuration directory that holds the projects dir (".claude",
+// "zweit" for ~/.claude-accounts/zweit/projects); "" for no root.
+func RootLabel(root string) string {
+	if root == "" {
+		return ""
+	}
+	return filepath.Base(filepath.Dir(root))
+}
+
+// RootLabels returns, by project ID, the RootLabel of the projects that
+// need one to be told apart: the same harness and key in more than one
+// root (Claude Code with a projects dir per account, #530). Other projects
+// have no entry, so a single account shows what it showed before.
+func RootLabels(ps []store.MemoryProject) map[int64]string {
+	roots := map[[2]string]map[string]bool{}
+	for _, p := range ps {
+		k := [2]string{p.Harness, p.Key}
+		if roots[k] == nil {
+			roots[k] = map[string]bool{}
+		}
+		roots[k][p.Root] = true
+	}
+	out := map[int64]string{}
+	for _, p := range ps {
+		if len(roots[[2]string{p.Harness, p.Key}]) > 1 {
+			out[p.ID] = RootLabel(p.Root)
+			if out[p.ID] == "" {
+				out[p.ID] = "unknown"
+			}
+		}
+	}
+	return out
+}
+
+// MemoryOfSource picks, of the memory projects ids of one project, the one
+// whose root holds the transcript source (Claude Code: the projects dir
+// the session was written to, one per account, #530), symbolic links of
+// the transcript's directory resolved when it exists; else the first.
+func MemoryOfSource(ids []int64, ps []store.MemoryProject, source string) int64 {
+	if len(ids) == 0 {
+		return 0
+	}
+	if source == "" {
+		return ids[0]
+	}
+	paths := []string{source}
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(source)); err == nil {
+		paths = append(paths, filepath.Join(dir, filepath.Base(source)))
+	}
+	roots := make(map[int64]string, len(ps))
+	for _, p := range ps {
+		roots[p.ID] = p.Root
+	}
+	for _, id := range ids {
+		r := roots[id]
+		if r == "" {
+			continue
+		}
+		for _, p := range paths {
+			if strings.HasPrefix(p, r+string(filepath.Separator)) {
+				return id
+			}
+		}
+	}
+	return ids[0]
 }

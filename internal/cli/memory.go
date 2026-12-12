@@ -32,6 +32,7 @@ type MemoryFileJSON struct {
 	ProjectPath       NullString `json:"project_path"`
 	ProjectPathSource string     `json:"project_path_source"`
 	ProjectKey        string     `json:"project_key"`
+	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
 	Cwd               NullString `json:"cwd"`
 	GitRoot           NullString `json:"git_root"`
@@ -41,6 +42,8 @@ type MemoryFileJSON struct {
 	Deleted           bool       `json:"deleted"`
 	Changed           string     `json:"changed"`
 	Versions          int        `json:"versions"`
+	// display is the project in the table (memProject.display).
+	display string
 }
 
 // MemoryVersionJSON is one version of `memory --history FILE --json`,
@@ -52,6 +55,7 @@ type MemoryVersionJSON struct {
 	ProjectPath       NullString `json:"project_path"`
 	ProjectPathSource string     `json:"project_path_source"`
 	ProjectKey        string     `json:"project_key"`
+	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
 	Path              string     `json:"path"`
 	TS                string     `json:"ts"`
@@ -73,6 +77,7 @@ type MemoryEventJSON struct {
 	ProjectPath       NullString `json:"project_path"`
 	ProjectPathSource string     `json:"project_path_source"`
 	ProjectKey        string     `json:"project_key"`
+	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
 	Path              string     `json:"path"`
 	Kind              string     `json:"kind"`
@@ -93,6 +98,7 @@ type MemoryHitJSON struct {
 	ProjectPath       NullString `json:"project_path"`
 	ProjectPathSource string     `json:"project_path_source"`
 	ProjectKey        string     `json:"project_key"`
+	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
 	Path              string     `json:"path"`
 	SHA256            NullString `json:"sha256"`
@@ -117,6 +123,19 @@ type memProject struct {
 	// the memory tab of the TUI (project.MemoryPath); "" while unknown,
 	// PathSource says where it comes from.
 	Path, PathSource string
+	// RootLabel names the projects dir (project.RootLabel) when the same
+	// harness and key has memory in more than one (one per account,
+	// #530); "" otherwise.
+	RootLabel string
+}
+
+// display is the project in a table: the name, with the projects dir in
+// parentheses when the same project has memory in another one (#530).
+func (p memProject) display() string {
+	if p.RootLabel == "" {
+		return p.Name
+	}
+	return p.Name + " (" + p.RootLabel + ")"
 }
 
 // memoryProjects loads the memory projects and names them like
@@ -150,8 +169,9 @@ func memoryProjects(ctx context.Context, st *store.Store, cfg *config.Config) ([
 	}
 	names := res.Names(keys, dirs, cfg.Home)
 	out := make([]memProject, len(ps))
+	roots := project.RootLabels(ps)
 	for i, p := range ps {
-		out[i] = memProject{MemoryProject: p, Name: p.Key}
+		out[i] = memProject{MemoryProject: p, Name: p.Key, RootLabel: roots[p.ID]}
 		out[i].Path, out[i].PathSource = project.MemoryPath(p, cfg.Home)
 		if raw[i] != "" {
 			out[i].Name = names[raw[i]]
@@ -161,13 +181,19 @@ func memoryProjects(ctx context.Context, st *store.Store, cfg *config.Config) ([
 		if out[i].Name != out[j].Name {
 			return out[i].Name < out[j].Name
 		}
-		return out[i].Path < out[j].Path
+		if out[i].Path != out[j].Path {
+			return out[i].Path < out[j].Path
+		}
+		return out[i].RootLabel < out[j].RootLabel
 	})
 	return out, nil
 }
 
 // selectProjects returns the projects --project names: exact matches of
-// the native key or cwd first (they name one memory directory), else exact
+// the native key, the cwd, the directory of the memory in its projects
+// dir (<root>/<key>, with or without /memory) or the label of a table row
+// with the account ("kompass (arbeit)"), which name one account's memory
+// when the same project has memory in two (#530), first, else exact
 // matches of the name or git root (a worktree shares the git root of its
 // repository), else every project with ref in one of them or in the remote
 // URL. Empty ref selects all. ref is cleaned like a path first, so the
@@ -179,8 +205,12 @@ func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 	ref = filepath.Clean(ref)
 	var dir, exact, part []memProject
 	for _, p := range ps {
-		switch ref {
-		case p.Key, p.Cwd:
+		switch {
+		case ref == p.Key, ref == p.Cwd:
+			dir = append(dir, p)
+		case p.Root != "" && (ref == filepath.Join(p.Root, p.Key) || ref == filepath.Join(p.Root, p.Key, "memory")):
+			dir = append(dir, p)
+		case p.RootLabel != "" && ref == p.display():
 			dir = append(dir, p)
 		}
 		switch ref {
@@ -207,24 +237,34 @@ func selectProjects(ps []memProject, ref string) ([]memProject, error) {
 
 // projectLabels names the projects for a message: the name; with the path
 // when several share the name; with the native key when several share name
-// and path (two harnesses in one directory). Each label tells one project
-// apart, and the name alone or the part in parentheses selects it with
+// and path (two harnesses in one directory). A project with memory in the
+// projects dirs of two accounts (#530) is named as in the table, with the
+// account ("kompass (arbeit)"), or, when that is not unique either, with
+// its memory directory. Each label tells one project apart: the label of
+// an account, the name alone or the part in parentheses selects it with
 // --project.
 func projectLabels(ps []memProject) []string {
-	names, paths := map[string]int{}, map[[2]string]int{}
+	names, paths, shown := map[string]int{}, map[[2]string]int{}, map[string]int{}
 	for _, p := range ps {
 		names[p.Name]++
 		paths[[2]string{p.Name, p.Path}]++
+		shown[p.display()]++
 	}
 	out := make([]string, len(ps))
 	for i, p := range ps {
-		out[i] = p.Name
-		if names[p.Name] > 1 {
+		switch {
+		case p.RootLabel != "" && shown[p.display()] == 1:
+			out[i] = p.display()
+		case p.RootLabel != "":
+			out[i] = p.Name + " (" + filepath.Join(p.Root, p.Key) + ")"
+		case names[p.Name] > 1:
 			where := p.Path
 			if where == "" || paths[[2]string{p.Name, p.Path}] > 1 {
 				where = p.Key
 			}
-			out[i] += " (" + where + ")"
+			out[i] = p.Name + " (" + where + ")"
+		default:
+			out[i] = p.Name
 		}
 	}
 	return out
@@ -323,14 +363,14 @@ versioned, redacted, deletions included.
 			out := make([]MemoryHitJSON, 0, len(hits))
 			for _, h := range hits {
 				p := byID[h.ProjectID]
-				out = append(out, MemoryHitJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, Harness: p.Harness, Path: h.Path, SHA256: NullString(h.SHA256),
+				out = append(out, MemoryHitJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Path: h.Path, SHA256: NullString(h.SHA256),
 					Changed: isoTime(h.Changed), Snippet: NullString(h.Snippet)})
 			}
 			if o.format.IsJSON() {
 				return writeList(o, out)
 			}
 			for i, h := range out {
-				_, _ = fmt.Fprintf(o.w, "%s  %s  %s\n    %s\n", localTime(hits[i].Changed, loc), o.cell(h.Project, 40), h.Path, o.cell(string(h.Snippet), o.width-4))
+				_, _ = fmt.Fprintf(o.w, "%s  %s  %s\n    %s\n", localTime(hits[i].Changed, loc), o.cell(byID[hits[i].ProjectID].display(), 40), h.Path, o.cell(string(h.Snippet), o.width-4))
 			}
 			if len(out) == 0 {
 				_, _ = fmt.Fprintln(e.app.Stderr, "no matches")
@@ -346,11 +386,19 @@ versioned, redacted, deletions included.
 		out := make([]MemoryFileJSON, 0, len(files))
 		for _, f := range files {
 			p := byID[f.ProjectID]
-			out = append(out, MemoryFileJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, Harness: p.Harness, Cwd: NullString(p.Cwd), GitRoot: NullString(p.GitRoot),
-				Path: f.Path, SHA256: NullString(f.SHA256), Bytes: f.Bytes, Deleted: f.Deleted, Changed: isoTime(f.Changed), Versions: f.Versions})
+			out = append(out, MemoryFileJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Cwd: NullString(p.Cwd), GitRoot: NullString(p.GitRoot),
+				Path: f.Path, SHA256: NullString(f.SHA256), Bytes: f.Bytes, Deleted: f.Deleted, Changed: isoTime(f.Changed), Versions: f.Versions, display: p.display()})
 		}
 		// By project name (the store orders by ID), then path.
-		sort.SliceStable(out, func(i, j int) bool { return out[i].Project < out[j].Project })
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Project != out[j].Project {
+				return out[i].Project < out[j].Project
+			}
+			if out[i].ProjectPath != out[j].ProjectPath {
+				return out[i].ProjectPath < out[j].ProjectPath
+			}
+			return out[i].display < out[j].display
+		})
 		if o.format.IsJSON() {
 			return writeList(o, out)
 		}
@@ -361,7 +409,7 @@ versioned, redacted, deletions included.
 				size = "deleted"
 			}
 			changed, _ := time.Parse(store.TimeFormat, f.Changed)
-			rows = append(rows, []string{o.cell(f.Project, 24), o.cell(pathCell(f.ProjectPath), 40), f.Path, localTime(changed, loc), size, strconv.Itoa(f.Versions)})
+			rows = append(rows, []string{o.cell(f.display, 24), o.cell(pathCell(f.ProjectPath), 40), f.Path, localTime(changed, loc), size, strconv.Itoa(f.Versions)})
 		}
 		if len(rows) == 0 {
 			_, _ = fmt.Fprintln(e.app.Stderr, "no memory files")
@@ -403,7 +451,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 		return errKind(ErrKindNotFound, fmt.Errorf("no memory file %q", file))
 	case 1:
 	default:
-		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of %d projects: %s; choose one with --project and the name, or the path or key in parentheses", file, len(found), strings.Join(projectLabels(found), ", ")))
+		return errKind(ErrKindAmbiguous, fmt.Errorf("%q is in the memory of %d projects: %s; choose one with --project and a label as listed (the name alone, or the path or key in parentheses)", file, len(found), strings.Join(projectLabels(found), ", ")))
 	}
 	p := found[0]
 	out := []MemoryVersionJSON{}
@@ -413,7 +461,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 			continue
 		}
 		kept = append(kept, v)
-		out = append(out, MemoryVersionJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, Harness: p.Harness, Path: file, TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed),
+		out = append(out, MemoryVersionJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Path: file, TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed),
 			SHA256: NullString(v.SHA256), Bytes: v.Bytes, Deleted: v.Deleted})
 	}
 	if o.format.IsJSON() {
@@ -429,7 +477,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 			sha = sha[:12]
 		}
 		vv := kept[i]
-		rows = append(rows, []string{localTime(vv.TS, loc), localTime(vv.Observed, loc), size, sha, o.cell(p.Name, 40), file})
+		rows = append(rows, []string{localTime(vv.TS, loc), localTime(vv.Observed, loc), size, sha, o.cell(p.display(), 40), file})
 	}
 	return o.table([]string{"CHANGED", "OBSERVED", "SIZE", "SHA256", "PROJECT", "FILE"}, rows)
 }
@@ -478,7 +526,7 @@ func (e *env) memoryTimeline(ctx context.Context, o *output, st *store.Store, ps
 	out := make([]MemoryEventJSON, 0, len(items))
 	for _, it := range items {
 		v := it.ev.Version
-		j := MemoryEventJSON{Project: it.p.Name, ProjectPath: NullString(it.p.Path), ProjectPathSource: it.p.PathSource, ProjectKey: it.p.Key, Harness: it.p.Harness, Path: it.ev.Path, Kind: it.ev.Kind.String(),
+		j := MemoryEventJSON{Project: it.p.Name, ProjectPath: NullString(it.p.Path), ProjectPathSource: it.p.PathSource, ProjectKey: it.p.Key, MemoryRoot: NullString(it.p.Root), Harness: it.p.Harness, Path: it.ev.Path, Kind: it.ev.Kind.String(),
 			TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed), SHA256: NullString(v.SHA256), Bytes: v.Bytes, DeltaBytes: it.ev.Delta}
 		if it.ev.Kind == memview.Changed {
 			j.PrevTS, j.PrevSHA256 = NullString(isoTime(it.ev.Prev)), NullString(it.ev.PrevSHA)
@@ -495,7 +543,7 @@ func (e *env) memoryTimeline(ctx context.Context, o *output, st *store.Store, ps
 	rows := make([][]string, len(out))
 	for i, j := range out {
 		d := fmt.Sprintf("%+d", j.DeltaBytes)
-		rows[i] = []string{localTime(items[i].ev.Version.TS, loc), j.Kind, o.cell(j.Project, 40), j.Path, d}
+		rows[i] = []string{localTime(items[i].ev.Version.TS, loc), j.Kind, o.cell(items[i].p.display(), 40), j.Path, d}
 	}
 	return o.table([]string{"CHANGED", "KIND", "PROJECT", "FILE", "BYTES"}, rows)
 }

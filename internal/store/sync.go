@@ -214,8 +214,12 @@ type SyncMeta struct {
 // version (content or deletion) and the file's state on disk on the
 // sender (Size, MTime) when the version is the file's current one.
 type SyncMemory struct {
-	Harness    string  `json:"harness"`
-	Key        string  `json:"key"`
+	Harness string `json:"harness"`
+	Key     string `json:"key"`
+	// Root is the projects dir of the memory on the sending host (schema
+	// v15: the same key in two roots is two projects); absent from a
+	// sender before v1.17.0.
+	Root       string  `json:"root,omitempty"`
 	Cwd        string  `json:"cwd,omitempty"`
 	Path       string  `json:"path"`
 	TS         string  `json:"ts"`
@@ -434,7 +438,7 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 		return cs, err
 	}
 
-	rows, err := tx.QueryContext(ctx, `SELECT v.seq, p.harness, p.key, COALESCE(p.cwd, ''), f.path, v.ts, v.observed_at, v.sha256, v.bytes,
+	rows, err := tx.QueryContext(ctx, `SELECT v.seq, p.harness, p.key, p.root, COALESCE(p.cwd, ''), f.path, v.ts, v.observed_at, v.sha256, v.bytes,
 		f.size, COALESCE(f.mtime, ''), f.sha256 IS v.sha256
 		FROM memory_versions v JOIN memory_files f ON f.id = v.file_id JOIN memory_projects p ON p.id = f.project_id
 		WHERE v.seq > ? ORDER BY v.seq`+lim, st.Memory)
@@ -445,7 +449,7 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 	for rows.Next() {
 		var m SyncMemory
 		var current bool
-		if err := rows.Scan(&next.Memory, &m.Harness, &m.Key, &m.Cwd, &m.Path, &m.TS, &m.ObservedAt, &m.SHA256, &m.Bytes,
+		if err := rows.Scan(&next.Memory, &m.Harness, &m.Key, &m.Root, &m.Cwd, &m.Path, &m.TS, &m.ObservedAt, &m.SHA256, &m.Bytes,
 			&m.Size, &m.MTime, &current); err != nil {
 			_ = rows.Close()
 			return cs, fmt.Errorf("store: export memory: %w", err)
@@ -1099,12 +1103,12 @@ func importMemory(ctx context.Context, tx *sql.Tx, host string, m SyncMemory, ch
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (host, harness, key, cwd) VALUES (?, ?, ?, ?)
-		ON CONFLICT(host, harness, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, host, m.Harness, m.Key, nullStr(m.Cwd)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_projects (host, harness, root, key, cwd) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(host, harness, root, key) DO UPDATE SET cwd = COALESCE(excluded.cwd, memory_projects.cwd)`, host, m.Harness, m.Root, m.Key, nullStr(m.Cwd)); err != nil {
 		return fmt.Errorf("store: import memory project %s:%s: %w", m.Harness, m.Key, err)
 	}
 	var pid int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = ? AND harness = ? AND key = ?`, host, m.Harness, m.Key).Scan(&pid); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM memory_projects WHERE host = ? AND harness = ? AND root = ? AND key = ?`, host, m.Harness, m.Root, m.Key).Scan(&pid); err != nil {
 		return fmt.Errorf("store: import memory project %s:%s: %w", m.Harness, m.Key, err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO memory_files (project_id, path) VALUES (?, ?) ON CONFLICT(project_id, path) DO NOTHING`, pid, m.Path); err != nil {

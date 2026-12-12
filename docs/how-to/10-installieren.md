@@ -124,6 +124,20 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.17.0 (Schema v15)** macht das Gedächtnis eindeutig je projects-Ordner ([#530](https://github.com/seletz/total-recall/issues/530)): Hat dasselbe Projekt in den Ordnern zweier Konten ein Gedächtnis, sind das zwei Gedächtnisse, statt dass das Projekt bei jedem Lauf zwischen den Ordnern umzieht. Die Migration baut nur die kleine Tabelle `memory_projects` neu auf, mit ihren IDs und Ordnern, und dauert Millisekunden (auf einer Kopie mit 1,7 GB: 285 ms, mit der Sicherungskopie 2,7 s); Zeilen, Fassungen und Inhalte bleiben, wie sie sind. Schritt 3 und 4 entfallen. Wer mehrere Konten mit eigenen Ordnern nutzt, liest danach [Mehrere Konten mit eigenen Ordnern](21-mehrere-konten.md). Gegen eine Kopie des Demo-Archivs, die v1.16.0 angelegt hat:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (11.1 MiB)
+schema    v14 -> v15, 1 pending migration:
+  v15   memory per projects dir, part 2: memory_projects unique per root, so the same project in two projects dirs (one per account) keeps two memories; rebuilds memory_projects with its ids and roots, moves no other data, seconds even on a large archive
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v14.bak
+space     about 13.8 MiB free needed next to the database (copy and migration)
+store: schema v14 -> v15: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v14.bak
+store: migration v15 applied (18ms)
+migrated v14 -> v15 (57ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v14.bak can be removed once everything works
+```
+
 **v1.16.0 (Schema v14)** merkt sich je Gedächtnis-Projekt, in welchem `projects_dir` es lag ([#495](https://github.com/seletz/total-recall/issues/495)). Vorher markierte ein Lauf über ein anderes Verzeichnis, etwa ein Hook unter einem zweiten Konto mit eigenem `CLAUDE_CONFIG_DIR`, das Gedächtnis aller übrigen Projekte als gelöscht, und der nächste normale Lauf legte es als neue Fassung wieder an. Die Migration fügt nur eine Spalte an und dauert Millisekunden (auf einer Kopie mit 1,6 GB: 2,3 s, fast alles für die Sicherungskopie); Schritt 3 und 4 entfallen. Der nächste Lauf trägt das Verzeichnis nach. Gegen eine Kopie des Demo-Archivs, die v1.15.0 angelegt hat:
 
 ```text
