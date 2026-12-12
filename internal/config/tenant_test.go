@@ -65,15 +65,17 @@ match = "~/src/globex/*"
 }
 
 func TestTenantErrors(t *testing.T) {
+	// wantErr: the file's line ("c.toml:N:") and the entry.
 	for _, c := range []struct {
 		name, content, wantErr string
 	}{
-		{"without name", "[[tenant]]\nmatch = [\"*\"]\n", "tenant[0]"},
-		{"without patterns", "[[tenant]]\nname = \"acme\"\n", "tenant[0]"},
-		{"empty pattern", "[[tenant]]\nname = \"acme\"\nmatch = [\"\"]\n", "tenant[0]"},
-		{"bad name", "[[tenant]]\nname = \"acme corp\"\nmatch = \"*\"\n", "tenant[0]"},
-		{"second entry", "[[tenant]]\nname = \"acme\"\nmatch = \"a\"\n[[tenant]]\nname = \"globex\"\n", "tenant[1]"},
-		{"bad account tenant", "[[account]]\nid = \"a\"\ntenant = \"a/b\"\n", "account[0]"},
+		{"without name", "[[tenant]]\nmatch = [\"*\"]\n", "c.toml:1: tenant[0]"},
+		{"without patterns", "[[tenant]]\nname = \"acme\"\n", "c.toml:1: tenant[0]"},
+		{"empty pattern", "[[tenant]]\nname = \"acme\"\nmatch = [\"\"]\n", "c.toml:3: tenant[0]"},
+		{"bad name", "[[tenant]]\nname = \"acme corp\"\nmatch = \"*\"\n", "c.toml:2: tenant[0]"},
+		{"umlaut", "[[tenant]]\nname = \"bäcker\"\nmatch = \"*\"\n", "c.toml:2: tenant[0]"},
+		{"second entry", "[[tenant]]\nname = \"acme\"\nmatch = \"a\"\n[[tenant]]\nname = \"globex\"\n", "c.toml:4: tenant[1]"},
+		{"bad account tenant", "[[account]]\nid = \"a\"\ntenant = \"a/b\"\n", "c.toml:3: account[0]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := writeFile(t, t.TempDir(), "c.toml", c.content)
@@ -89,8 +91,21 @@ func TestTenantErrors(t *testing.T) {
 			}
 		})
 	}
+	// Names are compared exactly: Acme and acme are two tenants.
+	p := writeFile(t, t.TempDir(), "c.toml", "[[tenant]]\nname = \"Acme\"\nmatch = \"/w/*\"\n[[tenant]]\nname = \"acme\"\nmatch = \"/w/x\"\n")
+	cfg, err := Load(Options{GOOS: "linux", Home: "/home/u", Getenv: env(nil), ConfigFile: p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := cfg.TenantResolver()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Resolve(tenant.Facts{Key: "/w/x"}); got.Reason != tenant.ReasonAmbiguous || len(got.Candidates) != 2 {
+		t.Errorf("Acme and acme = %+v, want ambiguous", got)
+	}
 	// An account with only a tenant is complete.
-	p := writeFile(t, t.TempDir(), "c.toml", "[[account]]\nid = \"a\"\ntenant = \"acme\"\n")
+	p = writeFile(t, t.TempDir(), "c.toml", "[[account]]\nid = \"a\"\ntenant = \"acme\"\n")
 	if _, err := Load(Options{GOOS: "linux", Home: "/home/u", Getenv: env(nil), ConfigFile: p}); err != nil {
 		t.Errorf("account with a tenant only: %v", err)
 	}

@@ -33,6 +33,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/account"
 	"github.com/seletz/total-recall/internal/canvas"
+	"github.com/seletz/total-recall/internal/config/tomledit"
 	"github.com/seletz/total-recall/internal/figure"
 	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/tenant"
@@ -164,6 +165,8 @@ type Config struct {
 	// opts are the options the configuration was loaded with; SetValue
 	// loads the edited file with the same ones.
 	opts Options
+	// text is the file as read, for the line of an entry in an error.
+	text string
 	// defaultValues are the built-in values of every key as Entries
 	// formats them (Default); fileKeys are the keys the file sets, even
 	// those an environment variable or a flag overrides (Reset).
@@ -1029,6 +1032,7 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	if err != nil {
 		return fmt.Errorf("config %s: %w", c.Path, err)
 	}
+	c.text = string(b)
 	if und := md.Undecoded(); len(und) > 0 {
 		names := make([]string, len(und))
 		for i, k := range und {
@@ -1225,7 +1229,7 @@ func (c *Config) TenantResolver() (tenant.Resolver, error) {
 	for i, a := range c.AccountEntries {
 		if a.Tenant != "" {
 			if err := tenant.ValidName(a.Tenant); err != nil {
-				return tenant.Resolver{}, fmt.Errorf("config: account[%d]: %w", i, err)
+				return tenant.Resolver{}, fmt.Errorf("config: %saccount[%d]: %w", c.entryLine("account", i, "tenant"), i, err)
 			}
 		}
 	}
@@ -1233,11 +1237,29 @@ func (c *Config) TenantResolver() (tenant.Resolver, error) {
 	for i, t := range c.Tenants {
 		r, err := tenant.NewRule(t.Name, t.Match)
 		if err != nil {
-			return tenant.Resolver{}, fmt.Errorf("config: tenant[%d]: %w", i, err)
+			key := "name"
+			if tenant.ValidName(t.Name) == nil {
+				key = "match"
+			}
+			return tenant.Resolver{}, fmt.Errorf("config: %stenant[%d]: %w", c.entryLine("tenant", i, key), i, err)
 		}
 		rules = append(rules, r)
 	}
 	return tenant.NewResolver(rules, c.Home), nil
+}
+
+// entryLine is "<file>:<line>: " for key in the i-th [[table]] of the
+// config file (the table's header when the key is missing), "" when the
+// file has no such table (an inline array, or no file).
+func (c *Config) entryLine(table string, i int, key string) string {
+	if c.text == "" {
+		return ""
+	}
+	n := tomledit.Parse(c.text).ArrayTableKeyLine(table, i, key)
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s:%d: ", c.Path, n)
 }
 
 // compileProjects builds the definitions of the raw entries, leaving out

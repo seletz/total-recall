@@ -924,3 +924,27 @@ func Save(path, text string) error {
 	}
 	return nil
 }
+
+// ArrayTableKeyLine returns the line (1-based) of key in the i-th table
+// [[table]] of the document, the line of its header when the key is not
+// there, and 0 when there is no such table (an inline array of tables
+// has no header).
+func (d *Document) ArrayTableKeyLine(table string, i int, key string) int {
+	s := d.scan()
+	n := 0
+	for h, hd := range s.headers {
+		if !hd.array || !samePath(hd.path, []string{table}) {
+			continue
+		}
+		if n++; n <= i {
+			continue
+		}
+		for _, e := range s.entries {
+			if e.table == h && samePath(e.key, []string{key}) {
+				return e.start + 1
+			}
+		}
+		return hd.line + 1
+	}
+	return 0
+}
