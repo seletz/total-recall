@@ -48,3 +48,28 @@ func TestIngestAssignsTenants(t *testing.T) {
 		t.Errorf("second run moved the revision %d -> %d", before.Revision, after.Revision)
 	}
 }
+
+// TestIngestFirstRuleAssignsAll: an archive ingested without tenants keeps
+// them NULL; the first ingest after a rule was added assigns every
+// session, also the old ones it reads nothing new of.
+func TestIngestFirstRuleAssignsAll(t *testing.T) {
+	e := newEnv(t)
+	tf.Small(t, e.dir)
+	if _, err := All(ctx, e.deps); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(t, "SELECT count(*) FROM sessions WHERE tenant IS NOT NULL OR tenant_review IS NOT NULL"); n != 0 {
+		t.Fatalf("%d sessions assigned without tenants", n)
+	}
+	e.deps.Tenants = func(store.TenantInput) store.TenantAssignment {
+		return store.TenantAssignment{Tenant: "acme", Source: "rule"}
+	}
+	sum, err := All(ctx, e.deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := e.count(t, "SELECT count(*) FROM sessions")
+	if sum.Events != 0 || sum.Tenants != sessions || e.count(t, "SELECT count(*) FROM sessions WHERE tenant = 'acme'") != sessions {
+		t.Errorf("first run with a rule: %d events, %d tenants assigned of %d sessions", sum.Events, sum.Tenants, sessions)
+	}
+}
