@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -469,6 +470,58 @@ INSERT INTO memory_projects_v15 (id, host, harness, root, key, cwd)
 DROP TABLE memory_projects;
 ALTER TABLE memory_projects_v15 RENAME TO memory_projects;
 `,
+	// 16 (#523): the tenant of a session. tenant and tenant_source
+	// (account, rule, manual) say who the session belongs to;
+	// tenant_review (ambiguous, no_match) and tenant_candidates (a JSON
+	// list) say why it has none and is on the review list. All NULL: not
+	// assigned yet (a session from before; the next ingest or tenant
+	// recompute assigns it). tenant_exits records every time a session
+	// leaves a tenant or the review list (tenant NULL), with its own
+	// revision, so a reader of one tenant learns of the session that is no
+	// longer his; archive_meta tenant_exits_pruned_rev is the highest
+	// revision a maintenance prune of the exits removed (0: none), below
+	// which a reader's cursor has expired; written by triggers, whoever changes the session. The
+	// new columns stamp the session like the others: its revision
+	// triggers are recreated with them.
+	`
+ALTER TABLE sessions ADD COLUMN tenant TEXT CHECK (tenant <> '' AND tenant NOT GLOB '*[^A-Za-z0-9._-]*');
+ALTER TABLE sessions ADD COLUMN tenant_source TEXT CHECK (tenant_source IN ('account', 'rule', 'manual'));
+ALTER TABLE sessions ADD COLUMN tenant_review TEXT CHECK (tenant_review IN ('ambiguous', 'no_match'));
+ALTER TABLE sessions ADD COLUMN tenant_candidates TEXT;
+CREATE INDEX sessions_tenant ON sessions(tenant) WHERE tenant IS NOT NULL;
+CREATE INDEX sessions_tenant_review ON sessions(tenant_review) WHERE tenant_review IS NOT NULL;
+CREATE INDEX sessions_tenant_unassigned ON sessions(id) WHERE tenant IS NULL AND tenant_review IS NULL AND host = '';
+
+CREATE TABLE tenant_exits (
+	id         INTEGER PRIMARY KEY,
+	tenant     TEXT,
+	session_id TEXT NOT NULL,
+	rev        INTEGER NOT NULL,
+	reason     TEXT NOT NULL CHECK (reason IN ('deleted', 'tenant_changed'))
+);
+CREATE INDEX tenant_exits_tenant_rev ON tenant_exits(tenant, rev);
+INSERT INTO archive_meta (key, value) VALUES ('tenant_exits_pruned_rev', '0');
+
+CREATE TRIGGER sessions_tenant_exit_au AFTER UPDATE OF tenant, tenant_review ON sessions
+WHEN (old.tenant IS NOT NULL OR old.tenant_review IS NOT NULL)
+	AND (old.tenant IS NOT new.tenant OR (new.tenant IS NULL AND new.tenant_review IS NULL))
+BEGIN
+	UPDATE archive_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision';
+	INSERT INTO tenant_exits (tenant, session_id, rev, reason)
+		VALUES (old.tenant, old.id, (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision'), 'tenant_changed');
+END;
+CREATE TRIGGER sessions_tenant_exit_ad AFTER DELETE ON sessions
+WHEN old.tenant IS NOT NULL OR old.tenant_review IS NOT NULL
+BEGIN
+	UPDATE archive_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision';
+	INSERT INTO tenant_exits (tenant, session_id, rev, reason)
+		VALUES (old.tenant, old.id, (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision'), 'deleted');
+END;
+
+DROP TRIGGER sessions_revision_ai;
+DROP TRIGGER sessions_revision_au;
+DROP TRIGGER sessions_revision_ad;
+` + revisionTriggersFor([]revisionTable{revisionSessionsV16}),
 }
 
 // migrationNoFK are the migrations that rebuild a table other tables
@@ -509,6 +562,8 @@ var migrationNotes = []migrationNote{
 		"moves no data, the next memory scan fills it"},
 	{Summary: "memory per projects dir, part 2: memory_projects unique per root, so the same project in two projects dirs (one per account) keeps two memories; " +
 		"rebuilds memory_projects with its ids and roots, moves no other data, seconds even on a large archive"},
+	{Summary: "tenants: sessions.tenant, tenant_source, tenant_review and tenant_candidates, and tenant_exits for the sessions that leave a tenant; " +
+		"moves no data, the next ingest or `tenant recompute` assigns the tenants"},
 }
 
 // migrationNote is the description of one migration.
@@ -584,13 +639,18 @@ var revisionTablesV12 = []revisionTable{
 var revisionSessionsV13 = revisionTable{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
 	"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id", "host"}}
 
+// revisionSessionsV16 is sessions with the tenant columns, as migration
+// 16 recreated its triggers. Frozen like revisionTablesV12.
+var revisionSessionsV16 = revisionTable{"sessions", append(slices.Clone(revisionSessionsV13.cols),
+	"tenant", "tenant_source", "tenant_review", "tenant_candidates")}
+
 // revisionTables are the tracked tables of the latest schema with their
 // columns (TestRevisionColumns keeps the lists complete). The generated
 // display_name of sessions follows its inputs and is left out. Migration
-// 13 added sessions.host and recreated the session triggers; sessions
-// stays first.
+// 13 added sessions.host, migration 16 the tenant columns, each
+// recreated the session triggers; sessions stays first.
 var revisionTables = []revisionTable{
-	revisionSessionsV13,
+	revisionSessionsV16,
 	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
 		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}},
 	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}},

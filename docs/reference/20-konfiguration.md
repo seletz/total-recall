@@ -131,6 +131,11 @@ resolve = true
 # organization = "cccccccc-0000-4000-8000-00000000000c"   # Organisations-ID (alle Accounts), allein oder mit id
 # name = "kompass-team"
 # group = "firma"
+# tenant = "acme"                # Standard-Mandant der Sessions dieses Logins; eine [[tenant]]-Regel geht vor
+
+# [[tenant]]                     # Mandanten: Regeln wie [[project]]; passen Regeln verschiedener Mandanten, kommt die Session auf die Prüfliste
+# name = "acme"
+# match = ["~/src/acme/*", "https://github.com/acme/*"]
 
 [tui]
 view = "search"                  # Ansicht beim Start: search, stats, activity, config, memory
@@ -379,9 +384,12 @@ name = "privat"
 group = "privat"
 ```
 
-Ein Eintrag braucht `id` oder `organization` und `name` oder `group`, sonst bricht das Laden ab. Zwei Sessions mit derselben Account-ID und verschiedenen Organisationen erscheinen mit den Namen `kompass-team` und `kompass-solo`; `--account-group firma` ([`sessions`](10-befehle.md#sessions), [`search`](10-befehle.md#search), [`stats`](10-befehle.md#stats-period)) findet beide, `stats --by account-group` fasst sie zusammen. Name und Gruppe werden unabhängig aufgelöst: Das genauere Paar gewinnt vor dem Account vor der Organisation, `[[account]]` vor `[accounts]` vor der Registry; ein Eintrag mit nur `group` ergänzt den Namen aus einem anderen.
+Ein Eintrag braucht `id` oder `organization` und `name`, `group` oder `tenant`, sonst bricht das Laden ab. Zwei Sessions mit derselben Account-ID und verschiedenen Organisationen erscheinen mit den Namen `kompass-team` und `kompass-solo`; `--account-group firma` ([`sessions`](10-befehle.md#sessions), [`search`](10-befehle.md#search), [`stats`](10-befehle.md#stats-period)) findet beide, `stats --by account-group` fasst sie zusammen. Name und Gruppe werden unabhängig aufgelöst: Das genauere Paar gewinnt vor dem Account vor der Organisation, `[[account]]` vor `[accounts]` vor der Registry; ein Eintrag mit nur `group` ergänzt den Namen aus einem anderen.
 
 **Entscheidung: Subagent-Sessions** haben kein `session-owner`-Record. Sie übernehmen für Anzeige (`account`, `organization`, `account_group`), Filter (`--account`, `--account-group`) und Statistik das Login ihrer Eltern-Session, damit die Summen stimmen und eine Gruppe die Subagenten ihrer Sessions nicht verliert. Die Spalten `account_id` und `organization_id` bleiben unverändert (bei Subagenten leer).
+
+`tenant`
+:   Optional: der Standard-Mandant der Sessions dieses Logins (siehe [`[[tenant]]`](#tenant)). Er wird aufgelöst wie Name und Gruppe (Paar vor Account vor Organisation); ein Eintrag mit nur `tenant` ist vollständig. Eine passende `[[tenant]]`-Regel geht vor.
 
 ### `account_registry` { #account-registry }
 
@@ -501,6 +509,36 @@ Auf der Kommandozeile tun das [`config project add|set|rm|move`](10-befehle.md#c
 **Zuordnung.** Die erste passende Definition in Dateireihenfolge gewinnt. Die Zuordnung wird bei jeder Abfrage berechnet und nicht gespeichert: Eine geänderte Definition wirkt sofort und rückwirkend auf das ganze Archiv, in [`stats --by project`](10-befehle.md#stats-period) (auch bei `--top`: zusammengefasst wird vor dem Falten in `other`), in [`stats --worktime`](10-befehle.md#stats-worktime) und in der Statistik der [TUI](30-tui.md#statistik). Ein abgeleiteter Name, der mit dem Namen einer Definition zusammenfällt, erscheint als Pfad, damit zwei Projekte nie gleich heißen.
 
 **Prüfung.** Eine Definition ohne Namen oder ohne Muster, ein leeres Muster, eine unbekannte Farbe oder zwei Definitionen mit gleichem Namen sind Fehler; sie stoppen nur die Befehle, die Projekte benennen, nie die Hooks. `total-recall config show` zeigt die wirksamen Definitionen unter `project`, die Seite [Projects](30-tui.md#projects) der TUI als Tabelle mit Farbfeld und dem Fehler darunter, `doctor` die Fehler. Default: keine Definitionen.
+
+### `[[tenant]]` { #tenant }
+
+Mandanten: wem eine Session gehört, etwa einem Kunden oder privat. Jede Session bekommt höchstens einen Mandanten; wer einen Leser des Archivs anbindet (`serve`), liest je Mandant.
+
+```toml
+[[account]]
+id = "bbbbbbbb-0000-4000-8000-000000000002"
+tenant = "privat"
+
+[[tenant]]
+name = "acme"
+match = ["~/src/acme/*", "https://github.com/acme/*"]
+
+[[tenant]]
+name = "globex"
+match = ["~/src/globex/*", "lager"]
+```
+
+`name`
+:   Pflicht: Buchstaben, Ziffern, `.`, `_` und `-` (ASCII), damit der Name ohne Anführungszeichen in einer URL, einer Datei und der Konfiguration stehen kann. Groß- und Kleinschreibung zählt (`Acme` und `acme` sind zwei Mandanten); Kleinbuchstaben empfohlen. Mehrere Regeln mit demselben Namen sind erlaubt.
+
+`match`
+:   Ein Muster oder eine Liste, Syntax wie bei [`[[project]]`](#project), geprüft gegen den Git-Root bzw. das Arbeitsverzeichnis der Session (als Pfad und mit `~`), die Remote-URL, den abgeleiteten Namen und den Projektnamen aus `[[project]]` (im Beispiel `lager`).
+
+**Zuordnung.** Vorrang hat eine Zuordnung von Hand (`manual`), dann eine passende Regel (`rule`), dann der `tenant` des Logins aus [`[[account]]`](#account) (`account`); Subagenten haben das Login ihrer Eltern-Session. Passen Regeln **verschiedener** Mandanten, bekommt die Session keinen Mandanten und kommt auf die Prüfliste mit dem Grund `ambiguous` und den Mandanten der Regeln als Kandidaten, auch wenn das Login einen Mandanten nennt; zwei Regeln desselben Mandanten sind kein Konflikt. Passt nichts und nennt das Login keinen, kommt sie mit `no_match` auf die Prüfliste. Einen Standard-Mandanten gibt es nicht.
+
+Anders als bei `[[project]]` wird der Mandant **gespeichert** (Spalten `tenant`, `tenant_source`, `tenant_review`, `tenant_candidates` in `sessions`, ab Schema v16): Jedes Einlesen ordnet die Sessions zu, die es geschrieben hat, und die noch nicht zugeordneten. Eine geänderte Regel wirkt auf ältere Sessions erst nach einer Neuberechnung; eine Zuordnung von Hand ändert weder Einlesen noch Neuberechnung. **Ohne Mandanten.** Ohne jede `[[tenant]]`-Regel und ohne `tenant` in `[[account]]` ordnet total-recall nichts zu: Die Spalten bleiben NULL, die Prüfliste bleibt leer, und ein Leser über `serve` sieht an `/v1/health` (ohne `tenants` in `features`), dass es keine Mandanten gibt. Sobald die erste Regel oder der erste `tenant` eingetragen ist, ordnet das nächste Einlesen **alle** Sessions zu, auch die alten, die es sonst nicht anfasst; jede bekommt dabei eine neue Revision.
+
+**Prüfung.** Eine Regel ohne gültigen Namen oder ohne Muster und ein ungültiger `tenant` in `[[account]]` sind Fehler mit Datei und Zeile, etwa `config.toml:4: tenant[0]: tenant "acme corp": only letters, digits, '.', '_' and '-'`. `config show` und `doctor` melden sie; das Einlesen läuft weiter, ordnet aber keine Mandanten zu, bis der Fehler behoben ist. `config show` zeigt die Regeln unter `tenant` und bei `account` den Mandanten als `name (group) -> tenant`. Default: keine Regeln.
 
 ### `[tui]` { #tui }
 

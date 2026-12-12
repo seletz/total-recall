@@ -462,3 +462,37 @@ func TestMoveTable(t *testing.T) {
 		t.Error("MoveTable out of range succeeded")
 	}
 }
+
+func TestArrayTableKeyLine(t *testing.T) {
+	d := Parse(`db = "x"
+[[tenant]]
+name = "acme"
+match = ["a"]
+
+[[account]]
+id = "a"
+tenant = "bad name"
+[[tenant]]
+# a comment
+match = ["b"]
+name = "globex"
+`)
+	for _, c := range []struct {
+		table string
+		i     int
+		key   string
+		want  int
+	}{
+		{"tenant", 0, "name", 3},
+		{"tenant", 0, "match", 4},
+		{"tenant", 1, "name", 12},
+		{"tenant", 1, "color", 9}, // missing key: the header
+		{"account", 0, "tenant", 8},
+		{"tenant", 2, "name", 0},
+		{"project", 0, "name", 0},
+	} {
+		if got := d.ArrayTableKeyLine(c.table, c.i, c.key); got != c.want {
+			t.Errorf("%s[%d].%s = line %d, want %d", c.table, c.i, c.key, got, c.want)
+		}
+	}
+}

@@ -82,6 +82,12 @@ type Deps struct {
 	// into this one (see package dispatch); the zero value takes the
 	// defaults, a negative Window turns it off.
 	Dispatch dispatch.Config
+	// Tenants resolves the tenant of a session (package tenant, built from
+	// the config by the caller); after a run Run and All assign it to the
+	// sessions not assigned yet and those the run changed. nil assigns
+	// none (a config with a bad [[tenant]] rule: the sessions wait for the
+	// next ingest or tenant recompute).
+	Tenants func(store.TenantInput) store.TenantAssignment
 	// Logf receives diagnostics; default discard.
 	Logf func(format string, args ...any)
 }
@@ -127,8 +133,11 @@ type Summary struct {
 	// changed, MemoryVersions the new versions (contents) among them,
 	// MemoryDeleted the files recorded as deleted (Memory).
 	MemoryRead, MemoryVersions, MemoryDeleted int
-	Errors                                    []FileError
-	Duration                                  time.Duration
+	// Tenants counts the sessions that got a tenant, or another one, or
+	// went on or changed on the review list (Deps.Tenants).
+	Tenants  int
+	Errors   []FileError
+	Duration time.Duration
 }
 
 // runner is the state of one Run/All call.
@@ -144,6 +153,9 @@ type runner struct {
 	// unchanged cursor source gives them back (they were only emitted
 	// again, #455).
 	fresh []string
+	// rev is the archive's revision when the run began: the sessions
+	// changed above it get their tenant assigned again.
+	rev int64
 }
 
 func newRun(d Deps) *runner {
@@ -178,6 +190,7 @@ type PathOwner interface {
 func Run(ctx context.Context, d Deps, paths []string) (Summary, error) {
 	r := newRun(d)
 	start := time.Now()
+	r.begin(ctx)
 	for _, p := range paths {
 		if err := ctx.Err(); err != nil {
 			return r.finish(start), err
@@ -195,6 +208,7 @@ func Run(ctx context.Context, d Deps, paths []string) (Summary, error) {
 		r.file(ctx, a, abs)
 	}
 	r.markDispatched(ctx)
+	r.assignTenants(ctx)
 	return r.finish(start), nil
 }
 
@@ -203,6 +217,7 @@ func Run(ctx context.Context, d Deps, paths []string) (Summary, error) {
 func All(ctx context.Context, d Deps) (Summary, error) {
 	r := newRun(d)
 	start := time.Now()
+	r.begin(ctx)
 	for _, a := range d.Adapters {
 		srcs, err := a.Sources()
 		if err != nil {
@@ -217,12 +232,40 @@ func All(ctx context.Context, d Deps) (Summary, error) {
 		}
 	}
 	r.markDispatched(ctx)
+	r.assignTenants(ctx)
 	if d.StoreMemory {
 		if err := r.memory(ctx); err != nil {
 			return r.finish(start), err
 		}
 	}
 	return r.finish(start), nil
+}
+
+// begin notes the revision the run starts at (Deps.Tenants).
+func (r *runner) begin(ctx context.Context) {
+	if r.deps.Tenants == nil {
+		return
+	}
+	rev, err := r.deps.Store.Revision(ctx)
+	if err != nil {
+		r.fail("tenants", err)
+		return
+	}
+	r.rev = rev.Revision
+}
+
+// assignTenants assigns the tenant of the sessions not assigned yet and of
+// those changed in the run (Deps.Tenants).
+func (r *runner) assignTenants(ctx context.Context) {
+	if r.deps.Tenants == nil {
+		return
+	}
+	st, err := r.deps.Store.AssignTenants(ctx, store.TenantScope{Since: r.rev}, r.deps.Tenants)
+	if err != nil {
+		r.fail("tenants", err)
+		return
+	}
+	r.sum.Tenants += st.Changed
 }
 
 func (r *runner) finish(start time.Time) Summary {

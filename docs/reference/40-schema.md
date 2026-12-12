@@ -10,7 +10,7 @@ Das Wichtigste zum Schema der Datenbank für eigene Abfragen mit [`sql`](10-befe
 
 | Tabelle / View | Inhalt |
 |---|---|
-| `sessions` | eine Zeile je Session: Name, Repo, Branch, Start, Ende. `display_name` ist der beste Titel: eigener Titel (`name`), sonst KI-Titel (`ai_title`), sonst `agent_name`. `parent_id` zeigt bei Subagenten auf die Eltern-Session, `continued_in` auf die Session, in der diese fortgesetzt wurde (volle ID, Ziel muss nicht archiviert sein), `account_id` und `organization_id` nennen den Account, auf dem sie lief (seit Schema v4). Ein Transkript kann mehrere `session-owner`-Records enthalten (Claude Code schreibt einen je Start oder Fortsetzung unter einem Login); der **zuletzt gelesene** gewinnt, auch wenn er in einem späteren Ingest dazukommt. Eine Session, die unter Login A begann und im selben Transkript unter Login B weiterlief, steht also als B im Archiv; das erste Login wird nirgends aufbewahrt. Eine Fortsetzung in einer neuen Session (`continued_in`) hat ihr eigenes Login. Subagent-Sessions haben keinen Record und übernehmen für Anzeige, Filter und Statistik das Login der Eltern-Session (eine Ebene; tiefere Ketten gibt es nicht), ohne die Spalten zu füllen. Sessions ohne jeden Record (Claude Code vor 2.1.317) sind `unknown`. Maßgeblich ist immer der Record der Session: Namen und Gruppen aus der Konfiguration oder der [Login-Registry](20-konfiguration.md#account-registry) hängen nur an diesen IDs. Die `.claude.json` der Registry zeigt das aktuell angemeldete Login eines Ordners, nicht das einer vergangenen oder laufenden Session, und kann davon abweichen |
+| `sessions` | eine Zeile je Session: Name, Repo, Branch, Start, Ende. `display_name` ist der beste Titel: eigener Titel (`name`), sonst KI-Titel (`ai_title`), sonst `agent_name`. `parent_id` zeigt bei Subagenten auf die Eltern-Session, `continued_in` auf die Session, in der diese fortgesetzt wurde (volle ID, Ziel muss nicht archiviert sein), `account_id` und `organization_id` nennen den Account, auf dem sie lief (seit Schema v4). Ein Transkript kann mehrere `session-owner`-Records enthalten (Claude Code schreibt einen je Start oder Fortsetzung unter einem Login); der **zuletzt gelesene** gewinnt, auch wenn er in einem späteren Ingest dazukommt. Eine Session, die unter Login A begann und im selben Transkript unter Login B weiterlief, steht also als B im Archiv; das erste Login wird nirgends aufbewahrt. Eine Fortsetzung in einer neuen Session (`continued_in`) hat ihr eigenes Login. Subagent-Sessions haben keinen Record und übernehmen für Anzeige, Filter und Statistik das Login der Eltern-Session (eine Ebene; tiefere Ketten gibt es nicht), ohne die Spalten zu füllen. Sessions ohne jeden Record (Claude Code vor 2.1.317) sind `unknown`. Maßgeblich ist immer der Record der Session: Namen und Gruppen aus der Konfiguration oder der [Login-Registry](20-konfiguration.md#account-registry) hängen nur an diesen IDs. Die `.claude.json` der Registry zeigt das aktuell angemeldete Login eines Ordners, nicht das einer vergangenen oder laufenden Session, und kann davon abweichen Seit Schema v16 der Mandant: `tenant` (Name oder NULL), `tenant_source` (`account`, `rule`, `manual` oder NULL), `tenant_review` (`ambiguous` oder `no_match`: warum die Session ohne Mandant auf der Prüfliste steht) und `tenant_candidates` (bei `ambiguous` die Mandanten der passenden Regeln als JSON-Liste); alle NULL heißt noch nicht zugeordnet ([`[[tenant]]`](20-konfiguration.md#tenant)) |
 | `events` | eine Zeile je Nachricht, Tool-Aufruf oder Tool-Ergebnis |
 | `events_fts` | Volltextindex über `events.text` |
 | `exchanges` | je menschlicher Nachricht: die Anfrage und die letzte Antwort des Agenten |
@@ -23,6 +23,7 @@ Das Wichtigste zum Schema der Datenbank für eigene Abfragen mit [`sql`](10-befe
 | `event_blobs` | welche Events welche Blobs tragen, in welcher Reihenfolge |
 | `memory_projects`, `memory_files`, `memory_versions`, `memory_fts` | das Projekt-Gedächtnis der Harness, versioniert, seit Schema v8; siehe [unten](#memory) |
 | `push_state`, `pool_hosts` | Stand des Live-Abgleichs (experimentell, seit Schema v13): je Ziel, was ein Host bestätigt bekam; auf der Zentrale je Host, was sie von ihm bekam; siehe [Herkunft im Pool](#herkunft) |
+| `tenant_exits` | Austrittsvermerke, seit Schema v16: je Mal, dass eine Session einen Mandanten oder die Prüfliste verlässt, eine Zeile mit `tenant` (der alte Mandant, NULL = Prüfliste), `session_id`, `rev` (eigene Revision im Änderungszähler) und `reason` (`tenant_changed`, `deleted`). Trigger auf `sessions` schreiben sie, wer auch immer die Session ändert; `deleted` entsteht erst, wenn das Archiv Sessions löscht, was es heute nie tut. Unbefristet |
 | `archive_meta` | Kennung des Archivs: `archive_id` und `host`, seit Schema v11; Änderungszähler `revision` und `deleted_rev` seit Schema v12; siehe [unten](#archive_meta) und [Änderungszähler](#changed_rev) |
 
 Wichtige Spalten in `events`: `seq` (Einfügereihenfolge, Primärschlüssel), `id`, `session_id`, `ts` (UTC) und `ts_local` (Ortszeit mit Offset, für Tagesgrenzen), `kind` (`message`, `tool_use`, `tool_result`, `system`, `meta`), `role`, `actor`, `input_kind`, `text`, `tool_name`, `model`, `tokens_in`, `tokens_cache_read`, `tokens_cache_write`, `tokens_out`. `tokens_in` ist die Summe aus frischer Eingabe, Cache-Schreiben und Cache-Lesen; die beiden Cache-Spalten (seit Schema v9, [#185](https://github.com/seletz/total-recall/issues/185)) sind deren Teile, die frische Eingabe ist `tokens_in - tokens_cache_read - tokens_cache_write`. `NULL` heißt unbekannt (Event ohne Token-Zahlen, oder ohne `raw`, aus dem sich die Zahlen nachfüllen ließen), `0` heißt gemessen null.
@@ -96,10 +97,15 @@ total-recall sql "SELECT key, value FROM archive_meta ORDER BY key"
 ```
 
 ```text
-key         value
-archive_id  de00000000000000000000000000a001
-host        host-a
+key                      value
+archive_id               de00000000000000000000000000a001
+deleted_rev              0
+host                     host-a
+revision                 1934
+tenant_exits_pruned_rev  0
 ```
+
+`revision`, `deleted_rev` und `tenant_exits_pruned_rev` gehören zum [Änderungszähler](#changed_rev).
 
 [`status`](10-befehle.md#status) zeigt beides in der Zeile `host`, `status --json` in den Feldern `host`, `archive_host` und `archive_id`.
 
@@ -112,6 +118,7 @@ Seit Schema v12 ([#419](https://github.com/seletz/total-recall/issues/419)) zäh
 - Trigger halten beides aktuell. Jedes Einfügen und jede Änderung, die einen Wert wirklich ändert, erhöht `revision` und stempelt die Zeile. Ein Ingest stempelt alle Events und Meta-Records eines Stapels mit einer einzigen Revision; das spart einen zweiten Schreibvorgang je Zeile. Ein Ingest, der eine Session unverändert wieder schreibt, stempelt nichts.
 - Wer löscht, setzt `deleted_rev`. Eine Kopie, deren Stand darunter liegt, muss alles neu laden; total-recall selbst löscht heute keine Events und Sessions.
 - Zeilen von vor der Migration haben `changed_rev` `NULL`: unverändert, seit es den Zähler gibt. Die Migration schreibt keine Zeile um.
+- Seit Schema v16 zählen auch die Austrittsvermerke `tenant_exits` mit (Spalte `rev`, je Vermerk eine eigene Revision). `archive_meta` hält dazu `tenant_exits_pruned_rev`: die höchste Revision, bis zu der eine Wartung alte Vermerke aufgeräumt hat (`0`: nie). Ein Leser, dessen Durchlauf vor dieser Revision begann, muss von vorn lesen.
 
 `blobs` braucht keinen Zähler: Ein Blob ist über seinen SHA-256 adressiert und ändert sich nie. `sources` und `dirs` zählen nicht mit.
 

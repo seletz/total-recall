@@ -68,6 +68,14 @@ func Deps(cfg *config.Config, st *store.Store, log *logfile.Logger) (ingest.Deps
 		d.Redactor = r
 	}
 	d.Adapters = adapters(cfg, d.Logf)
+	// The tenants of the sessions (#523); a bad rule leaves the sessions
+	// unassigned until it is fixed (doctor and config show it), the
+	// ingest itself goes on.
+	if assign, err := TenantAssigner(cfg); err != nil {
+		d.Logf("tenants not assigned: %v", err)
+	} else if assign != nil {
+		d.Tenants = assign
+	}
 	d.Dispatch = dispatch.Config{Window: cfg.Harness.Claude.Actors.PromptWindow.Duration, Commands: cfg.Harness.Claude.Actors.PromptCommands, SpawnCommands: cfg.Harness.Claude.Actors.SpawnCommands}
 	if d.Dispatch.Window == 0 {
 		d.Dispatch.Window = -1 // 0 in the configuration turns the detection off

@@ -134,9 +134,10 @@ var Catalog = []Key{
 	{"central.push", KindEnum, CentralPush, "When to deliver to the receiver: off, manual (push only) or hook (also after every hook)"},
 	{"serve.socket", KindPath, nil, "Unix socket of the read-only web API (serve), mode 0600; empty = serve.sock next to the database"},
 	{"accounts", KindTable, nil, "Names for account and organization IDs (or \"account/organization\" for one login); edit them in the file"},
-	{"account", KindTable, nil, "Names and groups of logins [[account]]: id, organization, name, group; edit them in the file"},
+	{"account", KindTable, nil, "Names, groups and tenants of logins [[account]]: id, organization, name, group, tenant; edit them in the file"},
 	{"account_registry", KindString, nil, "JSON login registry whose names and groups complete [[account]] and [accounts] (read only)"},
 	{"project", KindTable, nil, "Project definitions [[project]]: name, colour, patterns; see the projects page, edit them in the file"},
+	{"tenant", KindTable, nil, "Tenant rules [[tenant]]: name, patterns like [[project]]; a rule beats the tenant of [[account]]; edit them in the file"},
 }
 
 // Lookup returns the description of key: a Catalog entry, a key binding

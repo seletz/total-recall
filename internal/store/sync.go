@@ -142,6 +142,13 @@ type SyncSession struct {
 	ContinuedIn    string `json:"continued_in,omitempty"`
 	AccountID      string `json:"account_id,omitempty"`
 	OrganizationID string `json:"organization_id,omitempty"`
+	// The tenant as the host assigned it; the receiver takes it as it is
+	// (it never assigns a received session itself). All empty: none yet,
+	// or a host from before tenants.
+	Tenant           string   `json:"tenant,omitempty"`
+	TenantSource     string   `json:"tenant_source,omitempty"`
+	TenantReview     string   `json:"tenant_review,omitempty"`
+	TenantCandidates []string `json:"tenant_candidates,omitempty"`
 }
 
 func syncSession(m model.Session) SyncSession {
@@ -490,17 +497,25 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 		args = append(args, b)
 	}
 	if cond != "" {
-		rows, err = tx.QueryContext(ctx, "SELECT "+sessionCols+" FROM sessions WHERE "+strings.TrimPrefix(cond, " OR ")+" ORDER BY id", args...)
+		rows, err = tx.QueryContext(ctx, "SELECT "+sessionCols+", tenant, tenant_source, tenant_review, tenant_candidates FROM sessions WHERE "+strings.TrimPrefix(cond, " OR ")+" ORDER BY id", args...)
 		if err != nil {
 			return cs, fmt.Errorf("store: export sessions: %w", err)
 		}
 		for rows.Next() {
-			m, err := scanSession(rows)
+			var tn, tsrc, trev, tcand sql.NullString
+			m, err := scanSession(rows, &tn, &tsrc, &trev, &tcand)
 			if err != nil {
 				_ = rows.Close()
 				return cs, fmt.Errorf("store: export sessions: %w", err)
 			}
 			ss := syncSession(m)
+			ss.Tenant, ss.TenantSource, ss.TenantReview = tn.String, tsrc.String, trev.String
+			if tcand.String != "" {
+				if err := json.Unmarshal([]byte(tcand.String), &ss.TenantCandidates); err != nil {
+					_ = rows.Close()
+					return cs, fmt.Errorf("store: export session %s: tenant candidates: %w", m.ID, err)
+				}
+			}
 			cs.Sessions = append(cs.Sessions, ss)
 			if ss.Cwd != "" {
 				cwds[ss.Cwd] = true
@@ -828,6 +843,15 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET host = ? WHERE id = ? AND host <> ?", host, ss.ID, host); err != nil {
 			return res, fmt.Errorf("store: import session %s: %w", ss.ID, err)
+		}
+		var cand any
+		if len(ss.TenantCandidates) > 0 {
+			b, _ := json.Marshal(ss.TenantCandidates)
+			cand = string(b)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET tenant = ?, tenant_source = ?, tenant_review = ?, tenant_candidates = ? WHERE id = ?",
+			nullStr(ss.Tenant), nullStr(ss.TenantSource), nullStr(ss.TenantReview), cand, ss.ID); err != nil {
+			return res, fmt.Errorf("store: import session %s: tenant: %w", ss.ID, err)
 		}
 	}
 	// writable reports whether the rows of a session can be written: it
