@@ -460,9 +460,44 @@ func TestTenantsOldSchema(t *testing.T) {
 			_, err := s.ActivitySeries(ctx, ActivityFilter{Period: PeriodDay, Tenant: "acme"})
 			return err
 		}(),
+		"workday":      func() error { _, err := s.Workday(ctx, WorkdayFilter{Tenant: "acme"}); return err }(),
+		"project days": func() error { _, err := s.ProjectDays(ctx, WorkdayFilter{Tenant: "acme"}); return err }(),
 	} {
 		if !errors.Is(err, ErrSchemaOutdated) {
 			t.Errorf("%s on v%d = %v, want ErrSchemaOutdated", name, TenantVersion-1, err)
 		}
+	}
+}
+
+// TestWorkdayTenant: the workday and the project days of a tenant count
+// the events of its sessions only (the activity view's tenant filter).
+func TestWorkdayTenant(t *testing.T) {
+	t.Parallel()
+	s, _ := openTestStore(t)
+	tenantActivity(t, s)
+	day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	f := WorkdayFilter{Since: day, Until: day.AddDate(0, 0, 1), Tenant: "acme"}
+	days, err := s.Workday(ctx, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days[0].Human != 2 || days[0].Agent != 2 {
+		t.Errorf("workday acme = %+v", days)
+	}
+	pd, err := s.ProjectDays(ctx, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, d := range pd {
+		for _, p := range d.Projects {
+			n += p.Events
+		}
+	}
+	if n != 4 {
+		t.Errorf("project days acme = %d events, want 4: %+v", n, pd)
+	}
+	if _, err := s.Workday(ctx, WorkdayFilter{Tenant: "hooli"}); err != nil {
+		t.Errorf("workday of a tenant without sessions: %v", err)
 	}
 }

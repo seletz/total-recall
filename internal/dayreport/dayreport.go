@@ -48,6 +48,11 @@ type Options struct {
 	// Projects renames project keys ([[project]]); Home abbreviates paths.
 	Projects project.Resolver
 	Home     string
+	// Tenant keeps the sessions of this tenant (schema v16): the day, its
+	// blocks, events and working time count them alone, the working time
+	// computed from their events only, like stats --worktime --tenant.
+	// Empty counts every session.
+	Tenant string
 }
 
 // Report is one day.
@@ -126,7 +131,7 @@ func Load(ctx context.Context, src Source, day time.Time, o Options) (Report, er
 	day = time.Date(y, m, d, 0, 0, 0, 0, o.Location)
 	since, until := store.DayBoundary(day, o.DayStart), store.DayBoundary(day.AddDate(0, 0, 1), o.DayStart)
 
-	days, err := src.Workday(ctx, store.WorkdayFilter{Since: since, Until: until, Location: o.Location, DayStart: o.DayStart, HumanOnly: o.HumanOnly, Holidays: o.Holidays, BlockGap: o.BlockGap})
+	days, err := src.Workday(ctx, store.WorkdayFilter{Since: since, Until: until, Location: o.Location, DayStart: o.DayStart, HumanOnly: o.HumanOnly, Holidays: o.Holidays, BlockGap: o.BlockGap, Tenant: o.Tenant})
 	if err != nil {
 		return Report{}, err
 	}
@@ -169,7 +174,7 @@ func Load(ctx context.Context, src Source, day time.Time, o Options) (Report, er
 }
 
 func worktimeDay(ctx context.Context, src Source, o Options, day, since, until time.Time) (worktime.Day, error) {
-	evs, err := src.HumanEvents(ctx, store.HumanEventsFilter{Since: since, Until: until})
+	evs, err := src.HumanEvents(ctx, store.HumanEventsFilter{Since: since, Until: until, Tenant: o.Tenant})
 	if err != nil {
 		return worktime.Day{}, err
 	}
@@ -192,7 +197,7 @@ func timeline(ctx context.Context, src Source, o Options, since, until time.Time
 	}
 	var out []store.TimelineEvent
 	for _, a := range actors {
-		evs, err := src.Timeline(ctx, store.TimelineFilter{SessionFilter: store.SessionFilter{Since: since, Until: until}, Actor: string(a), AllKinds: true})
+		evs, err := src.Timeline(ctx, store.TimelineFilter{SessionFilter: store.SessionFilter{Since: since, Until: until, Tenant: o.Tenant}, Actor: string(a), AllKinds: true})
 		if err != nil {
 			return nil, err
 		}
