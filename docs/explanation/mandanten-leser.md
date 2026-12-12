@@ -26,7 +26,13 @@ Jede Antwort der API nennt die Revision, die sie **vor** ihren Zahlen gelesen ha
 
 Wechselt eine Session den Mandanten oder wird sie gelöscht, bleibt beim alten Mandanten nichts zurück, woran ein Leser den Wechsel sehen könnte: Die Session gehört jetzt woandershin. Dafür schreibt das Archiv einen **Austrittsvermerk** (`tenant_exits`): den alten Mandanten (oder die Prüfliste), die Session, eine eigene neue Revision und den Grund (`tenant_changed`, `deleted`). Ein Trigger schreibt ihn, gleich wer die Session ändert: das Einlesen, die Neuberechnung, eine Zuordnung von Hand.
 
-Die Vermerke werden nicht befristet. Ein Leser, der lange nicht gefragt hat, bekommt sie beim nächsten Mal noch. Bisher räumt nichts sie auf (`tenant_exits_pruned_rev` bleibt `0`). Vorgesehen ist ein Aufräumen nur durch eine ausdrückliche Wartung; das Archiv merkt sich dann in `tenant_exits_pruned_rev`, bis zu welcher Revision es aufgeräumt hat, und ein Leser mit einem älteren Stand erfährt, dass er neu anfangen muss.
+Die Vermerke werden nicht befristet. Ein Leser, der lange nicht gefragt hat, bekommt sie beim nächsten Mal noch. Aufgeräumt werden sie nur durch eine ausdrückliche Wartung; das Archiv merkt sich dann in `tenant_exits_pruned_rev`, bis zu welcher Revision es aufgeräumt hat, und ein Leser, dessen Stand älter ist, bekommt `410 cursor_expired` und liest von vorn (siehe unten).
+
+## Der Cursor
+
+`/v1/changes` liefert je Mandant zuerst alle Sessions und danach nur, was sich geändert hat: ein `upsert` mit dem neuen Stand der Session oder ein `remove` aus einem Austrittsvermerk. Die Einträge sind nach Revision und dann Session-ID geordnet; darum kann ein Leser in Seiten lesen und an jeder Stelle aufhören. Der Cursor hält genau diese Stelle fest, dazu die Kennung des Archivs und den Stand, an dem der Durchlauf begann. Er ist undurchsichtig: Der Leser speichert ihn und gibt ihn unverändert zurück; er geht nie zurück, und eine leere Seite gibt ihn unverändert zurück.
+
+Ein Cursor lässt sich nicht fortsetzen, wenn er von einem anderen Archiv stammt, eine Revision nennt, die das Archiv noch gar nicht hat (ein zurückgespieltes Backup), oder älter ist als die Austrittsvermerke, die eine Wartung aufgeräumt hat: Dann fehlte dem Leser womöglich ein `remove`. Die Antwort ist dann `410 cursor_expired`, und der Leser beginnt ohne Cursor von vorn. Ein Neubeginn ist immer richtig, nur teurer.
 
 ## Die Arbeitszeit je Mandant und ihre Revision je Tag
 

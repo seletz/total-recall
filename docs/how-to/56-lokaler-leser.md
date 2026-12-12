@@ -82,6 +82,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": [
+    "changes",
     "tenants",
     "worktime"
   ]
@@ -119,7 +120,45 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 
 Die Zahlen sind dieselben wie bei `tenant list`; hooli fehlt, weil er keine Session hat. `review` ist die Prüfliste, `unassigned` sind Sessions, über die noch nichts entschieden ist. Ein Leser zeigt `review` und `unassigned` als Hinweis an, nicht als Fehler.
 
-## 5. Die Arbeitszeit eines Mandanten lesen
+## 5. Die Sessions eines Mandanten abholen
+
+`/v1/changes` liefert die Sessions eines Mandanten in Seiten, und danach nur noch, was sich geändert hat. Der erste Abruf ohne Cursor (hier mit `jq` gekürzt auf die Felder, die der Ablauf braucht):
+
+```console
+$ curl -s --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/changes?tenant=globex&limit=2' \
+    | jq -c '{has_more, revision, changes: [.changes[] | {op, revision, session_id, title: .session.title}]}'
+{"has_more":true,"revision":2885,"changes":[{"op":"upsert","revision":1918,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","title":"Sensorwerte glätten"},{"op":"upsert","revision":1919,"session_id":"claude:7d1e0002-0002-4000-8000-000000000002","title":"Dashboard-Layout"}]}
+```
+
+Jeder Eintrag ist ein `upsert` (die Session mit ihrem Stand: Titel, Login, Projekt, Zeiten) oder ein `remove` (sie gehört nicht mehr zum Mandanten). Der Leser wendet sie in ihrer Reihenfolge an und fragt mit `next_cursor` weiter, solange `has_more` `true` ist. Für globex sind es im Demo-Archiv 274 Einträge, je Session einer. Danach merkt er sich den letzten `next_cursor`. Ist nichts Neues da, kommt eine leere Seite mit demselben Cursor zurück:
+
+```console
+$ curl -s --unix-socket ~/.local/share/total-recall/serve.sock "http://localhost/v1/changes?tenant=globex&cursor=$CURSOR" \
+    | jq -c '{changes, has_more}'
+{"changes":[],"has_more":false}
+```
+
+Ordnet jemand eine Session von globex einem anderen Mandanten zu, während `serve` läuft:
+
+```console
+$ total-recall tenant set 7d1e0001-0001-4000-8000-000000000001 acme
+claude:7d1e0001-0001-4000-8000-000000000001: acme (manual) (was globex (rule))
+```
+
+bekommt der Leser von globex beim nächsten Abruf mit seinem Cursor einen Austrittsvermerk und der Leser von acme die Session:
+
+```console
+$ curl -s --unix-socket ~/.local/share/total-recall/serve.sock "http://localhost/v1/changes?tenant=globex&cursor=$CURSOR" \
+    | jq -c '{has_more, changes: [.changes[] | {op, reason, revision, session_id, session}]}'
+{"has_more":false,"changes":[{"op":"remove","reason":"tenant_changed","revision":2887,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","session":null}]}
+$ curl -s --unix-socket ~/.local/share/total-recall/serve.sock "http://localhost/v1/changes?tenant=acme&cursor=$ACME_CURSOR" \
+    | jq -c '{has_more, changes: [.changes[] | {op, reason, revision, session_id, tenant: .session.tenant, tenant_source: .session.tenant_source}]}'
+{"has_more":false,"changes":[{"op":"upsert","reason":null,"revision":2886,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","tenant":"acme","tenant_source":"manual"}]}
+```
+
+Der Cursor ist undurchsichtig; der Leser speichert ihn unverändert je Mandant und gibt ihn so zurück. Er überlebt Neustarts von `serve` und Pausen des Rechners. Die Sessions der Prüfliste holt der Leser genauso mit `review=true` statt `tenant=…`, in seine Quarantäne. Alle Felder und Regeln des Cursors: [`/v1/changes`](../reference/17-web-api.md#changes).
+
+## 6. Die Arbeitszeit eines Mandanten lesen
 
 ```console
 $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/worktime?tenant=acme&from=2026-10-27&to=2026-10-28'
@@ -174,13 +213,14 @@ Die Werte sind dieselben wie `total-recall stats --worktime --tenant acme --sinc
 
 **Nachladen nach Revision.** Der Leser merkt sich je Mandant und Tag die `revision` aus `days`. Beim nächsten Abruf (etwa alle paar Minuten, oder wenn `revision` in `health` gestiegen ist) fragt er denselben Zeitraum und übernimmt nur die Tage, deren Revision höher ist als gemerkt. Steigt sie, hat sich an dem Tag etwas geändert: eine neue Nachricht, ein neuer Titel, eine Session, die den Mandanten gewechselt hat. Wechselt eine Session von acme zu privat, steigt die Revision ihrer Tage bei **beiden**, die Zeit sinkt bei acme und steigt bei privat.
 
-## 6. Fehler behandeln
+## 7. Fehler behandeln
 
 | Antwort | Was der Leser tut |
 |---|---|
 | `503` `busy` | das Archiv ist gerade gesperrt (Wartung); in einigen Sekunden erneut |
 | `503` `schema` | eine Migration steht an (oder `total-recall` ist älter als das Archiv); später erneut, `serve` muss nicht neu starten |
 | `404` `not_found` bei `/v1/tenants` | keine Mandanten konfiguriert; `features` in `health` nennt dann `tenants` nicht |
+| `410` `cursor_expired` | der Cursor lässt sich nicht fortsetzen (ein anderes Archiv, eine Wartung hat Austrittsvermerke aufgeräumt, die er noch gebraucht hätte); den gemerkten Stand des Mandanten verwerfen und ohne Cursor von vorn lesen |
 | `400` `usage` | ein Fehler im Aufruf (Tag im falschen Format, mehr als 92 Tage, unbekannter Parameter); nicht wiederholen |
 
 Jeder Fehler ist ein Objekt `{"error":{"kind":…,"message":…}}`; die vollständige Liste steht unter [Fehler](../reference/17-web-api.md#fehler).

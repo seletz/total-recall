@@ -13,5 +13,5 @@ In diesem Abschnitt:
 - [Datenschutz](datenschutz.md): was gespeichert und maskiert wird, wo die Dateien liegen, warum die Datenbank nicht in iCloud liegt.
 - [Design (Spezifikation)](design.md): die verbindliche Spezifikation: Ziele, Architektur, Datenmodell, Actor-Klassifikation, Redaction, Hooks, Schema-Versionierung, CLI.
 - [Einlesen über Hooks](hooks.md): was ein Hook-Lauf liest, warum `--detach`, wie das Nachlesen Lücken auffängt.
-- [Mandanten und lokale Leser](mandanten-leser.md): warum der Mandant gespeichert wird, Prüfliste statt Standard, Revisionen und Austrittsvermerke, die Arbeitszeit je Mandant und ihre Revision je Tag.
+- [Mandanten und lokale Leser](mandanten-leser.md): warum der Mandant gespeichert wird, Prüfliste statt Standard, Revisionen und Austrittsvermerke, der Cursor der Änderungsabfrage, die Arbeitszeit je Mandant und ihre Revision je Tag.
 - [Spike: TUI (Historie)](spike-tui.md): Entwurf, Messwerte und die Entscheidung, die TUI zu übernehmen; Protokoll mit Stand vom November 2026.
