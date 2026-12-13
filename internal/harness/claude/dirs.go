@@ -118,3 +118,60 @@ func (a *Adapter) fileHistoryFor(path string) string {
 	}
 	return a.fileHistory
 }
+
+// Source reports whether path is a transcript in one of the adapter's
+// projects dirs and returns it under the name Sources lists it, so a
+// hook and ingest --all record the same source (#551). The payload of a
+// hook names the transcript below the projects dir of the login that
+// ran it: with its own CLAUDE_CONFIG_DIR that may be a symbolic link to
+// a configured projects dir (or lie below a linked directory), so path
+// is compared as given and with its links resolved.
+func (a *Adapter) Source(path string) (string, bool) {
+	if !strings.HasSuffix(path, ".jsonl") {
+		return "", false
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", false
+	}
+	dirs, err := a.projectsDirs()
+	if err != nil {
+		return "", false
+	}
+	real := resolveExisting(abs)
+	for _, d := range dirs {
+		for _, root := range append([]string{d.Path, d.Real}, d.Same...) {
+			if rel, ok := below(abs, root); ok {
+				return filepath.Join(d.walk(), rel), true
+			}
+		}
+		if rel, ok := below(real, d.Real); ok {
+			return filepath.Join(d.walk(), rel), true
+		}
+	}
+	return "", false
+}
+
+// below returns path relative to dir when it lies below it.
+func below(path, dir string) (string, bool) {
+	rel, ok := strings.CutPrefix(path, dir+string(filepath.Separator))
+	return rel, ok && rel != ""
+}
+
+// resolveExisting resolves the symbolic links of the longest existing
+// prefix of the absolute path p and appends the rest: a hook may name a
+// transcript that is not written yet.
+func resolveExisting(p string) string {
+	var rest []string
+	for cur := p; ; {
+		if r, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(append([]string{r}, rest...)...)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		rest = append([]string{filepath.Base(cur)}, rest...)
+		cur = parent
+	}
+}
