@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -124,5 +125,37 @@ func TestUnknownParameter(t *testing.T) {
 		if e := decodeError(t, body); code != 400 || e.Kind != KindUsage {
 			t.Errorf("%s = %d %+v", p, code, e)
 		}
+	}
+}
+
+// TestTenantsConfigured (#556): the configured tenants are listed with
+// their sessions, also those without any (sessions 0), merged with the
+// tenants that carry sessions, by name; a reader tells a fresh tenant
+// from a typo.
+func TestTenantsConfigured(t *testing.T) {
+	_, path := demoCopy(t)
+	want := assignDemoTenants(t, path)
+	st, err := store.OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	s := New(Options{Store: st, Version: "1.17.0", Timezone: "Europe/Berlin", DayStart: "04:00",
+		Tenants: func() bool { return true }, ConfigHash: testConfigHash,
+		TenantNames: func() []string { return []string{"acme", "hooli", "zeta"} }})
+	code, _, body := get(t, s.Handler(), http.MethodGet, TenantsPath)
+	if code != http.StatusOK {
+		t.Fatalf("tenants = %d %s", code, body)
+	}
+	var got Tenants
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	wantList := []Tenant{{"acme", want.Tenants[0].Sessions}, {"globex", want.Tenants[1].Sessions}, {"hooli", 0}, {"zeta", 0}}
+	if !slices.Equal(got.Tenants, wantList) {
+		t.Errorf("tenants = %+v, want %+v", got.Tenants, wantList)
+	}
+	if !strings.Contains(string(body), `"name": "hooli",`+"\n"+`      "sessions": 0`) {
+		t.Errorf("sessions 0 not in the body: %s", body)
 	}
 }

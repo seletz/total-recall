@@ -8,6 +8,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.17.1 (unveröffentlicht)
 
+### Geändert
+
+- **`/v1/tenants` nennt auch konfigurierte Mandanten ohne Session** ([#556](https://github.com/seletz/total-recall/issues/556)): Die Liste der [Web-API](17-web-api.md#tenants) nennt jetzt jeden Mandanten aus `[[tenant]]` und `tenant` in `[[account]]`, auch wenn noch keine Session zu ihm gehört, mit `sessions` 0, wie [`tenant list`](10-befehle.md#tenant-list). Ein Leser unterscheidet so einen frisch eingetragenen Mandanten von einem Tippfehler. Die Felder bleiben dieselben, die Liste ist nur länger.
+
 ### Behoben
 
 - **Hooks von Claude Code lasen nichts, sobald eine zweite Harness eingeschaltet war** ([#551](https://github.com/seletz/total-recall/issues/551)): Mit Crush, OpenCode oder Cowork neben Claude Code schrieb jeder Hook von Claude Code nur `no harness adapter for …` ins Log und las nichts. Der Grund: Der Adapter von Claude Code beanspruchte keine Pfade, und bei mehreren Harnesses blieb das Transkript ohne Adapter. Die Sessions kamen erst mit `ingest --all` ins Archiv, das auch der `SessionStart`-Hook einer neuen Session ausführt. Mit einer einzigen Harness trat der Fehler nicht auf. Jetzt gehört Claude Code jedes Transkript in einem seiner projects-Ordner, auch wenn der Hook es über einen symbolischen Link nennt, etwa über den projects-Ordner eines Kontos mit eigenem `CLAUDE_CONFIG_DIR`, der auf `~/.claude/projects` zeigt. Das Archiv führt die Datei unter dem Namen, den `ingest --all` liest, und liest sie so nicht doppelt. Nichts zu tun: Fehlende Sessions sind schon durch `ingest --all` im Archiv.

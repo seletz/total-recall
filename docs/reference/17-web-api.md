@@ -171,6 +171,10 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
       "sessions": 274
     },
     {
+      "name": "hooli",
+      "sessions": 0
+    },
+    {
       "name": "privat",
       "sessions": 261
     }
@@ -181,11 +185,11 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 }
 ```
 
-Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli und steht deshalb auf der Prüfliste (`ambiguous`), ebenso der Chat ohne Projekt, zu dem keine Regel passt und dessen Login keinen Mandanten nennt (`no_match`). hooli hat keine eigene Session und fehlt deshalb in der Liste (anders als bei `tenant list`, das konfigurierte Mandanten mit 0 zeigt).
+Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli und steht deshalb auf der Prüfliste (`ambiguous`), ebenso der Chat ohne Projekt, zu dem keine Regel passt und dessen Login keinen Mandanten nennt (`no_match`). hooli hat keine eigene Session und steht mit `sessions` 0 in der Liste, wie bei `tenant list`.
 
 | Feld | Bedeutung |
 |---|---|
-| `tenants` | je Mandant mit mindestens einer Session `name` und `sessions`, nach Name; eine leere Liste, solange keiner eine hat |
+| `tenants` | je Mandant `name` und `sessions`, nach Name: jeder konfigurierte ([`[[tenant]]`](20-konfiguration.md#tenant) und `tenant` in [`[[account]]`](20-konfiguration.md#account)), auch ohne Session (dann 0), dazu jeder, der Sessions trägt, ohne konfiguriert zu sein (von Hand gesetzt oder aus der Konfiguration gestrichen); seit v1.17.1 auch die konfigurierten ohne Session ([#556](https://github.com/seletz/total-recall/issues/556)) |
 | `review` | Sessions auf der Prüfliste: ohne Mandant, weil Regeln verschiedener Mandanten passen (`ambiguous`) oder nichts passt (`no_match`) |
 | `unassigned` | Sessions weder zugeordnet noch auf der Prüfliste: noch nicht zugeordnet (vor dem ersten Einlesen mit Mandanten) oder von einem Host ohne Mandanten empfangen |
 | `revision` | Stand des Änderungszählers, gelesen vor den Zahlen; sie sind mindestens so neu |
@@ -454,7 +458,7 @@ total     6h01m  6h15m    2
 | `timezone`, `day_start` | Zeitzone und Tagesgrenze, nach denen die Tage gezählt werden |
 | `grid_seconds`, `rounding`, `rounding_scope` | das Raster der Rundung (0 = keine), die Richtung (`up`, `down`, `nearest`) und was gerundet wird (`category`: die Summe je Kategorie und Tag; `project`: jedes Projekt) |
 | `revision` | Stand des Änderungszählers, gelesen vor allem anderen |
-| `days` | jeder Tag des Zeitraums in Reihenfolge, auch ohne Zeit (dann 0 und keine Projekte) |
+| `days` | jeder Tag des Zeitraums in Reihenfolge, auch ohne Zeit (dann `raw_seconds` und `rounded_seconds` 0, keine Projekte und, ohne Events und Austrittsvermerke an dem Tag, `revision` 0) |
 | `days[].raw_seconds`, `rounded_seconds` | die angerechnete und die zu buchende Zeit des Tages, gleich dem Tag von `stats --worktime --tenant` |
 | `days[].revision` | die höchste Revision dessen, woraus der Tag des Mandanten gerechnet ist: der Events des Tages in Sessions, die jetzt beim Mandanten sind, dieser Sessions selbst, und der Austrittsvermerke des Mandanten für Sessions mit Events an dem Tag (die Session gehört inzwischen woanders hin). 0 für einen Tag ohne all das. Ein Leser, der für einen Tag eine kleinere Revision kennt, liest ihn neu; ein Wechsel des Mandanten erhöht sie beim alten und beim neuen |
 | `days[].projects` | je Projekt mit Zeit am Tag `project` (Name wie bei `stats --by project`), `project_key`, `project_source`, `repo_path`, `repo_paths`, `sessions` (Sessions mit eigenen Nachrichten), `raw_seconds` und `rounded_seconds` (das Projekt allein gerundet) |

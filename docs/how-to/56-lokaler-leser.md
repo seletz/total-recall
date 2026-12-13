@@ -110,6 +110,10 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
       "sessions": 274
     },
     {
+      "name": "hooli",
+      "sessions": 0
+    },
+    {
       "name": "privat",
       "sessions": 261
     }
@@ -120,7 +124,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 }
 ```
 
-Die Zahlen sind dieselben wie bei `tenant list`; hooli fehlt, weil er keine Session hat. `review` ist die Prüfliste, `unassigned` sind Sessions, über die noch nichts entschieden ist. Ein Leser zeigt `review` und `unassigned` als Hinweis an, nicht als Fehler.
+Die Zahlen sind dieselben wie bei `tenant list`, auch hooli steht da, mit 0 Sessions: Er ist konfiguriert, hat aber noch keine. So unterscheidet ein Leser einen frisch eingetragenen Mandanten von einem Tippfehler im Namen, den die Liste nicht kennt. `review` ist die Prüfliste, `unassigned` sind Sessions, über die noch nichts entschieden ist. Ein Leser zeigt `review` und `unassigned` als Hinweis an, nicht als Fehler.
 
 ## 5. Die Sessions eines Mandanten abholen
 
