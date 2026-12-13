@@ -221,7 +221,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
 }
 ```
 
-Die Werte sind dieselben wie `total-recall stats --worktime --tenant acme --since 2026-10-27 --until 2026-10-28` (3h08m roh und 3h15m gerundet am 27.). Höchstens 92 Tage je Anfrage; für einen längeren Zeitraum fragt der Leser in Stücken. Jeder gültige Name wird beantwortet: Ein Mandant ohne Sessions, auch einer, der aus der Konfiguration gestrichen wurde, hat Tage mit 0.
+Die Werte sind dieselben wie `total-recall stats --worktime --tenant acme --since 2026-10-27 --until 2026-10-28` (3h08m roh und 3h15m gerundet am 27.). Die Zeit gilt für diesen Mandanten allein: Wer die Zeiten aller Mandanten addiert, bekommt nicht die Arbeitszeit des Tages ohne Filter ([nicht additiv](../explanation/mandanten-leser.md#die-zeit-je-mandant-ist-nicht-additiv)). Höchstens 92 Tage je Anfrage; für einen längeren Zeitraum fragt der Leser in Stücken. Jeder gültige Name wird beantwortet: Ein Mandant ohne Sessions, auch einer, der aus der Konfiguration gestrichen wurde, hat Tage mit 0.
 
 **Nachladen nach Revision.** Der Leser merkt sich je Mandant und Tag die `revision` aus `days`. Beim nächsten Abruf (etwa alle paar Minuten, oder wenn `revision` in `health` gestiegen ist) fragt er denselben Zeitraum und übernimmt nur die Tage, deren Revision höher ist als gemerkt. Steigt sie, hat sich an dem Tag etwas geändert: eine neue Nachricht, ein neuer Titel, eine Session, die den Mandanten gewechselt hat. Wechselt eine Session von acme zu privat, steigt die Revision ihrer Tage bei **beiden**, die Zeit sinkt bei acme und steigt bei privat.
 
@@ -257,4 +257,4 @@ Vor dem Schreiben fragt die Seite nach; `y` ordnet zu wie `tenant set`, ++esc++ 
 
 *Die Rückfrage vor dem Schreiben ins Archiv*
 
-Danach steht die Session unter `SET BY HAND`, und `review` in `/v1/tenants` ist um eins kleiner. Die Statistik und die Suche der TUI kennen Mandanten noch nicht ([#540](https://github.com/seletz/total-recall/issues/540)); bis dahin zeigt die CLI die Zeit je Mandant (`stats --by tenant`, `stats --worktime --tenant`).
+Danach steht die Session unter `SET BY HAND`, und `review` in `/v1/tenants` ist um eins kleiner. Die Zeit je Mandant zeigt die TUI in der Statistik (Dimension `tenant`, wie `stats --by tenant`) und in der Aktivität mit dem Filter `tenant:` (`T`); die Tagesansicht rechnet die gebuchte Zeit dann wie `/v1/worktime` erst gefiltert, dann gerechnet ([Mandanten in der TUI](../reference/30-tui.md#mandanten)).

@@ -228,7 +228,7 @@ database                 /home/mara/.local/share/total-recall/archive.db
 host                     host-a  archive de00000000000000000000000000a001
 size                     11.1 MiB
 page size                4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                   v15 (binary supports v15)
+schema                   v16 (binary supports v16)
 sessions                 951
 events                   22026
 sources                  943
@@ -1169,6 +1169,7 @@ JSON hat je Tag die Zeiten in UTC (`first`, `last`) und als Ortszeit (`first_loc
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "human_only": true,
+  "tenant": null,
   "work_hours": "09:00-17:00",
   "target_seconds": 28800,
   "holiday_region": "Baden-Württemberg",
@@ -1320,7 +1321,7 @@ total        16h42m  18h15m   5
 | `--range`, `--since`, `--until`, `--month` | wie bei [`--workday`](#stats-workday): Tage ab der Tagesgrenze, `--until` einschließlich, ohne Zeitraum `this-week` |
 | `--sessions` | in der Textausgabe je Tag und Kategorie die Sessions mit Titel (Vorlage für Buchungstexte) und, bei mehr als einem Projekt je Kategorie, die Projekte; Tage ohne Aktivität entfallen dort. JSON enthält beides immer |
 | `--summary` | in der Textausgabe je Tag und Kategorie die Zeile `refs:` mit den Issue- und PR-Referenzen je Projekt und `text:` mit einem Vorschlag für den Buchungstext (siehe unten); kombinierbar mit `--sessions`, Tage ohne Aktivität entfallen. JSON enthält `refs` und `text` immer |
-| `--tenant NAME` | nur die eigenen Nachrichten in Sessions dieses [Mandanten](#tenant) (seit v1.17.0): eine eigene Zeitlinie, Lücken zu Nachrichten anderer Mandanten zählen nicht. Die Kopfzeile sagt `human events of tenant NAME only`, JSON hat `tenant`. Dieselbe Rechnung liefert die Web-API unter [`/v1/worktime`](17-web-api.md#worktime) |
+| `--tenant NAME` | nur die eigenen Nachrichten in Sessions dieses [Mandanten](#tenant) (seit v1.17.0): eine eigene Zeitlinie, Lücken zu Nachrichten anderer Mandanten zählen nicht. Darum ist die Zeit je Mandant [nicht additiv](../explanation/mandanten-leser.md#die-zeit-je-mandant-ist-nicht-additiv): Die Mandanten zusammen ergeben nicht die Zeit ohne Filter. Die Kopfzeile sagt `human events of tenant NAME only`, JSON hat `tenant`. Dieselbe Rechnung liefert die Web-API unter [`/v1/worktime`](17-web-api.md#worktime) |
 
 ```text
 2026-10-26 Mon: 3h43m raw, 4h00m rounded
@@ -1358,6 +1359,7 @@ JSON hat oben `tenant` (mit `--tenant` der Name, sonst `null`) und die wirksamen
 {
   "since": "2026-10-26T03:00:00.000Z",
   "until": "2026-10-27T03:00:00.000Z",
+  "tenant": null,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "max_gap_seconds": 1200, "min_credit_seconds": 180,
@@ -1519,7 +1521,7 @@ $ total-recall backup --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": true,
-  "size_bytes": 2003372,
+  "size_bytes": 2009307,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1534,7 +1536,7 @@ $ total-recall backup --if-older 24h --json
   "db": "/home/host-a/.local/share/total-recall/archive.db",
   "backup": "/home/host-a/Documents/total-recall/archive-2026-11-28.db.zst",
   "written": false,
-  "size_bytes": 2003372,
+  "size_bytes": 2009307,
   "age_seconds": 0,
   "pool": {
     "path": "/srv/pool/total-recall/host-a/archive-2026-11-28.db.zst",
@@ -1599,17 +1601,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v15     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v15     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  940.5 KiB  host-b        de00000000000000000000000000b00b  v15     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1726,7 +1728,7 @@ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/he
 ```
 
 ```text
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v15)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
 ```
 
 | Option | Bedeutung |
