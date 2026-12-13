@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.17.1 (unveröffentlicht)
+## v1.17.1
 
 Eine Fehlerbehebung für alle, die neben Claude Code eine zweite Harness eingeschaltet haben, dazu eine kleine Erweiterung der Web-API. Kein neues Schema, keine Migration: Binaries aktualisieren genügt.
 
