@@ -45,10 +45,14 @@ Die Arbeitszeit kommt aus den Lücken zwischen den eigenen Nachrichten ([`stats 
 Eine einzelne neue Nachricht kann die Zeit einer **anderen** Session desselben Tages verschieben: Die Lücke vor ihr zählt für sie, nicht mehr für die vorige. Darum hat nicht die Session, sondern der **Tag** eine Revision: die höchste aus
 
 1. den Revisionen der Events des Tages in Sessions, die jetzt beim Mandanten sind,
-2. den Revisionen dieser Sessions selbst (ein neuer Titel, ein neues Projekt),
+2. den Revisionen der **Zuordnung** dieser Sessions: wann eine Session eingefügt wurde oder zuletzt Mandant oder Projekt gewechselt hat (bei einem Subagenten auch die seiner Eltern-Session, von der er das Projekt übernimmt),
 3. den Revisionen der Austrittsvermerke des Mandanten für Sessions mit Events an diesem Tag.
 
 Ein Leser merkt sich je Tag die Revision und liest einen Tag neu, sobald sie gestiegen ist. Der dritte Punkt sorgt dafür, dass auch der alte Mandant es merkt, wenn eine Session ihn verlässt: Seine Zeit an dem Tag sinkt, und die Revision steigt. Ein Austrittsvermerk hat keine eigene Zeit; er zählt für jeden Tag, an dem die Session Events hat. Sessions anderer Mandanten berühren weder Zeit noch Revision.
+
+Der zweite Punkt nimmt bewusst nicht jede Änderung der Session, sondern nur die, die die Zeit eines Tages ändern kann ([#561](https://github.com/seletz/total-recall/issues/561), seit Schema v17). Eine Session, die über Wochen fortgesetzt wird, hat Events an vielen Tagen; mit jeder neuen Nachricht bekommt sie ein neues Ende, oft einen neuen Titel. Zählte das, stiege die Revision aller ihrer Tage, und ein Leser läse bei jeder Nachricht Dutzende Tage neu, deren Zeit sich nicht geändert hat. So hebt eine neue Nachricht nur ihren eigenen Tag (als Event, Punkt 1), eine Korrektur der Akteure (`reindex --actors`) ebenso nur die Tage der geänderten Nachrichten. Ein Wechsel des Mandanten oder des Projekts (Arbeitsverzeichnis, Git-Root, Remote, Eltern-Session) hebt dagegen jeden Tag mit Events der Session, beim alten Mandanten über den Austrittsvermerk, beim neuen über die Zuordnung. Revisionen steigen damit seltener, aber nie zu selten.
+
+Was nicht im Archiv steht, hebt keine Revision: Die Regeln für Projekte (`[[project]]`) wirken beim Lesen; wer sie ändert, ändert `config_hash` (siehe oben).
 
 ### Die Zeit je Mandant ist nicht additiv
 

@@ -61,7 +61,7 @@ Wer die Regeln ändert, ordnet danach alle Sessions neu zu: `total-recall tenant
 
 ```console
 $ total-recall serve
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 `serve` läuft, bis ++ctrl+c++ oder `SIGTERM` kommt; es öffnet das Archiv nur lesend, Hooks und Wartung laufen daneben weiter. Den Socket kann nur der eigene Benutzer öffnen. Ein Werkzeug, das keinen Unix-Socket öffnen kann, bekommt per Konfiguration zusätzlich eine Adresse auf `127.0.0.1` mit Token: [Über TCP mit Token](../reference/17-web-api.md#tcp). Dauerhaft läuft `serve` am besten als Benutzerdienst des Systems (launchd unter macOS, ein systemd-User-Dienst unter Linux), mit derselben Befehlszeile.
@@ -227,7 +227,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
 
 Die Werte sind dieselben wie `total-recall stats --worktime --tenant acme --since 2026-10-27 --until 2026-10-28` (3h08m roh und 3h15m gerundet am 27.). Die Zeit gilt für diesen Mandanten allein: Wer die Zeiten aller Mandanten addiert, bekommt nicht die Arbeitszeit des Tages ohne Filter ([nicht additiv](../explanation/mandanten-leser.md#die-zeit-je-mandant-ist-nicht-additiv)). Höchstens 92 Tage je Anfrage; für einen längeren Zeitraum fragt der Leser in Stücken. Jeder gültige Name wird beantwortet: Ein Mandant ohne Sessions, auch einer, der aus der Konfiguration gestrichen wurde, hat Tage mit 0.
 
-**Nachladen nach Revision.** Der Leser merkt sich je Mandant und Tag die `revision` aus `days`. Beim nächsten Abruf (etwa alle paar Minuten, oder wenn `revision` in `health` gestiegen ist) fragt er denselben Zeitraum und übernimmt nur die Tage, deren Revision höher ist als gemerkt. Steigt sie, hat sich an dem Tag etwas geändert: eine neue Nachricht, ein neuer Titel, eine Session, die den Mandanten gewechselt hat. Wechselt eine Session von acme zu privat, steigt die Revision ihrer Tage bei **beiden**, die Zeit sinkt bei acme und steigt bei privat.
+**Nachladen nach Revision.** Der Leser merkt sich je Mandant und Tag die `revision` aus `days`. Beim nächsten Abruf (etwa alle paar Minuten, oder wenn `revision` in `health` gestiegen ist) fragt er denselben Zeitraum und übernimmt nur die Tage, deren Revision höher ist als gemerkt. Steigt sie, kann sich die Zeit des Tages geändert haben: eine neue Nachricht an diesem Tag, eine Korrektur der Akteure (`reindex --actors`), eine Session mit Events an dem Tag, die den Mandanten oder das Projekt gewechselt hat. Wechselt eine Session von acme zu privat, steigt die Revision ihrer Tage bei **beiden**, die Zeit sinkt bei acme und steigt bei privat. Ein neuer Titel oder ein neues Ende einer Session hebt keinen Tag (seit Schema v17, [#561](https://github.com/seletz/total-recall/issues/561)): Eine lange Session, an der jemand über Wochen weiterarbeitet, lässt bei jeder neuen Nachricht nur deren Tag neu lesen, nicht alle Tage, an denen sie Events hat. Eine geänderte Regel für Projekte hebt keine Revision; dafür ändert sich `config_hash` (siehe oben).
 
 ## 7. Fehler behandeln
 

@@ -19,7 +19,7 @@ total-recall serve --socket ~/run/total-recall.sock
 
 ```text
 $ total-recall serve
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 Abfragen, etwa mit `curl`:
@@ -49,7 +49,7 @@ serve.token_file = /home/mara/.config/total-recall/serve.token (file)
 $ total-recall serve token
 token written to /home/mara/.config/total-recall/serve.token (mode 0600)
 $ total-recall serve
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock and http://127.0.0.1:8788 (token), archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock and http://127.0.0.1:8788 (token), archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 ```console
@@ -460,7 +460,7 @@ total     6h01m  6h15m    2
 | `revision` | Stand des Änderungszählers, gelesen vor allem anderen |
 | `days` | jeder Tag des Zeitraums in Reihenfolge, auch ohne Zeit (dann `raw_seconds` und `rounded_seconds` 0, keine Projekte und, ohne Events und Austrittsvermerke an dem Tag, `revision` 0) |
 | `days[].raw_seconds`, `rounded_seconds` | die angerechnete und die zu buchende Zeit des Tages, gleich dem Tag von `stats --worktime --tenant` |
-| `days[].revision` | die höchste Revision dessen, woraus der Tag des Mandanten gerechnet ist: der Events des Tages in Sessions, die jetzt beim Mandanten sind, dieser Sessions selbst, und der Austrittsvermerke des Mandanten für Sessions mit Events an dem Tag (die Session gehört inzwischen woanders hin). 0 für einen Tag ohne all das. Ein Leser, der für einen Tag eine kleinere Revision kennt, liest ihn neu; ein Wechsel des Mandanten erhöht sie beim alten und beim neuen |
+| `days[].revision` | die höchste Revision dessen, woraus der Tag des Mandanten gerechnet ist: der Events des Tages in Sessions, die jetzt beim Mandanten sind, der Zuordnung dieser Sessions (Einfügen, Wechsel von Mandant oder Projekt, bei Subagenten auch der Eltern-Session; seit Schema v17 nicht mehr ein neuer Titel oder ein neues Ende, [#561](https://github.com/seletz/total-recall/issues/561)), und der Austrittsvermerke des Mandanten für Sessions mit Events an dem Tag (die Session gehört inzwischen woanders hin). 0 für einen Tag ohne all das. Ein Leser, der für einen Tag eine kleinere Revision kennt, liest ihn neu; ein Wechsel des Mandanten erhöht sie beim alten und beim neuen |
 | `days[].projects` | je Projekt mit Zeit am Tag `project` (Name wie bei `stats --by project`), `project_key`, `project_source`, `repo_path`, `repo_paths`, `sessions` (Sessions mit eigenen Nachrichten), `raw_seconds` und `rounded_seconds` (das Projekt allein gerundet) |
 | `project_key` | die **Identität** des Projekts: der Name der [`[[project]]`](20-konfiguration.md#project)-Definition, die trifft, sonst `repo_path`. Eine Definition über mehrere Verzeichnisse ist ein Projekt, wie bei `stats --by project` |
 | `project_source` | woher `project_key` kommt: `rule` (eine Definition), `git_root` (das Git-Root der Sessions) oder `cwd` (ihr Arbeitsverzeichnis, ohne Repository) |
@@ -470,7 +470,7 @@ total     6h01m  6h15m    2
 
 Die `raw_seconds` der Projekte ergeben die des Tages. Ihre `rounded_seconds` ergeben die des Tages nur mit `rounding_scope` `project`; mit `category` wird die Summe je Kategorie einmal gerundet, dann zählt `rounded_seconds` des Tages.
 
-**Konfiguration geändert.** Eine neue Regel für Projekte oder Mandanten, eine andere Zeitzone oder Tagesgrenze, andere Einstellungen der Arbeitszeit ändern Antworten, ohne dass die Revision des Archivs steigt: Ein Projekt heißt anders, eine Session gehört zu einem anderen Tag, eine Rundung fällt anders aus. Ein Leser merkt sich darum auch `config_hash` aus `health`; ändert er sich, verwirft er, was er sich gemerkt hat, und liest von vorn.
+**Konfiguration geändert.** Eine neue Regel für Projekte oder Mandanten, eine andere Zeitzone oder Tagesgrenze, andere Einstellungen der Arbeitszeit ändern Antworten, ohne dass die Revision des Archivs steigt: Ein Projekt heißt anders, eine Session gehört zu einem anderen Tag, eine Rundung fällt anders aus. Ein Leser merkt sich darum auch `config_hash` aus `health`; ändert er sich, verwirft er, was er sich gemerkt hat, und liest von vorn. Das gilt besonders für die Regeln aus [`[[project]]`](20-konfiguration.md#project): Sie wirken beim Lesen, die Revision eines Tages steigt durch sie nie.
 
 ## Fehler { #fehler }
 
