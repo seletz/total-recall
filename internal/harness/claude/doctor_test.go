@@ -443,3 +443,27 @@ func TestCheckFormatHookProgress(t *testing.T) {
 		t.Errorf("sources, lines = %d, %d, want 2, 4", r.Sources, r.Lines)
 	}
 }
+
+// TestCheckFormatAPIRequestRoute: Claude Code 2.1.337 and later write an
+// api-request-route record per API request: session, provider and the kind
+// of credential, no timestamp, no text. It is a known meta record and must
+// not count as drift. The fixture is synthetic.
+func TestCheckFormatAPIRequestRoute(t *testing.T) {
+	if !slices.Contains(MetaRecordTypes(), "api-request-route") {
+		t.Errorf("api-request-route not in metaTypes")
+	}
+	rr := `{"type":"api-request-route","sessionId":"s","provider":"anthropic","credential":"login"}`
+	dir := writeTree(t, map[string]string{
+		"-w/s.jsonl": drUserLine("u1", "2.1.346", `"hi"`) + "\n" + rr + "\n" + rr + "\n",
+	})
+	r, err := New(dir).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Clean() {
+		t.Errorf("api-request-route reported as drift: %+v", r.UnknownRecordTypes)
+	}
+	if r.Sources != 1 || r.Lines != 3 {
+		t.Errorf("sources, lines = %d, %d, want 1, 3", r.Sources, r.Lines)
+	}
+}
