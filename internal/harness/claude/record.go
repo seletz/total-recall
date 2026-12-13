@@ -64,6 +64,7 @@ var (
 		"derived-from",              // sessions this one derives from, e.g. by fork (2.1.33x+); no timestamp, no text
 		"agent-setting",             // agent setting of the session, e.g. "claude" (2.1.332+); no timestamp, no text
 		"progress",                  // progress of a hook run (data.type hook_progress: event, hook name, command; 2.1.34 to 2.1.63, also in subagents)
+		"api-request-route",         // provider and kind of credential of an API request, once per request (2.1.337+); no timestamp, no text, no secret
 	}
 	// skippedTypes carry nothing the archive needs: the API request cache
 	// (hashes of prompt blocks and the message content behind them, which
