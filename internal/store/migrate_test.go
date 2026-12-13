@@ -200,6 +200,19 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 					t.Fatalf("v%d: %s: %v", k, q.q, err)
 				}
 			}
+			// From v16 on a session with a tenant whose title changed
+			// later: its changed_rev is above the revision of its
+			// assignment. Migration 17 starts assign_rev at changed_rev.
+			if k >= 16 {
+				for _, q := range []string{
+					`INSERT INTO sessions (id, harness, native_id, tenant, tenant_source) VALUES ('claude:t1', 'claude', 't1', 'acme', 'manual')`,
+					`UPDATE sessions SET ai_title = 'later title' WHERE id = 'claude:t1'`,
+				} {
+					if _, err := db.ExecContext(ctx, q); err != nil {
+						t.Fatalf("v%d: %s: %v", k, q, err)
+					}
+				}
+			}
 			if k >= 3 { // raw_truncated arrives with v3
 				if _, err := db.ExecContext(ctx, "UPDATE events SET raw_truncated = 1 WHERE id = 'claude:e3'"); err != nil {
 					t.Fatal(err)
@@ -379,11 +392,24 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			// migration knows no configuration; the next ingest or tenant
 			// recompute assigns); no exits; the exit triggers exist.
 			checks["SELECT count(*) FROM pragma_table_info('sessions') WHERE name IN ('tenant', 'tenant_source', 'tenant_review', 'tenant_candidates')"] = 4
-			checks["SELECT count(*) FROM sessions WHERE tenant IS NOT NULL OR tenant_source IS NOT NULL OR tenant_review IS NOT NULL OR tenant_candidates IS NOT NULL"] = 0
+			checks["SELECT count(*) FROM sessions WHERE id <> 'claude:t1' AND (tenant IS NOT NULL OR tenant_source IS NOT NULL OR tenant_review IS NOT NULL OR tenant_candidates IS NOT NULL)"] = 0
 			checks["SELECT count(*) FROM tenant_exits"] = 0
 			checks["SELECT count(*) FROM archive_meta WHERE key = 'tenant_exits_pruned_rev' AND value = '0'"] = 1
 			checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('sessions_tenant_exit_au', 'sessions_tenant_exit_ad')"] = 2
 			checks["SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('sessions_tenant', 'sessions_tenant_review', 'sessions_tenant_unassigned', 'tenant_exits_tenant_rev')"] = 4
+			// Migration 17: assign_rev starts at changed_rev (NULL for a
+			// session never stamped, before v12); a session created at v17
+			// keeps the revision of its assignment below a later title's.
+			checks["SELECT count(*) FROM pragma_table_info('sessions') WHERE name = 'assign_rev'"] = 1
+			if k < 17 {
+				checks["SELECT count(*) FROM sessions WHERE assign_rev IS NOT changed_rev"] = 0
+			} else {
+				checks["SELECT count(*) FROM sessions WHERE assign_rev IS NULL"] = 0
+				checks["SELECT count(*) FROM sessions WHERE id = 'claude:t1' AND assign_rev < changed_rev"] = 1
+			}
+			if k >= 16 {
+				checks["SELECT count(*) FROM sessions WHERE id = 'claude:t1' AND tenant = 'acme' AND assign_rev IS NOT NULL"] = 1
+			}
 			for q, want := range checks {
 				if got := countRows(t, s, q); got != want {
 					t.Errorf("%s = %d, want %d", q, got, want)
@@ -435,8 +461,15 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			if err := s.SetTenant(ctx, "claude:s1", "acme"); err != nil {
 				t.Fatal(err)
 			}
-			if got := countRows(t, s, "SELECT count(*) FROM sessions WHERE id = 'claude:s1' AND tenant = 'acme' AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')"); got != 1 {
-				t.Error("claude:s1 not stamped by its tenant")
+			if got := countRows(t, s, "SELECT count(*) FROM sessions WHERE id = 'claude:s1' AND tenant = 'acme' AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision') AND assign_rev = changed_rev"); got != 1 {
+				t.Error("claude:s1 not stamped (changed_rev and assign_rev) by its tenant")
+			}
+			// A new title stamps changed_rev, not assign_rev (#561).
+			if _, err := s.db().ExecContext(ctx, "UPDATE sessions SET ai_title = 'renamed' WHERE id = 'claude:s1'"); err != nil {
+				t.Fatal(err)
+			}
+			if got := countRows(t, s, "SELECT count(*) FROM sessions WHERE id = 'claude:s1' AND changed_rev = (SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision') AND assign_rev < changed_rev"); got != 1 {
+				t.Error("claude:s1: a new title stamped assign_rev, or not changed_rev")
 			}
 			if err := s.SetTenant(ctx, "claude:s1", "globex"); err != nil {
 				t.Fatal(err)
@@ -558,8 +591,8 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 				t.Fatalf("set v4 columns: %v", err)
 			}
 			v4 := map[string]int{
-				"SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('sessions_continued_in', 'sessions_account_id')": 2,
-				"SELECT count(*) FROM sessions WHERE continued_in IS NULL AND account_id IS NULL AND organization_id IS NULL":          3,
+				"SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('sessions_continued_in', 'sessions_account_id')":              2,
+				"SELECT count(*) FROM sessions WHERE id <> 'claude:t1' AND continued_in IS NULL AND account_id IS NULL AND organization_id IS NULL": 3,
 			}
 			for q, want := range v4 {
 				if got := countRows(t, s, q); got != want {

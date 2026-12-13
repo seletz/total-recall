@@ -522,6 +522,24 @@ DROP TRIGGER sessions_revision_ai;
 DROP TRIGGER sessions_revision_au;
 DROP TRIGGER sessions_revision_ad;
 ` + revisionTriggersFor([]revisionTable{revisionSessionsV16}),
+	// 17 (#561): the revision of a session's assignment. assign_rev is
+	// the revision of the session's insert or of the last change of what a
+	// day's working time takes from the session row (assignColsV17: the
+	// tenant, and the fields its project is derived from, also for its
+	// subagents); a new title or end leaves it alone, unlike changed_rev.
+	// The working time per day (TenantDayRevisions) reads it instead of
+	// changed_rev, so a long session no longer raises every one of its
+	// days with each new message. Existing sessions start at their
+	// changed_rev: no reader misses a change it would have seen before.
+	// The session triggers stamp it together with changed_rev (one
+	// revision per change, as before); they are recreated with it.
+	`
+ALTER TABLE sessions ADD COLUMN assign_rev INTEGER;
+UPDATE sessions SET assign_rev = changed_rev;
+DROP TRIGGER sessions_revision_ai;
+DROP TRIGGER sessions_revision_au;
+DROP TRIGGER sessions_revision_ad;
+` + revisionTriggersFor([]revisionTable{revisionSessionsV17}),
 }
 
 // migrationNoFK are the migrations that rebuild a table other tables
@@ -564,6 +582,8 @@ var migrationNotes = []migrationNote{
 		"rebuilds memory_projects with its ids and roots, moves no other data, seconds even on a large archive"},
 	{Summary: "tenants: sessions.tenant, tenant_source, tenant_review and tenant_candidates, and tenant_exits for the sessions that leave a tenant; " +
 		"moves no data, the next ingest or `tenant recompute` assigns the tenants"},
+	{Summary: "sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktime no longer rises with every new message of a long session; " +
+		"writes the sessions rows only (start value: their changed_rev), seconds even on a large archive"},
 }
 
 // migrationNote is the description of one migration.
@@ -620,42 +640,59 @@ END;
 type revisionTable struct {
 	name string
 	cols []string
+	// assign are the columns whose change also stamps assign_rev (schema
+	// v17, sessions only); an insert stamps it too. Empty: no assign_rev.
+	assign []string
 }
 
 // revisionTablesV12 are the tracked tables as migration 12 created their
 // triggers. Frozen: migration 12 must keep creating exactly these.
 var revisionTablesV12 = []revisionTable{
 	{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
-		"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id"}},
+		"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id"}, nil},
 	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
-		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}},
-	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}},
-	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}},
-	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}},
+		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}, nil},
+	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}, nil},
+	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}, nil},
+	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}, nil},
 }
 
 // revisionSessionsV13 is sessions with host, as migration 13 recreated
 // its triggers. Frozen like revisionTablesV12.
 var revisionSessionsV13 = revisionTable{"sessions", []string{"id", "harness", "harness_version", "native_id", "parent_id", "name", "agent_name", "cwd", "git_root",
-	"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id", "host"}}
+	"git_remote_url", "git_branch", "model", "started_at", "ended_at", "ai_title", "continued_in", "account_id", "organization_id", "host"}, nil}
 
 // revisionSessionsV16 is sessions with the tenant columns, as migration
 // 16 recreated its triggers. Frozen like revisionTablesV12.
 var revisionSessionsV16 = revisionTable{"sessions", append(slices.Clone(revisionSessionsV13.cols),
-	"tenant", "tenant_source", "tenant_review", "tenant_candidates")}
+	"tenant", "tenant_source", "tenant_review", "tenant_candidates"), nil}
+
+// assignColsV17 are the columns of sessions whose change stamps
+// assign_rev (schema v17, #561). Frozen like revisionTablesV12. The
+// project of a session is derived from cwd, git_root and git_remote_url
+// (project rules match the remote), a subagent's from its parent
+// (parent_id). The actors are columns of the events, whose changed_rev
+// covers their days.
+var assignColsV17 = []string{"tenant", "tenant_source", "parent_id", "cwd", "git_root", "git_remote_url"}
+
+// revisionSessionsV17 is sessions with assign_rev stamped with
+// changed_rev, as migration 17 recreated its triggers. Frozen like
+// revisionTablesV12.
+var revisionSessionsV17 = revisionTable{"sessions", revisionSessionsV16.cols, assignColsV17}
 
 // revisionTables are the tracked tables of the latest schema with their
 // columns (TestRevisionColumns keeps the lists complete). The generated
-// display_name of sessions follows its inputs and is left out. Migration
-// 13 added sessions.host, migration 16 the tenant columns, each
+// display_name of sessions follows its inputs and is left out, like the
+// stamps changed_rev and assign_rev. Migration 13 added sessions.host,
+// migration 16 the tenant columns, migration 17 assign_rev, each
 // recreated the session triggers; sessions stays first.
 var revisionTables = []revisionTable{
-	revisionSessionsV16,
+	revisionSessionsV17,
 	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
-		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}},
-	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}},
-	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}},
-	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}},
+		"tokens_in", "tokens_out", "source_id", "source_offset", "raw", "raw_truncated", "tokens_cache_read", "tokens_cache_write", "input_kind"}, nil},
+	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}, nil},
+	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}, nil},
+	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}, nil},
 }
 
 // revisionTriggersFor creates the change tracking of schema v12 for tables: per table
@@ -671,26 +708,38 @@ func revisionTriggersFor(tables []revisionTable) string {
 	const rev = `(SELECT CAST(value AS INTEGER) FROM archive_meta WHERE key = 'revision')`
 	var b strings.Builder
 	for _, t := range tables {
-		changed := make([]string, len(t.cols))
-		for i, c := range t.cols {
-			changed[i] = "old." + c + " IS NOT new." + c
+		changed := isNot(t.cols)
+		// Without assign the triggers are exactly those of v12 to v16.
+		var insAssign, updAssign string
+		if len(t.assign) > 0 {
+			insAssign = ", assign_rev = " + rev
+			updAssign = ", assign_rev = CASE WHEN " + isNot(t.assign) + " THEN " + rev + " ELSE assign_rev END"
 		}
 		fmt.Fprintf(&b, `
 CREATE TRIGGER %[1]s_revision_ai AFTER INSERT ON %[1]s WHEN new.changed_rev IS NULL BEGIN
 	%[2]s
-	UPDATE %[1]s SET changed_rev = %[3]s WHERE rowid = new.rowid;
+	UPDATE %[1]s SET changed_rev = %[3]s%[5]s WHERE rowid = new.rowid;
 END;
 CREATE TRIGGER %[1]s_revision_au AFTER UPDATE ON %[1]s
 WHEN old.changed_rev IS new.changed_rev AND (%[4]s)
 BEGIN
 	%[2]s
-	UPDATE %[1]s SET changed_rev = %[3]s WHERE rowid = new.rowid;
+	UPDATE %[1]s SET changed_rev = %[3]s%[6]s WHERE rowid = new.rowid;
 END;
 CREATE TRIGGER %[1]s_revision_ad AFTER DELETE ON %[1]s BEGIN
 	%[2]s
 	UPDATE archive_meta SET value = %[3]s WHERE key = 'deleted_rev';
 END;
-`, t.name, bump, rev, strings.Join(changed, " OR "))
+`, t.name, bump, rev, changed, insAssign, updAssign)
 	}
 	return b.String()
+}
+
+// isNot is the condition that one of cols changed in an UPDATE trigger.
+func isNot(cols []string) string {
+	changed := make([]string, len(cols))
+	for i, c := range cols {
+		changed[i] = "old." + c + " IS NOT new." + c
+	}
+	return strings.Join(changed, " OR ")
 }

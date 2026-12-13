@@ -98,11 +98,16 @@ func (s *Store) HumanEvents(ctx context.Context, f HumanEventsFilter) ([]HumanEv
 // sessions of the tenant (local midnight in loc, days beginning at
 // dayStart), the revision of that day for a reader of the tenant's
 // working time: the highest of (a) the changed_rev of the day's events in
-// sessions that are the tenant's now, (b) the changed_rev of those
-// sessions, and (c) the revision of the tenant's exits (tenant_exits) of
-// sessions with events on the day, whatever tenant they have now. A
-// reader that saw a lower revision for a day reads the day again. Days
-// without any of them are absent. Schema v16.
+// sessions that are the tenant's now, (b) the assign_rev of those
+// sessions and of their parents, and (c) the revision of the tenant's
+// exits (tenant_exits) of sessions with events on the day, whatever
+// tenant they have now. A reader that saw a lower revision for a day
+// reads the day again. assign_rev (schema v17, #561) rises only with the
+// session's tenant or project, not with a new title or end like
+// changed_rev: a new message of a long session raises its own day (its
+// event), not every day of the session. The config's project rules act
+// on read; config_hash in /v1/health covers their change. Days without
+// any of them are absent.
 func (s *Store) TenantDayRevisions(ctx context.Context, tenant string, since, until time.Time, loc *time.Location, dayStart time.Duration) (map[time.Time]int64, error) {
 	if err := s.needTenants(); err != nil {
 		return nil, err
@@ -134,8 +139,9 @@ func (s *Store) TenantDayRevisions(ctx context.Context, tenant string, since, un
 	cond, rargs := rng("e.ts")
 	for _, q := range []string{
 		// (a) and (b): the events of the tenant's sessions.
-		`SELECT e.ts, max(COALESCE(e.changed_rev, 0), COALESCE(s.changed_rev, 0))
+		`SELECT e.ts, max(COALESCE(e.changed_rev, 0), COALESCE(s.assign_rev, 0), COALESCE(p.assign_rev, 0))
 			FROM events e JOIN sessions s ON s.id = e.session_id
+			LEFT JOIN sessions p ON p.id = s.parent_id
 			WHERE s.tenant = ?` + cond,
 		// (c): the events of the sessions that left the tenant.
 		`SELECT e.ts, x.rev
