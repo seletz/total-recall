@@ -228,7 +228,7 @@ database                 /home/mara/.local/share/total-recall/archive.db
 host                     host-a  archive de00000000000000000000000000a001
 size                     11.1 MiB
 page size                4096  (total-recall maintenance rebuilds with 16384 and saves space)
-schema                   v16 (binary supports v16)
+schema                   v17 (binary supports v17)
 sessions                 951
 events                   22026
 sources                  943
@@ -1601,17 +1601,17 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    ok
 ```
 
 `NOTE` nennt, was nicht passt: ein Ordner, dessen Archiv einen anderen Host nennt, dasselbe Archiv (gleiche ID) in zwei Ordnern, ein Archiv vor Schema v11 ohne Kennung. Hier liegt eine Kopie des Archivs von host-b zusätzlich im Ordner host-c:
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
-host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    same archive as host-c
-host-c  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    archive names host host-b; same archive as host-b
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     650       15114   ok
+host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    same archive as host-c
+host-c  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    archive names host host-b; same archive as host-b
 ```
 
 | Option | Bedeutung |
@@ -1668,14 +1668,14 @@ total-recall receive --listen 127.0.0.1:8787 --no-tls          # hinter einem TL
 ```
 
 ```text
-receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 receive: host-a: 206229 bytes, 86 sessions, 2000 events, 12 meta records, 0 memory versions, 0 blobs new, 0 updated, 0 renamed, 0 reclassified, 0 redacted, 0 blobs refused in 208ms
 ```
 
 Mit nur einem Host in der Hosts-Datei, ohne TLS:
 
 ```text
-receive: listening on http://127.0.0.1:8787 for 1 host, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+receive: listening on http://127.0.0.1:8787 for 1 host, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 | Option | Bedeutung |
@@ -1728,7 +1728,7 @@ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/he
 ```
 
 ```text
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 | Option | Bedeutung |

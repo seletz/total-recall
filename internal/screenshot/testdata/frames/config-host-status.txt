@@ -6,7 +6,7 @@
  host                     host-b  archive de00000000000000000000000000a001, recorded as host-a until the next write
  size                     11.1 MiB  2846 pages, 0 free
  page size                4096  maintenance rebuilds with 16384 and saves space
- schema                   v16, binary v16
+ schema                   v17, binary v17
  raw                      1.7 MiB in 22026 events
  blobs                    24 blobs, 0.0 MiB  5 files 0.0 MiB
  meta records             0.0 MiB in 20 records

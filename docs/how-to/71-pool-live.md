@@ -57,7 +57,7 @@ total-recall receive --listen 0.0.0.0:8787 --tls-cert /etc/total-recall/cert.pem
 ```
 
 ```text
-receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
+receive: listening on https://[::]:8787 for 2 hosts, archive /home/mara/.local/share/total-recall/archive.db (schema v17)
 ```
 
 Steht ein TLS-Proxy davor, lauscht `receive` nur lokal und ohne eigenes TLS: `--listen 127.0.0.1:8787 --no-tls`. Ob er antwortet, zeigt der Health-Endpunkt (ohne Token):

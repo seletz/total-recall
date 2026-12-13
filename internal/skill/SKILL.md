@@ -203,6 +203,7 @@ total-recall sql --json "SELECT name, sql FROM sqlite_master WHERE type IN ('tab
 | `tenant_review` | why the session has no tenant: `ambiguous` (rules of several tenants match), `no_match` (no rule, no account tenant), else NULL |
 | `tenant_candidates` | with `ambiguous`: the tenants of the matching rules as a JSON list, sorted; else NULL |
 | `changed_rev` | revision of the row's last insert or change (change tracking, schema v12; `archive_meta` key `revision`), NULL for rows unchanged since before v12; for copies of the archive, not for queries |
+| `assign_rev` | revision of the session's insert or of the last change of its tenant or project (`tenant`, `tenant_source`, `parent_id`, `cwd`, `git_root`, `git_remote_url`; schema v17), not of a new title or end; the revision of a day of `/v1/worktime` takes it instead of `changed_rev`; NULL for sessions unchanged since before v12; not for queries |
 
 #### `events`
 

@@ -6,6 +6,15 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.18.0 (unveröffentlicht)
+
+!!! note "Upgrade"
+    Neues Schema v17. Nach dem Update der Binaries `total-recall backup`, dann `total-recall migrate` (Millisekunden, schreibt nur die Zeilen von `sessions`); bis dahin schreiben die Hooks nichts ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
+
+### Geändert
+
+- **Die Revision eines Tages in `/v1/worktime` steigt nur noch, wenn sich seine Arbeitszeit ändern kann** ([#561](https://github.com/seletz/total-recall/issues/561)): Bisher hob jede Änderung einer Session die Revision aller Tage, an denen sie Events hat, auch ein neues Ende oder ein neuer Titel. Eine Session, die über Wochen fortgesetzt wird, ließ einen [lokalen Leser](../how-to/56-lokaler-leser.md) so bei jeder neuen Nachricht Dutzende Tage neu lesen. Jetzt hebt eine neue Nachricht nur ihren eigenen Tag; einen Tag der Session heben nur noch ein Wechsel von Mandant oder Projekt (Arbeitsverzeichnis, Git-Root, Remote, bei Subagenten die Eltern-Session) und, wie bisher, Korrekturen der Akteure an diesem Tag. Dafür führt das Archiv je Session eine eigene Revision der Zuordnung, `sessions.assign_rev` (Schema v17, [Änderungszähler](40-schema.md#changed_rev)); bestehende Sessions beginnen mit ihrem `changed_rev`, darum verpasst kein Leser etwas. Revisionen steigen seltener, nie zu selten; ein Leser muss nichts ändern. Geänderte Regeln für Projekte heben weiterhin keine Revision, sondern `config_hash` in [`/v1/health`](17-web-api.md#health). `/v1/changes` bleibt, wie es ist: Dort zeigt ein neuer Titel die Session zu Recht erneut an.
+
 ## v1.17.1
 
 Eine Fehlerbehebung für alle, die neben Claude Code eine zweite Harness eingeschaltet haben, dazu eine kleine Erweiterung der Web-API. Kein neues Schema, keine Migration: Binaries aktualisieren genügt.

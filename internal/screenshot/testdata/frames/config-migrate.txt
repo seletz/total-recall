@@ -12,11 +12,11 @@
   ingest all                read every transcript of every harness from the stored offset · migrate first
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- migrate: migrate from schema v15 to v16 after a copy (archive.db.pre-v15.bak)
+ migrate: migrate from schema v16 to v17 after a copy (archive.db.pre-v16.bak)
  y confirms, esc cancels
-   schema    v15 -> v16, 1 pending migration:
-     v16   tenants: sessions.tenant, tenant_source, tenant_review and tenant_candidates, and tenant_exits for the sessi…
-   backup    ~/.local/share/total-recall/archive.db.pre-v15.bak
+   schema    v16 -> v17, 1 pending migration:
+     v17   sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktim…
+   backup    ~/.local/share/total-recall/archive.db.pre-v16.bak
    space     about 0.3 MiB free needed next to the database (copy and migration)
 
 

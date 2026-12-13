@@ -112,7 +112,7 @@ func stampedAbove(t *testing.T, s *Store, rev int64) []string {
 func TestRevisionColumns(t *testing.T) {
 	s, _ := openTestStore(t)
 	for _, tb := range revisionTables {
-		_, rows, err := s.Query(ctx, "SELECT name FROM pragma_table_xinfo('"+tb.name+"') WHERE hidden = 0 AND name <> 'changed_rev' ORDER BY cid")
+		_, rows, err := s.Query(ctx, "SELECT name FROM pragma_table_xinfo('"+tb.name+"') WHERE hidden = 0 AND name NOT IN ('changed_rev', 'assign_rev') ORDER BY cid")
 		if err != nil {
 			t.Fatal(err)
 		}

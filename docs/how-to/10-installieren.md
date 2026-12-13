@@ -124,6 +124,20 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.18.0 (Schema v17)** gibt jeder Session eine eigene Revision ihrer Zuordnung zu Mandant und Projekt (`assign_rev`, [Änderungszähler](../reference/40-schema.md#changed_rev), [#561](https://github.com/seletz/total-recall/issues/561)). Ein [lokaler Leser](56-lokaler-leser.md) der Arbeitszeit liest danach bei einer neuen Nachricht in einer langen Session nur noch deren Tag neu, nicht alle Tage der Session. Die Migration schreibt nur die Zeilen von `sessions` (Startwert ist ihr `changed_rev`) und dauert Millisekunden (auf einer Kopie mit 1,9 GB: 6 ms, mit der Sicherungskopie 1,8 s); Schritt 3 und 4 entfallen. Gegen eine Kopie des Demo-Archivs, die v1.17.1 angelegt hat:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (11.1 MiB)
+schema    v16 -> v17, 1 pending migration:
+  v17   sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktime no longer rises with every new message of a long session; writes the sessions rows only (start value: their changed_rev), seconds even on a large archive
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v16.bak
+space     about 13.9 MiB free needed next to the database (copy and migration)
+store: schema v16 -> v17: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v16.bak
+store: migration v17 applied (5ms)
+migrated v16 -> v17 (47ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v16.bak can be removed once everything works
+```
+
 **v1.17.0 (Schemata v15 und v16)** macht mit v15 das Gedächtnis eindeutig je projects-Ordner ([#530](https://github.com/seletz/total-recall/issues/530)): Hat dasselbe Projekt in den Ordnern zweier Konten ein Gedächtnis, sind das zwei Gedächtnisse, statt dass das Projekt bei jedem Lauf zwischen den Ordnern umzieht. Die Migration baut nur die kleine Tabelle `memory_projects` neu auf, mit ihren IDs und Ordnern, und dauert Millisekunden; Zeilen, Fassungen und Inhalte bleiben, wie sie sind. Schritt 3 und 4 entfallen. Wer mehrere Konten mit eigenen Ordnern nutzt, liest danach [Mehrere Konten mit eigenen Ordnern](21-mehrere-konten.md). v16 fügt für die [Mandanten](../reference/20-konfiguration.md#tenant) vier Spalten an `sessions` und die Tabelle `tenant_exits` an und bewegt keine Daten (auf einer Kopie mit 1,8 GB und 482 000 Events: v15 298 ms, v16 7 ms, mit der Sicherungskopie 2,2 s); ohne `[[tenant]]` und ohne `tenant` in `[[account]]` bleiben sie leer und es ändert sich nichts. Eine Migration hebt von v14 auf v16. Gegen eine Kopie des Demo-Archivs, die v1.16.0 angelegt hat:
 
 ```text
