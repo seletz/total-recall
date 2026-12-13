@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.17.0 (unveröffentlicht)
+## v1.17.0
 
 Zwei Themen: mehrere Konten von Claude Code auf einem Rechner und Mandanten. Wer mehrere Logins mit eigenem Konfigurationsordner (`CLAUDE_CONFIG_DIR`) nutzt, kann jedem Konto einen eigenen projects-Ordner geben; total-recall liest alle und hält das Projekt-Gedächtnis je Ordner getrennt. **Mandanten** ordnen jede Session einem Auftraggeber zu, etwa einem Kunden oder `privat`, nach Regeln in der Konfiguration; Kommandozeile, TUI und MCP-Server werten nach ihnen aus und filtern nach ihnen. Die neue, nur lesende **Web-API** `total-recall serve` gibt Werkzeugen auf demselben Rechner, etwa einem persönlichen Assistenten, die Sessions und die Arbeitszeit je Mandant, ohne dass sie das Archiv öffnen. Alles davon ist optional: Wer keine Mandanten einträgt und nur ein Konto nutzt, migriert einmal und merkt sonst nichts.
 
