@@ -121,3 +121,38 @@ func TestFileHistoryPerProjectsDir(t *testing.T) {
 		t.Errorf("file history off: %q", got)
 	}
 }
+
+// TestSource covers #551: the adapter claims a transcript in one of its
+// projects dirs, also when a hook names it through an account dir that
+// links to one, and returns the name Sources lists; it claims nothing
+// else.
+func TestSource(t *testing.T) {
+	first, second, linked := accountTree(t)
+	other := filepath.Join(filepath.Dir(filepath.Dir(second)), "fremd", "projects")
+	tests := []struct {
+		name  string
+		extra []string
+		path  string
+		want  string // "" = not claimed
+	}{
+		{"in projects_dir", nil, filepath.Join(first, "-w-kompass", "s1.jsonl"), filepath.Join(first, "-w-kompass", "s1.jsonl")},
+		{"through a linked account dir, not configured", nil, filepath.Join(linked, "-w-kompass", "s1.jsonl"), filepath.Join(first, "-w-kompass", "s1.jsonl")},
+		{"through a linked account dir, configured", []string{linked}, filepath.Join(linked, "-w-kompass", "s1.jsonl"), filepath.Join(first, "-w-kompass", "s1.jsonl")},
+		{"not written yet, through the link", nil, filepath.Join(linked, "-w-neu", "s9.jsonl"), filepath.Join(first, "-w-neu", "s9.jsonl")},
+		{"subagent", nil, filepath.Join(linked, "-w-kompass", "s1", "subagents", "agent-a.jsonl"), filepath.Join(first, "-w-kompass", "s1", "subagents", "agent-a.jsonl")},
+		{"further projects dir", []string{second}, filepath.Join(second, "-w-kompass", "s2.jsonl"), filepath.Join(second, "-w-kompass", "s2.jsonl")},
+		{"further projects dir not configured", nil, filepath.Join(second, "-w-kompass", "s2.jsonl"), ""},
+		{"elsewhere", nil, filepath.Join(other, "-w-x", "s.jsonl"), ""},
+		{"not a transcript", nil, filepath.Join(first, "-w-kompass", "notes.txt"), ""},
+		{"the dir itself", nil, first + ".jsonl", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := New(first, WithProjectsDirs(tt.extra...))
+			got, ok := a.Source(tt.path)
+			if ok != (tt.want != "") || got != tt.want {
+				t.Errorf("Source(%s) = %q, %v, want %q", tt.path, got, ok, tt.want)
+			}
+		})
+	}
+}

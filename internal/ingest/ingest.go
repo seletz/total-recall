@@ -184,6 +184,14 @@ type PathOwner interface {
 	Owns(path string) bool
 }
 
+// SourceOwner is implemented by adapters whose sources a caller may name
+// under another path than the one Sources lists (a symbolic link, #551):
+// Source claims path and returns the listed name, under which Run
+// records it.
+type SourceOwner interface {
+	Source(path string) (string, bool)
+}
+
 // Run ingests the given transcript files. Per-file errors are collected in
 // the summary; the returned error is only set for setup problems or
 // cancellation.
@@ -200,12 +208,12 @@ func Run(ctx context.Context, d Deps, paths []string) (Summary, error) {
 			r.fail(p, err)
 			continue
 		}
-		a, err := r.adapterFor(abs)
+		a, src, err := r.adapterFor(abs)
 		if err != nil {
 			r.fail(abs, err)
 			continue
 		}
-		r.file(ctx, a, abs)
+		r.file(ctx, a, src)
 	}
 	r.markDispatched(ctx)
 	r.assignTenants(ctx)
@@ -279,16 +287,25 @@ func (r *runner) fail(path string, err error) {
 	r.deps.Logf("ingest %s: %v", path, err)
 }
 
-func (r *runner) adapterFor(path string) (harness.Adapter, error) {
+// adapterFor returns the adapter that owns path and the path to record
+// the source under: the one the adapter lists, when it names it
+// differently (SourceOwner), else path. With a single adapter, that one
+// takes any path.
+func (r *runner) adapterFor(path string) (harness.Adapter, string, error) {
 	for _, a := range r.deps.Adapters {
+		if o, ok := a.(SourceOwner); ok {
+			if src, ok := o.Source(path); ok {
+				return a, src, nil
+			}
+		}
 		if o, ok := a.(PathOwner); ok && o.Owns(path) {
-			return a, nil
+			return a, path, nil
 		}
 	}
 	if len(r.deps.Adapters) == 1 {
-		return r.deps.Adapters[0], nil
+		return r.deps.Adapters[0], path, nil
 	}
-	return nil, fmt.Errorf("no harness adapter for %s", path)
+	return nil, "", fmt.Errorf("no harness adapter for %s", path)
 }
 
 // file ingests one source and records the outcome in the summary.
