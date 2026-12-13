@@ -19,7 +19,7 @@ total-recall serve --socket ~/run/total-recall.sock
 
 ```text
 $ total-recall serve
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v15)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock, archive /home/mara/.local/share/total-recall/archive.db (schema v16)
 ```
 
 Abfragen, etwa mit `curl`:
@@ -49,7 +49,7 @@ serve.token_file = /home/mara/.config/total-recall/serve.token (file)
 $ total-recall serve token
 token written to /home/mara/.config/total-recall/serve.token (mode 0600)
 $ total-recall serve
-serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock and http://127.0.0.1:8788 (token), archive /home/mara/.local/share/total-recall/archive.db (schema v15)
+serve: listening on unix:/home/mara/.local/share/total-recall/serve.sock and http://127.0.0.1:8788 (token), archive /home/mara/.local/share/total-recall/archive.db (schema v16)
 ```
 
 ```console
@@ -363,7 +363,7 @@ Ordnet jemand eine Session von globex einem anderen Mandanten zu (hier `tenant s
 Ein Lesen von vorn läuft nach einem Aufräumen nie ab, denn seine Basis ist der Stand der ersten Antwort. Die Austrittsvermerke hält das Archiv unbefristet; nur die Wartung räumt sie auf.
 ### `GET /v1/worktime` { #worktime }
 
-Die Arbeitszeit **eines Mandanten** je Tag und Projekt, für einen Zeitraum von höchstens 92 Tagen. Gerechnet wird wie bei [`stats --worktime --tenant NAME`](10-befehle.md#stats-worktime): erst nach dem Mandanten gefiltert, dann aus den eigenen Nachrichten in seinen Sessions, mit den Einstellungen aus [`[worktime]`](20-konfiguration.md#worktime); beide rufen dieselbe Funktion, die Zahlen sind gleich (ein Test vergleicht sie). Sessions anderer Mandanten zählen weder für die Zeit noch für die Revision. Den Endpunkt gibt es immer (ab Schema v16), auch ohne konfigurierte Mandanten.
+Die Arbeitszeit **eines Mandanten** je Tag und Projekt, für einen Zeitraum von höchstens 92 Tagen. Gerechnet wird wie bei [`stats --worktime --tenant NAME`](10-befehle.md#stats-worktime): erst nach dem Mandanten gefiltert, dann aus den eigenen Nachrichten in seinen Sessions, mit den Einstellungen aus [`[worktime]`](20-konfiguration.md#worktime); beide rufen dieselbe Funktion, die Zahlen sind gleich (ein Test vergleicht sie). Sessions anderer Mandanten zählen weder für die Zeit noch für die Revision. Darum ist die Zeit je Mandant [nicht additiv](../explanation/mandanten-leser.md#die-zeit-je-mandant-ist-nicht-additiv): Die Antworten aller Mandanten zusammen ergeben nicht die Arbeitszeit ohne Filter. Den Endpunkt gibt es immer (ab Schema v16), auch ohne konfigurierte Mandanten.
 
 | Parameter | Bedeutung |
 |---|---|
@@ -500,4 +500,4 @@ Innerhalb von `/v1` kommen Felder und Endpunkte nur dazu; ein Client ignoriert F
 
 ## In der TUI
 
-Die API hat kein Gegenstück in der TUI, sie ist für Programme. Was `health` meldet, zeigt die TUI in der Ansicht **4 config** auf der Seite **status**: Schema, Archiv-ID und Host (Zeile `host`), Zeitzone und Tagesgrenze stehen auf der Seite **settings**. Die Zahlen von `tenants`, die Prüfliste und die Zuordnungen von Hand zeigt die Seite [**tenants**](30-tui.md#tenants); was `changes` einem Leser liefert, sind dieselben Sessions mit ihrem Änderungsstand, den die TUI nicht zeigt. Das Aufräumen der Austrittsvermerke (`maintenance --prune-tenant-exits`) gibt es nur auf der Kommandozeile.
+Die API hat kein Gegenstück in der TUI, sie ist für Programme. Was `health` meldet, zeigt die TUI in der Ansicht **4 config** auf der Seite **status**: Schema, Archiv-ID und Host (Zeile `host`), Zeitzone und Tagesgrenze stehen auf der Seite **settings**. Die Zahlen von `tenants`, die Prüfliste und die Zuordnungen von Hand zeigt die Seite [**tenants**](30-tui.md#tenants); was `changes` einem Leser liefert, sind dieselben Sessions mit ihrem Änderungsstand, den die TUI nicht zeigt. Die Zeit, die `worktime` je Tag liefert, zeigt die Tagesansicht der Aktivität mit dem Filter `tenant:` ([Mandanten in der TUI](30-tui.md#mandanten)). Das Aufräumen der Austrittsvermerke (`maintenance --prune-tenant-exits`) gibt es nur auf der Kommandozeile.

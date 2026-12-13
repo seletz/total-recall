@@ -50,6 +50,40 @@ Eine einzelne neue Nachricht kann die Zeit einer **anderen** Session desselben T
 
 Ein Leser merkt sich je Tag die Revision und liest einen Tag neu, sobald sie gestiegen ist. Der dritte Punkt sorgt dafür, dass auch der alte Mandant es merkt, wenn eine Session ihn verlässt: Seine Zeit an dem Tag sinkt, und die Revision steigt. Ein Austrittsvermerk hat keine eigene Zeit; er zählt für jeden Tag, an dem die Session Events hat. Sessions anderer Mandanten berühren weder Zeit noch Revision.
 
+### Die Zeit je Mandant ist nicht additiv
+
+Weil jeder Mandant seine eigene Zeitlinie hat, ergeben die Zeiten aller Mandanten zusammen **nicht** die Arbeitszeit ohne Filter, weder roh noch gerundet. Die Summe kann größer oder kleiner sein. Zwei Regeln der [Rechnung](../reference/10-befehle.md#stats-worktime) wirken je Zeitlinie: Die Lücke vor einer Nachricht zählt für diese Nachricht, und die erste Nachricht des Tages (wie jede nach einer Lücke über `max_gap`) bekommt nur `min_credit`.
+
+Im Demo-Archiv am 29.10.2026 gibt es fünf eigene Nachrichten, in Sessions von wetterwarte (globex) und kompass (acme):
+
+| Zeit | Mandant | Projekt |
+|---|---|---|
+| 21:20 | globex | wetterwarte |
+| 21:30 | acme | kompass |
+| 21:30 | globex | wetterwarte |
+| 21:41 | acme | kompass |
+| 21:46 | acme | kompass |
+
+```console
+$ total-recall stats --worktime --since 2026-10-29 --until 2026-10-29 | sed -n '/^CATEGORY/,$p'
+CATEGORY     RAW  ROUNDED  DAYS
+kompass      26m  30m      1
+wetterwarte  3m   15m      1
+total        29m  45m      1
+$ total-recall stats --worktime --since 2026-10-29 --until 2026-10-29 --tenant acme | sed -n '/^CATEGORY/,$p'
+CATEGORY  RAW  ROUNDED  DAYS
+kompass   19m  30m      1
+total     19m  30m      1
+$ total-recall stats --worktime --since 2026-10-29 --until 2026-10-29 --tenant globex | sed -n '/^CATEGORY/,$p'
+CATEGORY     RAW  ROUNDED  DAYS
+wetterwarte  13m  15m      1
+total        13m  15m      1
+```
+
+Ohne Filter ist es eine Zeitlinie: 21:20 ist die erste Nachricht des Tages (3 min für wetterwarte), die zehn Minuten bis 21:30 bekommt kompass, danach 11 und 5 min: kompass 26 min, wetterwarte 3 min, zusammen 29 min. Je Mandant sind es zwei Zeitlinien: Für globex zählen die zehn Minuten von 21:20 bis 21:30 zu wetterwarte (3 + 10 = 13 min); für acme ist 21:30 die erste Nachricht des Tages und bekommt eigene 3 min (3 + 11 + 5 = 19 min). Zusammen 32 min, drei Minuten mehr als ohne Filter. Kleiner wird die Summe, wenn man zwischen Kunden hin- und herwechselt: Dann ist die Lücke zwischen zwei Nachrichten desselben Mandanten oft länger als `max_gap` und zählt nur `min_credit`, während sie ohne Filter in kurzen Stücken voll zählte. Am 26.10.2026 sind es ohne Filter 3h43m, acme, globex und privat zusammen nur 3h28m. Gerundet wird ebenfalls je Mandant.
+
+Für ein Werkzeug, das je Kunde abrechnet, ist das gewollt: Die Zeit eines Kunden hängt nur von seinen Sessions ab und ändert sich nicht, wenn man für einen anderen arbeitet. Wer die Arbeitszeit des ganzen Tages braucht, nimmt sie ohne Filter und nicht als Summe der Mandanten.
+
 Gebuchte Zeiten hält das Archiv nicht: Es liefert die angerechnete und die gerundete Zeit. Was davon gebucht wurde und wo die Buchung von einer neuen Rechnung abweicht, ist Sache des Lesers.
 
 ## Nur lesend, nur dieser Rechner
