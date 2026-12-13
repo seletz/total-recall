@@ -8,14 +8,19 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.17.1 (unveröffentlicht)
 
+Eine Fehlerbehebung für alle, die neben Claude Code eine zweite Harness eingeschaltet haben, dazu eine kleine Erweiterung der Web-API. Kein neues Schema, keine Migration: Binaries aktualisieren genügt.
+
+!!! note "Hooks von Claude Code mit mehreren Harnesses"
+    Seit v1.14.0 scheiterte jeder Hook von Claude Code, sobald mehr als eine Harness eingeschaltet war (Claude Code und Crush, OpenCode oder Cowork). Das Log zeigte `no harness adapter for …`, der Hook las nichts. Verloren ging nichts: Die Daten kamen beim nächsten `SessionStart` nach, denn dieser Hook liest mit `ingest --all` alles ein. Bis dahin fehlten die neuesten Nachrichten in Suche, Statistik und TUI. Mit v1.17.1 liest jeder Hook wieder sofort. Zu tun ist nichts.
+
 ### Geändert
 
 - **`/v1/tenants` nennt auch konfigurierte Mandanten ohne Session** ([#556](https://github.com/seletz/total-recall/issues/556)): Die Liste der [Web-API](17-web-api.md#tenants) nennt jetzt jeden Mandanten aus `[[tenant]]` und `tenant` in `[[account]]`, auch wenn noch keine Session zu ihm gehört, mit `sessions` 0, wie [`tenant list`](10-befehle.md#tenant-list). Ein Leser unterscheidet so einen frisch eingetragenen Mandanten von einem Tippfehler. Die Felder bleiben dieselben, die Liste ist nur länger.
 
 ### Behoben
 
-- **Hooks von Claude Code lasen nichts, sobald eine zweite Harness eingeschaltet war** ([#551](https://github.com/seletz/total-recall/issues/551)): Mit Crush, OpenCode oder Cowork neben Claude Code schrieb jeder Hook von Claude Code nur `no harness adapter for …` ins Log und las nichts. Der Grund: Der Adapter von Claude Code beanspruchte keine Pfade, und bei mehreren Harnesses blieb das Transkript ohne Adapter. Die Sessions kamen erst mit `ingest --all` ins Archiv, das auch der `SessionStart`-Hook einer neuen Session ausführt. Mit einer einzigen Harness trat der Fehler nicht auf. Jetzt gehört Claude Code jedes Transkript in einem seiner projects-Ordner, auch wenn der Hook es über einen symbolischen Link nennt, etwa über den projects-Ordner eines Kontos mit eigenem `CLAUDE_CONFIG_DIR`, der auf `~/.claude/projects` zeigt. Das Archiv führt die Datei unter dem Namen, den `ingest --all` liest, und liest sie so nicht doppelt. Nichts zu tun: Fehlende Sessions sind schon durch `ingest --all` im Archiv.
-- **`doctor` endete mit Exit 2: Typ `api-request-route`** ([#552](https://github.com/seletz/total-recall/issues/552)): Neuere Versionen von Claude Code (ab 2.1.337) schreiben je API-Anfrage einen Record `api-request-route` mit dem Anbieter und der Art der Anmeldung, ohne Zeitstempel, ohne Text und ohne Geheimnis. [`doctor`](10-befehle.md#doctor) meldete ihn als unbekannten Record-Typ. Jetzt ist er ein bekannter Meta-Record; archiviert war er schon vorher, mit der ganzen Zeile.
+- **Hooks von Claude Code lasen nichts, sobald eine zweite Harness eingeschaltet war** ([#551](https://github.com/seletz/total-recall/issues/551)): Seit v1.14.0 schrieb jeder Hook von Claude Code mit Crush, OpenCode oder Cowork daneben nur `no harness adapter for …` ins Log und las nichts. Der Adapter von Claude Code beanspruchte keine Pfade, und bei mehreren Harnesses fand das Transkript keinen Adapter. Die Sessions kamen erst mit `ingest --all` ins Archiv, das der `SessionStart`-Hook der nächsten Session ausführt. Mit einer einzigen Harness trat der Fehler nicht auf. Jetzt gehört Claude Code jedes Transkript in einem seiner projects-Ordner, auch wenn der Hook es über einen symbolischen Link nennt, etwa über den projects-Ordner eines Kontos mit eigenem `CLAUDE_CONFIG_DIR`, der auf `~/.claude/projects` zeigt. Das Archiv führt die Datei unter dem Namen, den `ingest --all` liest, und liest sie so nicht doppelt.
+- **`doctor` endete mit Exit 2: Typ `api-request-route`** ([#552](https://github.com/seletz/total-recall/issues/552)): Claude Code schreibt ab Version 2.1.337 je API-Anfrage einen Record `api-request-route` mit dem Anbieter und der Art der Anmeldung, ohne Zeitstempel, ohne Text und ohne Geheimnis. [`doctor`](10-befehle.md#doctor) meldete ihn als unbekannten Record-Typ und endete mit Exit 2. Jetzt ist er ein bekannter Meta-Record. Einlesen und Hooks waren nicht betroffen; archiviert war er schon vorher, mit der ganzen Zeile.
 
 ## v1.17.0
 
