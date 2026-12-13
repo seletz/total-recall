@@ -92,7 +92,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 {
   "status": "ok",
   "protocol": 1,
-  "version": "1.17.0",
+  "version": "1.17.1",
   "schema": 16,
   "archive_id": "de00000000000000000000000000a001",
   "revision": 2885,

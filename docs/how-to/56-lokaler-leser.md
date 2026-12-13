@@ -75,7 +75,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
 {
   "status": "ok",
   "protocol": 1,
-  "version": "1.17.0",
+  "version": "1.17.1",
   "schema": 16,
   "archive_id": "de00000000000000000000000000a001",
   "revision": 2885,
@@ -86,7 +86,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     "tenants",
     "worktime"
   ],
-  "config_hash": "4f011023bdc9b1c4bcdbf5f7e753b086ca956c3fce3c1db26d4952d9792c996c"
+  "config_hash": "5e53062292c576789caf8f59382204bc063b2db22f2957bd30fd031ed58b1573"
 }
 ```
 
