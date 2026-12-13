@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -118,6 +119,10 @@ type Options struct {
 	// Tenants reports whether tenants are configured; only then does
 	// health name the feature tenants (nil: never).
 	Tenants func() bool
+	// TenantNames returns the configured tenant names ([[tenant]] and
+	// tenant in [[account]]); /v1/tenants lists them with sessions 0
+	// when none carries them (nil: only the tenants with sessions).
+	TenantNames func() []string
 	// Account names a login (account and organization ID) as the
 	// configuration does; "" without a name. nil names none: the session
 	// objects show "account/organization".
@@ -341,7 +346,8 @@ func (s *Server) health(r *http.Request) (any, error) {
 
 // Tenants is the answer of GET /v1/tenants.
 type Tenants struct {
-	// Tenants are the tenants with sessions, by name.
+	// Tenants are the configured tenants and those with sessions, by
+	// name; a configured tenant without a session has sessions 0.
 	Tenants []Tenant `json:"tenants"`
 	// Review counts the sessions on the review list: no tenant, because
 	// rules of different tenants match (ambiguous) or nothing does
@@ -375,9 +381,20 @@ func (s *Server) tenants(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := Tenants{Tenants: make([]Tenant, 0, len(c.Tenants)), Review: c.Review, Unassigned: c.Unassigned, Revision: rev.Revision}
+	sessions := map[string]int64{}
 	for _, t := range c.Tenants {
-		out.Tenants = append(out.Tenants, Tenant{Name: t.Name, Sessions: t.Sessions})
+		sessions[t.Name] = t.Sessions
+	}
+	if s.o.TenantNames != nil {
+		for _, n := range s.o.TenantNames() {
+			if _, ok := sessions[n]; !ok {
+				sessions[n] = 0
+			}
+		}
+	}
+	out := Tenants{Tenants: make([]Tenant, 0, len(sessions)), Review: c.Review, Unassigned: c.Unassigned, Revision: rev.Revision}
+	for _, n := range slices.Sorted(maps.Keys(sessions)) {
+		out.Tenants = append(out.Tenants, Tenant{Name: n, Sessions: sessions[n]})
 	}
 	return out, nil
 }
