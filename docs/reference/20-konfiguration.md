@@ -29,7 +29,7 @@ Beispiel: `--db /tmp/test.db` schlägt `TOTAL_RECALL_DB`, und das schlägt `db =
 
 `total-recall config init` schreibt eine kommentierte Vorlage. Eine bestehende Datei wird nie überschrieben.
 
-Die Seite **Settings** der [TUI](30-tui.md#settings) zeigt dieselbe Tabelle und ändert einzelne Schlüssel in der Datei: Kommentare und alle anderen Zeilen bleiben erhalten, ein auskommentierter Schlüssel der Vorlage wird an seiner Stelle aktiviert, vorher entsteht `config.toml.bak`, geschrieben wird atomar und nur, was die Prüfung besteht. Die Tabellen `[accounts]` und `[[worktime.category]]` ändert man weiter im Editor (`E` in der TUI); die Liste `[[project]]` pflegt die Seite [**Projects**](30-tui.md#projects) mit Formular, Farbwahl und einer Vorschau, was ein Muster im Archiv trifft. Rezepte: [Einstellungen in der TUI ändern](../how-to/65-einstellungen-tui.md), [Projekte definieren](../how-to/67-projekte-definieren.md).
+Die Seite **Settings** der [TUI](30-tui.md#settings) zeigt dieselbe Tabelle und ändert einzelne Schlüssel in der Datei: Kommentare und alle anderen Zeilen bleiben erhalten, ein auskommentierter Schlüssel der Vorlage wird an seiner Stelle aktiviert, vorher entsteht `config.toml.bak`, geschrieben wird atomar (eine hart verlinkte Datei wird an Ort und Stelle überschrieben, damit alle Namen denselben Stand sehen) und nur, was die Prüfung besteht. Die Tabellen `[accounts]` und `[[worktime.category]]` ändert man weiter im Editor (`E` in der TUI); die Liste `[[project]]` pflegt die Seite [**Projects**](30-tui.md#projects) mit Formular, Farbwahl und einer Vorschau, was ein Muster im Archiv trifft. Rezepte: [Einstellungen in der TUI ändern](../how-to/65-einstellungen-tui.md), [Projekte definieren](../how-to/67-projekte-definieren.md).
 
 ## Regeln
 

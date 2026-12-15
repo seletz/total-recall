@@ -59,6 +59,9 @@ type Shot struct {
 	// Linked renders against the home with sources read through a linked
 	// projects dir (Env.Linked).
 	Linked bool
+	// Review renders against the home with a subagent and a session
+	// without a start time on the review list (Env.Review).
+	Review bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -265,6 +268,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Projects: m auf einem Pfad ohne Definition wählt, welche Definition das Muster bekommt"},
 	{Name: "config-tenants", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "tab"},
 		Caption: "Config, Seite Tenants: die Mandanten mit ihren Sessions, darunter die Prüfliste mit Grund und Kandidaten; die Marke steht auf der ersten Session zum Prüfen"},
+	{Name: "config-tenants-review", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "tab", "G"}, Review: true,
+		Caption: "Config, Seite Tenants: die Prüfliste mit einem Subagent (agent- und 8 Zeichen), einer Session ohne Titel (der Projektname steht da) und einer ohne Startzeit ((no start)); G springt auf die letzte Zeile"},
 	{Name: "config-tenants-pick", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "tab", "j", "enter"},
 		Caption: "Config, Seite Tenants: enter auf dem mehrdeutigen Chat wählt den Mandanten, die Kandidaten zuerst, other… für einen anderen Namen"},
 	{Name: "config-tenants-confirm", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "tab", "j", "enter", "tab", "enter"},
@@ -334,6 +339,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.PoolHost
 	case s.Linked && env != nil:
 		env = env.Linked
+	case s.Review && env != nil:
+		env = env.Review
 	}
 	if env == nil || env.Store == nil {
 		return tui.Options{}, fmt.Errorf("shot %s: no archive", s.Name)
