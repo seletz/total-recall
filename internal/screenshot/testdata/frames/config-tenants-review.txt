@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects [tenants] actions setup                                    ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   TENANT    SESSIONS
+  acme             0
+  globex           0
+  hooli            0
+  privat           0
+   REVIEW LIST (4)
+  2026-10-30 09:20  agent-a3f9c2d1  subagent of 7c1d4e90      sandkasten      no_match
+  2026-10-30 09:12  7c1d4e90        sandkasten                sandkasten      no_match
+  2026-10-29 07:12  3e8a5f21        Wetterdaten prüfen        sandkasten      no_match
+▸ (no start)        b5d09c47        (untitled)                                no_match
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ no_match: no rule matches and the login names no tenant · enter assigns it by hand
+ enter assigns the marked session by hand, x drops a manual assignment; both ask first
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • ↑/↓ move • enter edit / run • x remove • 1 search • 2 stats • 3 activity • ? help • q quit

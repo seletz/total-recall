@@ -75,6 +75,11 @@ type Env struct {
 	// of the actions merge sources render against it. The merge changes
 	// the archive, so every reset lays it out anew. nil in Linked itself.
 	Linked *Env
+	// Review is a home with a small archive of its own whose review list
+	// holds a subagent, an untitled session and a session without a start
+	// time: the shot of the tenant review list renders against it. nil in
+	// Review itself.
+	Review *Env
 	// linked is set in Linked: Reset rebuilds the archive.
 	linked bool
 	// configText is the config file as laid out; Reset writes it back.
@@ -133,7 +138,7 @@ func (e *Env) Reset() error {
 			return err
 		}
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
 		if h != nil {
 			if err := h.Reset(); err != nil {
 				return err
@@ -220,6 +225,10 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		_ = e.Close()
 		return nil, err
 	}
+	if e.Review, err = newReviewHome(filepath.Join(dir, "home-review")); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
 	return e, nil
 }
 
@@ -244,6 +253,73 @@ func newLinkedHome(home string) (*Env, error) {
 	if err := e.layLinked(); err != nil {
 		_ = e.Store.Close()
 		return nil, err
+	}
+	return e, nil
+}
+
+// newReviewHome lays out the home of the review list shot: an archive of
+// four invented sessions that no tenant rule matches. The tenant page only
+// reads it, so it is laid out once.
+func newReviewHome(home string) (*Env, error) {
+	e, err := newHome(home, "", store.LatestSchemaVersion())
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: review home: %w", err)
+	}
+	if err := e.Store.Close(); err != nil {
+		return fail(err)
+	}
+	st, err := store.Open(e.Config.DB)
+	if err != nil {
+		return fail(err)
+	}
+	const cwd = "/home/mara/src/sandkasten"
+	at := time.Date(2026, 10, 30, 9, 12, 0, 0, demo.Location)
+	path := filepath.Join(e.Config.Harness.Claude.ProjectsDir, "-home-mara-src-sandkasten", "review.jsonl")
+	parent := "claude:7c1d4e90-2b3a-4f58-9a6e-0d8b5c3f1a24"
+	write := func(sessions []model.Session, events []model.Event, meta []model.Meta) error {
+		src := store.SourceState{Path: path, Harness: "claude", Size: 1000, Offset: 1000, MTime: at, IngestedAt: at}
+		_, err := st.WriteBatchOpts(context.Background(), src, sessions, events, store.WriteOptions{Meta: meta})
+		return err
+	}
+	msg := func(id, sid string, ts time.Time, off int64) model.Event {
+		return model.Event{ID: id, SessionID: sid, TS: ts, Kind: model.KindMessage, Role: "user", Actor: model.ActorHuman,
+			Text: "Wie ist der Stand?", SourcePath: path, SourceOffset: off}
+	}
+	sessions := []model.Session{
+		{ID: parent, Harness: "claude", Cwd: cwd, StartedAt: at, EndedAt: at.Add(time.Hour)},
+		{ID: "claude:agent-a3f9c2d17b04e865", Harness: "claude", ParentID: parent, Cwd: cwd, StartedAt: at.Add(8 * time.Minute), EndedAt: at.Add(20 * time.Minute)},
+		{ID: "claude:3e8a5f21-6d4b-4c97-b0a2-9f1c7e5d3b68", Harness: "claude", Name: "Wetterdaten prüfen", Cwd: cwd, StartedAt: at.Add(-26 * time.Hour), EndedAt: at.Add(-25 * time.Hour)},
+	}
+	events := []model.Event{
+		msg("rv-1", parent, at, 0),
+		msg("rv-2", "claude:agent-a3f9c2d17b04e865", at.Add(8*time.Minute), 100),
+		msg("rv-3", "claude:3e8a5f21-6d4b-4c97-b0a2-9f1c7e5d3b68", at.Add(-26*time.Hour), 200),
+	}
+	// A session the archive knows only from a record without a time: no
+	// event, no start.
+	meta := []model.Meta{{ID: "rv-m", SessionID: "claude:b5d09c47-1e6a-4a3f-8c72-4e9a0f6b2d13", Type: "permission-mode", SourcePath: path, SourceOffset: 300, Raw: "{}"}}
+	if err := write(sessions, events, meta); err != nil {
+		_ = st.Close()
+		return fail(err)
+	}
+	assign, err := ops.TenantAssigner(e.Config)
+	if err != nil {
+		_ = st.Close()
+		return fail(err)
+	}
+	if _, err := st.AssignTenants(context.Background(), store.TenantScope{All: true}, assign); err != nil {
+		_ = st.Close()
+		return fail(err)
+	}
+	if err := st.Close(); err != nil {
+		return fail(err)
+	}
+	if e.Store, err = store.OpenReadOnly(e.Config.DB); err != nil {
+		return fail(err)
 	}
 	return e, nil
 }
@@ -667,7 +743,7 @@ func (e *Env) Close() error {
 	if e.Accounts != nil {
 		err = errors.Join(err, e.Accounts.Store.Close())
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
 		if h != nil {
 			err = errors.Join(err, h.Store.Close())
 		}

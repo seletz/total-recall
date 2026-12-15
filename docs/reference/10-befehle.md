@@ -630,8 +630,6 @@ claude-ai:b7d2f5a8-3c6e-4f9b-8a1d-7e2c5f8b3d46: privat (manual) (was review: amb
 $ total-recall tenant set c3e6a9d2 initech
 warning: tenant "initech" is not configured ([[tenant]] or tenant in [[account]])
 claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67: initech (manual) (was review: no_match)
-$ total-recall tenant unset 9a1f4c7e
-claude-ai:9a1f4c7e-2b5d-4e8a-b3c6-1d7e0f9a2b58: no manual assignment, nothing to unset (review: no_match)
 $ total-recall tenant unset c3e6a9d2 --json
 {
   "session_id": "claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67",
@@ -646,9 +644,11 @@ $ total-recall tenant unset c3e6a9d2 --json
     "review_candidates": []
   }
 }
+$ total-recall tenant unset c3e6a9d2
+claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67: no manual assignment, nothing to unset (review: no_match)
 ```
 
-JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_reason`, `review_candidates`) und dieselben Felder davor unter `before`. Ein ungültiger Name ist ein `usage`-Fehler, eine unbekannte Session `not_found`, ein mehrdeutiger Präfix `ambiguous`. `unset` auf einer Session ohne Zuordnung von Hand ändert nichts und sagt das auf stderr.
+JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_reason`, `review_candidates`) und dieselben Felder davor unter `before`. Ein ungültiger Name ist ein `usage`-Fehler, eine unbekannte Session `not_found`, ein mehrdeutiger Präfix `ambiguous`. `unset` auf einer Session ohne Zuordnung von Hand ändert nichts: Die Textausgabe sagt das in einer Zeile auf stdout, mit `--json` steht der Hinweis auf stderr und das JSON bleibt wie sonst.
 
 ### `tenant recompute` { #tenant-recompute }
 
@@ -1845,6 +1845,12 @@ Bis v1.17.0 stand ein Transkript in `sources` unter dem Pfad, den der Hook nannt
 backup written: /home/mara/Documents/total-recall/archive-2026-11-02-1000.db.zst
 merging 3 linked sources
 3 linked sources merged: 6 events and 3 meta records moved to the listed path
+```
+
+Mit `--dry-run` zählt der Befehl nur, ohne Backup und ohne zu schreiben; bleiben Zeilen, die nicht als dieselbe Datei belegt sind, hängt er an: `; 1 kept (not proven to be the same file)`.
+
+```text
+3 linked sources would be merged: 6 events and 3 meta records would move to the listed path
 ```
 
 Zusammengeführt wird nur, was sicher dieselbe Datei ist:
