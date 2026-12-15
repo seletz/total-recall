@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,48 @@ type SessionInfo struct {
 
 // Repo returns the session's repository identity: remote URL, else git root, else cwd.
 func (s SessionInfo) Repo() string { return repoOf(s.Session) }
+
+// ListName is the name of the session in a list: DisplayName, else for a
+// subagent "subagent of <parent>", else the project it ran in, else
+// "(untitled)". DisplayName stays empty without a title; the JSON fields
+// keep it.
+func (s SessionInfo) ListName() string {
+	if n := s.DisplayName(); n != "" {
+		return n
+	}
+	if s.ParentID != "" {
+		_, native, _ := strings.Cut(s.ParentID, ":")
+		return "subagent of " + model.ShortNativeID(native)
+	}
+	if p := shortProject(s.Repo()); p != "" {
+		return p
+	}
+	return "(untitled)"
+}
+
+// shortProject is "owner/repo" of a remote URL (https or scp style), else
+// the base name of a path.
+func shortProject(repo string) string {
+	if repo == "" {
+		return ""
+	}
+	if strings.Contains(repo, "://") || strings.Contains(repo, "@") {
+		r := strings.TrimSuffix(strings.TrimRight(repo, "/"), ".git")
+		r = r[strings.LastIndexAny(r, ":")+1:]
+		if i := strings.Index(r, "//"); i >= 0 {
+			r = r[i+2:]
+			if j := strings.Index(r, "/"); j >= 0 {
+				r = r[j+1:]
+			}
+		}
+		parts := strings.Split(strings.Trim(r, "/"), "/")
+		if len(parts) > 2 {
+			parts = parts[len(parts)-2:]
+		}
+		return strings.Join(parts, "/")
+	}
+	return filepath.Base(repo)
+}
 
 func repoOf(s model.Session) string {
 	switch {

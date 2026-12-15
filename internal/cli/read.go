@@ -576,24 +576,8 @@ func tenantCell(s store.SessionInfo) string {
 // shortID is a reference accepted by show (unique prefix of the native ID).
 func shortID(s model.Session) string { return shortNative(s.NativeID) }
 
-// shortNative is a prefix of a native session ID long enough to tell
-// sessions apart: 8 characters of a UUID, 14 of a Claude subagent
-// ("agent-" + 8), 16 of an OpenCode session ("ses_" + the 12 hex digits of
-// its creation time, unique per millisecond; the first 4 of them change
-// only every 17 minutes).
-func shortNative(id string) string {
-	n := 8
-	switch {
-	case strings.HasPrefix(id, "agent-"):
-		n = 14
-	case strings.HasPrefix(id, "ses_"):
-		n = 16
-	}
-	if len(id) <= n {
-		return id
-	}
-	return id[:n]
-}
+// shortNative is model.ShortNativeID.
+func shortNative(id string) string { return model.ShortNativeID(id) }
 
 func (e *env) sessionsCmd() *cobra.Command {
 	var f filterFlags
@@ -690,8 +674,8 @@ path or remote URL).`,
 		}
 		rows := make([][]string, 0, len(list))
 		for _, s := range list {
-			row := []string{localTime(s.StartedAt, loc), duration(s.EndedAt.Sub(s.StartedAt)),
-				shortID(s.Session), s.DisplayName(), shortRepo(s.Repo()), s.GitBranch,
+			row := []string{startCell(s.StartedAt, loc), duration(s.EndedAt.Sub(s.StartedAt)),
+				shortID(s.Session), s.ListName(), shortRepo(s.Repo()), s.GitBranch,
 				strconv.Itoa(s.HumanEvents), strconv.Itoa(s.AgentEvents)}
 			if named {
 				own := s.Owner()

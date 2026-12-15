@@ -871,6 +871,8 @@ In der Wahl wählen ++left++/++right++ (auch ++tab++/++shift+tab++, ++up++/++dow
 
 *Vor dem Schreiben: `y` ordnet von Hand zu, ++esc++ bricht ab*
 
+Mit `g` / ++home++ (`config_top`) und `G` / ++end++ (`config_bottom`) springt die Markierung auf die erste und die letzte Zeile der Seite. Die ID-Spalte der Prüfliste ist so breit, dass auch die Kurz-ID eines Subagents (`agent-` und 8 Zeichen) vollständig dasteht; ohne Titel zeigt `NAME` den Projektnamen, ohne Startzeit steht `(no start)` da. Das Aussehen der Demo-Prüfliste ändert das nicht (keine Subagents, alle Sessions mit Startzeit).
+
 `y` (`config_confirm`) schreibt die Zuordnung von Hand ins Archiv wie [`tenant set`](10-befehle.md#tenant-set): Die Session verlässt die Prüfliste und erscheint unter `SET BY HAND`, die Meldung bestätigt es (`b7d2f5a8 "Herbstwanderung planen" assigned to privat by hand`). `x` (`config_remove`) auf einer Session unter `SET BY HAND` gibt sie nach derselben Rückfrage an die Regeln zurück wie [`tenant unset`](10-befehle.md#tenant-set); die Meldung nennt die neue Zuordnung (`manual assignment dropped, now review: ambiguous (hooli, privat)`). Während des Schreibens pausiert das automatische Neuladen der TUI, danach lädt die Seite neu.
 
 Geschrieben wird nur, wenn das Archiv bereit ist: Wartet es auf seine Migration (Status `migration pending`), öffnet ++enter++ die Wahl nicht, die Zeile sagt `the archive needs a migration first (actions page, migrate)`. Läuft gerade eine Wartung oder hat das Archiv ein älteres Schema, schreibt die Seite nichts und meldet `the archive is in maintenance; nothing written, try again when it is done` bzw. den Hinweis auf die Migration. `tenant recompute` hat keine Taste auf dieser Seite; nach einer Änderung der Regeln ruft man es auf der Kommandozeile auf.
@@ -1086,6 +1088,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 |---|---|---|
 | ++tab++ / ++right++, ++shift+tab++ / ++left++ | `config_next`, `config_prev` | nächste / vorige Seite |
 | ++up++ / `k`, ++down++ / `j` | `config_up`, `config_down` | Markierung bewegen |
+| `g` / ++home++, `G` / ++end++ | `config_top`, `config_bottom` | Markierung an den Anfang / das Ende der Liste (Tenants) |
 | ++enter++ | `config_select` | Wert ändern (Settings), Aktion starten (Actions), Korrektur anbieten (Setup); in der Eingabezeile übernehmen |
 | `d` | `config_default` | markierten Schlüssel auf den Default zurücksetzen (Settings) |
 | `y` | `config_confirm` | schreibende Aktion oder Korrektur bestätigen |
