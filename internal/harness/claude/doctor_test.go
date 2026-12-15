@@ -467,3 +467,26 @@ func TestCheckFormatAPIRequestRoute(t *testing.T) {
 		t.Errorf("sources, lines = %d, %d, want 1, 3", r.Sources, r.Lines)
 	}
 }
+
+// TestCheckFormatRelocated: Claude Code 2.1.345 writes relocated records
+// (session and an absolute path, no timestamp). They are known meta records
+// and must not count as drift. The fixture is synthetic.
+func TestCheckFormatRelocated(t *testing.T) {
+	if !slices.Contains(MetaRecordTypes(), "relocated") {
+		t.Errorf("relocated not in metaTypes")
+	}
+	rr := `{"type":"relocated","sessionId":"s","relocatedCwd":"/example/moved/here"}`
+	dir := writeTree(t, map[string]string{
+		"-w/s.jsonl": drUserLine("u1", "2.1.345", `"hi"`) + "\n" + rr + "\n" + rr + "\n",
+	})
+	r, err := New(dir).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Clean() {
+		t.Errorf("relocated reported as drift: %+v", r.UnknownRecordTypes)
+	}
+	if r.Sources != 1 || r.Lines != 3 {
+		t.Errorf("sources, lines = %d, %d, want 1, 3", r.Sources, r.Lines)
+	}
+}
