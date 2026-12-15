@@ -119,6 +119,7 @@ func Key(name string) tea.KeyPressMsg {
 		"tab": tea.KeyTab, "esc": tea.KeyEscape, "enter": tea.KeyEnter,
 		"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
 		"backspace": tea.KeyBackspace, "space": tea.KeySpace,
+		"home": tea.KeyHome, "end": tea.KeyEnd,
 	}
 	if code, ok := special[name]; ok {
 		k := tea.KeyPressMsg{Code: code, Mod: mod}

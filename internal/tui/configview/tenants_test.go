@@ -180,3 +180,46 @@ func TestTenantsPageMouse(t *testing.T) {
 	click(spans[1].Start+1, page.bottomRow(&m))
 	requireContains(t, frame(m), "to globex by hand", "y confirms")
 }
+
+// TestTenantsPageTopBottom: g and home mark the first row, G and end the
+// last one of the list.
+func TestTenantsPageTopBottom(t *testing.T) {
+	h, _ := newTenantEnv(t)
+	base := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	start := base.pages[pageTenants].(tenantsPage)
+	last := 0
+	for i, r := range start.rows {
+		if r.selectable() {
+			last = i
+		}
+	}
+	if start.row == last {
+		t.Fatalf("the mark starts on the last row %d already", last)
+	}
+	for _, k := range []string{"G", "end"} {
+		m := press(t, base, k)
+		if got := m.pages[pageTenants].(tenantsPage).row; got != last {
+			t.Errorf("%s: row %d, want %d", k, got, last)
+		}
+		for _, up := range []string{"g", "home"} {
+			if got := press(t, m, up).pages[pageTenants].(tenantsPage).row; got != 1 {
+				t.Errorf("%s after %s: row %d, want 1", up, k, got)
+			}
+		}
+	}
+}
+
+// TestShortSession: a subagent is named by enough of its ID to tell it
+// from its siblings, 
+func TestShortSession(t *testing.T) {
+	var s store.SessionInfo
+	s.NativeID = "agent-a0123456789abcdef"
+	s.ParentID = "claude:4f8e1c2a-9b7d-4e21-8a55-0c1d2e3f4a5b"
+	if got, want := shortSession(s), "agent-a0123456"; got != want {
+		t.Errorf("shortSession = %q, want %q", got, want)
+	}
+	s.NativeID, s.ParentID, s.Name = "4f8e1c2a-9b7d", "", "Fix"
+	if got, want := shortSession(s), `4f8e1c2a "Fix"`; got != want {
+		t.Errorf("shortSession = %q, want %q", got, want)
+	}
+}

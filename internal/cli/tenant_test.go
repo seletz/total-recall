@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/store"
@@ -312,5 +313,47 @@ func TestMaintenancePruneTenantExits(t *testing.T) {
 	}
 	if r := e.run(t, "", "--db", db, "maintenance", "--prune-tenant-exits", rev, "--dry-run"); r.code == 0 {
 		t.Error("--prune-tenant-exits with --dry-run: no usage error")
+	}
+}
+
+// TestTenantUnsetWithoutManual: unset on a session nobody assigned by hand
+// says so in one line and changes nothing; the JSON keeps its shape.
+func TestTenantUnsetWithoutManual(t *testing.T) {
+	t.Parallel()
+	e, db := tenantCopy(t)
+	review := decode[[]SessionJSON](t, e.mustRun(t, "--db", db, "tenant", "review", "--json"))
+	if len(review) == 0 {
+		t.Fatal("nothing on the review list")
+	}
+	id := review[0].ID
+	r := e.run(t, "", "--db", db, "tenant", "unset", id)
+	if r.code != 0 {
+		t.Fatalf("unset = %+v", r)
+	}
+	want := id + ": no manual assignment, nothing to unset (review: "
+	if !strings.HasPrefix(r.stdout, want) || strings.Contains(r.stdout+r.stderr, "was ") || strings.Count(r.stdout, "\n") != 1 {
+		t.Errorf("stdout = %q, stderr = %q; want one line starting %q", r.stdout, r.stderr, want)
+	}
+	un := decode[TenantChangeJSON](t, e.mustRun(t, "--db", db, "tenant", "unset", id, "--json"))
+	if un.SessionID != id || un.Before.ReviewReason == "" || un.ReviewReason != un.Before.ReviewReason {
+		t.Errorf("json = %+v", un)
+	}
+}
+
+func TestStartCell(t *testing.T) {
+	t.Parallel()
+	loc := time.UTC
+	tests := []struct {
+		name string
+		t    time.Time
+		want string
+	}{
+		{"set", time.Date(2026, 3, 4, 9, 5, 0, 0, time.UTC), "2026-03-04 09:05"},
+		{"unknown", time.Time{}, "(no start)"},
+	}
+	for _, tt := range tests {
+		if got := startCell(tt.t, loc); got != tt.want {
+			t.Errorf("%s: startCell = %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

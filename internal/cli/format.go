@@ -42,6 +42,16 @@ func localTime(t time.Time, loc *time.Location) string {
 	return t.In(loc).Format("2006-01-02 15:04")
 }
 
+// startCell is a start time in a list that must not be empty: sessions of
+// which the archive holds only bookkeeping records (no event, no time)
+// have none.
+func startCell(t time.Time, loc *time.Location) string {
+	if t.IsZero() {
+		return "(no start)"
+	}
+	return localTime(t, loc)
+}
+
 // isoTime formats t as UTC RFC 3339 with milliseconds; empty for zero.
 func isoTime(t time.Time) string {
 	if t.IsZero() {
