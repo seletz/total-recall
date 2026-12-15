@@ -496,3 +496,104 @@ name = "globex"
 		}
 	}
 }
+
+func TestSaveLinks(t *testing.T) {
+	ino := func(t *testing.T, p string) uint64 {
+		t.Helper()
+		fi, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inode(fi)
+	}
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, dir string) (path, other string)
+		// wantSymlink is whether path stays a symlink.
+		wantSymlink bool
+	}{
+		{"hard link", func(t *testing.T, dir string) (string, string) {
+			p, o := filepath.Join(dir, "config.toml"), filepath.Join(dir, "dotfiles.toml")
+			must(t, os.WriteFile(p, []byte("a = 1\n"), 0o600))
+			must(t, os.Link(p, o))
+			return p, o
+		}, false},
+		{"symlink to file", func(t *testing.T, dir string) (string, string) {
+			o := filepath.Join(dir, "real.toml")
+			p := filepath.Join(dir, "config.toml")
+			must(t, os.WriteFile(o, []byte("a = 1\n"), 0o600))
+			must(t, os.Symlink(o, p))
+			return p, o
+		}, true},
+		{"symlink to directory", func(t *testing.T, dir string) (string, string) {
+			real := filepath.Join(dir, "real")
+			must(t, os.Mkdir(real, 0o755))
+			must(t, os.WriteFile(filepath.Join(real, "config.toml"), []byte("a = 1\n"), 0o600))
+			must(t, os.Symlink(real, filepath.Join(dir, "link")))
+			return filepath.Join(dir, "link", "config.toml"), filepath.Join(real, "config.toml")
+		}, false},
+		{"single file", func(t *testing.T, dir string) (string, string) {
+			p := filepath.Join(dir, "config.toml")
+			must(t, os.WriteFile(p, []byte("a = 1\n"), 0o600))
+			return p, p
+		}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			p, other := tt.setup(t, dir)
+			before := ino(t, other)
+			if err := Save(p, "a = 2\n"); err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range []string{p, other} {
+				if got, _ := os.ReadFile(f); string(got) != "a = 2\n" {
+					t.Errorf("%s = %q", f, got)
+				}
+			}
+			if fi, _ := os.Lstat(p); (fi.Mode()&os.ModeSymlink != 0) != tt.wantSymlink {
+				t.Errorf("symlink = %v, want %v", !tt.wantSymlink, tt.wantSymlink)
+			}
+			if fi, _ := os.Stat(other); fi.Mode().Perm() != 0o600 {
+				t.Errorf("mode %v", fi.Mode().Perm())
+			}
+			if tt.name == "hard link" {
+				if after := ino(t, other); after != before {
+					// The linked copy must not be detached.
+					t.Errorf("inode changed %d -> %d", before, after)
+				}
+			}
+			bak, err := os.ReadFile(p + ".bak")
+			if err != nil {
+				// A symlink is followed: the backup sits next to its target.
+				bak, _ = os.ReadFile(other + ".bak")
+			}
+			if string(bak) != "a = 1\n" {
+				t.Errorf("bak %q", bak)
+			}
+		})
+	}
+}
+
+// A hard-linked file whose new text is written in place must leave no
+// temporary files behind and keep the backup of the old text.
+func TestSaveHardLinkBackup(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "config.toml")
+	must(t, os.WriteFile(p, []byte("a = 1\n"), 0o644))
+	must(t, os.Link(p, filepath.Join(dir, "other.toml")))
+	must(t, Save(p, "a = 2\n"))
+	if entries, _ := os.ReadDir(dir); len(entries) != 3 {
+		t.Errorf("leftovers: %v", entries)
+	}
+	if bak, _ := os.ReadFile(p + ".bak"); string(bak) != "a = 1\n" {
+		t.Errorf("bak %q", bak)
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
