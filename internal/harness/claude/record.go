@@ -65,6 +65,7 @@ var (
 		"agent-setting",             // agent setting of the session, e.g. "claude" (2.1.332+); no timestamp, no text
 		"progress",                  // progress of a hook run (data.type hook_progress: event, hook name, command; 2.1.34 to 2.1.63, also in subagents)
 		"api-request-route",         // provider and kind of credential of an API request, once per request (2.1.337+); no timestamp, no text, no secret
+		"relocated",                 // session moved to another directory (2.1.345+); sessionId and an absolute relocatedCwd, no timestamp, no text; does not change the session's directory or project
 	}
 	// skippedTypes carry nothing the archive needs: the API request cache
 	// (hashes of prompt blocks and the message content behind them, which
