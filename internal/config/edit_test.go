@@ -327,3 +327,26 @@ func TestIsInvalid(t *testing.T) {
 		})
 	}
 }
+
+// A config.toml kept as a hard link (e.g. in a dotfiles directory) stays
+// linked after SetValue, Reset and the project edits, which the TUI uses too.
+func TestEditKeepsHardLink(t *testing.T) {
+	c := editEnv(t, Template, nil)
+	other := filepath.Join(t.TempDir(), "dotfiles.toml")
+	if err := os.Link(c.Path, other); err != nil {
+		t.Fatal(err)
+	}
+	c, err := c.SetValue("tui.view", "stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(other); !strings.Contains(string(got), `view = "stats"`) {
+		t.Error("the other name of the file did not see SetValue")
+	}
+	if _, err := c.Reset("tui.view"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(other); strings.Contains(string(got), "\nview = \"stats\"") {
+		t.Error("the other name of the file did not see Reset")
+	}
+}

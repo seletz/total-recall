@@ -880,10 +880,22 @@ func flatten(text string) (map[string]any, error) {
 
 // ---- files ----
 
-// Save writes text to path atomically (a temporary file in the same
-// directory, then rename) and keeps the previous content, if there was
+// Save writes text to path and keeps the previous content, if there was
 // one, as "<path>.bak". Parent directories are created.
+//
+// A file with one link is replaced atomically (a temporary file in the
+// same directory, then rename). A file with more than one hard link
+// (e.g. one kept in a versioned dotfiles directory) is overwritten in
+// place instead: a rename would give the path a new inode and silently
+// detach every other name. The backup is written first and the caller
+// has checked the new text before, so an abort in the middle of the
+// write leaves the backup next to the file (and Save puts the old text
+// back on a write error). A symlink to the file is followed, so the
+// link itself stays; a symlinked directory needs no care.
 func Save(path, text string) error {
+	if r, err := filepath.EvalSymlinks(path); err == nil {
+		path = r
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("tomledit: %w", err)
@@ -898,6 +910,9 @@ func Save(path, text string) error {
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("tomledit: %w", err)
+	}
+	if fi, err := os.Stat(path); err == nil && linkCount(fi) > 1 {
+		return writeInPlace(path, text)
 	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".tmp-*")
 	if err != nil {
@@ -920,6 +935,39 @@ func Save(path, text string) error {
 	}
 	if err := os.Rename(name, path); err != nil {
 		_ = os.Remove(name)
+		return fmt.Errorf("tomledit: %w", err)
+	}
+	return nil
+}
+
+// writeInPlace overwrites path keeping its inode: write the new text over
+// the old, then cut the file to its length. On error the old text is put
+// back on a best-effort basis; the ".bak" written by Save remains.
+func writeInPlace(path, text string) error {
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("tomledit: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return fmt.Errorf("tomledit: %w", err)
+	}
+	fail := func(err error) error {
+		_, _ = f.WriteAt(old, 0)
+		_ = f.Truncate(int64(len(old)))
+		_ = f.Close()
+		return fmt.Errorf("tomledit: in-place write (old text kept as %s.bak): %w", path, err)
+	}
+	if _, err := f.WriteAt([]byte(text), 0); err != nil {
+		return fail(err)
+	}
+	if err := f.Truncate(int64(len(text))); err != nil {
+		return fail(err)
+	}
+	if err := f.Sync(); err != nil {
+		return fail(err)
+	}
+	if err := f.Close(); err != nil {
 		return fmt.Errorf("tomledit: %w", err)
 	}
 	return nil
