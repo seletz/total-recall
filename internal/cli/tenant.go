@@ -226,7 +226,7 @@ with tenant set SESSION NAME. Subagent sessions are included.`,
 		loc := cfg.Location()
 		rows := make([][]string, 0, len(list))
 		for _, s := range list {
-			rows = append(rows, []string{localTime(s.StartedAt, loc), shortID(s.Session), s.DisplayName(), shortRepo(s.Repo()),
+			rows = append(rows, []string{startCell(s.StartedAt, loc), shortID(s.Session), s.ListName(), shortRepo(s.Repo()),
 				s.TenantReview, strings.Join(s.TenantCandidates, ", ")})
 		}
 		return o.table([]string{"START", "ID", "NAME", "REPO", "REASON", "CANDIDATES"}, rows)
@@ -237,8 +237,9 @@ with tenant set SESSION NAME. Subagent sessions are included.`,
 }
 
 // tenantWrite opens the archive for writing, finds the session ref and
-// runs fn on it; it reports the assignment before and after.
-func (e *env) tenantWrite(cmd *cobra.Command, o *output, ref string, fn func(cfg *config.Config, st *store.Store, s store.SessionInfo) error) error {
+// runs fn on it; it reports the assignment before and after. A note fn
+// returns replaces the "was" part: nothing changed, the note says why.
+func (e *env) tenantWrite(cmd *cobra.Command, o *output, ref string, fn func(cfg *config.Config, st *store.Store, s store.SessionInfo) (string, error)) error {
 	cfg, err := e.loadConfig()
 	if err != nil {
 		return err
@@ -258,7 +259,8 @@ func (e *env) tenantWrite(cmd *cobra.Command, o *output, ref string, fn func(cfg
 	case err != nil:
 		return err
 	}
-	if err := fn(cfg, st, before); err != nil {
+	note, err := fn(cfg, st, before)
+	if err != nil {
 		return err
 	}
 	after, err := st.FindSession(cmd.Context(), before.ID)
@@ -267,7 +269,14 @@ func (e *env) tenantWrite(cmd *cobra.Command, o *output, ref string, fn func(cfg
 	}
 	out := TenantChangeJSON{SessionID: after.ID, TenantStateJSON: tenantState(after), Before: tenantState(before)}
 	if o.format.IsJSON() {
+		if note != "" {
+			_, _ = fmt.Fprintf(o.errw, "%s: %s\n", after.ID, note)
+		}
 		return o.object(out)
+	}
+	if note != "" {
+		_, err = fmt.Fprintf(o.w, "%s: %s (%s)\n", after.ID, note, tenantLabel(after))
+		return err
 	}
 	_, err = fmt.Fprintf(o.w, "%s: %s (was %s)\n", after.ID, tenantLabel(after), tenantLabel(before))
 	return err
@@ -306,11 +315,11 @@ list) gets an exit record.`,
 		if err := tenant.ValidName(name); err != nil {
 			return usagef("%v", err)
 		}
-		return e.tenantWrite(cmd, o, args[0], func(cfg *config.Config, st *store.Store, s store.SessionInfo) error {
+		return e.tenantWrite(cmd, o, args[0], func(cfg *config.Config, st *store.Store, s store.SessionInfo) (string, error) {
 			if !slices.Contains(configuredTenants(cfg), name) {
 				_, _ = fmt.Fprintf(o.errw, "warning: tenant %q is not configured ([[tenant]] or tenant in [[account]])\n", name)
 			}
-			return st.SetTenant(cmd.Context(), s.ID, name)
+			return "", st.SetTenant(cmd.Context(), s.ID, name)
 		})
 	})
 	of.register(c)
@@ -325,27 +334,26 @@ func (e *env) tenantUnsetCmd() *cobra.Command {
 		Args:  usageArgs(cobra.ExactArgs(1)),
 	}
 	c.RunE = e.readRun(&of, func(cmd *cobra.Command, args []string, o *output) error {
-		return e.tenantWrite(cmd, o, args[0], func(cfg *config.Config, st *store.Store, s store.SessionInfo) error {
+		return e.tenantWrite(cmd, o, args[0], func(cfg *config.Config, st *store.Store, s store.SessionInfo) (string, error) {
 			if s.TenantSource != string(tenant.SourceManual) {
-				_, _ = fmt.Fprintf(o.errw, "%s has no manual assignment\n", s.ID)
-				return nil
+				return "no manual assignment, nothing to unset", nil
 			}
 			if err := st.UnsetTenant(cmd.Context(), s.ID); err != nil {
-				return err
+				return "", err
 			}
 			assign, err := ops.TenantAssigner(cfg)
 			if err != nil {
-				return errKind(ErrKindConfig, err)
+				return "", errKind(ErrKindConfig, err)
 			}
 			if assign == nil {
-				return nil
+				return "", nil
 			}
 			rev, err := st.Revision(cmd.Context())
 			if err != nil {
-				return err
+				return "", err
 			}
 			_, err = st.AssignTenants(cmd.Context(), store.TenantScope{Since: rev.Revision}, assign)
-			return err
+			return "", err
 		})
 	})
 	of.register(c)

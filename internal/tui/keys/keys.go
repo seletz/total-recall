@@ -167,6 +167,8 @@ const (
 	ConfigPrev    = "config_prev"
 	ConfigUp      = "config_up"
 	ConfigDown    = "config_down"
+	ConfigTop     = "config_top"
+	ConfigBottom  = "config_bottom"
 	ConfigSelect  = "config_select"
 	ConfigDefault = "config_default"
 	ConfigConfirm = "config_confirm"
@@ -296,6 +298,8 @@ var Actions = []Action{
 	{ConfigPrev, Config, []string{"shift+tab", "left"}, "previous page"},
 	{ConfigUp, Config, []string{"up", "k"}, "up"},
 	{ConfigDown, Config, []string{"down", "j"}, "down"},
+	{ConfigTop, Config, []string{"g", "home"}, "top of the list"},
+	{ConfigBottom, Config, []string{"G", "end"}, "bottom of the list"},
 	{ConfigSelect, Config, []string{"enter"}, "edit / run"},
 	{ConfigDefault, Config, []string{"d"}, "reset to default"},
 	{ConfigConfirm, Config, []string{"y"}, "confirm"},

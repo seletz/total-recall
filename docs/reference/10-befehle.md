@@ -603,6 +603,8 @@ JSON: `tenants` (je `name`, `sessions`, `configured`: eine Regel oder ein `[[acc
 
 ### `tenant review` { #tenant-review }
 
+In `tenant review` und `sessions` ist die ID eines Subagents so lang, dass sie die Session eindeutig nennt (`agent-` und 8 Zeichen). Hat eine Session keinen Titel, steht in der Spalte `NAME` bei einem Subagent `subagent of ELTERN-ID`, sonst das Projekt (Repository), zuletzt `(untitled)`. Sessions, von denen das Archiv nur Hilfssätze ohne Zeitpunkt kennt (kein Event, etwa nach einem abgebrochenen Start), zeigen `(no start)` statt einer leeren Startzeit. In den JSON-Feldern ändert sich nichts: `display_name` und `started_at` bleiben `null`.
+
 Die Sessions ohne Mandanten, neueste zuerst, auch Subagenten, mit dem Grund: `ambiguous` (Regeln mehrerer Mandanten passen, `CANDIDATES` sind deren Mandanten) oder `no_match` (keine Regel passt, und das Login nennt keinen Mandanten).
 
 ```text
@@ -618,6 +620,8 @@ START             ID        NAME                       REPO          REASON     
 
 ### `tenant set` / `tenant unset` { #tenant-set }
 
+Ohne manuelle Zuordnung ändert `tenant unset` nichts, endet mit Exit 0 und sagt es in einer Zeile (`no manual assignment, nothing to unset`, dahinter die aktuelle Zuordnung); mit `--json` bleibt die Ausgabe wie sonst, der Hinweis geht nach stderr.
+
 `tenant set SESSION NAME` ordnet eine Session von Hand einem Mandanten zu (`tenant_source` `manual`); `SESSION` ist die ID, die native ID oder ein eindeutiger Präfix wie bei [`show`](#show). Kein Einlesen und keine Neuberechnung ändert das, bis `tenant unset SESSION` die Zuordnung wieder den Regeln überlässt. `NAME` besteht aus Buchstaben, Ziffern, `.`, `_` und `-`; ein Name, den die Konfiguration nicht kennt, ist erlaubt, mit einer Warnung. Wer den alten Mandanten (oder die Prüfliste) liest, bekommt einen [Austrittsvermerk](40-schema.md).
 
 ```console
@@ -626,6 +630,8 @@ claude-ai:b7d2f5a8-3c6e-4f9b-8a1d-7e2c5f8b3d46: privat (manual) (was review: amb
 $ total-recall tenant set c3e6a9d2 initech
 warning: tenant "initech" is not configured ([[tenant]] or tenant in [[account]])
 claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67: initech (manual) (was review: no_match)
+$ total-recall tenant unset 9a1f4c7e
+claude-ai:9a1f4c7e-2b5d-4e8a-b3c6-1d7e0f9a2b58: no manual assignment, nothing to unset (review: no_match)
 $ total-recall tenant unset c3e6a9d2 --json
 {
   "session_id": "claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67",

@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/seletz/total-recall/internal/logfile"
+	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tenant"
@@ -256,6 +257,21 @@ func (p tenantsPage) next(from, dir int) int {
 	return from
 }
 
+// edge is the first (dir 1) or last (dir -1) selectable row; the mark
+// stays where it is on a page without one.
+func (p tenantsPage) edge(dir int) int {
+	i := 0
+	if dir < 0 {
+		i = len(p.rows) - 1
+	}
+	for ; i >= 0 && i < len(p.rows); i += dir {
+		if p.rows[i].selectable() {
+			return i
+		}
+	}
+	return p.row
+}
+
 func (p tenantsPage) current() trow {
 	if p.row < 0 || p.row >= len(p.rows) {
 		return trow{kind: trowNote}
@@ -341,6 +357,10 @@ func (p tenantsPage) listKey(m *Model, msg tea.KeyPressMsg) (page, tea.Cmd) {
 		p.row = p.next(p.row, -1)
 	case key.Matches(msg, m.keys.Down):
 		p.row = p.next(p.row, 1)
+	case key.Matches(msg, m.keys.Top):
+		p.row = p.edge(1)
+	case key.Matches(msg, m.keys.Bottom):
+		p.row = p.edge(-1)
 	case key.Matches(msg, m.keys.Select):
 		return p.startPick(m), nil
 	case key.Matches(msg, m.keys.Remove):
@@ -500,10 +520,7 @@ func cmpErr(err error, otherwise string) string {
 // shortSession is the session in a message: the start of its native ID
 // and its title.
 func shortSession(s store.SessionInfo) string {
-	id := s.NativeID
-	if len(id) > 8 {
-		id = id[:8]
-	}
+	id := model.ShortNativeID(s.NativeID)
 	if t := s.DisplayName(); t != "" {
 		return id + " " + strconv.Quote(t)
 	}
@@ -593,14 +610,18 @@ func (p tenantsPage) view(m *Model, width, height int) string {
 	}
 	p.offset = max(0, min(p.offset, max(len(p.rows)-avail, 0)))
 	nameW := 8
+	idW := 8 // the ID column: a subagent's ID is longer
 	for _, r := range p.rows {
 		if r.kind == trowTenant {
 			nameW = max(nameW, lipgloss.Width(r.text))
 		}
+		if r.selectable() && r.kind != trowTenant {
+			idW = max(idW, len(model.ShortNativeID(r.s.NativeID)))
+		}
 	}
 	lines := make([]string, 0, height)
 	for i := p.offset; i < len(p.rows) && len(lines) < avail; i++ {
-		lines = append(lines, p.rowLine(m, p.rows[i], i == p.row, nameW, width))
+		lines = append(lines, p.rowLine(m, p.rows[i], i == p.row, nameW, idW, width))
 	}
 	for len(lines) < avail {
 		lines = append(lines, "")
@@ -611,7 +632,7 @@ func (p tenantsPage) view(m *Model, width, height int) string {
 	return strings.Join(lines, "\n")
 }
 
-func (p tenantsPage) rowLine(m *Model, r trow, marked bool, nameW, width int) string {
+func (p tenantsPage) rowLine(m *Model, r trow, marked bool, nameW, idW, width int) string {
 	switch r.kind {
 	case trowHeader:
 		title := r.text
@@ -636,19 +657,16 @@ func (p tenantsPage) rowLine(m *Model, r trow, marked bool, nameW, width int) st
 		}
 	default:
 		s := r.s
-		start := ""
+		start := "(no start)"
 		if !s.StartedAt.IsZero() {
 			start = s.StartedAt.In(m.opts.Location).Format("2006-01-02 15:04")
 		}
-		id := s.NativeID
-		if len(id) > 8 {
-			id = id[:8]
-		}
+		id := model.ShortNativeID(s.NativeID)
 		what := s.TenantReview
 		if r.kind == trowManual {
 			what = s.Tenant
 		}
-		line = st.muted.Render(pad(start, 16)+"  "+pad(id, 8)+"  ") + st.text.Render(pad(cut(s.DisplayName(), 24), 24)) +
+		line = st.muted.Render(pad(start, 16)+"  "+pad(id, idW)+"  ") + st.text.Render(pad(cut(s.ListName(), 24), 24)) +
 			st.muted.Render("  "+pad(cut(session.ShortRepo(s.Repo()), 14), 14)+"  ") + st.strong.Render(pad(what, 9))
 		if len(s.TenantCandidates) > 0 {
 			line += st.text.Render("  " + strings.Join(s.TenantCandidates, ", "))

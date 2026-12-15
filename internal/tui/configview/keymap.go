@@ -12,6 +12,7 @@ import (
 type KeyMap struct {
 	Next, Prev  key.Binding
 	Up, Down    key.Binding
+	Top, Bottom key.Binding
 	Select      key.Binding
 	Default     key.Binding
 	Confirm     key.Binding
@@ -32,6 +33,8 @@ func newKeyMap(m keys.Map) KeyMap {
 		Prev:      m.Binding(keys.ConfigPrev),
 		Up:        m.Binding(keys.ConfigUp),
 		Down:      m.Binding(keys.ConfigDown),
+		Top:       m.Binding(keys.ConfigTop),
+		Bottom:    m.Binding(keys.ConfigBottom),
 		Select:    m.Binding(keys.ConfigSelect),
 		Default:   m.Binding(keys.ConfigDefault),
 		Confirm:   m.Binding(keys.ConfigConfirm),
