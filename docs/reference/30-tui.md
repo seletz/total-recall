@@ -894,13 +894,35 @@ Die Wartungsbefehle, im Prozess der TUI mit denselben Funktionen, Sperren und Lo
 | `reindex actors (dry run)` | [`reindex --actors --dry-run`](10-befehle.md#reindex) | nein |
 | `reindex actors` | [`reindex --actors`](10-befehle.md#reindex) | ja |
 | `ingest all` | [`ingest --all`](10-befehle.md#ingest) | ja |
-| `doctor` | [`doctor`](10-befehle.md#doctor) | nein: Formatprüfung der Transkripte |
+| `merge sources (dry run)` | [`maintenance --merge-linked-sources --dry-run`](10-befehle.md#merge-linked-sources) | nein: zählt die Quellen unter verlinkten Pfaden |
+| `merge sources` | [`maintenance --merge-linked-sources`](10-befehle.md#merge-linked-sources) | ja: Backup, dann die Quellen unter verlinkten Pfaden mit den gelisteten zusammenführen; Hooks überspringen ihren Lauf |
+| `doctor` | [`doctor`](10-befehle.md#doctor) | nein: Formatprüfung der Transkripte; nennt auch die Zahl der verlinkten Quellen |
 
 ++enter++ startet die markierte Aktion. Eine schreibende Aktion zeigt erst, was sie tun wird (`backup: write archive-2026-11-02-1000.db.zst to ~/Documents/total-recall and prune older backups`), und wartet auf `y` (`config_confirm`); ++esc++ bricht ab. Während eine Aktion läuft, stehen ihre Zeilen unter der Liste (die Schritte von `maintenance`, die Fehler von `ingest`, der Bericht von `doctor`, die Pool-Kopie von `backup`); sie bleiben nach dem Ende stehen. Darunter steht, was die Aktion gerade tut (`writing archive-2026-11-02-1000.db.zst …`, `migration v5: 120000/233000 (51 %)`); diese Fortschrittszeile verschwindet mit dem Ende. ++esc++ bricht eine laufende Aktion ab, und das automatische Neuladen der TUI pausiert, damit kein Leser die Wartung stört. Am Ende steht die Zusammenfassung des Befehls mit der Dauer, der Status lädt neu, und ein ausgetauschtes Archiv wird neu geöffnet. Fehlt das Archiv noch, sind nur `ingest all` und `doctor` anwählbar.
 
 ![Config, Seite Actions: reindex actors (dry run) ist durchgelaufen; das Ergebnis steht unter der Liste, die Dauer der Aktion dahinter](../assets/screenshots/config-reindex-actors.png)
 
 *Seite Actions: `reindex actors (dry run)` ist durchgelaufen; Ergebnis und Dauer stehen unter der Liste*
+
+#### Verlinkte Quellen zusammenführen { #merge-sources }
+
+Transkripte, die früher über den verlinkten projects-Ordner eines Kontos eingelesen wurden, stehen doppelt in `sources` ([Hintergrund](10-befehle.md#merge-linked-sources)). Auf der Seite **actions** mit ++down++ oder einem Mausklick `merge sources (dry run)` markieren, ++enter++ oder ein zweiter Klick startet es: Es zählt nur.
+
+![Config, Seite Actions: merge sources (dry run) zählt die Quellen unter verlinkten Pfaden](../assets/screenshots/config-merge-sources-dry.png)
+
+*`merge sources (dry run)`: drei Quellen, und was an ihnen hängt*
+
+Eine Zeile tiefer fragt `merge sources` nach; `y` startet, ++esc++ bricht ab.
+
+![Config, Seite Actions: merge sources wartet auf die Bestätigung](../assets/screenshots/config-merge-sources.png)
+
+*`merge sources` wartet auf die Bestätigung*
+
+Danach stehen das Backup und das Ergebnis unter der Liste. Gibt es nichts zusammenzuführen, sagt die Aktion `no linked sources to merge` und schreibt auch kein Backup.
+
+![Config, Seite Actions: merge sources ist durchgelaufen](../assets/screenshots/config-merge-sources-done.png)
+
+*`merge sources` ist durchgelaufen*
 
 ![Config, Seite Actions bei anstehender Migration: der Plan wartet auf die Bestätigung](../assets/screenshots/config-migrate.png)
 

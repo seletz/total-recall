@@ -3,6 +3,7 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -152,6 +153,32 @@ func TestSource(t *testing.T) {
 			got, ok := a.Source(tt.path)
 			if ok != (tt.want != "") || got != tt.want {
 				t.Errorf("Source(%s) = %q, %v, want %q", tt.path, got, ok, tt.want)
+			}
+		})
+	}
+}
+
+// TestFormerSources covers #558: a path below a further projects dir that
+// was a symbolic link once has the same file in the dirs before it.
+func TestFormerSources(t *testing.T) {
+	first, second, linked := accountTree(t)
+	missing := filepath.Join(filepath.Dir(second), "fehlt")
+	a := New(first, WithProjectsDirs(linked, second, missing))
+	rel := filepath.Join("-w-kompass", "s1.jsonl")
+	for _, tt := range []struct {
+		name, path string
+		want       []string
+	}{
+		{"further dir", filepath.Join(second, rel), []string{filepath.Join(first, rel)}},
+		{"first dir", filepath.Join(first, rel), nil},
+		{"still a link", filepath.Join(linked, rel), nil},
+		{"dir that does not exist", filepath.Join(missing, rel), nil},
+		{"no projects dir", filepath.Join(filepath.Dir(first), "x", rel), nil},
+		{"no transcript", filepath.Join(second, "-w-kompass", "x.txt"), nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := a.FormerSources(tt.path); !slices.Equal(got, tt.want) {
+				t.Errorf("FormerSources = %q, want %q", got, tt.want)
 			}
 		})
 	}

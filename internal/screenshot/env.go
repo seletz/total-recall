@@ -12,6 +12,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/demo"
+	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/store"
@@ -68,6 +69,14 @@ type Env struct {
 	// [central] push = hook, for the pool page of a host. nil in
 	// themselves.
 	Central, PoolHost *Env
+	// Linked is a home with a small archive of its own in which three
+	// transcripts of the standard projects dir were also read through the
+	// projects dir of the login arbeit, a symbolic link to it: the shots
+	// of the actions merge sources render against it. The merge changes
+	// the archive, so every reset lays it out anew. nil in Linked itself.
+	Linked *Env
+	// linked is set in Linked: Reset rebuilds the archive.
+	linked bool
 	// configText is the config file as laid out; Reset writes it back.
 	configText []byte
 }
@@ -124,12 +133,15 @@ func (e *Env) Reset() error {
 			return err
 		}
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked} {
 		if h != nil {
 			if err := h.Reset(); err != nil {
 				return err
 			}
 		}
+	}
+	if e.linked {
+		return e.layLinked()
 	}
 	return nil
 }
@@ -204,7 +216,87 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		_ = e.Close()
 		return nil, err
 	}
+	if e.Linked, err = newLinkedHome(filepath.Join(dir, "home-linked")); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
 	return e, nil
+}
+
+// newLinkedHome lays out the home of the merge sources shots: the
+// projects dir of the login arbeit is a symbolic link to the standard one,
+// the archive is the one of layLinked.
+func newLinkedHome(home string) (*Env, error) {
+	e, err := newHome(home, "", store.LatestSchemaVersion())
+	if err != nil {
+		return nil, err
+	}
+	e.linked = true
+	link := filepath.Join(home, filepath.FromSlash(linkedProjects))
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	if err := os.Symlink(e.Config.Harness.Claude.ProjectsDir, link); err != nil {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	if err := e.layLinked(); err != nil {
+		_ = e.Store.Close()
+		return nil, err
+	}
+	return e, nil
+}
+
+// linkedProjects is the linked projects dir of the Linked home.
+const linkedProjects = ".claude-accounts/arbeit/projects"
+
+// layLinked writes the archive of the Linked home anew: three sessions,
+// each read in turns through the linked and the standard projects dir.
+func (e *Env) layLinked() error {
+	if err := e.Store.Close(); err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	db := e.Config.DB
+	for _, sfx := range []string{"", "-wal", "-shm", ".backup.json"} {
+		if err := os.Remove(db + sfx); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("screenshot: %w", err)
+		}
+	}
+	st, err := store.Open(db)
+	if err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	for i, name := range []string{"kompass", "wetterwarte", "fahrtenbuch"} {
+		id := fmt.Sprintf("claude:5e000000-0000-4000-8000-%012d", i+1)
+		for turn, dir := range []string{filepath.Join(e.Home, filepath.FromSlash(linkedProjects)), e.Config.Harness.Claude.ProjectsDir} {
+			path := filepath.Join(dir, "-home-mara-src-"+name, strings.TrimPrefix(id, "claude:")+".jsonl")
+			at := backupAt.Add(time.Duration(turn-24) * time.Hour)
+			var events []model.Event
+			for n, text := range []string{"Wie ist der Stand?", "Alle Tests sind grün."} {
+				ev := model.Event{ID: fmt.Sprintf("%s-%d-%d", id, turn, n), SessionID: id, TS: at.Add(time.Duration(n) * time.Minute), Kind: model.KindMessage,
+					Role: "user", Actor: model.ActorHuman, Text: text, SourcePath: path, SourceOffset: int64(1000*turn + 400*n)}
+				if n == 1 {
+					ev.Role, ev.Actor = "assistant", model.ActorAgent
+				}
+				events = append(events, ev)
+			}
+			meta := model.Meta{ID: fmt.Sprintf("%s-%d-m", id, turn), SessionID: id, Type: "permission-mode", SourcePath: path, SourceOffset: int64(1000*turn + 800), Raw: "{}"}
+			src := store.SourceState{Path: path, Harness: "claude", Size: int64(1000 * (turn + 1)), Offset: int64(1000 * (turn + 1)), MTime: at, IngestedAt: at}
+			if _, err := st.WriteBatchOpts(context.Background(), src, []model.Session{{ID: id, Harness: "claude", Cwd: "/home/mara/src/" + name, StartedAt: at, EndedAt: at}},
+				events, store.WriteOptions{Meta: []model.Meta{meta}}); err != nil {
+				_ = st.Close()
+				return fmt.Errorf("screenshot: %w", err)
+			}
+		}
+	}
+	if err := st.Close(); err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	if e.Store, err = store.OpenReadOnly(db); err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	return nil
 }
 
 // newConfiguredHome lays out a home on the archive at dbPath whose config
@@ -575,7 +667,7 @@ func (e *Env) Close() error {
 	if e.Accounts != nil {
 		err = errors.Join(err, e.Accounts.Store.Close())
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked} {
 		if h != nil {
 			err = errors.Join(err, h.Store.Close())
 		}

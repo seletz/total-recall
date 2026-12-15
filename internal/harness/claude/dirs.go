@@ -175,3 +175,43 @@ func resolveExisting(p string) string {
 		cur = parent
 	}
 }
+
+// FormerSources returns the names a transcript at path would have if its
+// projects dir had been a symbolic link to one of the dirs before it
+// (#558): an account that shared the standard projects dir through a link
+// and has a directory of its own now leaves paths behind that no longer
+// resolve to the file they named. Only the dirs before the one of path
+// count, the order in which Sources prefers them; whether the file is
+// really the same is for the caller to check. nil for a path in the first
+// dir, in one that is still a link, or in none.
+func (a *Adapter) FormerSources(path string) []string {
+	if !strings.HasSuffix(path, ".jsonl") {
+		return nil
+	}
+	dirs, err := a.projectsDirs()
+	if err != nil {
+		return nil
+	}
+	var before []string // the walked paths of the dirs passed
+	for _, d := range dirs {
+		if !d.Exists {
+			continue
+		}
+		for _, root := range d.Same {
+			if _, ok := below(path, root); ok {
+				return nil
+			}
+		}
+		for _, root := range []string{d.Path, d.Real} {
+			if rel, ok := below(path, root); ok {
+				var out []string
+				for _, b := range before {
+					out = append(out, filepath.Join(b, rel))
+				}
+				return out
+			}
+		}
+		before = append(before, d.walk())
+	}
+	return nil
+}

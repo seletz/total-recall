@@ -252,6 +252,14 @@ Eine Zeile je eingelesener Datei.
 
 Ist eine Datei kleiner als `offset` (ersetzt/gekürzt), wird ab 0 neu gelesen; Events sind idempotent. Für eine [Cursor-Quelle](#cursor-quellen) gilt der Vergleich mit der Größe nicht. Ein Event, dessen Datei noch keine Zeile hat (Tests, Altbestand aus der Zeit vor Migration 5), legt eine Zeile nur mit `path` und `harness` an (`offset` 0); der nächste Ingest dieser Datei füllt sie.
 
+**Verlinkte Pfade** ([#558](https://github.com/seletz/total-recall/issues/558)). Vor #551 stand eine Datei unter dem Pfad, den der Hook nannte, auch wenn er über einen symbolischen Link führte: zwei Zeilen für eine Datei. `maintenance --merge-linked-sources` (`ops.MergeLinkedSources`) führt sie zusammen. `ingest.LinkedSources` entscheidet, welche Zeilen das sind, `store.MergeSources` hängt Events und Meta-Records in einer Transaktion um (eine gemeinsame Revision, `offset`/`size`/`mtime` der weiter gelesenen Zeile), `store.LockedStep` stellt Backup und Wartungs-Lock (auch für `PruneExits`).
+
+- Geprüft werden nur Pfade, deren Dateiname in einer zweiten Quelle vorkommt: Ohne sie gibt es kein Ziel, und das Auflösen eines Pfads kann blockieren (Netzlaufwerk, Automounter unter `/home` auf macOS); `doctor` tut es bei jedem Lauf.
+- Nennt `SourceOwner.Source` den Pfad unter einem anderen Namen, ist es dieselbe Datei; der Pfad genügt.
+- Ist der Link inzwischen ein eigener Ordner, löst sich der Pfad auf sich selbst auf. Kandidat ist dann die Datei am gleichen Ort in einem **davor** gelisteten projects-Ordner (`ingest.FormerSourcer`), und der Inhalt entscheidet: Die Datei des alten Pfads fehlt, die gelistete reicht bis zu seinem `offset`, und `Parse` liefert jeden Event und Meta-Record der Zeile mit derselben ID am selben Offset. Eine Zeile ohne Records beweist nichts und bleibt.
+- Kopien sind eigene Dateien: `Sources` listet beide, eine fortgesetzte Session wächst nur in einer. Eine Zusammenführung gäbe der gelisteten Datei einen `offset` hinter ihrem Ende, und der nächste Scan legte die entfernte Zeile wieder an. Deshalb bleibt jede Zeile, zu deren Pfad eine Datei existiert.
+- Zeilen anderer Hosts (`host <> ''`) bleiben. Eine Zentrale übernimmt den neuen Pfad nicht: Der Import aktualisiert die Quelle bestehender Events nicht.
+
 ### `sessions`
 
 | Spalte | Typ | |
@@ -747,7 +755,7 @@ Hooks für Claude Code (`total-recall hooks print --harness claude` gibt diesen 
 | `sql QUERY` | Read-only-SQL (DB mit `mode=ro` und `PRAGMA query_only`), Ausgabe Tabelle/JSON/JSONL/CSV; `raw_text(raw)` entpackt die Rohzeile (mit den Blob-Verweisen) |
 | `backup` | `VACUUM INTO` + zstd + Aufbewahrung; `--if-older DURATION` |
 | `restore BACKUP_FILE` | Backup (`.db.zst`, ältere `.db.gz` oder `.db`) in eine DB-Datei entpacken; `--to PATH`, `--force` |
-| `maintenance` | Datei mit neuer Seitengröße (`--page-size`, Default 16384) auf einer Kopie neu aufbauen, prüfen und atomar austauschen; Backup vorher, Lock gegen Hooks, `--dry-run` misst nur, `--wait`, `--json`; siehe „Wartung und Dateitausch“ oben |
+| `maintenance` | Datei mit neuer Seitengröße (`--page-size`, Default 16384) auf einer Kopie neu aufbauen, prüfen und atomar austauschen; Backup vorher, Lock gegen Hooks, `--dry-run` misst nur, `--wait`, `--json`; siehe „Wartung und Dateitausch“ oben. `--merge-linked-sources` stattdessen: [`sources`](#sources) unter verlinkten Pfaden zusammenführen |
 | `migrate` | Schema der DB auf den Stand des Programms bringen, der einzige Weg dahin: Plan (Versionen, ausstehende Migrationen, Kopie, Platz), Bestätigung oder `--yes`, `--dry-run` zeigt nur, `--wait`, `--json`; Platzprüfung, exklusives Lock wie `maintenance`, Kopie `<db>.pre-v<N>.bak`, Fortschritt; siehe „Schema-Versionierung“ oben |
 | `hooks print --harness claude` | Hook-Konfiguration als JSON |
 | `doctor [--harness claude] [--json]` | Format-Drift prüfen, nur lesend, ohne DB: unbekannte Record-Typen (weder eingelesen noch bekannt übersprungen), unbekannte Content-Block-Typen, fehlende erwartete Felder (`timestamp`, `sessionId`, `uuid`, `cwd` je Typ), kaputte Zeilen, gesehene Harness-Versionen (neueste zuerst). Exit 0 = sauber, 2 = Befunde. Die bekannten Listen exportiert der Adapter; Parser und Prüfung teilen sie. |

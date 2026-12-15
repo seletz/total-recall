@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects tenants [actions] setup                                    ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ACTION                    WHAT IT DOES
+  backup                    write a compressed copy to ~/Documents/total-recall, keep 7 daily and all monthly backups
+  maintenance (dry run)     measure a rebuild with 16384-byte pages; changes nothing
+  maintenance               rebuild the archive with 16384-byte pages after a backup; hooks skip meanwhile
+  migrate                   schema v17 is current · nothing pending
+  reindex actors (dry run)  count the stored user messages whose actor the current rules would change
+  reindex actors            apply the current actor rules to every stored user message
+  ingest all                read every transcript of every harness from the stored offset
+  merge sources (dry run)   count the sources recorded under a linked path of a transcript
+▸ merge sources             merge them into the path the scan lists after a backup; hooks skip meanwhile
+  doctor                    check the transcripts for format drift; reads only
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ merge sources: back up to ~/Documents/total-recall and merge the sources under linked paths into the listed ones
+ y confirms, esc cancels
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • y confirm • esc back • 1 search • 2 stats • 3 activity • ? help • q quit

@@ -179,6 +179,13 @@ func (m Model) actions() []action {
 			summary: "read every transcript of every harness from the stored offset",
 			confirm: "read every transcript of every enabled harness into " + m.tilde(cfg.DB),
 			run:     runIngest},
+		{name: "merge sources (dry run)", disabled: outdated,
+			summary: "count the sources recorded under a linked path of a transcript",
+			run:     runMergeLinked(true)},
+		{name: "merge sources", writes: true, disabled: outdated,
+			summary: "merge them into the path the scan lists after a backup; hooks skip meanwhile",
+			confirm: fmt.Sprintf("back up to %s and merge the sources under linked paths into the listed ones", dir),
+			run:     runMergeLinked(false)},
 		{name: "doctor",
 			summary: "check the transcripts for format drift; reads only",
 			run:     runDoctor},
@@ -553,6 +560,21 @@ func runMaintain(dryRun bool) func(context.Context, runEnv, logf) (string, error
 	}
 }
 
+// runMergeLinked is maintenance --merge-linked-sources.
+func runMergeLinked(dryRun bool) func(context.Context, runEnv, logf) (string, error) {
+	return func(ctx context.Context, env runEnv, log logf) (string, error) {
+		file := logfile.New(env.cfg.LogPath(), env.opts.Now)
+		res, err := ops.MergeLinkedSources(ctx, env.cfg, env.now, dryRun, env.opts.Wait, func(format string, args ...any) {
+			file.Infof(format, args...)
+			log("%s", Model{opts: env.opts}.tildeText(fmt.Sprintf(format, args...)))
+		})
+		if err != nil {
+			return "", err
+		}
+		return ops.FormatLinked(res), nil
+	}
+}
+
 func runReindex(dryRun bool) func(context.Context, runEnv, logf) (string, error) {
 	return func(ctx context.Context, env runEnv, _ logf) (string, error) {
 		st, lg, err := openWrite(env)
@@ -623,6 +645,10 @@ func runDoctor(ctx context.Context, env runEnv, log logf) (string, error) {
 	}
 	if n == 0 {
 		return "", errors.New("no enabled harness with a format check")
+	}
+	// A hint as in the CLI: an archive that cannot be read has none.
+	if linked, _ := ops.LinkedSources(ctx, env.cfg); linked > 0 {
+		log("%s", ops.FormatLinkedHint(linked))
 	}
 	if !clean {
 		return "findings: the adapter may need an update", nil

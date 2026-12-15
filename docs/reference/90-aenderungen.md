@@ -11,6 +11,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 !!! note "Upgrade"
     Neues Schema v17. Nach dem Update der Binaries `total-recall backup`, dann `total-recall migrate` (Millisekunden, schreibt nur die Zeilen von `sessions`); bis dahin schreiben die Hooks nichts ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
 
+### Neu
+
+- **Verlinkte Quellen zusammenführen** ([#558](https://github.com/seletz/total-recall/issues/558)): Teilte sich ein Konto den projects-Ordner über einen symbolischen Link, stand dasselbe Transkript bis v1.17.0 unter zwei Pfaden in `sources`. [`maintenance --merge-linked-sources`](10-befehle.md#merge-linked-sources) hängt Events und Meta-Records nach einem Backup an die Zeile, die `ingest --all` liest; verloren geht nichts. Das klappt auch, wenn der Link inzwischen ein eigener Ordner ist: Dann entscheidet der Inhalt der Transkripte. Kopierte Transkripte sind eigene Dateien und bleiben. [`doctor`](10-befehle.md#doctor) nennt die Zahl (`linked_sources` mit `--json`), in der TUI heißen die Aktionen [`merge sources (dry run)` und `merge sources`](30-tui.md#merge-sources).
+
 ### Geändert
 
 - **Feinschliff der Mandanten** ([#548](https://github.com/seletz/total-recall/issues/548)): `tenant unset` ohne manuelle Zuordnung sagt in einer Zeile, dass nichts zu tun war (Exit 0, JSON unverändert). Subagents zeigen in `tenant review`, `sessions` und der TUI-Prüfliste eine eindeutige Kurz-ID (`agent-` und 8 Zeichen statt `agent-a0`). Sessions ohne Titel zeigen in den Listen `subagent of ELTERN-ID`, das Projekt oder `(untitled)`; Sessions ohne Startzeit `(no start)`. Ursache: Von ihnen kennt das Archiv nur Hilfssätze (`launched`, `history-suppression`) ohne Zeitpunkt, kein Event, kein Verzeichnis. In der TUI-Prüfliste springen `g`/++home++ und `G`/++end++ an Anfang und Ende (neue Tasten `config_top`, `config_bottom`). Die JSON-Ausgaben und die Web-API ändern sich nicht.

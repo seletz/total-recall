@@ -10,6 +10,8 @@
   reindex actors (dry run)  count the stored user messages whose actor the current rules would change · migrate first
   reindex actors            apply the current actor rules to every stored user message · migrate first
   ingest all                read every transcript of every harness from the stored offset · migrate first
+  merge sources (dry run)   count the sources recorded under a linked path of a transcript · migrate first
+  merge sources             merge them into the path the scan lists after a backup; hooks skip meanwhile · migrate first
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  migrate: migrate from schema v16 to v17 after a copy (archive.db.pre-v16.bak)
@@ -18,8 +20,6 @@
      v17   sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktim…
    backup    ~/.local/share/total-recall/archive.db.pre-v16.bak
    space     about 0.3 MiB free needed next to the database (copy and migration)
-
-
 
 
 

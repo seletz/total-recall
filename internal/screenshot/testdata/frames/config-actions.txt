@@ -10,12 +10,12 @@
   reindex actors (dry run)  count the stored user messages whose actor the current rules would change
   reindex actors            apply the current actor rules to every stored user message
   ingest all                read every transcript of every harness from the stored offset
+  merge sources (dry run)   count the sources recorded under a linked path of a transcript
+  merge sources             merge them into the path the scan lists after a backup; hooks skip meanwhile
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  backup: write archive-2026-11-02-1000.db.zst to ~/Documents/total-recall and prune older backups
  y confirms, esc cancels
-
-
 
 
 

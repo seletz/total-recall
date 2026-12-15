@@ -225,39 +225,17 @@ type PruneResult struct {
 // ignored.
 func PruneExits(ctx context.Context, path string, rev int64, o MaintainOptions) (PruneResult, error) {
 	var res PruneResult
-	if o.Logf == nil {
-		o.Logf = func(string, ...any) {}
-	}
-	if o.LockDir == "" {
-		return res, fmt.Errorf("store: prune tenant exits: no lock dir")
-	}
-	if o.BackupDir != "" {
-		st, err := Open(path, WithLogf(o.Logf))
-		if err != nil {
-			return res, err
+	backup, err := LockedStep(ctx, path, o, func(st *Store) error {
+		if o.Logf != nil {
+			o.Logf("pruning the tenant exits up to revision %d", rev)
 		}
-		p, err := st.Backup(ctx, o.BackupDir, o.Now, o.KeepDaily, o.KeepMonthly)
-		_ = st.Close()
+		n, err := st.PruneTenantExits(ctx, rev)
 		if err != nil {
-			return res, err
+			return err
 		}
-		res.Backup = p
-		o.Logf("backup written: %s", p)
-	}
-	release, err := lockMaintenance(o.LockDir, o.Wait)
-	if err != nil {
-		return res, err
-	}
-	defer release()
-	st, err := Open(path, WithLogf(o.Logf))
-	if err != nil {
-		return res, err
-	}
-	defer func() { _ = st.Close() }()
-	o.Logf("pruning the tenant exits up to revision %d", rev)
-	if res.Deleted, err = st.PruneTenantExits(ctx, rev); err != nil {
-		return res, err
-	}
-	res.PrunedRev = rev
-	return res, nil
+		res.Deleted, res.PrunedRev = n, rev
+		return nil
+	})
+	res.Backup = backup
+	return res, err
 }

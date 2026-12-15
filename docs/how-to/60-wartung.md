@@ -37,6 +37,17 @@ total-recall maintenance
 
 Der Befehl schreibt zuerst ein Backup wie [`backup`](../reference/10-befehle.md#backup), baut dann die Kopie, prüft sie (`PRAGMA integrity_check`, gleiche Zeilenzahlen) und tauscht die Datei atomar aus. Jeder Fehler vorher lässt das Archiv unverändert, auch ein `Ctrl-C`. Danach zeigt `status` die neue Seitengröße ohne Hinweis.
 
+## Verlinkte Quellen zusammenführen { #verlinkte-quellen }
+
+Nennt [`doctor`](../reference/10-befehle.md#doctor) `sources are recorded under a linked path`, stehen Transkripte doppelt in der Liste der Quellen, weil sich ein Konto früher den projects-Ordner über einen symbolischen Link geteilt hat. Suche und Statistik sind davon nicht betroffen, Events gibt es nur einmal. Aufräumen:
+
+```sh
+total-recall maintenance --merge-linked-sources --dry-run
+total-recall maintenance --merge-linked-sources
+```
+
+In der TUI sind es die Aktionen [`merge sources (dry run)` und `merge sources`](../reference/30-tui.md#merge-sources). Einmal genügt. Kopierte Transkripte sind eigene Dateien und bleiben, wie sie sind; was genau zusammengeführt wird, steht bei [`--merge-linked-sources`](../reference/10-befehle.md#merge-linked-sources).
+
 ## `status` zeigt „last backup: unknown“ { #backup-unbekannt }
 
 Liegt `[backup] dir` unter `~/Documents` und darf der lesende Prozess den Ordner nicht lesen, zeigen [`status`](../reference/10-befehle.md#status) und die TUI `unknown` statt `none`, mit Grund (`no access: operation not permitted`) und Hinweis. Das heißt nicht, dass es keine Backups gibt; der Hinweis sagt „die Backups sind in Ordnung“ nur, wenn die Statusdatei ein Backup der letzten 48 Stunden belegt. Liegt das Verzeichnis nicht unter `~/Documents`, `~/Desktop` oder `~/Downloads`, oder lautet der Fehler `permission denied` statt `operation not permitted`, ist es kein Datenschutz-Problem und der Hinweis lautet „Dateirechte prüfen“: Rechte des Verzeichnisses für den Benutzer, der `total-recall` aufruft. Unter macOS liegt es sonst am Datenschutz für den Ordner (hier „Dokumente“; bei `~/Desktop` und `~/Downloads` entsprechend):
