@@ -648,7 +648,7 @@ $ total-recall tenant unset c3e6a9d2
 claude-ai:c3e6a9d2-4f7b-4a0c-9d2e-8f3a6c9e4b67: no manual assignment, nothing to unset (review: no_match)
 ```
 
-JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_reason`, `review_candidates`) und dieselben Felder davor unter `before`. Ein ungültiger Name ist ein `usage`-Fehler, eine unbekannte Session `not_found`, ein mehrdeutiger Präfix `ambiguous`. `unset` auf einer Session ohne Zuordnung von Hand ändert nichts und sagt das auf stderr.
+JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_reason`, `review_candidates`) und dieselben Felder davor unter `before`. Ein ungültiger Name ist ein `usage`-Fehler, eine unbekannte Session `not_found`, ein mehrdeutiger Präfix `ambiguous`. `unset` auf einer Session ohne Zuordnung von Hand ändert nichts: Die Textausgabe sagt das in einer Zeile auf stdout, mit `--json` steht der Hinweis auf stderr und das JSON bleibt wie sonst.
 
 ### `tenant recompute` { #tenant-recompute }
 

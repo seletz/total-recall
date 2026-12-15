@@ -9,7 +9,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ## v1.18.0 (unveröffentlicht)
 
 !!! note "Upgrade"
-    **Neues Schema v17: Nach dem Update der Binaries erst sichern, dann migrieren.** Bis zur Migration schreiben die Hooks nichts; es geht nichts verloren, der erste Hook danach liest alles nach ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
+    **Neues Schema v17: Nach dem Update der Binaries erst sichern, dann migrieren.** Bis zur Migration schreiben die Hooks nichts; es geht nichts verloren: Nach der Migration liest jeder Hook sein Transkript ab dem gespeicherten Lesestand weiter, und der Hook `SessionStart` (Beginn einer Session) liest mit `ingest --all` alles nach; wer nicht warten will, ruft `total-recall ingest --all` selbst auf ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
 
     1. `total-recall backup` sichert das Archiv.
     2. `total-recall migrate` hebt es von Schema v16 auf v17 (in der TUI: Ansicht Config, Seite actions, `migrate`). Die Migration fügt `sessions.assign_rev` an und schreibt nur die Zeilen von `sessions`, keine Events: Millisekunden (gemessen bei 1,9 GB: 6 ms, mit der Sicherungskopie 1,8 s).

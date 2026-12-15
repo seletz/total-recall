@@ -210,7 +210,7 @@ func TestTenantsPageTopBottom(t *testing.T) {
 }
 
 // TestShortSession: a subagent is named by enough of its ID to tell it
-// from its siblings, 
+// from its siblings,
 func TestShortSession(t *testing.T) {
 	var s store.SessionInfo
 	s.NativeID = "agent-a0123456789abcdef"

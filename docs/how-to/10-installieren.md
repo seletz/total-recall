@@ -114,7 +114,7 @@ Ein neues Binary einspielen wie beim Installieren (`brew upgrade --cask total-re
 total-recall status
 ```
 
-Steht in der Zeile `schema` ein `MIGRATION PENDING`, migriert nichts von selbst: Die Hooks schreiben nichts mehr (eine `WARN`-Zeile im Log, einmal am Tag), bis du migriert hast; lesende Befehle und die TUI laufen weiter, soweit sie das alte Schema erlauben, die TUI zeigt `migration pending` in der Kopfzeile. Es geht nichts verloren, der erste Hook nach der Migration liest alles nach. In dieser Reihenfolge:
+Steht in der Zeile `schema` ein `MIGRATION PENDING`, migriert nichts von selbst: Die Hooks schreiben nichts mehr (eine `WARN`-Zeile im Log, einmal am Tag), bis du migriert hast; lesende Befehle und die TUI laufen weiter, soweit sie das alte Schema erlauben, die TUI zeigt `migration pending` in der Kopfzeile. Es geht nichts verloren: Nach der Migration liest jeder Hook sein Transkript ab dem gespeicherten Lesestand weiter, und der Hook `SessionStart` (Beginn einer Session) liest mit `ingest --all` alles nach; wer nicht warten will, ruft `total-recall ingest --all` selbst auf. In dieser Reihenfolge:
 
 ```sh
 total-recall backup                               # 1. sichern
