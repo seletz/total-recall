@@ -11,6 +11,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 !!! note "Upgrade"
     Neues Schema v17. Nach dem Update der Binaries `total-recall backup`, dann `total-recall migrate` (Millisekunden, schreibt nur die Zeilen von `sessions`); bis dahin schreiben die Hooks nichts ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
 
+### Neu
+
+- **Verlinkte Quellen zusammenführen** ([#558](https://github.com/seletz/total-recall/issues/558)): Teilte sich ein Konto den projects-Ordner über einen symbolischen Link, stand dasselbe Transkript bis v1.17.0 unter zwei Pfaden in `sources`. [`maintenance --merge-linked-sources`](10-befehle.md#merge-linked-sources) hängt Events und Meta-Records nach einem Backup an die Zeile, die `ingest --all` liest; verloren geht nichts. Das klappt auch, wenn der Link inzwischen ein eigener Ordner ist: Dann entscheidet der Inhalt der Transkripte. Kopierte Transkripte sind eigene Dateien und bleiben. [`doctor`](10-befehle.md#doctor) nennt die Zahl (`linked_sources` mit `--json`), in der TUI heißen die Aktionen [`merge sources (dry run)` und `merge sources`](30-tui.md#merge-sources).
+
 ### Geändert
 
 - **`config set`, `config unset` und `config project` trennen eine hart verlinkte `config.toml` nicht mehr vom Original** ([#555](https://github.com/seletz/total-recall/issues/555)): Die Datei wurde über eine Temp-Datei und `rename` geschrieben, dabei bekam der Pfad einen neuen Inode, und eine zweite Kopie (etwa im Dotfiles-Verzeichnis) blieb still auf dem alten Stand. Hat die Datei mehr als einen Link, wird sie jetzt nach der Prüfung der neuen Fassung an Ort und Stelle überschrieben; die Sicherung `config.toml.bak` wird vorher geschrieben und bleibt bei einem Abbruch daneben liegen. Ein Symlink auf die Datei bleibt erhalten (die Zieldatei wird geschrieben), ein Symlink auf das Verzeichnis ebenso. Die Einstellungsseite der TUI schreibt über dieselbe Funktion. Eine Datei mit nur einem Link wird wie bisher atomar ersetzt.

@@ -45,6 +45,9 @@ check applies only if the table has entries; --days 0 skips the hint.
 A second hint names a backup directory that lies in an iCloud / file provider
 domain (macOS: the marker on the directory or a parent), where every backup is
 synced; it is the field "backup_hint" with --json (null otherwise).
+A third hint counts the sources recorded under a linked path of a transcript
+(maintenance --merge-linked-sources merges them); field "linked_sources" with
+--json.
 With --json the hint is the field "hints" of every report, apart from the
 findings: project, key, missing ("project" and/or "category") and
 last_active.
@@ -146,6 +149,15 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 			writeBackupSyncHint(w, syncHint)
 		}
+		// Like the other hints: an archive that cannot be read has none.
+		linked, _ := ops.LinkedSources(cmd.Context(), cfg)
+		if linked > 0 {
+			w := o.w
+			if o.format.IsJSON() {
+				w = o.errw
+			}
+			_, _ = fmt.Fprintf(w, "%s\n\n", ops.FormatLinkedHint(linked))
+		}
 		if note := schemaNote(cfg); note != "" {
 			clean = false
 			w := o.w
@@ -178,7 +190,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		if o.format.IsJSON() {
 			out := make([]DoctorReportJSON, len(reports))
 			for i, r := range reports {
-				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync)}
+				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked}
 			}
 			if err := writeList(o, out); err != nil {
 				return err
@@ -266,6 +278,10 @@ type DoctorReportJSON struct {
 	// pushes, conflicts and clocks of the hosts of a central archive);
 	// they are findings (since v1.15.0).
 	SyncFindings []string `json:"sync_findings"`
+	// LinkedSources counts the sources recorded under a linked path that
+	// maintenance --merge-linked-sources would merge (since v1.18.0). No
+	// finding either.
+	LinkedSources int `json:"linked_sources"`
 }
 
 func nonNil(l []string) []string {

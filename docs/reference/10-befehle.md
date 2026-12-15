@@ -1826,6 +1826,30 @@ pruning the tenant exits up to revision 2887
 
 Mit `--json`: `db`, `backup`, `deleted` (gelöschte Vermerke), `pruned_rev` (der neue Aufräumstand) und `duration_ms`. `REV` unter einem früheren Aufräumstand oder über der aktuellen Revision ist ein `usage`-Fehler; mit `--dry-run` oder `--page-size` zusammen ebenso. Ohne diese Option räumt nichts die Vermerke auf: Das Archiv hält sie unbefristet.
 
+### Verlinkte Quellen zusammenführen: `--merge-linked-sources` { #merge-linked-sources }
+
+```sh
+total-recall maintenance --merge-linked-sources --dry-run   # nur zählen
+total-recall maintenance --merge-linked-sources
+```
+
+Bis v1.17.0 stand ein Transkript in `sources` unter dem Pfad, den der Hook nannte. Teilte sich ein Konto mit eigenem `CLAUDE_CONFIG_DIR` den projects-Ordner über einen symbolischen Link, hatte dieselbe Datei so zwei Zeilen: eine über den Link, eine unter dem Pfad, den `ingest --all` liest. Seit v1.17.1 kommen keine neuen dazu; diese Wartung führt die alten zusammen. Statt des Neuaufbaus schreibt sie ein Backup wie [`backup`](#backup), nimmt dieselbe Sperre (Hooks überspringen ihren Lauf) und hängt Events und Meta-Records der verlinkten Zeile an die gelistete, in einer Transaktion. Die gelistete behält den weiteren Lesestand, die verlinkte entfällt. Verloren geht nichts, und das nächste `ingest` liest dort weiter, wo es war.
+
+```text
+backup written: /home/mara/Documents/total-recall/archive-2026-11-02-1000.db.zst
+merging 3 linked sources
+3 linked sources merged: 6 events and 3 meta records moved to the listed path
+```
+
+Zusammengeführt wird nur, was sicher dieselbe Datei ist:
+
+- **Der Link besteht noch:** Der Pfad führt auf eine Datei, die der Scan unter einem anderen Namen listet.
+- **Der Link ist inzwischen ein eigener Ordner** ([Mehrere Konten](../how-to/21-mehrere-konten.md)): Der alte Pfad verrät nichts mehr. Dann muss seine Datei fehlen, und jeder Event und jeder Meta-Record der Zeile muss mit derselben ID an derselben Stelle in der Datei stehen, die in einem der davor gelisteten projects-Ordner am gleichen Ort liegt.
+
+**Kopien bleiben.** Wer beim Umstieg auf einen eigenen Ordner Transkripte kopiert hat, hat danach zwei Dateien, und `sources` hat zu Recht zwei Zeilen: `ingest --all` liest beide, und eine fortgesetzte Session wächst nur in einer davon. Doppelte Events entstehen dadurch nicht. Eine Zeile, zu deren Pfad eine eigene Datei gehört, rührt der Befehl nie an. Unverändert bleibt auch eine Zeile ohne gelistetes Gegenstück. Fehlt nur der Nachweis von oben, zählt die Ausgabe die Zeile als `kept`.
+
+Mit `--json`: `db`, `dry_run`, `backup` (`null` im Probelauf und wenn es nichts zu tun gab), `sources`, `events`, `meta` (zusammengeführte Zeilen und was an ihnen hing; im Probelauf, was es wäre), `kept` und `duration_ms`. `--wait` gilt wie beim Neuaufbau; mit `--page-size` oder `--prune-tenant-exits` zusammen ist es ein `usage`-Fehler. Die verschobenen Zeilen bekommen gemeinsam eine neue [Revision](40-schema.md#changed_rev): Ein Leser von [`serve`](17-web-api.md) liest die betroffenen Tage einmal neu, ein Pool liefert die Zeilen einmal erneut. In der TUI: Aktion [`merge sources`](30-tui.md#merge-sources). Wie viele Zeilen es gibt, sagt auch [`doctor`](#doctor).
+
 ## `migrate` { #migrate }
 
 Bringt die Datenbank auf das Schema dieser Programmversion. Das ist der einzige Weg dahin: Kein anderer Befehl migriert, auch kein Hook. Nach einem Update auf eine Version mit neuem Schema schreiben die Hooks nichts, bis dieser Befehl gelaufen ist; [`status`](#status), [`doctor`](#doctor) und die [TUI](30-tui.md) weisen darauf hin. Rezept: [Aktualisieren](../how-to/10-installieren.md#aktualisieren).
@@ -1931,6 +1955,12 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 **Hinweis auf iCloud.** Liegt das Backup-Verzeichnis (`[backup] dir`) in einer iCloud-/File-Provider-Domain, wird jedes Backup mitsynchronisiert, bei einem großen Archiv mehrere hundert MiB pro Tag. `doctor` sagt das dann, mit einem Vorschlag für ein Verzeichnis außerhalb (`~/Library/Application Support/total-recall/backups`). Erkannt wird es unter macOS am Attribut `com.apple.file-provider-domain-id` auf dem Verzeichnis oder einem Elternverzeichnis, auf anderen Systemen nie. Auch dieser Hinweis ist kein Befund: Der Exit-Code bleibt 0. Im Text steht er auf stdout, mit `--json` auf stderr und als Feld `backup_hint` in jedem Bericht (`dir`, `domain_dir`, `hint`; `null` ohne Hinweis); `--days 0` schaltet ihn nicht ab.
 
 **Hinweis zur Login-Registry.** Einträge der [Registry](20-konfiguration.md#account-registry), die übersprungen wurden (kein lesbares `dir`, keine IDs) oder deren Login von mehreren Einträgen beansprucht wird, ohne dass `"pick": false` entscheidet, meldet `doctor` unter „account registry“; mit `--json` auf stderr und als Feld `account_hints` (Liste von Texten, `[]` ohne) in jedem Bericht. Auch das ist kein Befund. Die übrigen Befehle schweigen darüber. Der Standardpfad bleibt `~/Documents/total-recall`.
+
+**Hinweis auf verlinkte Quellen.** Stehen Transkripte noch unter einem verlinkten Pfad im Archiv (aus der Zeit vor v1.17.1), nennt `doctor` ihre Zahl und den Befehl, der sie [zusammenführt](#merge-linked-sources). Kein Befund, der Exit-Code bleibt 0. Mit `--json` steht die Zahl als `linked_sources` in jedem Bericht (0 ohne), der Text auf stderr.
+
+```text
+hint: 3 sources are recorded under a linked path of a transcript listed elsewhere; total-recall maintenance --merge-linked-sources merges them
+```
 
 | Option | Bedeutung |
 |---|---|

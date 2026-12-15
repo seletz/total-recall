@@ -56,6 +56,9 @@ type Shot struct {
 	// (Env.Central), PoolHost against host-a's archive of the pool with
 	// [central] push = hook (Env.PoolHost).
 	Central, PoolHost bool
+	// Linked renders against the home with sources read through a linked
+	// projects dir (Env.Linked).
+	Linked bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -280,6 +283,12 @@ var Shots = []Shot{
 		Caption: "Config, Seite Actions: das Backup ist geschrieben, die Kopie im Pool aber nicht, weil der Ordner des Hosts die Kopie eines anderen Archivs hält"},
 	{Name: "config-reindex-actors", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "j", "enter"},
 		Caption: "Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts"},
+	{Name: "config-merge-sources-dry", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "j", "j", "j", "j", "enter"}, Linked: true,
+		Caption: "Config, Seite Actions: merge sources (dry run) zählt die Quellen, die unter einem verlinkten Pfad stehen, und was an ihnen hängt; geschrieben wird nichts"},
+	{Name: "config-merge-sources", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "j", "j", "j", "j", "j", "enter"}, Linked: true,
+		Caption: "Config, Seite Actions: merge sources wartet auf die Bestätigung"},
+	{Name: "config-merge-sources-done", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "shift+tab", "j", "j", "j", "j", "j", "j", "j", "j", "enter", "y"}, Linked: true,
+		Caption: "Config, Seite Actions: merge sources ist durchgelaufen; die Schritte und das Ergebnis stehen unter der Liste"},
 	{Name: "config-setup", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab"},
 		Caption: "Config, Seite Setup: Prüfungen der Installation und der Hook-Block"},
 	{Name: "config-setup-crush", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Crush: true,
@@ -323,6 +332,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.Central
 	case s.PoolHost && env != nil:
 		env = env.PoolHost
+	case s.Linked && env != nil:
+		env = env.Linked
 	}
 	if env == nil || env.Store == nil {
 		return tui.Options{}, fmt.Errorf("shot %s: no archive", s.Name)

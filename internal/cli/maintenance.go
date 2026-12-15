@@ -41,6 +41,7 @@ func (e *env) maintenanceCmd() *cobra.Command {
 	var dryRun bool
 	var wait time.Duration
 	var pruneRev int64
+	var mergeLinked bool
 	c := &cobra.Command{
 		Use:   "maintenance",
 		Short: "Rebuild the archive with a new page size (VACUUM) after a backup",
@@ -60,7 +61,15 @@ size next to the database.
   --prune-tenant-exits REV instead of the rebuild: after a backup and under
                            the same lock, delete the tenant exits up to
                            revision REV (serve readers whose pass began
-                           below it must read from the beginning)`,
+                           below it must read from the beginning)
+  --merge-linked-sources   instead of the rebuild: after a backup and under
+                           the same lock, merge the sources recorded under a
+                           path that is or was a symbolic link to a
+                           transcript (an account sharing the projects dir)
+                           into the one the scan lists. Events and meta
+                           records move, none is lost; copies of a
+                           transcript are files of their own and stay. With
+                           --dry-run it only counts`,
 		Args: usageArgs(cobra.NoArgs),
 	}
 	c.RunE = e.readRun(&of, func(cmd *cobra.Command, _ []string, o *output) error {
@@ -76,6 +85,12 @@ size next to the database.
 		}
 		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		if mergeLinked {
+			if cmd.Flags().Changed("prune-tenant-exits") || cmd.Flags().Changed("page-size") {
+				return usagef("--merge-linked-sources cannot be combined with --prune-tenant-exits or --page-size")
+			}
+			return e.mergeLinkedSources(ctx, cfg, o, dryRun, wait)
+		}
 		if cmd.Flags().Changed("prune-tenant-exits") {
 			if dryRun || cmd.Flags().Changed("page-size") {
 				return usagef("--prune-tenant-exits cannot be combined with --dry-run or --page-size")
@@ -110,7 +125,48 @@ size next to the database.
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "measure only: build and delete the copy, change nothing")
 	c.Flags().DurationVar(&wait, "wait", 60*time.Second, "how long to wait for running hooks to release the archive")
 	c.Flags().Int64Var(&pruneRev, "prune-tenant-exits", 0, "instead of the rebuild: delete the tenant exits up to this revision after a backup (readers of serve whose pass began below it read from the beginning)")
+	c.Flags().BoolVar(&mergeLinked, "merge-linked-sources", false, "instead of the rebuild: merge the sources recorded under a linked path into the one the scan lists, after a backup")
 	return c
+}
+
+// mergeLinkedSources runs maintenance --merge-linked-sources.
+func (e *env) mergeLinkedSources(ctx context.Context, cfg *config.Config, o *output, dryRun bool, wait time.Duration) error {
+	start := time.Now()
+	log := logfile.New(cfg.LogPath(), e.app.Now)
+	res, err := ops.MergeLinkedSources(ctx, cfg, e.app.Now(), dryRun, wait, func(f string, a ...any) {
+		log.Infof(f, a...)
+		if !o.format.IsJSON() {
+			_, _ = fmt.Fprintf(o.w, f+"\n", a...)
+		}
+	})
+	if err != nil {
+		return maintenanceError(err)
+	}
+	if o.format.IsJSON() {
+		return o.object(MergeLinkedJSON{DB: cfg.DB, DryRun: res.DryRun, Backup: NullString(res.Backup), Sources: res.Sources,
+			Events: res.Events, Meta: res.Meta, Kept: res.Kept, DurationMS: time.Since(start).Milliseconds()})
+	}
+	_, err = fmt.Fprintln(o.w, ops.FormatLinked(res))
+	return err
+}
+
+// MergeLinkedJSON is the JSON output of maintenance
+// --merge-linked-sources.
+type MergeLinkedJSON struct {
+	DB     string `json:"db"`
+	DryRun bool   `json:"dry_run"`
+	// Backup is the backup written first; null in a dry run and when
+	// there was nothing to merge.
+	Backup NullString `json:"backup"`
+	// Sources counts the rows merged, Events and Meta what moved with
+	// them; in a dry run what would.
+	Sources int   `json:"sources"`
+	Events  int64 `json:"events"`
+	Meta    int64 `json:"meta"`
+	// Kept counts the rows that look like a linked path but stay, because
+	// they are not proven to be the same file.
+	Kept       int   `json:"kept"`
+	DurationMS int64 `json:"duration_ms"`
 }
 
 // pruneTenantExits runs maintenance --prune-tenant-exits.

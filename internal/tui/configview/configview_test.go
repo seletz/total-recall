@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
@@ -418,11 +419,58 @@ func TestActionsConfirm(t *testing.T) {
 	m = press(t, m, "down", "down", "enter")
 	requireContains(t, frame(m), "migrate: nothing pending", "schema v"+itoa(store.LatestSchemaVersion())+" is current")
 	// doctor reads the transcripts of the fixture.
-	m = press(t, m, "down", "down", "down", "down", "down", "enter")
+	m = press(t, m, "down", "down", "down", "down", "down", "down", "enter")
 	requireContains(t, frame(m), "doctor: clean", "harness claude: 0 sources")
 	// reindex dry run.
-	m = press(t, m, "up", "up", "up", "enter")
+	m = press(t, m, "up", "up", "up", "up", "up", "enter")
 	requireContains(t, frame(m), "reindex actors (dry run): reindex --actors (dry run): 4 user messages")
+}
+
+// TestActionsMergeLinked covers #558: the dry run counts the sources read
+// through a linked projects dir, the action merges them after a
+// confirmation, doctor names them until then.
+func TestActionsMergeLinked(t *testing.T) {
+	h := newTestEnv(t, "")
+	projects := h.cfg.Harness.Claude.ProjectsDir
+	account := filepath.Join(h.home, "konten", "arbeit", "projects")
+	for _, d := range []string{projects, filepath.Dir(account)} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(projects, account); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(h.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, dir := range []string{account, projects} {
+		path := filepath.Join(dir, "-w-kompass", "s1.jsonl")
+		if err := st.WriteBatch(t.Context(), store.SourceState{Path: path, Harness: "claude", Offset: int64(i + 1)},
+			[]model.Session{{ID: "claude:s1", Harness: "claude"}},
+			[]model.Event{{ID: "claude:s1-" + itoa(i), SessionID: "claude:s1", TS: tuitest.Clock(), Kind: model.KindMessage, Role: "user",
+				Actor: model.ActorHuman, Text: "hallo", SourcePath: path}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab", "tab")
+	for range 7 {
+		m = press(t, m, "down")
+	}
+	m = press(t, m, "enter")
+	requireContains(t, frame(m), "▸ merge sources (dry run)", "1 linked sources would be merged: 1 events and 0 meta records")
+	m = press(t, m, "down", "down", "enter")
+	requireContains(t, frame(m), "▸ doctor", "1 sources are recorded under a linked path")
+	m = press(t, m, "up", "enter")
+	requireContains(t, frame(m), "merge sources: back up to ~/Documents/total-recall", "y confirms, esc cancels")
+	m = press(t, m, "y")
+	requireContains(t, frame(m), "backup written: ~/Documents/total-recall/archive-2026-10-20.db.zst", "merging 1 linked sources", "1 linked sources merged: 1 events")
+	m = press(t, m, "down", "enter")
+	requireLacks(t, frame(m), "hint: 1 sources")
 }
 
 // TestSetup checks the installation with synthetic files.
