@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.18.0 (unveröffentlicht)
+## v1.18.0
 
 !!! note "Upgrade"
     **Neues Schema v17: Nach dem Update der Binaries erst sichern, dann migrieren.** Bis zur Migration schreiben die Hooks nichts; es geht nichts verloren: Nach der Migration liest jeder Hook sein Transkript ab dem gespeicherten Lesestand weiter, und der Hook `SessionStart` (Beginn einer Session) liest mit `ingest --all` alles nach; wer nicht warten will, ruft `total-recall ingest --all` selbst auf ([Aktualisieren](../how-to/10-installieren.md#aktualisieren)). Ein Live-Archiv wird nur so migriert, nie von selbst.
