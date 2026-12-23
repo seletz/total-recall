@@ -388,9 +388,9 @@ func readActivity(ctx context.Context, st *store.Store, keys []string, all, rece
 	return act, nil
 }
 
-// argument is the wanted field of a stored tool input. The Claude Code
-// adapter stores the plain value, those of Crush and OpenCode the JSON
-// object, which may be cut off.
+// argument is the wanted field of a stored tool input. The adapters
+// of Claude Code and OpenCode store the plain value, the one of Crush the
+// JSON object, which may be cut off.
 func argument(text string, names ...string) string {
 	if !strings.HasPrefix(text, "{") {
 		return text
