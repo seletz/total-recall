@@ -32,6 +32,15 @@ const (
 // errFormat is the error of a session in a format the adapter cannot read.
 var errFormat = errors.New("unknown store format")
 
+// formatError is errFormat with the CURRENT that says so.
+type formatError struct{ cur currentDoc }
+
+func (e formatError) Error() string {
+	return fmt.Sprintf("%v %s, minor %d", errFormat, e.cur.Format, e.cur.Minor)
+}
+
+func (e formatError) Unwrap() error { return errFormat }
+
 // Types and marks of the entries of the history.
 const (
 	typeMessage    = "message"
@@ -107,6 +116,7 @@ type runtimeDoc struct {
 }
 
 type metaDoc struct {
+	Runtime         string `json:"runtime"`
 	Title           string `json:"title"`
 	TitleSource     string `json:"title_source"`
 	StartedBy       string `json:"started_by_session_id"`
@@ -183,7 +193,7 @@ func (a *Adapter) load(ctx context.Context, dir string, cursor int64) (*state, e
 			return nil, err
 		}
 		if cur.Format != StoreFormat || cur.Minor > MaxStoreFormatMinor || cur.Layout == "log" || cur.Generation == "" {
-			return nil, fmt.Errorf("%w %s, minor %d", errFormat, cur.Format, cur.Minor)
+			return nil, formatError{cur}
 		}
 		st, err := a.loadGeneration(ctx, dir, cur.Generation, cursor)
 		switch {

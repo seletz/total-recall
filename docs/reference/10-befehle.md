@@ -1956,6 +1956,7 @@ Prüft die Transkripte einer Harness auf Format-Drift: Hat Claude Code etwas Neu
 total-recall doctor                  # Claude Code
 total-recall doctor --harness crush  # Crush
 total-recall doctor --harness opencode  # OpenCode
+total-recall doctor --harness vibe      # Mistral Vibe CLI
 total-recall doctor --harness cowork    # Cowork (Claude Desktop)
 total-recall doctor --harness claude-ai # die importierten Exporte von claude.ai
 total-recall doctor --json
@@ -2014,10 +2015,10 @@ hint: 3 sources are recorded under a linked path of a transcript listed elsewher
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
+| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `vibe`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
-| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
+| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `unknown_fields`, `malformed`, `versions`, `skipped`, `notes`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
 
 Exit-Code 0: nichts Unbekanntes (Hinweise zählen nicht). Exit-Code 2: Befunde. Siehe [Nach einem Claude-Code-Update](../how-to/20-hooks-einrichten.md#nach-einem-claude-code-update).
 
@@ -2034,6 +2035,43 @@ Auf der Zentrale, wenn die Uhr eines Hosts abweicht:
 live sync:
   host host-b: clock off by 3m0s against this receiver; run NTP on both hosts
 ```
+
+### `doctor --harness vibe` { #doctor-vibe }
+
+Prüft alle Sessions der [Mistral Vibe CLI](20-konfiguration.md#harness-vibe) (seit v1.19.0, [#577](https://github.com/seletz/total-recall/issues/577)); dafür muss `[harness.vibe]` eingeschaltet sein. Die Ausgabe, hier für absichtlich verschobene, erfundene Sessions:
+
+```text
+harness vibe: 3 sources, 6 lines
+versions (newest first): not stored in the sessions
+
+unknown record types:
+  hologram                                1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:hologram-1
+  layout log                              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+  store_format_minor 12                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+
+unknown content block types:
+  effect.state.status/paused              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:effect-ac710000-0000-5000-8000-000000000001
+  message/video                           1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:assistant-video
+
+findings: the adapter may need an update (see docs: Befehle, "doctor")
+skipped: 1 old format, 1 imported only, 1 target runtime, 1 newer store format (not read, no finding)
+note: [session_logging] enabled = false in /Users/me/.vibe/config.toml: Vibe saves no sessions, there is nothing new to read
+```
+
+`sources` sind die Sessions, `lines` die Einträge ihrer Verläufe. Die Version von Vibe steht in keiner Session, `doctor` nennt darum keine.
+
+| Befund | Bedeutung |
+|---|---|
+| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 11 oder `layout: "log"` ([#594](https://github.com/seletz/total-recall/issues/594)). Solche Sessions werden nicht eingelesen |
+| unbekannte Content-Block-Typen | ein neuer Block in einer Nachricht (`message/video`) oder ein neuer Wert in einem Feld, das der Adapter auswertet (`effect.state.status/paused`), etwa Rolle und Herkunft einer Nachricht oder die Art eines Tool-Aufrufs |
+| fehlende Felder | Felder, die der Adapter liest, etwa `createdAt` eines Eintrags oder `toolName` eines Aufrufs |
+| kaputte Zeilen | eine Session, deren Dateien kein gültiges JSON sind, unvollständig sind oder einen anderen Typ als erwartet enthalten, oder ein einzelner solcher Eintrag |
+
+Was der Adapter absichtlich auslässt, steht unter `skipped` und ist kein Befund (der Exit-Code bleibt 0): Sessions im alten Format (`session_*/messages.jsonl`), Sessions, die nur importierte Nachrichten enthalten, Sessions des experimentellen Laufzeitsystems `target` und Sessions in neuerem Speicherformat (diese sind zusätzlich ein Befund). Mit `--json` steht es als `skipped` mit `old_format`, `imported`, `target_runtime` und `newer_format`.
+
+Die Zeilen `note:` (`notes` im JSON) sind Hinweise aus der Konfiguration von Vibe, aus `config.toml` und `config.d` jedes Home aus `[harness.vibe] homes` (ohne `homes`: `$VIBE_HOME`, sonst `~/.vibe`): `[session_logging] enabled = false` (Vibe speichert nichts), ein verlegtes `save_dir` (gelesen wird an beiden Orten), ein relatives `save_dir` (wird nicht gelesen) und eine Datei, die sich nicht lesen lässt. Sie ändern den Exit-Code nicht.
+
+In der TUI: Ansicht Config, Seite actions, [`doctor`](30-tui.md#config). Die Aktion prüft alle eingeschalteten Harnesses und zeigt je Harness denselben Bericht mit `skipped` und `note:`.
 
 ### `doctor --setup` { #doctor-setup }
 

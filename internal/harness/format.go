@@ -56,13 +56,19 @@ type FormatReport struct {
 	Malformed Finding `json:"malformed"`
 	// Versions are the harness versions seen, newest first.
 	Versions []VersionCount `json:"versions"`
+	// Skipped counts, by reason, what the adapter leaves out on purpose.
+	// Like Notes it is no finding; empty for harnesses that skip nothing.
+	Skipped map[string]int64 `json:"skipped"`
+	// Notes are hints about the setup of the harness, such as that it saves
+	// no sessions.
+	Notes []string `json:"notes"`
 }
 
 // NewFormatReport returns an empty report for harness name.
 func NewFormatReport(name string) FormatReport {
 	return FormatReport{Harness: name, UnknownRecordTypes: map[string]*Finding{},
 		UnknownBlockTypes: map[string]*Finding{}, UnknownFields: map[string]*Finding{}, MissingFields: map[string]map[string]*Finding{},
-		Versions: []VersionCount{}}
+		Versions: []VersionCount{}, Skipped: map[string]int64{}, Notes: []string{}}
 }
 
 // Clean reports whether nothing unexpected was found.
