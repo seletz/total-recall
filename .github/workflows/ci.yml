@@ -28,6 +28,10 @@ jobs:
         # Same command as the last step of `mise run lint`.
         run: scripts/conflict-markers-check.sh
 
+      - name: gofmt
+        # Same command as in `mise run lint`; covers analytics/ too.
+        run: scripts/gofmt-check.sh
+
       - name: go vet
         run: go vet ./...
 
