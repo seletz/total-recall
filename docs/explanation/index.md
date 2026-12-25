@@ -15,4 +15,5 @@ In diesem Abschnitt:
 - [Einlesen über Hooks](hooks.md): was ein Hook-Lauf liest, warum `--detach`, wie das Nachlesen Lücken auffängt.
 - [Mandanten und lokale Leser](mandanten-leser.md): warum der Mandant gespeichert wird, Prüfliste statt Standard, Revisionen und Austrittsvermerke, der Cursor der Änderungsabfrage, die Arbeitszeit je Mandant und ihre Revision je Tag.
 - [Spike: TUI (Historie)](spike-tui.md): Entwurf, Messwerte und die Entscheidung, die TUI zu übernehmen; Protokoll mit Stand vom November 2026.
+- [Spike: Übergabe an eine andere Harness](uebergabe.md): Recherche und Vorschlag, wie ein neuer Agent Gedächtnis und Historie eines Projekts bekommt; noch nicht umgesetzt.
 - [Spike: Session-Format der Vibe CLI](vibe-format.md): wie die Mistral Vibe CLI ihre Sessions speichert, die Abbildung auf das Archiv, die Lücken und welche Hooks passen; Grundlage für einen Adapter.

@@ -17,6 +17,10 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 - **`session_usage` in `show --json` hat drei neue Felder** ([#574](https://github.com/seletz/total-recall/issues/574)): `input_tokens`, `cached_input_tokens` und `output_tokens`, bei Crush `null`. Bei Vibe sind dafür `cost`, `cost_scope`, `context_tokens` und `last_output_tokens` `null`; `tokens_scope` sagt, was die Zahlen sind.
 
+### Behoben
+
+- **`doctor` endete mit Exit 2: Typ `call-started`** ([#571](https://github.com/seletz/total-recall/issues/571)): Claude Code schreibt seit dem 17.12.2026 je Werkzeugaufruf einen Record `call-started` mit dem Namen und der Eingabe des Werkzeugs. [`doctor`](10-befehle.md#doctor) meldete ihn als unbekannten Record-Typ. Jetzt ist er ein bekannter Meta-Record. Die Eingabe steht zwar auch im Aufruf der Antwort, der Record wird aber meist vor diesem geschrieben: Bricht die Session dazwischen ab, ist er die einzige Kopie, darum wird er behalten. Archiviert war er schon vorher, mit der ganzen Zeile; `reindex` oder neu einlesen ist nicht nötig.
+
 ## v1.18.0
 
 !!! note "Upgrade"
