@@ -3,6 +3,7 @@ package chart
 import (
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,6 +26,7 @@ func TestStackCells(t *testing.T) {
 		{[]float64{0.1, 0.1}, 1},
 		{[]float64{5}, 0.77},
 		{[]float64{0, 7, 0}, 0.5},
+		{[]float64{3, 4, 0}, 0.37},
 	} {
 		got := stackCells(tc.values, tc.sf)
 		total := 0.0
@@ -36,9 +38,16 @@ func TestStackCells(t *testing.T) {
 			if h < 0 {
 				t.Errorf("%v: segment %d has height %v", tc.values, i, h)
 			}
+			// The bar chart paints every cell with a height in the colour
+			// of its series: a series without a value takes none, the top
+			// of the bar is the topmost series with one (#602).
+			if tc.values[i] == 0 && h != 0 {
+				t.Errorf("%v (sf %v): segment %d without a value has height %v", tc.values, tc.sf, i, h)
+			}
 			sum += h
 			cum += h
-			if i < len(got)-1 && cum != math.Round(cum) {
+			above := slices.ContainsFunc(tc.values[i+1:], func(v float64) bool { return v > 0 })
+			if above && cum != math.Round(cum) {
 				t.Errorf("%v (sf %v): boundary after segment %d at %v cells, not a whole cell", tc.values, tc.sf, i, cum)
 			}
 		}
