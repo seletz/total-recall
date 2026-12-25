@@ -962,16 +962,13 @@ func (m Model) body(h int) []string {
 		out = append(out, " "+m.th.Muted.Render("no data: run total-recall-analytics build first"))
 	default:
 		top, other := m.shownKeys()
-		tableH := len(top) + 2 // header and all
-		if other {
-			tableH++
-		}
-		chartH := max(h-tableH-2, 5)
+		table := m.table(top, other)
+		chartH := max(h-len(table)-2, 5)
 		for _, l := range strings.Split(chart.RenderText(m.spec(), m.width-2, chartH), "\n") {
 			out = append(out, m.line(" "+l))
 		}
 		out = append(out, "")
-		out = append(out, m.table(top, other)...)
+		out = append(out, table...)
 	}
 	for len(out) < h {
 		out = append(out, "")
@@ -1015,14 +1012,24 @@ func (m Model) table(top []string, other bool) []string {
 	case mt.worktime:
 		note += " · booked: by category, all hosts"
 	}
+	without := ""
 	if mt.name == "tokens" && len(m.without) > 0 {
 		var parts []string
 		for _, h := range m.without {
 			parts = append(parts, fmt.Sprintf("%s %d", h.Harness, h.Sessions))
 		}
-		note += " · not counted, no tokens per event: " + strings.Join(parts, ", ") + " sessions"
+		without = "not counted, no tokens per event: " + strings.Join(parts, ", ") + " sessions"
+	}
+	// The sessions missing from the tokens follow the window; where that
+	// does not fit, they take a line of their own.
+	wrap := without != "" && 1+lipgloss.Width(cols+note+" · "+without) > m.width
+	if without != "" && !wrap {
+		note += " · " + without
 	}
 	out := []string{m.line(" " + m.th.Label.Render(cols) + m.th.Muted.Render(note))}
+	if wrap {
+		out = append(out, m.line("   "+m.th.Muted.Render(without)))
+	}
 	cells := func(name string, v, b float64) string {
 		text := fmt.Sprintf("%-*s  %12s", nameW, ansi.Truncate(name, nameW, "…"), format(v))
 		if booked {

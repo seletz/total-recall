@@ -8,16 +8,21 @@ import "math"
 // segments are their differences: every boundary between two segments
 // lies on a whole cell and only the top of the bar keeps its fraction.
 // Rounding each segment on its own would end a segment in a partial
-// block with the next one starting a cell higher, a gap in the bar. A
+// block with the next one starting a cell higher, a gap in the bar. The
+// fraction belongs to the topmost segment with a value above 0, so its
+// colour tops the bar; the series without a value above it have no cell. A
 // segment shorter than half a cell can vanish; the bar keeps its height.
 func stackCells(values []float64, sf float64) []float64 {
 	out := make([]float64, len(values))
 	if len(values) == 0 {
 		return out
 	}
-	total := 0.0
-	for _, v := range values {
+	total, last := 0.0, 0
+	for i, v := range values {
 		total += max(v, 0)
+		if v > 0 {
+			last = i
+		}
 	}
 	top := total * sf
 	ceiling := math.Floor(top)
@@ -25,7 +30,7 @@ func stackCells(values []float64, sf float64) []float64 {
 	for i, v := range values {
 		cum += max(v, 0)
 		b := top
-		if i < len(values)-1 {
+		if i < last {
 			b = min(math.Round(cum*sf), ceiling)
 		}
 		out[i] = b - prev
