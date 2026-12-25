@@ -966,7 +966,7 @@ Ein Klick auf `host` in der Zeile `by` teilt nach Host:
 
 *Analyse-TUI: Events je Host und Woche, per Klick in der Zeile by*
 
-`tokens` nach `model` und `month`; im Demo-Pool wechseln die Hauptsessions im August das Modell. Rechts im Kopf der Tabelle stehen die Sessions, die in den Tokens fehlen, weil ihre Events keine tragen (`not counted, no tokens per event: claude-ai 3, crush 4, vibe 4 sessions`, bei 120 Spalten am Ende gekürzt, siehe [Sessions ohne Tokens je Event](#ohne-tokens)); bei den anderen Kennzahlen fehlt der Zusatz:
+`tokens` nach `model` und `month`; im Demo-Pool wechseln die Hauptsessions im August das Modell. Am Kopf der Tabelle stehen die Sessions, die in den Tokens fehlen, weil ihre Events keine tragen (`not counted, no tokens per event: claude-ai 3, crush 4, vibe 4 sessions`; passt der Hinweis nicht mehr neben das Zeitfenster, wie hier bei 120 Spalten, steht er in einer eigenen Zeile darunter, siehe [Sessions ohne Tokens je Event](#ohne-tokens)); bei den anderen Kennzahlen fehlt der Zusatz:
 
 ![Analyse-TUI: Tokens je Modell und Monat; der Modellwechsel im August ist zu sehen, im Kopf der Tabelle die Sessions ohne Tokens je Event](../assets/analytics-screenshots/analytics-tokens.png)
 
