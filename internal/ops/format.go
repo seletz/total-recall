@@ -45,6 +45,19 @@ func FormatIngest(s ingest.Summary, rewriteRaw bool) string {
 		s.Scanned, s.Changed, s.Unchanged, s.Locked, s.Events, s.Meta, rewritten, blobs, s.Sessions, memory, s.Duration.Round(time.Millisecond))
 }
 
+// FormatToolInput is the summary line of reindex --tool-input.
+func FormatToolInput(s ingest.ToolInputSummary) string {
+	name, verb := "reindex --tool-input", "changed"
+	if s.DryRun {
+		name, verb = name+" (dry run)", "would change"
+	}
+	out := fmt.Sprintf("%s: %d tool calls, %d %s", name, s.Examined, s.Changed, verb)
+	if s.Undecided > 0 {
+		out += fmt.Sprintf(", %d undecided (no raw record)", s.Undecided)
+	}
+	return fmt.Sprintf("%s (%s)", out, s.Duration.Round(time.Millisecond))
+}
+
 // FormatReclassify renders one summary line, e.g.
 // "reindex --actors: 1234 user messages, 17 changed (human -> peer: 17), 3 undecided (0.4s)".
 func FormatReclassify(s ingest.ReclassifySummary) string {

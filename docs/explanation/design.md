@@ -525,7 +525,7 @@ Der Adapter `internal/harness/crush` liest Crush ab v0.104.0 (geprüft gegen den
 | `messages.parts[i]` | Event `crush:<nachricht>#<i>`; `source_offset` ist die `rowid` |
 | `text` (user) | `message`, Actor `human` (`typed`); in einer Kind-Session `peer`, in einer Titel-Session oder mit `hidden` `automation` |
 | `text` (assistant) | `message`, `agent`; Zusammenfassung (`is_summary_message`) `automation` |
-| `tool_call` / `tool_result` | `tool_use` (`agent`) / `tool_result` (`tool`), gekürzt wie bei Claude Code |
+| `tool_call` / `tool_result` | `tool_use` (`agent`) / `tool_result` (`tool`), gekürzt wie bei Claude Code; `text` des Aufrufs ist wie dort das erste bekannte Feld der Argumente (`command`, `file_path`, `path`, …), sonst ihr JSON ([#582](https://github.com/seletz/total-recall/issues/582)) |
 | `shell_command` | `message`, `human`, `input_kind = bash`: `!befehl` und Ausgabe |
 | `sub_agent_report` | `message`, `automation` |
 | `binary`, Daten eines `tool_result` | Anhang (Blob) mit Platzhalter `[image image/png 1.2 KiB]` |
@@ -766,6 +766,7 @@ Hooks für Claude Code (`total-recall hooks print --harness claude` gibt diesen 
 |---|---|
 | `ingest` | siehe oben |
 | `reindex --actors` | Actor jeder gespeicherten User-Nachricht mit den aktuellen Regeln neu bestimmen (`harness.Reclassifier`, `ingest.Reclassify`), ohne die Transkripte zu lesen; idempotent, `--dry-run` zählt nur |
+| `reindex --tool-input` | Argumenttext gespeicherter Tool-Aufrufe aus `raw` neu bestimmen (`harness.ToolTexter`, `ingest.ReindexToolInput`; bisher nur Crush, [#582](https://github.com/seletz/total-recall/issues/582)); idempotent, `--dry-run` zählt nur |
 | `status` | DB-Pfad, Größe, Seitengröße (mit Hinweis auf `maintenance` unter 16384), Anzahl Sessions/Events, Größe von `raw` (komprimiert, Anzahl Events mit und ohne `raw`, Kompressionsverhältnis aus den Frame-Headern einer Stichprobe von 2000 Zeilen; `store.RawStats`), Anzahl und Größe der Blobs (geliefert und gespeichert; `store.BlobStats`), Projekt-Gedächtnis (Dateien, Projekte, Löschungen, Fassungen, Größe; `store.MemoryStats`), letzter Ingest je Harness, Fehler aus dem Log der letzten 24 h (ältere nur als Anzahl, `--all-errors`; fehlende Transkripte zählen nie), letztes Backup |
 | `sessions` | Liste; Filter `--since`, `--until`, `--repo`, `--harness`, `--name`, `--account` (Name aus `[[account]]`/`[accounts]`/Registry, Account-ID oder Präfix), `--account-group`, `--limit`, `--subagents` (sonst nur Haupt-Sessions), `--all-sessions` (sonst ohne Sessions ohne Events und Startzeit); Spalten Start, Dauer, ID-Präfix, Name, Repo, Branch, #human, #agent; JSON zusätzlich `continued_in`, `continued_from`, `account_id`, `organization_id`, `account` (Name), jeweils `null` ohne Wert |
 | `show SESSION` | Verlauf einer Session (Anfragen/Antworten, `--all` inkl. Tools); Kopf mit `parent`, `continued from`/`continued in`, `account`/`organization` (Name aus `[accounts]`), soweit bekannt; Fenster über `--since`/`--until` (Semantik und Zeitformate wie `search`, lokale Zeit), `--limit`/`--offset` zum Blättern, `--from-event ID` ab einem Event (z. B. Treffer aus `search`); ohne Grenzen vollständig, ab 2000 Events mit Hinweis auf stderr; je Event seine Anhänge (Hash, Medientyp, Größe; JSON `attachments`, immer vorhanden) aus `store.SessionAttachments`, nur Metadaten |

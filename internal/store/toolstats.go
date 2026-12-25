@@ -104,6 +104,19 @@ var PathTools = map[string][]string{
 	"file_system.read_file":  {"path"},
 	"file_system.write_file": {"path"},
 	"file_system.edit":       {"file_path"},
+	// Crush and OpenCode (#582)
+	"bash":      {"command"},
+	"shell":     {"command"},
+	"read":      {"file_path"},
+	"view":      {"file_path"},
+	"edit":      {"file_path"},
+	"multiedit": {"file_path"},
+	"write":     {"file_path"},
+	"download":  {"file_path"},
+	"glob":      {"path", "pattern"},
+	"grep":      {"path", "pattern"},
+	"list":      {"path"},
+	"ls":        {"path"},
 }
 
 // shellTools are the tools of PathTools whose argument is a command, sorted.
@@ -133,7 +146,7 @@ type ToolFilter struct {
 	// stored input text of the tool_use event (the command of Bash, the
 	// file_path or path of the file tools, else the first well-known field
 	// or the compact JSON; cut at the adapter's tool-input limit). For
-	// Bash (shellTools) the pattern may match anywhere in the command, for every other
+	// the shell tools (shellTools) the pattern may match anywhere in the command, for every other
 	// tool it must match the whole argument. "" matches everything.
 	Path string
 	// PathIn selects the calls Path is checked against; see PathScope.
