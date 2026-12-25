@@ -3,12 +3,12 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/seletz/total-recall/internal/demo"
+	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
 
@@ -241,7 +241,7 @@ func TestStatsToolsPathScope(t *testing.T) {
 		t.Errorf("paths: total %d (path_in %q), all %d", paths.Total, paths.PathIn, all.Total)
 	}
 	for _, c := range paths.ByTool {
-		if !slices.Contains([]string{"Bash", "Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "LS"}, c.Tool) {
+		if _, ok := store.PathTools[c.Tool]; !ok {
 			t.Errorf("tool %s counted by the default scope", c.Tool)
 		}
 	}

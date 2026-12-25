@@ -528,7 +528,7 @@ func TestReadPathsDoNotLoadRaw(t *testing.T) {
 	// changesets of the live sync (sync.go: rows travel as stored) and the
 	// migrations may name the columns.
 	allowed := map[string]map[string]bool{
-		"raw":  {"write.go": true, "reclassify.go": true, "schema.go": true, "raw.go": true, "migrate_v5.go": true, "migrate_v9.go": true, "migrate_v10.go": true, "blob.go": true, "meta.go": true, "search_types.go": true, "sync.go": true},
+		"raw":  {"write.go": true, "reclassify.go": true, "toolinput.go": true, "schema.go": true, "raw.go": true, "migrate_v5.go": true, "migrate_v9.go": true, "migrate_v10.go": true, "blob.go": true, "meta.go": true, "search_types.go": true, "sync.go": true},
 		"data": {"write.go": true, "schema.go": true, "blob.go": true, "sync.go": true},
 	}
 	files, err := filepath.Glob("*.go")

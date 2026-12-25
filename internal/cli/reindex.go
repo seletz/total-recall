@@ -11,7 +11,7 @@ import (
 )
 
 func (e *env) reindexCmd() *cobra.Command {
-	var actors, dryRun bool
+	var actors, toolInput, dryRun bool
 	c := &cobra.Command{
 		Use:   "reindex",
 		Short: "Recompute derived fields of stored events",
@@ -22,10 +22,13 @@ reading the transcripts again.
                            [harness.<name>.actors] in the configuration) to
                            every stored user message and update the actors
                            that differ; idempotent
+  reindex --tool-input     store the path or command of every Crush tool
+                           call instead of the JSON of its arguments, as
+                           stats --tools --path expects; idempotent
   --dry-run                only report how many events would change`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !actors {
-				return fmt.Errorf("reindex: give --actors")
+			if !actors && !toolInput {
+				return fmt.Errorf("reindex: give --actors or --tool-input")
 			}
 			cfg, err := e.loadConfig()
 			if err != nil {
@@ -41,16 +44,26 @@ reading the transcripts again.
 			if err != nil {
 				return err
 			}
-			sum, err := ingest.Reclassify(cmd.Context(), d, dryRun)
-			if err != nil {
-				return err
+			if actors {
+				sum, err := ingest.Reclassify(cmd.Context(), d, dryRun)
+				if err != nil {
+					return err
+				}
+				_, _ = fmt.Fprintln(e.out(cfg), ops.FormatReclassify(sum))
 			}
-			_, _ = fmt.Fprintln(e.out(cfg), ops.FormatReclassify(sum))
+			if toolInput {
+				sum, err := ingest.ReindexToolInput(cmd.Context(), d, dryRun)
+				if err != nil {
+					return err
+				}
+				_, _ = fmt.Fprintln(e.out(cfg), ops.FormatToolInput(sum))
+			}
 			return nil
 		},
 	}
 	f := c.Flags()
 	f.BoolVar(&actors, "actors", false, "reclassify the actor of every stored user message with the current rules")
+	f.BoolVar(&toolInput, "tool-input", false, "recompute the stored argument text of tool calls (Crush)")
 	f.BoolVar(&dryRun, "dry-run", false, "only count what would change, write nothing")
 	return c
 }
