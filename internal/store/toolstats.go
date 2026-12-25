@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -97,6 +98,24 @@ var PathTools = map[string][]string{
 	"Glob":      {"path", "pattern"},
 	"Grep":      {"path", "pattern"},
 	"LS":        {"path"},
+	// Vibe (#574)
+	"file_system.bash":       {"command"},
+	"process.start":          {"command"},
+	"file_system.read_file":  {"path"},
+	"file_system.write_file": {"path"},
+	"file_system.edit":       {"file_path"},
+}
+
+// shellTools are the tools of PathTools whose argument is a command, sorted.
+func shellTools() []string {
+	var out []string
+	for n, fields := range PathTools {
+		if slices.Equal(fields, []string{"command"}) {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // UnknownTool is the name under which tool_use events without a tool name
@@ -114,7 +133,7 @@ type ToolFilter struct {
 	// stored input text of the tool_use event (the command of Bash, the
 	// file_path or path of the file tools, else the first well-known field
 	// or the compact JSON; cut at the adapter's tool-input limit). For
-	// Bash the pattern may match anywhere in the command, for every other
+	// Bash (shellTools) the pattern may match anywhere in the command, for every other
 	// tool it must match the whole argument. "" matches everything.
 	Path string
 	// PathIn selects the calls Path is checked against; see PathScope.
@@ -198,7 +217,8 @@ func (s *Store) ToolStats(ctx context.Context, f ToolFilter) (ToolStats, error) 
 		args = append(args, formatTime(f.Until))
 	}
 	if f.Path != "" {
-		cond = append(cond, "((e.tool_name = 'Bash' AND e.text GLOB '*' || ? || '*') OR (COALESCE(e.tool_name, '') <> 'Bash' AND e.text GLOB ?))")
+		shell := "COALESCE(e.tool_name, '') IN ('" + strings.Join(shellTools(), "', '") + "')"
+		cond = append(cond, "(("+shell+" AND e.text GLOB '*' || ? || '*') OR (NOT "+shell+" AND e.text GLOB ?))")
 		args = append(args, f.Path, f.Path)
 		if f.PathIn == PathScopePaths {
 			names := make([]string, 0, len(PathTools))

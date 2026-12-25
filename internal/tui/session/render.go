@@ -179,7 +179,8 @@ func (m Model) header() string {
 // extraHeader are the header lines after the second: the continuation
 // links, then what the harness keeps about the session's model use when
 // its events carry no tokens (Crush, #446): the cost as the sum of the
-// session, context and output as the values of the last step.
+// session, context and output as the values of the last step; for Vibe
+// (#574) the token sums of the session.
 func (m Model) extraHeader() []string {
 	s := m.session
 	var out, links []string
@@ -194,6 +195,10 @@ func (m Model) extraHeader() []string {
 	}
 	if u := m.usage; u != nil {
 		h := ops.HarnessLabel(u.Harness)
+		if u.Sums {
+			return append(out, m.th.Muted.Render(fmt.Sprintf("tokens %d input (%d cached), %d output (sum of the session, %s)",
+				u.InputTokens, u.CachedInputTokens, u.OutputTokens, h)))
+		}
 		out = append(out, m.th.Muted.Render(fmt.Sprintf("cost $%.2f (sum of the session, %s)  ·  context %d tokens, last output %d tokens (last step, %s)",
 			u.Cost, h, u.ContextTokens, u.LastOutputTokens, h)))
 	}

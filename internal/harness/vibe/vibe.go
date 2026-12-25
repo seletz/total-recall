@@ -1,0 +1,368 @@
+// Package vibe implements the harness adapter for the Mistral Vibe CLI
+// (github.com/mistralai/mistral-vibe). Vibe keeps every session, also that
+// of a subagent, in a directory of its own, <save_dir>/unified/<session-id>,
+// and writes a complete new state (a generation) into it after every turn;
+// there is no transcript that grows. The source is therefore the directory
+// and the adapter a harness.CursorSource: its cursor is the creation time
+// of the last entry read, in Unix milliseconds, plus one. The format is
+// described in docs/explanation/vibe-format.md. The adapter only reads.
+package vibe
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BurntSushi/toml"
+
+	"github.com/seletz/total-recall/internal/harness"
+	"github.com/seletz/total-recall/internal/model"
+)
+
+// HarnessName is the short name used in session and event IDs.
+const HarnessName = "vibe"
+
+// DefaultToolResultMaxBytes is the default cap for tool_result event text.
+const DefaultToolResultMaxBytes = 4096
+
+// DefaultToolInputMaxBytes is the default cap for tool_use event text.
+const DefaultToolInputMaxBytes = 1024
+
+// StaleAfter is how long a session must be quiet before an entry Vibe has
+// not finished is read as it is: Vibe crashed or was killed. Until then the
+// cursor waits before it.
+const StaleAfter = time.Hour
+
+// unifiedDir is the directory of the sessions below the save directory.
+const unifiedDir = "unified"
+
+// Adapter reads the session directories of one or more Vibe homes. It is
+// safe for concurrent use.
+type Adapter struct {
+	homes         []string
+	toolResultMax int
+	toolInputMax  int
+	now           func() time.Time
+	logf          func(format string, args ...any)
+	readFile      func(path string) ([]byte, error)
+}
+
+// Option configures an Adapter.
+type Option func(*Adapter)
+
+// WithToolResultMaxBytes caps the text of tool_result events; n <= 0 keeps
+// the default.
+func WithToolResultMaxBytes(n int) Option {
+	return func(a *Adapter) {
+		if n > 0 {
+			a.toolResultMax = n
+		}
+	}
+}
+
+// WithClock sets the clock StaleAfter is measured against (tests, demo).
+func WithClock(now func() time.Time) Option {
+	return func(a *Adapter) {
+		if now != nil {
+			a.now = now
+		}
+	}
+}
+
+// WithLogf sets the logger for diagnostics (nil: discarded).
+func WithLogf(logf func(string, ...any)) Option {
+	return func(a *Adapter) {
+		if logf != nil {
+			a.logf = logf
+		}
+	}
+}
+
+// New returns an adapter for the Vibe homes (the directories $VIBE_HOME
+// names, ~/.vibe by default).
+func New(homes []string, opts ...Option) *Adapter {
+	a := &Adapter{homes: slices.Clone(homes), toolResultMax: DefaultToolResultMaxBytes, toolInputMax: DefaultToolInputMaxBytes,
+		now: time.Now, logf: func(string, ...any) {}, readFile: os.ReadFile}
+	for _, o := range opts {
+		o(a)
+	}
+	return a
+}
+
+// Name implements harness.Adapter.
+func (a *Adapter) Name() string { return HarnessName }
+
+// OffsetIsCursor implements harness.CursorSource.
+func (a *Adapter) OffsetIsCursor() {}
+
+// saveDirs returns the session directories of all homes, resolved and
+// without duplicates: <home>/logs/session and, when [session_logging]
+// save_dir in Vibe's configuration names another, that one as well; the
+// sessions from before the move stay where they were.
+func (a *Adapter) saveDirs() ([]string, error) {
+	var out []string
+	add := func(dir string) error {
+		dir, err := filepath.Abs(dir)
+		if err != nil {
+			return err
+		}
+		if dir = resolve(dir); !slices.Contains(out, dir) {
+			out = append(out, dir)
+		}
+		return nil
+	}
+	for _, home := range a.homes {
+		if home == "" {
+			continue
+		}
+		if err := add(filepath.Join(home, "logs", "session")); err != nil {
+			return nil, err
+		}
+		if dir := a.configuredSaveDir(home); dir != "" {
+			if err := add(dir); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+// configuredSaveDir reads [session_logging] save_dir the way Vibe does for
+// a user: config.toml before the fragments in config.d, of which a later
+// one wins. A file that cannot be read is logged and left out.
+func (a *Adapter) configuredSaveDir(home string) string {
+	files, _ := filepath.Glob(filepath.Join(home, "config.d", "*.toml")) // sorted; only a bad pattern fails
+	files = append(files, filepath.Join(home, "config.toml"))
+	for _, f := range slices.Backward(files) {
+		b, err := a.readFile(f)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		var c struct {
+			SessionLogging struct {
+				SaveDir string `toml:"save_dir"`
+			} `toml:"session_logging"`
+		}
+		if err == nil {
+			err = toml.Unmarshal(b, &c)
+		}
+		if err != nil {
+			a.logf("vibe: save_dir not read from %s: %v", f, err)
+			continue
+		}
+		dir := c.SessionLogging.SaveDir
+		if rest, ok := strings.CutPrefix(dir, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
+			user, err := os.UserHomeDir()
+			if err != nil {
+				a.logf("vibe: save_dir %s: %v", dir, err)
+				return ""
+			}
+			dir = filepath.Join(user, rest)
+		}
+		if dir == "" {
+			continue
+		}
+		if !filepath.IsAbs(dir) {
+			// Vibe resolves it against the directory it was started in.
+			a.logf("vibe: relative save_dir %q in %s ignored", dir, f)
+			return ""
+		}
+		return dir
+	}
+	return ""
+}
+
+// resolve resolves the symbolic links in path as far as it exists.
+func resolve(path string) string {
+	path = filepath.Clean(path)
+	if p, err := filepath.EvalSymlinks(path); err == nil {
+		return p
+	}
+	if dir := filepath.Dir(path); dir != path {
+		return filepath.Join(resolve(dir), filepath.Base(path))
+	}
+	return path
+}
+
+// Sources implements harness.Adapter: the directory of every session Vibe
+// has written a generation of, subagents included, sorted.
+func (a *Adapter) Sources() ([]string, error) {
+	dirs, err := a.saveDirs()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, dir := range dirs {
+		root := filepath.Join(dir, unifiedDir)
+		es, err := os.ReadDir(root)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range es {
+			if p := filepath.Join(root, e.Name()); isSession(p) {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// isSession reports whether dir holds a session of the unified store.
+func isSession(dir string) bool { return isFile(filepath.Join(dir, currentFile)) }
+
+func isFile(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// Source implements ingest.SourceOwner: a session directory is recorded
+// under its resolved path, whatever link leads to it (Vibe itself resolves
+// its home before it names a session to a hook). A directory Vibe has not
+// written yet is claimed when it is in the place of the sessions.
+func (a *Adapter) Source(path string) (string, bool) {
+	p := resolve(path)
+	if filepath.Base(filepath.Dir(p)) != unifiedDir {
+		return "", false
+	}
+	if isSession(p) {
+		return p, true
+	}
+	dirs, err := a.saveDirs()
+	if err != nil || !slices.Contains(dirs, filepath.Dir(filepath.Dir(p))) {
+		return "", false
+	}
+	return p, true
+}
+
+// Skipped counts the sessions on disk the adapter does not read.
+type Skipped struct {
+	// OldFormat are sessions of Vibe versions before the unified store
+	// (session_*/messages.jsonl).
+	OldFormat int
+	// Imported are sessions of nothing but messages copied from another
+	// session or another tool, whose original is elsewhere.
+	Imported int
+	// NewerFormat are sessions in a store format this version cannot read.
+	NewerFormat int
+}
+
+// Skipped counts what Sources and Parse leave out. It reads every session.
+func (a *Adapter) Skipped() (Skipped, error) {
+	var n Skipped
+	dirs, err := a.saveDirs()
+	if err != nil {
+		return n, err
+	}
+	for _, dir := range dirs {
+		old, err := filepath.Glob(filepath.Join(escapeGlob(dir), "*", "messages.jsonl"))
+		if err != nil {
+			return n, err
+		}
+		n.OldFormat += len(old)
+	}
+	srcs, err := a.Sources()
+	if err != nil {
+		return n, err
+	}
+	for _, src := range srcs {
+		st, err := a.load(context.Background(), src, 0)
+		switch {
+		case errors.Is(err, errFormat):
+			n.NewerFormat++
+		case err != nil:
+			return n, err
+		case !st.hasOwn() && slices.ContainsFunc(st.entries, entry.imported):
+			n.Imported++
+		}
+	}
+	return n, nil
+}
+
+// escapeGlob makes the special characters of a path literal.
+func escapeGlob(p string) string {
+	return strings.NewReplacer(`*`, `[*]`, `?`, `[?]`, `[`, `[[]`).Replace(p)
+}
+
+// Parse implements harness.Adapter for a cursor source: path is a session
+// directory, cursor 0 or what an earlier Parse returned. It emits the
+// entries created since, one record each, stopping before the first one
+// Vibe has not finished, then the state of the session (title, token sums),
+// which changes without an entry of its own. Messages copied from another
+// session are left out, and so is a session that has nothing else.
+func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit func(model.Record) error) (int64, error) {
+	st, err := a.load(ctx, path, cursor)
+	if errors.Is(err, errFormat) {
+		a.logf("vibe: %s skipped: %v", path, err)
+		return cursor, nil
+	}
+	if err != nil {
+		return cursor, err
+	}
+	if cursor > 0 && cursor > st.newest()+1 {
+		a.logf("vibe %s: cursor %d beyond the last entry, re-reading from 0", path, cursor)
+		cursor = 0
+		if st, err = a.load(ctx, path, cursor); err != nil {
+			return cursor, err
+		}
+	}
+	if cursor == 0 && !st.hasOwn() {
+		return cursor, nil
+	}
+	r := a.newReader(path, st, cursor == 0)
+	stale := a.now().UnixMilli()-st.updated() >= StaleAfter.Milliseconds()
+	pos := cursor
+	var last, newest int64 // creation time of the entry before, notices aside, and of the newest read
+	for _, e := range st.entries {
+		if err := ctx.Err(); err != nil {
+			return pos, err
+		}
+		if e.imported() {
+			continue
+		}
+		if e.Type == typeNotice {
+			// The notice of a hook carries the time the hook started: its
+			// place in the list says what is new, not its time. Those
+			// after the last entry read come again; their IDs are fixed.
+			if e.unfinished() || last+1 < cursor {
+				continue
+			}
+			if err := emit(r.record(e, pos)); err != nil {
+				return pos, err
+			}
+			continue
+		}
+		last = e.CreatedAt
+		if e.CreatedAt < cursor {
+			continue
+		}
+		if e.unfinished() && !stale {
+			pos = e.CreatedAt
+			break
+		}
+		// Entries of the same millisecond share their offset, so a run
+		// that stops between them reads them again.
+		at := max(cursor, newest, e.CreatedAt)
+		if err := emit(r.record(e, at)); err != nil {
+			return at, err
+		}
+		newest, pos = at, at+1
+	}
+	if pos == 0 {
+		return pos, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return pos, err
+	}
+	return pos, emit(r.sessionRecord(pos))
+}
+
+var _ harness.CursorSource = (*Adapter)(nil)

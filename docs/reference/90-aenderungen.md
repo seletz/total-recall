@@ -6,6 +6,17 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.19.0 (unveröffentlicht)
+
+### Neu
+
+- **Sessions der Mistral Vibe CLI** ([#574](https://github.com/seletz/total-recall/issues/574)): Mit [`[harness.vibe]`](20-konfiguration.md#harness-vibe) `enabled = true` (Standard: aus) liest `ingest --all` alle Sessions von Vibe mit, Subagenten eingeschlossen, aus `$VIBE_HOME` oder `~/.vibe`; `homes` nennt mehrere Konten, ein eigenes `save_dir` von Vibe wird beachtet. Gelesen wird nur. Vibe speichert Tokens nur als Summe je Session: [`show`](10-befehle.md#show) und der Session-Kopf der TUI zeigen sie, in den Token-Summen von `stats` fehlen diese Sessions. Aufträge an Subagenten zählen nicht als eigene Eingabe. Sessions im alten Format von Vibe und aus anderen Werkzeugen importierte Nachrichten werden ausgelassen. Hooks für Vibe folgen; bis dahin liest `ingest --all`.
+- **`stats --tools --path` kennt die Datei- und Befehls-Tools von Vibe** ([#574](https://github.com/seletz/total-recall/issues/574)): `file_system.*` und `process.start` zählen wie `Read`, `Edit` und `Bash`.
+
+### Geändert
+
+- **`session_usage` in `show --json` hat drei neue Felder** ([#574](https://github.com/seletz/total-recall/issues/574)): `input_tokens`, `cached_input_tokens` und `output_tokens`, bei Crush `null`. Bei Vibe sind dafür `cost`, `cost_scope`, `context_tokens` und `last_output_tokens` `null`; `tokens_scope` sagt, was die Zahlen sind.
+
 ## v1.18.0
 
 !!! note "Upgrade"

@@ -4,7 +4,7 @@ icon: lucide/flask-conical
 ---
 # Session-Format der Mistral Vibe CLI
 
-Wie die [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (`vibe`) ihre Sessions speichert und wie das auf das Archiv passt. Ergebnis des Spikes [#573](https://github.com/seletz/total-recall/issues/573), Grundlage für den Adapter (Epic [#572](https://github.com/seletz/total-recall/issues/572)). Einen Adapter gibt es noch nicht; `total-recall` liest Vibe heute nicht.
+Wie die [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (`vibe`) ihre Sessions speichert und wie das auf das Archiv passt. Ergebnis des Spikes [#573](https://github.com/seletz/total-recall/issues/573), Grundlage für den Adapter (Epic [#572](https://github.com/seletz/total-recall/issues/572)). Der Adapter ist seit v1.19.0 da ([#574](https://github.com/seletz/total-recall/issues/574)); was er daraus macht, steht im [Design](design.md#vibe).
 
 **Stand:** Vibe 3.2.7 (Homebrew), 23. Dezember 2026. Vibe steht unter der Apache License 2.0; hier ist nur das Format beschrieben, kein Code übernommen.
 
@@ -13,7 +13,7 @@ Wie die [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (`vibe`) i
 ## Das Wichtigste
 
 - Eine Session ist ein **Verzeichnis**, keine Datei. `transcript_path` in den Hooks nennt dieses Verzeichnis.
-- Es gibt **kein fortlaufendes Transkript**. Nach jedem Turn schreibt Vibe einen vollständigen neuen Stand (Generation) und behält nur die letzten zwei. Ein Byte-Offset ergibt keinen Sinn, der Adapter wird eine [Cursor-Quelle](design.md#cursor-quellen).
+- Es gibt **kein fortlaufendes Transkript**. Nach jedem Turn schreibt Vibe einen vollständigen neuen Stand (Generation) und behält nur die letzten zwei. Ein Byte-Offset ergibt keinen Sinn, der Adapter ist eine [Cursor-Quelle](design.md#cursor-quellen).
 - **Tokens stehen dauerhaft nur als Summe je Session**, das Modell auch. Je Aufruf stehen sie nur kurz im Journal.
 - `/rewind` an Ort und Stelle **löscht** Nachrichten aus der Session. Was vorher nicht eingelesen wurde, ist weg.
 - Bei `post_agent` ist der laufende Turn **noch nicht** im neuen Stand. Der passende Hook je Turn ist `notification` mit `turn_completed`.
@@ -130,10 +130,10 @@ Der App-Server von Vibe bietet beide Arten von Rewind an. Die Anbindung an Edito
 | `ParentID` | nur bei `identity.kind` `subagent`: `parent_session_id`. Ein Fork ist kein Subagent; seine Herkunft kommt in den Meta-Record |
 | `Name`, `AITitle` | `title`, je nach `title_source` `manual` oder `auto` |
 | `AgentName` | bei Subagenten `detail.agentName` aus der Eltern-Session |
-| `Cwd` (erstes Verzeichnis) | `previousCwd` der ersten `relocation`, sonst `environment.working_directory`; Subagent: `session_metadata.cwd` |
+| `Cwd` (erstes Verzeichnis) | `session_metadata.origin_cwd` (steht dort erst nach einem `/cd`), sonst `session_metadata.cwd` |
 | `GitRoot`, `GitRemoteURL`, `GitBranch` | wie bei den anderen Harnesses aus `Cwd` |
 | `Model` | `config.model_name`; bei Subagenten leer (das der Eltern-Session wäre geraten) |
-| `ContinuedIn` | `cleared_into`, wenn `/clear` als Fortsetzung gelten soll; Vorschlag: nein, der Kontext beginnt neu |
+| `ContinuedIn` | leer: `/clear` beginnt eine neue Session, `cleared_into` steht im Meta-Record |
 | `HarnessVersion`, `AccountID`, `OrganizationID` | leer |
 | `StartedAt`, `EndedAt` | Zeiten der Events |
 | `Event.ID` | `vibe:<session-id>#<eintrag-id>`, das Tool-Ergebnis mit `.result` |
@@ -142,6 +142,8 @@ Der App-Server von Vibe bietet beide Arten von Rewind an. Die Anbindung an Edito
 | Eintrag | Event |
 |---|---|
 | `message`, `user`, `turn_start` oder `turn_steer` | `message`, `human`, `typed`; in einem Subagenten `peer`. Mit `-p` gestartete Sessions sind nicht zu unterscheiden |
+| dieselben mit einer Marke in `userDisplayContent` **(Quelltext)** | `vibe.session_message` (andere Session): `peer`; `vibe.scheduled_loop`, `vibe.subscription_event`, `vibe.session_reply_dropped`: `automation` |
+| die erste Nachricht einer Session mit `started_by_session_id` **(Quelltext)** | `message`, `peer` |
 | `message`, `user`, `harness` | `message`, `automation` |
 | `message`, `assistant` | `message`, `agent`; Modell der Session |
 | `imported-…` | nichts, die Quelle hat das Original |
@@ -154,11 +156,11 @@ Der App-Server von Vibe bietet beide Arten von Rewind an. Die Anbindung an Edito
 
 ### Lesestand
 
-Vorschlag für den Cursor: das größte `createdAt` der gelesenen Einträge ohne `notice`, plus eins. Eine Position in der Liste taugt nicht, denn nach einem Rewind an Ort und Stelle ist die Liste kürzer und wächst dann mit anderen Einträgen über die alte Länge. Neue Einträge haben auch dann eine spätere Zeit. Vor einem unfertigen Eintrag bleibt der Cursor stehen. Session-Fakten und Summen liest der Adapter bei jedem Lauf, denn sie ändern sich ohne neuen Eintrag. Springt die Uhr zurück, hilft `ingest --reread`.
+Der Cursor ist das größte `createdAt` der gelesenen Einträge ohne `notice`, plus eins. Eine Position in der Liste taugt nicht, denn nach einem Rewind an Ort und Stelle ist die Liste kürzer und wächst dann mit anderen Einträgen über die alte Länge. Neue Einträge haben auch dann eine spätere Zeit. Vor einem unfertigen Eintrag bleibt der Cursor stehen. Session-Fakten und Summen liest der Adapter bei jedem Lauf, denn sie ändern sich ohne neuen Eintrag. Springt die Uhr zurück, hilft `ingest --reread`.
 
 ### Tokens
 
-Vorschlag wie bei Crush ([#446](https://github.com/seletz/total-recall/issues/446)): `events.tokens_*` bleiben leer, die Summe der Session steht im Meta-Record und erscheint in `show` und im Session-Kopf der TUI. Anders als bei Crush ist sie eine echte Summe. Aus dem Journal ließen sich Tokens je Antwort lesen, aber nur, solange es sie noch gibt: Nachgelesene Sessions hätten sie nicht, und die Teile ergäben nicht die Summe.
+Wie bei Crush ([#446](https://github.com/seletz/total-recall/issues/446)): `events.tokens_*` bleiben leer, die Summe der Session steht im Meta-Record und erscheint in `show` und im Session-Kopf der TUI. Anders als bei Crush ist sie eine echte Summe. Aus dem Journal ließen sich Tokens je Antwort lesen, aber nur, solange es sie noch gibt: Nachgelesene Sessions hätten sie nicht, und die Teile ergäben nicht die Summe.
 
 ## Hooks
 

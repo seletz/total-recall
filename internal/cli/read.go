@@ -765,31 +765,42 @@ func knownTokens(n int64) *int64 {
 type ShowJSON struct {
 	Session SessionJSON `json:"session"`
 	// SessionUsage is what the harness itself keeps about the session's
-	// model use when its events carry no tokens (Crush); null otherwise.
+	// model use when its events carry no tokens (Crush, Vibe); null otherwise.
 	SessionUsage *SessionUsageJSON `json:"session_usage"`
 	Events       []EventJSON       `json:"events"`
 }
 
-// SessionUsageJSON is a harness's own account of a session's model use
-// (#446). Cost is the sum over the session (cost_scope "session");
-// context_tokens (the input of the last step, cached tokens included) and
-// last_output_tokens are the values of the last step (tokens_scope
-// "last_step"), not sums.
+// SessionUsageJSON is a harness's own account of a session's model use.
+// tokens_scope says what the token numbers are; those the harness does not
+// keep are null. Crush (#446): cost is the sum over the session (cost_scope
+// "session"), context_tokens (the input of the last step, cached tokens
+// included) and last_output_tokens are the values of the last step
+// (tokens_scope "last_step"), not sums. Vibe (#574): input_tokens (cached
+// tokens included), cached_input_tokens and output_tokens are the sums over
+// the session (tokens_scope "session"); it keeps no cost.
 type SessionUsageJSON struct {
-	Harness          string  `json:"harness"`
-	Cost             float64 `json:"cost"`
-	CostScope        string  `json:"cost_scope"`
-	ContextTokens    int64   `json:"context_tokens"`
-	LastOutputTokens int64   `json:"last_output_tokens"`
-	TokensScope      string  `json:"tokens_scope"`
+	Harness           string   `json:"harness"`
+	Cost              *float64 `json:"cost"`
+	CostScope         *string  `json:"cost_scope"`
+	ContextTokens     *int64   `json:"context_tokens"`
+	LastOutputTokens  *int64   `json:"last_output_tokens"`
+	InputTokens       *int64   `json:"input_tokens"`
+	CachedInputTokens *int64   `json:"cached_input_tokens"`
+	OutputTokens      *int64   `json:"output_tokens"`
+	TokensScope       string   `json:"tokens_scope"`
 }
 
 func sessionUsageJSON(u *ops.SessionUsage) *SessionUsageJSON {
-	if u == nil {
+	switch {
+	case u == nil:
 		return nil
+	case u.Sums:
+		return &SessionUsageJSON{Harness: u.Harness, InputTokens: &u.InputTokens, CachedInputTokens: &u.CachedInputTokens,
+			OutputTokens: &u.OutputTokens, TokensScope: "session"}
 	}
-	return &SessionUsageJSON{Harness: u.Harness, Cost: u.Cost, CostScope: "session", ContextTokens: u.ContextTokens,
-		LastOutputTokens: u.LastOutputTokens, TokensScope: "last_step"}
+	scope := "session"
+	return &SessionUsageJSON{Harness: u.Harness, Cost: &u.Cost, CostScope: &scope, ContextTokens: &u.ContextTokens,
+		LastOutputTokens: &u.LastOutputTokens, TokensScope: "last_step"}
 }
 
 // sessionUsageRows are the header rows of show for a session usage.
@@ -798,6 +809,9 @@ func sessionUsageRows(u *ops.SessionUsage) [][]string {
 		return nil
 	}
 	h := ops.HarnessLabel(u.Harness)
+	if u.Sums {
+		return [][]string{{"tokens", fmt.Sprintf("%d input (%d cached), %d output  (sum of the session, %s)", u.InputTokens, u.CachedInputTokens, u.OutputTokens, h)}}
+	}
 	return [][]string{
 		{"cost", fmt.Sprintf("$%.2f  (sum of the session, %s)", u.Cost, h)},
 		{"context", fmt.Sprintf("%d tokens  (last step, %s)", u.ContextTokens, h)},
@@ -1406,9 +1420,9 @@ the range per day and per model: input split into fresh input, cache writes
 and cache reads (the prices differ by a factor of 10 to 20), and output. The
 JSON of the plain form always has them under "tokens". Events archived
 without their raw line have no split; their input shows as "unsplit".
-Sessions with agent events but no tokens per event (Crush keeps none) are
+Sessions with agent events but no tokens per event (Crush and Vibe keep none) are
 missing from the sums: a note names them per harness ("without_event_tokens"
-in the JSON); show prints what Crush keeps instead.
+in the JSON); show prints what they keep instead.
 
 With --tools the output is the number of tool_use events per tool (Bash,
 Read, Edit, MCP tools, ...) in the range instead. --by day, session, repo or
@@ -1420,7 +1434,8 @@ anywhere in it). Arguments are cut at 1 KiB at ingest, a path
 behind the cut is not found; other tools are matched on their first
 well-known field (command, file_path, path, url, query, pattern, ...).
 By default --path only looks at the tools whose argument is a path, a path
-pattern or a command (Bash, Read, Edit, MultiEdit, Write, Glob, Grep, LS), so
+pattern or a command (Bash, Read, Edit, MultiEdit, Write, Glob, Grep, LS and
+Vibe's file_system.* and process.start), so
 a message or a prompt that merely names a path does not count; --path-in all
 checks every call as before.
 
@@ -1653,7 +1668,7 @@ messages: the values are a lower bound.`,
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")
 	c.Flags().StringVar(&toolPathIn, "path-in", "", "with --path: paths (default: only calls of tools whose argument is a path, a path pattern or a command) or all (every call, also messages, prompts and URLs)")
-	c.Flags().StringVar(&toolPath, "path", "", "with --tools: only calls whose arguments match this glob (file tools: the whole path; Bash: anywhere in the command); see --path-in for the tools checked")
+	c.Flags().StringVar(&toolPath, "path", "", "with --tools: only calls whose arguments match this glob (file tools: the whole path; shell tools such as Bash: anywhere in the command); see --path-in for the tools checked")
 	c.Flags().StringVar(&dayArg, "day", "", "one day chronologically: the blocks with their projects and sessions, the target and balance, the time per project (YYYY-MM-DD, today or yesterday)")
 	c.Flags().BoolVar(&workday, "workday", false, "first and last activity per day (default range: this-week)")
 	c.Flags().BoolVar(&worktime, "worktime", false, "working time per day and category from the gaps between your messages (default range: this-week)")
@@ -1933,8 +1948,11 @@ func writeTokensNote(w io.Writer, hs []store.HarnessSessions) {
 	_, _ = fmt.Fprintln(w, "\nnot in these sums, sessions with agent events but no tokens per event:")
 	for _, h := range hs {
 		why := ""
-		if h.Harness == "crush" {
+		switch h.Harness {
+		case "crush":
 			why = " (Crush keeps no tokens per event; show names its cost and the last step's tokens)"
+		case "vibe":
+			why = " (Vibe keeps no tokens per event; show names the sums of the session)"
 		}
 		_, _ = fmt.Fprintf(w, "  %s: %d sessions%s\n", h.Harness, h.Sessions, why)
 	}

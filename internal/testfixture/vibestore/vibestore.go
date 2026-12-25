@@ -11,6 +11,7 @@ package vibestore
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -54,6 +55,14 @@ type Entry map[string]any
 // Parent is empty for a root.
 type Session struct {
 	ID, Kind, Parent, Cwd, Title string
+	// Renamed marks Title as given by the user (title_source manual).
+	Renamed bool
+	// StartedBy is the session whose agent started this one with a task.
+	StartedBy string
+	// ImportedFrom names the other harness an imported session is from.
+	ImportedFrom string
+	// Gzip writes the chunks compressed, as store_format_minor 11 may.
+	Gzip bool
 }
 
 // Store is a session store that a test goes on writing like Vibe does:
@@ -145,6 +154,36 @@ func (s *Store) Bash(command, output string) {
 			"approvalSource": "bypass", "decision": "execute", "output": map[string]any{"content": text(output)}}})
 }
 
+// Tool adds a finished call of a tool with this input.
+func (s *Store) Tool(name string, input map[string]any, output string) Entry {
+	return s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "turnId": s.turn(), "title": name,
+		"toolCallId": fmt.Sprintf("call%05d", s.actions),
+		"detail":     map[string]any{"kind": "tool", "toolName": name, "input": input},
+		"state":      map[string]any{"status": "completed", "outputText": output}})
+}
+
+// Shell adds a command the user ran with "!".
+func (s *Store) Shell(command, output string) {
+	s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "title": "shell: " + command,
+		"detail": map[string]any{"kind": "shell", "toolName": "shell", "input": map[string]any{"command": command}},
+		"state": map[string]any{"status": "completed", "outputText": output,
+			"output": map[string]any{"stdout": output, "stderr": "", "output": output}}})
+}
+
+// Inherit adds messages copied from another session, as a fork and an
+// import have them. They all carry the same time.
+func (s *Store) Inherit(texts ...string) {
+	s.clock = s.clock.Add(time.Second)
+	for i, t := range texts {
+		role := "user"
+		if i%2 == 1 {
+			role = "assistant"
+		}
+		s.Add(Entry{"type": "message", "id": fmt.Sprintf("imported-%d", i+1), "role": role, "source": "harness",
+			"content": text(t), "createdAt": s.clock.UnixMilli(), "updatedAt": s.clock.UnixMilli()})
+	}
+}
+
 // Relocate adds the entry of a /cd.
 func (s *Store) Relocate(cwd string) {
 	s.Add(Entry{"type": "checkpoint", "id": "checkpoint:relocation:" + s.action(), "kind": "relocation",
@@ -191,6 +230,19 @@ func write(t testing.TB, path string, b []byte) string {
 	return sum(b)
 }
 
+func compress(t testing.TB, b []byte) []byte {
+	t.Helper()
+	var z bytes.Buffer
+	w := gzip.NewWriter(&z)
+	if _, err := w.Write(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return z.Bytes()
+}
+
 func sum(b []byte) string {
 	h := sha256.Sum256(bytes.TrimSuffix(b, []byte("\n")))
 	return hex.EncodeToString(h[:])
@@ -220,7 +272,11 @@ func (s *Store) Publish(t testing.TB) {
 	for part := range slices.Chunk(s.entries, chunkEntries) {
 		b := encode(t, part)
 		digest := sum(b)
-		write(t, filepath.Join(dir, "chunks", digest+".json"), b)
+		if s.session.Gzip {
+			write(t, filepath.Join(dir, "chunks", digest+".json.gz"), compress(t, b))
+		} else {
+			write(t, filepath.Join(dir, "chunks", digest+".json"), b)
+		}
 		chunks = append(chunks, digest)
 	}
 	generation := fmt.Sprintf("%016d", s.sequence)
@@ -244,7 +300,7 @@ func (s *Store) Publish(t testing.TB) {
 		"session_id": s.session.ID, "snapshot_sequence": s.sequence,
 		"identity": map[string]any{"kind": s.session.Kind, "session_id": s.session.ID, "parent_session_id": parent,
 			"root_session_id": root, "depth": depth},
-		"session_metadata": map[string]any{"cwd": s.cwd, "origin_cwd": s.session.Cwd, "active_model": "kompass-modell"}}))
+		"session_metadata": s.metadata()}))
 	checkpoint := write(t, filepath.Join(gen, "checkpoint.json"), encode(t, map[string]any{"checkpoint_version": 1}))
 	manifest := write(t, filepath.Join(gen, "manifest.json"), encode(t, map[string]any{
 		"manifest_version": 1, "session_id": s.session.ID, "generation": generation, "snapshot_sequence": s.sequence,
@@ -253,7 +309,11 @@ func (s *Store) Publish(t testing.TB) {
 		"runtime_state":            map[string]any{"path": "runtime-state.json", "sha256": runtime, "chunks": nil},
 		"checkpoint":               map[string]any{"path": "checkpoint.json", "sha256": checkpoint, "chunks": []any{}, "checkpoint_version": 1},
 		"recovery_journal_segment": map[string]any{"path": "journal/" + next, "first_sequence": s.sequence + 1}}))
-	write(t, filepath.Join(dir, "CURRENT"), encode(t, map[string]any{"store_format": Format, "store_format_minor": Minor,
+	minor := Minor
+	if s.session.Gzip {
+		minor = 11
+	}
+	write(t, filepath.Join(dir, "CURRENT"), encode(t, map[string]any{"store_format": Format, "store_format_minor": minor,
 		"session_id": s.session.ID, "generation": generation, "snapshot_sequence": s.sequence, "manifest_sha256": manifest}))
 	if s.session.Kind != "subagent" {
 		s.writeMeta(t, parent)
@@ -261,12 +321,31 @@ func (s *Store) Publish(t testing.TB) {
 	s.collect(t)
 }
 
+// metadata is session_metadata of runtime-state.json.
+func (s *Store) metadata() map[string]any {
+	m := map[string]any{"cwd": s.cwd, "active_model": "kompass-modell"}
+	if s.cwd != s.session.Cwd {
+		m["origin_cwd"] = s.session.Cwd // Vibe adds it with the first move
+	}
+	if s.session.StartedBy != "" {
+		m["started_by_session_id"] = s.session.StartedBy
+	}
+	if s.session.ImportedFrom != "" {
+		m["external_import"] = map[string]any{"harness": s.session.ImportedFrom, "session_id": "fremd-1"}
+	}
+	return m
+}
+
 func (s *Store) writeMeta(t testing.TB, parent any) {
 	t.Helper()
+	source := "auto"
+	if s.session.Renamed {
+		source = "manual"
+	}
 	write(t, filepath.Join(s.Dir(), "meta.json"), encode(t, map[string]any{
 		"session_id": s.session.ID, "parent_session_id": parent, "runtime": "local",
 		"start_time": Start.Format(time.RFC3339), "end_time": s.clock.Format(time.RFC3339),
-		"title": s.session.Title, "title_source": "auto", "archived_at": nil, "git_branch": nil, "git_commit": nil,
+		"title": s.session.Title, "title_source": source, "username": "mara", "archived_at": nil, "git_branch": nil, "git_commit": nil,
 		"origin_directory": s.session.Cwd, "environment": map[string]any{"working_directory": s.cwd},
 		"config":      map[string]any{"active_model": "kompass-modell", "model_name": "kompass-modell-1"},
 		"token_usage": usage(s.calls, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}))
@@ -305,7 +384,7 @@ func (s *Store) collect(t testing.TB) {
 			t.Fatal(err)
 		}
 		for _, c := range m.Projection.Chunks {
-			named[c+".json"] = true
+			named[c+".json"], named[c+".json.gz"] = true, true
 		}
 	}
 	chunks, err := os.ReadDir(filepath.Join(s.Dir(), "chunks"))

@@ -70,6 +70,53 @@ func TestOpenCodeDefaults(t *testing.T) {
 	}
 }
 
+// TestVibeDefaults: the homes follow VIBE_HOME as in Vibe itself, the
+// adapter is off by default (#574).
+func TestVibeDefaults(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		file string
+		want []string
+		on   bool
+	}{
+		{"default", nil, "", []string{"/home/u/.vibe"}, false},
+		{"VIBE_HOME", map[string]string{"VIBE_HOME": "/x/vibe"}, "", []string{"/x/vibe"}, false},
+		{"VIBE_HOME with ~", map[string]string{"VIBE_HOME": "~/v"}, "", []string{"/home/u/v"}, false},
+		{"file", map[string]string{"VIBE_HOME": "/x/vibe"}, "[harness.vibe]\nenabled = true\nhomes = [\"~/.vibe\", \"/y\"]\n", []string{"/home/u/.vibe", "/y"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := baseOpts(t, "darwin", tt.env)
+			if tt.file != "" {
+				o.ConfigFile = filepath.Join(t.TempDir(), "config.toml")
+				if err := os.WriteFile(o.ConfigFile, []byte(tt.file), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, err := Load(o)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if !slices.Equal(c.Harness.Vibe.Homes, tt.want) || c.Harness.Vibe.Enabled != tt.on {
+				t.Errorf("vibe = %+v, want homes %q enabled %v", c.Harness.Vibe, tt.want, tt.on)
+			}
+			shown := map[string]bool{}
+			for _, e := range c.Entries() {
+				shown[e.Key] = true
+			}
+			for _, k := range []string{"harness.vibe.enabled", "harness.vibe.homes"} {
+				if !shown[k] {
+					t.Errorf("config show lacks %s", k)
+				}
+				if _, ok := Lookup(k); !ok {
+					t.Errorf("catalog lacks %s", k)
+				}
+			}
+		})
+	}
+}
+
 // TestCoworkDefaults: Cowork (Claude Desktop) keeps its local sessions
 // below Application Support on macOS and %APPDATA% on Windows; elsewhere
 // there is no default. Off by default (#499).

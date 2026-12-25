@@ -152,7 +152,9 @@ func checkSources(t testing.TB, f Factory, dir string) {
 			t.Errorf("source %q listed twice", p)
 		}
 		seen[p] = true
-		if fi, err := os.Stat(p); err != nil || fi.IsDir() {
+		// A cursor source may be a directory the harness rewrites (Vibe).
+		_, cursor := a.(harness.CursorSource)
+		if fi, err := os.Stat(p); err != nil || fi.IsDir() && !cursor {
 			t.Errorf("source %q is not a file: %v", p, err)
 		}
 	}

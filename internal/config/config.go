@@ -108,6 +108,8 @@ type Config struct {
 		// Cowork is the adapter for the local sessions of Cowork, the
 		// agent mode of Claude Desktop.
 		Cowork Cowork `toml:"cowork"`
+		// Vibe is the adapter for the Mistral Vibe CLI.
+		Vibe Vibe `toml:"vibe"`
 	} `toml:"harness"`
 	Git Git `toml:"git"`
 	// Work is the normal working time the activity per day is measured
@@ -587,6 +589,14 @@ type Cowork struct {
 	Dir string `toml:"dir"`
 }
 
+// Vibe configures the adapter for the Mistral Vibe CLI (off by default).
+type Vibe struct {
+	Enabled bool `toml:"enabled"`
+	// Homes are the Vibe homes to read, one per account ($VIBE_HOME of
+	// that account). "~" is expanded.
+	Homes []string `toml:"homes"`
+}
+
 // Actors holds extra prefixes for actor classification.
 type Actors struct {
 	PeerPrefixes       []string `toml:"peer_prefixes"`
@@ -676,6 +686,8 @@ var fields = []struct {
 	{"harness.opencode.db", func(c *Config) string { return c.Harness.OpenCode.DB }},
 	{"harness.cowork.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Cowork.Enabled) }},
 	{"harness.cowork.dir", func(c *Config) string { return c.Harness.Cowork.Dir }},
+	{"harness.vibe.enabled", func(c *Config) string { return strconv.FormatBool(c.Harness.Vibe.Enabled) }},
+	{"harness.vibe.homes", func(c *Config) string { return formatList(c.Harness.Vibe.Homes) }},
 	{"harness.claude.skip_record_types", func(c *Config) string { return formatList(c.Harness.Claude.SkipRecordTypes) }},
 	{"harness.claude.actors.peer_prefixes", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPrefixes) }},
 	{"harness.claude.actors.peer_paste_headers", func(c *Config) string { return formatList(c.Harness.Claude.Actors.PeerPasteHeaders) }},
@@ -872,6 +884,12 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		}
 		c.Harness.Cowork.Dir = filepath.Join(appData, "Claude", "local-agent-mode-sessions")
 	}
+	// Vibe itself expands "~" in VIBE_HOME.
+	vibeHome := getenv("VIBE_HOME")
+	if vibeHome == "" {
+		vibeHome = "~/.vibe"
+	}
+	c.Harness.Vibe.Homes = []string{ExpandPath(vibeHome, home, getenv)}
 	c.Git.Resolve = true
 	c.Work = Work{
 		Hours: DefaultWorkHours, Target: Duration{DefaultWorkTarget},
@@ -1086,6 +1104,9 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	}
 	for i, p := range c.Harness.Claude.ProjectsDirs {
 		c.Harness.Claude.ProjectsDirs[i] = expand(p)
+	}
+	for i, p := range c.Harness.Vibe.Homes {
+		c.Harness.Vibe.Homes[i] = expand(p)
 	}
 	return nil
 }
