@@ -37,12 +37,12 @@ Das nächste `total-recall ingest --all` (oder der nächste Hook) ordnet alle Se
 ```console
 $ total-recall tenant list
 TENANT    SESSIONS  
-acme      414       
+acme      417       
 globex    274       
 hooli     0         
-privat    261       
+privat    262       
 (review)  2         tenant review lists them
-total     951       
+total     955       
 $ total-recall tenant review
 START             ID        NAME                       REPO          REASON     CANDIDATES
 2026-10-06 12:15  c3e6a9d2  Rezept für sechs Personen  claude.ai     no_match   
@@ -78,7 +78,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "version": "1.17.1",
   "schema": 16,
   "archive_id": "de00000000000000000000000000a001",
-  "revision": 2885,
+  "revision": 2898,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": [
@@ -103,7 +103,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "tenants": [
     {
       "name": "acme",
-      "sessions": 414
+      "sessions": 417
     },
     {
       "name": "globex",
@@ -115,12 +115,12 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     },
     {
       "name": "privat",
-      "sessions": 261
+      "sessions": 262
     }
   ],
   "review": 2,
   "unassigned": 0,
-  "revision": 2885
+  "revision": 2898
 }
 ```
 
@@ -133,7 +133,7 @@ Die Zahlen sind dieselben wie bei `tenant list`, auch hooli steht da, mit 0 Sess
 ```console
 $ curl -s --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1/changes?tenant=globex&limit=2' \
     | jq -c '{has_more, revision, changes: [.changes[] | {op, revision, session_id, title: .session.title}]}'
-{"has_more":true,"revision":2885,"changes":[{"op":"upsert","revision":1918,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","title":"Sensorwerte glätten"},{"op":"upsert","revision":1919,"session_id":"claude:7d1e0002-0002-4000-8000-000000000002","title":"Dashboard-Layout"}]}
+{"has_more":true,"revision":2898,"changes":[{"op":"upsert","revision":1927,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","title":"Sensorwerte glätten"},{"op":"upsert","revision":1928,"session_id":"claude:7d1e0002-0002-4000-8000-000000000002","title":"Dashboard-Layout"}]}
 ```
 
 Jeder Eintrag ist ein `upsert` (die Session mit ihrem Stand: Titel, Login, Projekt, Zeiten) oder ein `remove` (sie gehört nicht mehr zum Mandanten). Der Leser wendet sie in ihrer Reihenfolge an und fragt mit `next_cursor` weiter, solange `has_more` `true` ist. Für globex sind es im Demo-Archiv 274 Einträge, je Session einer. Danach merkt er sich den letzten `next_cursor`. Ist nichts Neues da, kommt eine leere Seite mit demselben Cursor zurück:
@@ -156,10 +156,10 @@ bekommt der Leser von globex beim nächsten Abruf mit seinem Cursor einen Austri
 ```console
 $ curl -s --unix-socket ~/.local/share/total-recall/serve.sock "http://localhost/v1/changes?tenant=globex&cursor=$CURSOR" \
     | jq -c '{has_more, changes: [.changes[] | {op, reason, revision, session_id, session}]}'
-{"has_more":false,"changes":[{"op":"remove","reason":"tenant_changed","revision":2887,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","session":null}]}
+{"has_more":false,"changes":[{"op":"remove","reason":"tenant_changed","revision":2900,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","session":null}]}
 $ curl -s --unix-socket ~/.local/share/total-recall/serve.sock "http://localhost/v1/changes?tenant=acme&cursor=$ACME_CURSOR" \
     | jq -c '{has_more, changes: [.changes[] | {op, reason, revision, session_id, tenant: .session.tenant, tenant_source: .session.tenant_source}]}'
-{"has_more":false,"changes":[{"op":"upsert","reason":null,"revision":2886,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","tenant":"acme","tenant_source":"manual"}]}
+{"has_more":false,"changes":[{"op":"upsert","reason":null,"revision":2899,"session_id":"claude:7d1e0001-0001-4000-8000-000000000001","tenant":"acme","tenant_source":"manual"}]}
 ```
 
 Der Cursor ist undurchsichtig; der Leser speichert ihn unverändert je Mandant und gibt ihn so zurück. Er überlebt Neustarts von `serve` und Pausen des Rechners. Die Sessions der Prüfliste holt der Leser genauso mit `review=true` statt `tenant=…`, in seine Quarantäne. Alle Felder und Regeln des Cursors: [`/v1/changes`](../reference/17-web-api.md#changes).
@@ -177,13 +177,13 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
   "grid_seconds": 900,
   "rounding": "up",
   "rounding_scope": "category",
-  "revision": 2885,
+  "revision": 2898,
   "days": [
     {
       "day": "2026-10-27",
       "raw_seconds": 11325,
       "rounded_seconds": 11700,
-      "revision": 2851,
+      "revision": 2860,
       "projects": [
         {
           "project": "kompass",
@@ -203,7 +203,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
       "day": "2026-10-28",
       "raw_seconds": 10335,
       "rounded_seconds": 10800,
-      "revision": 2658,
+      "revision": 2667,
       "projects": [
         {
           "project": "kompass",

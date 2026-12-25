@@ -260,13 +260,13 @@ Gekürzt wird nur in ganzen Einträgen. Eine Gedächtnis-Datei, die nicht passt,
 
 ## Rückweg: dasselbe Projekt in der Statistik
 
-**Im Normalfall reicht, was es gibt.** Der Projektschlüssel ist der Git-Root, sonst das Arbeitsverzeichnis, unabhängig von der Harness. Im Demo-Archiv zählt `stats --by project` für `wetterwarte` vom 27. bis 31. Oktober 8 Sessions aus Claude Code und Crush in einer Zeile, und `stats --worktime` rechnet beide auf einer Zeitlinie. Voraussetzung ist, dass die neue Harness eingelesen wird (`[harness.crush]` und `[harness.opencode]` sind standardmäßig aus).
+**Im Normalfall reicht, was es gibt.** Der Projektschlüssel ist der Git-Root, sonst das Arbeitsverzeichnis, unabhängig von der Harness. Im Demo-Archiv zählt `stats --by project` für `wetterwarte` vom 27. bis 31. Oktober 8 Sessions aus Claude Code und Crush in einer Zeile, und `stats --worktime` rechnet beide auf einer Zeitlinie. Voraussetzung ist, dass die neue Harness eingelesen wird (`[harness.crush]`, `[harness.opencode]` und `[harness.vibe]` sind standardmäßig aus).
 
 Vier Lücken sind geblieben:
 
 1. **Zweiter Klon unter anderem Pfad.** Auf einer Kopie des Demo-Archivs lagen die Crush-Sessions unter `~/work/wetterwarte`. Die Statistik zeigte zwei Projekte, `src/wetterwarte` und `work/wetterwarte`, trotz gleicher Remote-URL. Eine Regel `[[project]]` mit der Remote-URL führte sie wieder zusammen (8 Sessions, wie vorher). `handoff` sollte darauf hinweisen, wenn es dieselbe Remote unter einem anderen Schlüssel sieht.
 2. **Worktrees von Vibe** liegen unter `~/.vibe/worktrees/` und werden am Session-Ende gelöscht, wenn sie keine Änderungen enthalten [^vibe-work]. Solange der Worktree besteht, findet Git das Hauptrepository. Wird die Session erst danach zum ersten Mal eingelesen, geht die Zuordnung verloren: Der Ersatzweg in `gitinfo` kennt nur das Muster `<repo>__worktrees`. Das betrifft den Vibe-Adapter ([#572](https://github.com/seletz/total-recall/issues/572)).
-3. **Vibe wird noch nicht eingelesen.** Die Übergabe *an* Vibe geht ohne Adapter, der Rückweg erst mit ihm.
+3. **Vibe** wird seit v1.19.0 eingelesen, wenn [`[harness.vibe]`](../reference/20-konfiguration.md#harness-vibe) eingeschaltet ist (zur Zeit des Spikes noch nicht). Damit geht auch der Rückweg.
 4. **`stats --tools --path` übersieht Crush und OpenCode**, aus zwei Gründen. Die Vorgabe prüft nur Tools mit den Namen von Claude Code (`Edit`), die beiden anderen schreiben sie klein (`edit`): `--path export/pdf.go` findet für OpenCode 0 Aufrufe, mit `--path-in all` 2. Crush legt außerdem nicht den Pfad ab, sondern das JSON der Argumente: `--path sensor/rain.go` findet 0, erst `'*sensor/rain.go*' --path-in all` findet 2. Der Prototyp gleicht beides selbst aus.
 
 Das Gedächtnis selbst wandert nicht zurück: Archiviert wird bisher nur das von Claude Code und Cowork. Notizen, die der neue Agent in die `AGENTS.md` schreibt, liegen im Repository und brauchen kein Archiv.

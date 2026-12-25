@@ -87,8 +87,8 @@ func TestTenants(t *testing.T) {
 	for _, tn := range got.Tenants {
 		sum += tn.Sessions
 	}
-	if sum != 951 {
-		t.Errorf("sessions add up to %d, want the 951 of the demo archive", sum)
+	if sum != 955 {
+		t.Errorf("sessions add up to %d, want the 955 of the demo archive", sum)
 	}
 
 	// Without tenants configured: not found, like the missing feature.
@@ -111,7 +111,7 @@ func TestTenantsEmpty(t *testing.T) {
 	}
 	_ = db.Close()
 	code, _, body := get(t, newServer(st, true).Handler(), http.MethodGet, TenantsPath)
-	if code != 200 || !strings.Contains(string(body), `"tenants": []`) || !strings.Contains(string(body), `"unassigned": 951`) {
+	if code != 200 || !strings.Contains(string(body), `"tenants": []`) || !strings.Contains(string(body), `"unassigned": 955`) {
 		t.Errorf("tenants = %d %s", code, body)
 	}
 }

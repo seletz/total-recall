@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ > Missweisung                                                               actor: all  since: all  repo: *  tenant: *
+─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
+───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
+▸2026-08-07 17:31  Missweisung am Standort einrechn…  human│ Missweisung am Standort einrechnen
+  Nimm statt der Tabelle für die Missweisung das magnetisc…│ vibe:5e1f0a02-0002-4000-8000-000000000002  mara/kompass
+ 2026-08-07 17:09  kursproben                          peer│ 2026-08-07 17:31 – 17:31 (39s)
+  Vergleiche den Kurs an zehn Standorten mit und ohne Miss…│────────────────────────────────────────────────────────────
+ 2026-08-07 17:09  Missweisung am Standort einrechn…  agent│── 17:31  human ◄
+  Vergleiche den Kurs an zehn Standorten mit und ohne Miss…│Nimm statt der Tabelle für die Missweisung das magnetische
+ 2026-08-07 17:05  Missweisung am Standort einrechn…  human│Weltmodell
+  Der angezeigte Kurs weicht um drei Grad ab. Rechne die M…│
+ 2026-08-07 17:06  Missweisung am Standort einrechn…  agent│── 17:31  agent
+  Der Kurs rechnet jetzt die Missweisung ein, die Tabelle …│Die Missweisung kommt jetzt aus dem Weltmodell und
+ 2026-08-07 17:31  Missweisung am Standort einrechn…  agent│berücksichtigt auch das Jahr. Der Unterschied zur Tabelle
+  Die Missweisung kommt jetzt aus dem Weltmodell und berüc…│ist kleiner als 0,1 Grad.
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+                                                           │
+ 6 hits [human 2, agent 3, peer 1] (0 ms)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab list • enter open • ^r raw fts • ^c quit

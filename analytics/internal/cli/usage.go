@@ -247,8 +247,11 @@ func writeTokensNote(w io.Writer, hs []report.HarnessSessions) {
 	_, _ = fmt.Fprintln(w, "\nnot in these sums, sessions with agent events but no tokens per event:")
 	for _, h := range hs {
 		why := ""
-		if h.Harness == "crush" {
+		switch h.Harness {
+		case "crush":
 			why = " (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)"
+		case "vibe":
+			why = " (Vibe keeps no tokens per event; total-recall show names the sums of the session)"
 		}
 		_, _ = fmt.Fprintf(w, "  %s: %d sessions%s\n", h.Harness, h.Sessions, why)
 	}

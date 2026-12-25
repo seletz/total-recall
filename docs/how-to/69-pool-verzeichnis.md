@@ -54,7 +54,7 @@ pool                  /srv/pool/total-recall/host-b/archive-2026-11-28.db.zst  (
 
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     654       15142   ok
 host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    ok
 ```
 

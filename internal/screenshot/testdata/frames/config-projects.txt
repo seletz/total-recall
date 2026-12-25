@@ -3,9 +3,9 @@
  status settings [projects] tenants actions setup                                    ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    NAME                     DESCRIPTION                      SESSIONS  MATCH
-▸ ■ kompass                  Wanderkarten, alle Repositories       326  https://git.invalid/mara/kompass*, ~/src/kompas…
+▸ ■ kompass                  Wanderkarten, alle Repositories       328  https://git.invalid/mara/kompass*, ~/src/kompas…
   ■ wetterwarte              Messstation und Auswertung            221  https://git.invalid/mara/wetterwarte
-  ■ fahrtenbuch                                                     93  https://git.invalid/mara/fahrtenbuch
+  ■ fahrtenbuch                                                     94  https://git.invalid/mara/fahrtenbuch
 
    UNMATCHED                SESSIONS  LAST         PATH
   /home/mara/notizen             60  12d17h ago   /home/mara/notizen
@@ -30,7 +30,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- kompass  #4e79a7  matches 1 path · 326 sessions: kompass
+ kompass  #4e79a7  matches 1 path · 328 sessions: kompass
  enter edits · a adds · x removes · K/J move (first match wins) · m adds a path as a pattern
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  tab page • ↑/↓ move • enter edit / run • a add • x remove • m add as pattern • E open config in $EDITOR • ? help …

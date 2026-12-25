@@ -70,7 +70,7 @@ func TestConfigProjectsJSON(t *testing.T) {
 			t.Errorf("%s: %d sessions, keys say %d", d.Name, d.Sessions, assigned[d.Name])
 		}
 	}
-	if k := c.Definitions[0]; k.Name != "kompass" || k.Position != 1 || k.Description != "Wanderkarten" || k.Sessions != 326 || k.Paths != 1 {
+	if k := c.Definitions[0]; k.Name != "kompass" || k.Position != 1 || k.Description != "Wanderkarten" || k.Sessions != 328 || k.Paths != 1 {
 		t.Errorf("kompass = %+v", k)
 	}
 	// Unassigned keys have no project; the others name theirs.

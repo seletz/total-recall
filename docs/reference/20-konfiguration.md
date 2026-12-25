@@ -335,7 +335,7 @@ enabled = true
 
 ### `[harness.vibe]` { #harness-vibe }
 
-Die Mistral Vibe CLI als weitere Harness, seit v1.19.0 ([#574](https://github.com/seletz/total-recall/issues/574)). Gelesen wird nur; in das Verzeichnis von Vibe wird nie geschrieben. `ingest --all` liest alle Sessions, ebenso jeder `SessionStart`-Hook von Claude Code; laufend liest sie Vibe selbst über [Hooks](../how-to/29-vibe-anbinden.md#2-hooks-eintragen) ein. Was gelesen wird und was nicht: [Design](../explanation/design.md#vibe).
+Die Mistral Vibe CLI als weitere Harness, seit v1.19.0 ([#574](https://github.com/seletz/total-recall/issues/574)). Gelesen wird nur; in das Verzeichnis von Vibe wird nie geschrieben. `ingest --all` liest alle Sessions, ebenso jeder `SessionStart`-Hook von Claude Code; laufend liest sie Vibe selbst über [Hooks](../how-to/29-vibe-anbinden.md#2-hooks-eintragen) ein. Anleitung: [Vibe anbinden](../how-to/29-vibe-anbinden.md). Was gelesen wird und was nicht: [Design](../explanation/design.md#vibe), [Datenschutz](../explanation/datenschutz.md#vibe).
 
 `enabled`
 :   Vibe einlesen: jede Session unter `logs/session/unified` in einem der `homes`, Subagenten eingeschlossen. Default: `false`.

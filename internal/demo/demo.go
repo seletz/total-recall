@@ -41,6 +41,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
+	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture"
@@ -123,6 +124,10 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
+	vibeHome, err := writeVibe(tmp)
+	if err != nil {
+		return Summary{}, err
+	}
 	// The second login's projects dir; its memory is written after the
 	// replay, so the scans of the earlier states do not see it.
 	accounts := filepath.Join(tmp, "accounts", "arbeit", "projects")
@@ -145,12 +150,13 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	git := Git()
 	deps := ingest.Deps{
 		Store: st,
-		// Cowork right after Claude Code: the sequence numbers end with
+		// Cowork right after Claude Code, Vibe not last: the sequence numbers end with
 		// the OpenCode sessions, as before Cowork joined (the analytics
 		// tests hold back the last events of a session).
 		Adapters: []harness.Adapter{claude.New(projects, claude.WithProjectsDirs(accounts), claude.WithFileHistoryDir(fileHistoryDir(projects))),
 			cowork.New(coworkDir),
 			claudeai.New([]string{aiExport}, claudeai.WithProjectFolders(claudeAIFolders())),
+			vibe.New([]string{vibeHome}, vibe.WithClock(func() time.Time { return Now })),
 			crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)),
 			opencode.New(openCodeDB, opencode.WithClock(func() time.Time { return Now }))},
 		StoreRaw:    true,
@@ -188,7 +194,7 @@ func Build(ctx context.Context, path string) (Summary, error) {
 	if err := st.Close(); err != nil {
 		return Summary{}, fmt.Errorf("demo: %w", err)
 	}
-	moves := [][2]string{{projects, Projects}, {accounts, AccountProjects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}, {aiExport, ClaudeAIExport}}
+	moves := [][2]string{{projects, Projects}, {accounts, AccountProjects}, {filepath.Join(tmp, "crush"), Home + "/src"}, openCodeMove(openCodeDB), {coworkDir, CoworkDir}, {aiExport, ClaudeAIExport}, {vibeHome, VibeHome}}
 	// The memory keeps its root with symbolic links resolved (macOS: /var
 	// is /private/var).
 	for _, m := range [][2]string{{projects, Projects}, {accounts, AccountProjects}, {coworkDir, CoworkDir}} {

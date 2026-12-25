@@ -1,0 +1,36 @@
+ total-recall            updated 10:00:00             [1 search] › session  2 stats   3 activity   4 config   5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Missweisung am Standort einrechnen                                           vibe:5e1f0a01-0001-4000-8000-000000000001
+ mara/kompass  2026-08-07 17:05 – 17:11 (6m)  3 human  7 agent  tenant acme
+ tokens 42600 input (35400 cached), 1380 output (sum of the session, Vibe)
+── 1/16 events · hit 1/1 · top · tools ─────────────────────────────────────────────────────────────────────────────────
+── 2026-08-07 17:05:01  human
+Der angezeigte Kurs weicht um drei Grad ab. Rechne die Missweisung am Standort ein.
+
+── 2026-08-07 17:05:09  agent
+Ich sehe nach, wo der Kurs berechnet wird.
+
+── 2026-08-07 17:05:10  tool_use file_system.read_file
+nav/bearing.go
+
+── 2026-08-07 17:05:10  tool (tool_result)
+func Bearing(a, b Point) float64 {
+    return deg(math.Atan2(dy, dx))
+}
+
+── 2026-08-07 17:05:46  tool_use file_system.edit
+nav/bearing.go
+
+── 2026-08-07 17:05:46  tool (tool_result)
+Edited nav/bearing.go
+
+── 2026-08-07 17:05:51  tool_use file_system.bash
+go test ./nav/...
+
+── 2026-08-07 17:05:51  tool (tool_result)
+ok      kompass/nav    0.214s
+
+── 2026-08-07 17:06:01  agent
+Der Kurs rechnet jetzt die Missweisung ein, die Tabelle hat einen Wert je Breitengrad. Alles läuft durch.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • esc back • 1 search • 2 stats • ? help • q quit

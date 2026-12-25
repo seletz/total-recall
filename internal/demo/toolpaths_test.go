@@ -9,7 +9,7 @@ import (
 
 // noPathTools are the tools of the demo archive whose argument is no path
 // and no command; every other tool call must be found by --path (#582).
-const noPathTools = `('Agent', 'Task', 'agent', 'task', 'SendMessage', 'WebFetch', 'WebSearch', 'web_search', 'Skill')`
+const noPathTools = `('agents.spawn', 'Agent', 'Task', 'agent', 'task', 'SendMessage', 'WebFetch', 'WebSearch', 'web_search', 'Skill')`
 
 // TestToolPathsAllHarnesses: the default scope of stats --tools --path
 // finds the file and command calls of every harness.
@@ -31,7 +31,7 @@ func TestToolPathsAllHarnesses(t *testing.T) {
 	if sum != all.Total {
 		t.Errorf("sum of the tools %d, total %d", sum, all.Total)
 	}
-	for _, h := range []string{"claude", "crush", "opencode", "cowork"} {
+	for _, h := range []string{"claude", "crush", "opencode", "cowork", "vibe"} {
 		n := count(t, db, `SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id
 			WHERE s.harness = ? AND e.kind = 'tool_use' AND e.tool_name NOT IN `+noPathTools+` AND e.text LIKE '{%'`, h)
 		if n != 0 {
@@ -41,6 +41,8 @@ func TestToolPathsAllHarnesses(t *testing.T) {
 	for _, tc := range []struct{ harness, path string }{
 		{"crush", "sensor/rain.go"},
 		{"crush", "grafana/wetter.json"},
+		{"vibe", "nav/bearing.go"},
+		{"vibe", "trip/entry.go"},
 		{"opencode", "export/pdf.go"},
 		{"opencode", "import/tacho.go"},
 		{"opencode", "fahrtenbuch check"},

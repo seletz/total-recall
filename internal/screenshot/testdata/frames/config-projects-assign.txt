@@ -3,9 +3,9 @@
  status settings [projects] tenants actions setup                                    ~/.config/total-recall/config.toml
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    NAME                     DESCRIPTION                      SESSIONS  MATCH
-▸ ■ kompass                  Wanderkarten, alle Repositories       326  https://git.invalid/mara/kompass*, ~/src/kompas…
+▸ ■ kompass                  Wanderkarten, alle Repositories       328  https://git.invalid/mara/kompass*, ~/src/kompas…
   ■ wetterwarte              Messstation und Auswertung            221  https://git.invalid/mara/wetterwarte
-  ■ fahrtenbuch                                                     93  https://git.invalid/mara/fahrtenbuch
+  ■ fahrtenbuch                                                     94  https://git.invalid/mara/fahrtenbuch
 
    UNMATCHED                SESSIONS  LAST         PATH
   /home/mara/notizen             60  12d17h ago   /home/mara/notizen
@@ -30,7 +30,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- kompass  #4e79a7  matches 1 path · 326 sessions: kompass
+ kompass  #4e79a7  matches 1 path · 328 sessions: kompass
  add "https://git.invalid/mara/dotfiles" to the marked project? enter confirms, esc cancels
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ↑/↓ move • enter edit / run • esc back • ^c quit

@@ -83,8 +83,8 @@ func TestChangesPass(t *testing.T) {
 	acme := url.Values{"tenant": {"acme"}}
 	whole, _ := pass(t, h, acme, "", "5000")
 	paged, _ := pass(t, h, acme, "", "37")
-	if len(whole) != 414 || len(paged) != len(whole) {
-		t.Fatalf("acme: %d entries in one page, %d in pages of 37; the demo has 414", len(whole), len(paged))
+	if len(whole) != 417 || len(paged) != len(whole) {
+		t.Fatalf("acme: %d entries in one page, %d in pages of 37; the demo has 417", len(whole), len(paged))
 	}
 	for i := range whole {
 		if whole[i].SessionID != paged[i].SessionID || whole[i].Revision != paged[i].Revision {
@@ -213,8 +213,8 @@ func TestChangesExpired(t *testing.T) {
 	}
 	// From the beginning, over several pages: goes through.
 	all, _ := pass(t, h, acme, "", "50")
-	if len(all) != 413 {
-		t.Errorf("after the prune %d entries, want 413", len(all))
+	if len(all) != 416 {
+		t.Errorf("after the prune %d entries, want 416", len(all))
 	}
 }
 

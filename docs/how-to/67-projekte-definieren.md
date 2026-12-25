@@ -76,21 +76,21 @@ total-recall config projects --preview --name notizen --match '~/notizen'   # En
 
 ```text
 PROJECT  SESSIONS  PATHS  MATCH
-kompass  326       1      ~/src/kompass*, https://git.invalid/mara/kompass
+kompass  328       1      ~/src/kompass*, https://git.invalid/mara/kompass
 
 PATH                        SESSIONS  PROJECT
-/home/mara/src/kompass      326       kompass
+/home/mara/src/kompass      328       kompass
 /home/mara/src/wetterwarte  221       -
-/home/mara/src/fahrtenbuch  93        -
+/home/mara/src/fahrtenbuch  94        -
 /home/mara/notizen          60        -
 /home/mara/dotfiles         51        -
 /claude.ai                  1         -
 /claude.ai/Reiseplanung     1         -
 
-753 sessions in 7 paths; 427 sessions in 6 paths without a project
+756 sessions in 7 paths; 428 sessions in 6 paths without a project
 ```
 
-Die Sessions der Definitionen und die ohne Projekt ergeben zusammen alle Sessions (753 im Demo-Archiv). Mit `--json` kommen dazu `problem` und die Vorschau mit dem, was eine frühere Definition dem Entwurf wegnimmt. Wie viel je Projekt gearbeitet wurde, zeigt [`stats --workday --projects`](../reference/10-befehle.md#stats-workday): je Tag die gezählten Events je Projekt.
+Die Sessions der Definitionen und die ohne Projekt ergeben zusammen alle Sessions (756 im Demo-Archiv). Mit `--json` kommen dazu `problem` und die Vorschau mit dem, was eine frühere Definition dem Entwurf wegnimmt. Wie viel je Projekt gearbeitet wurde, zeigt [`stats --workday --projects`](../reference/10-befehle.md#stats-workday): je Tag die gezählten Events je Projekt.
 
 ## In der TUI
 

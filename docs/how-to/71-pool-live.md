@@ -150,12 +150,12 @@ total-recall push
                  SENT
 target           https://central.example:8787
 changesets       9
-sessions         650
-events           15114
-meta records     13
+sessions         654
+events           15142
+meta records     18
 memory versions  0
 blobs            2 (1.2 KiB)
-new centrally    15114 events, 650 sessions
+new centrally    15142 events, 654 sessions
 ```
 
 Ein zweiter Push findet nichts Neues und schickt nur ein leeres Changeset; damit prüft er Token und Erreichbarkeit:
@@ -211,9 +211,9 @@ push                     https://central.example:8787  last 2026-12-01 15:09  (0
 Auf der Zentrale je Host zuletzt gesehen, Lieferungen, Events und die Abweichung der Uhr:
 
 ```text
-sessions                 951
-events                   22026
-pool host                host-a  seen 0s ago, 8 deliveries, 15114 events, clock 0s
+sessions                 955
+events                   22054
+pool host                host-a  seen 0s ago, 8 deliveries, 15142 events, clock 0s
 pool host                host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
 ```
 

@@ -15,6 +15,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
+	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -161,7 +162,12 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 	if err != nil {
 		return p, err
 	}
-	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, coworkAll, aiAll, filepath.Join(tmp, "locks-all")); err != nil {
+	// And the Vibe sessions.
+	vibeAll, err := writeVibe(filepath.Join(tmp, "all"))
+	if err != nil {
+		return p, err
+	}
+	if _, err := ingestPool(ctx, p.All, "", PoolArchiveID("all"), projects, crushAll, openCodeAll, coworkAll, aiAll, vibeAll, filepath.Join(tmp, "locks-all")); err != nil {
 		return p, err
 	}
 	for _, h := range PoolHosts {
@@ -175,7 +181,7 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 				return p, err
 			}
 		}
-		openCodeDB, coworkDir, aiExport := "", "", ""
+		openCodeDB, coworkDir, aiExport, vibeHome := "", "", "", ""
 		if h == "host-a" {
 			if openCodeDB, err = writeOpenCode(filepath.Join(tmp, h)); err != nil {
 				return p, err
@@ -186,9 +192,12 @@ func BuildPool(ctx context.Context, dir string) (Pool, error) {
 			if aiExport, err = writeClaudeAI(filepath.Join(tmp, h)); err != nil {
 				return p, err
 			}
+			if vibeHome, err = writeVibe(filepath.Join(tmp, h)); err != nil {
+				return p, err
+			}
 		}
 		a := PoolArchive{Host: h, Path: filepath.Join(dir, h+".db")}
-		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, coworkDir, aiExport, filepath.Join(tmp, "locks-"+h)); err != nil {
+		if a.Summary, err = ingestPool(ctx, a.Path, h, PoolArchiveID(h), projects, crushData, openCodeDB, coworkDir, aiExport, vibeHome, filepath.Join(tmp, "locks-"+h)); err != nil {
 			return p, err
 		}
 		p.Hosts = append(p.Hosts, a)
@@ -268,8 +277,8 @@ func buildCentral(ctx context.Context, p Pool) error {
 // Crush databases written by writeCrush there, with openCodeDB the OpenCode
 // database written by writeOpenCode, with coworkDir the Cowork sessions
 // written by writeCowork, with aiExport the claude.ai export written by
-// writeClaudeAI.
-func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, coworkDir, aiExport, locks string) (Summary, error) {
+// writeClaudeAI, with vibeHome the Vibe sessions written by writeVibe.
+func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCodeDB, coworkDir, aiExport, vibeHome, locks string) (Summary, error) {
 	for _, f := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 			return Summary{}, fmt.Errorf("demo: %w", err)
@@ -303,6 +312,10 @@ func ingestPool(ctx context.Context, path, host, id, projects, crushData, openCo
 	if aiExport != "" {
 		deps.Adapters = append(deps.Adapters, claudeai.New([]string{aiExport}, claudeai.WithProjectFolders(claudeAIFolders())))
 		moves = append(moves, [2]string{aiExport, ClaudeAIExport})
+	}
+	if vibeHome != "" {
+		deps.Adapters = append(deps.Adapters, vibe.New([]string{vibeHome}, vibe.WithClock(func() time.Time { return Now })))
+		moves = append(moves, [2]string{vibeHome, VibeHome})
 	}
 	if crushData != "" {
 		deps.Adapters = append(deps.Adapters, crush.New(crushData, crush.WithClock(func() time.Time { return Now }), crush.WithFileHistory(true)))

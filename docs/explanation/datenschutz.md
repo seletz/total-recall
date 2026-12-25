@@ -29,6 +29,18 @@ Je **Meta-Record** (seit Schema v7, Tabelle [`session_meta`](../reference/40-sch
 
 Nicht gespeichert werden der API-Request-Cache der Harness (`api-request`, `api-request-blob`: wiederholt nur die Nachrichten), `last-prompt` und die Kataloge und Erinnerungen der Harness (sieben Attachment-Subtypen, siehe [Design](design.md#session_meta)).
 
+### Mistral Vibe { #vibe }
+
+Aus [Vibe](../how-to/29-vibe-anbinden.md) (standardmäßig aus) werden nur die Sessions gelesen: Nachrichten, Tool-Aufrufe mit Ergebnis, eingefügte Bilder, als Meta-Records die Denkblöcke des Modells und der Stand der Session (Titel, Verzeichnisse, Modell, Herkunft, Summe der verbrauchten Tokens). Text und Rohzeilen werden maskiert wie bei jeder Harness, mit denselben Grenzen.
+
+**Nicht übernommen wird**, was Vibe daneben speichert:
+
+- **Zugangsdaten:** `~/.vibe/.env` mit den API-Schlüsseln wird nie geöffnet. Aus `config.toml` und `config.d` verwendet `total-recall` nur den Abschnitt `[session_logging]` (wo die Sessions liegen), sonst nichts, und die Setup-Prüfung liest `hooks.toml`.
+- **Systemprompt und Einstellungen** (`runtime-state.json`) sowie der **Benutzername** (`meta.json`): Sie stehen in Dateien, die gelesen werden, kommen aber nicht ins Archiv.
+- **Modellkontext** (`checkpoint.json`): Die Datei wird nicht geöffnet.
+
+Ein Test im Quellcode prüft das. Der Benutzername kann trotzdem in Pfaden stehen (`/home/<name>/…`), und was in einer Nachricht oder einer Tool-Ausgabe steht, wird archiviert: Gibt ein Agent eine `.env`-Datei aus, schützt nur die [Maskierung](#maskierung-von-geheimnissen).
+
 ### Projekt-Gedächtnis { #gedaechtnis }
 
 Das **Projekt-Gedächtnis** der Harness (seit Schema v8, [`memory`](../reference/10-befehle.md#memory)): bei Claude Code die Markdown-Dateien in `~/.claude/projects/<projekt>/memory/`, die der Agent über dich, deine Vorlieben, Korrekturen und die Projekte anlegt. **Sie enthalten oft persönliche Notizen**: wie du arbeitest, wem du was zugesagt hast, Namen von Kollegen und Kunden, Einschätzungen. total-recall archiviert jede Fassung und auch gelöschte Dateien; was der Agent vergessen soll und deshalb löscht, bleibt im Archiv (und in seinen Backups). Der Inhalt wird vor dem Speichern **maskiert** wie der Text der Events, mit denselben Grenzen; ein Passwort in Fließtext erkennt die Maskierung nicht. Durchsuchbar ist nur die aktuelle Fassung (`memory --grep`), ältere bleiben über `memory --history` und `blob` lesbar. Abschaltbar mit `ingest.store_memory = false`; was schon archiviert ist, bleibt dann im Archiv.

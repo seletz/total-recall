@@ -1,6 +1,6 @@
 // Package vibestore writes small synthetic session stores in the format of
 // the Mistral Vibe CLI (mistral.vibe.unified-session-store/v1, minor 10, as
-// written by 3.2.7), for tests. The format is described in
+// written by 3.2.7), for tests and the demo archive. The format is described in
 // docs/explanation/vibe-format.md. The content is invented; it never contains
 // real session data.
 //
@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -61,9 +62,20 @@ type Session struct {
 	StartedBy string
 	// ImportedFrom names the other harness an imported session is from.
 	ImportedFrom string
+	// Start is when the session began, the first entry comes one second
+	// later; zero means the package's Start.
+	Start time.Time
+	// Model is the name of the model; "" means kompass-modell-1.
+	Model string
+	// Call is what every answer used; zero means 1200 tokens of input, 1000
+	// of them cached, and 80 of output.
+	Call Usage
 	// Gzip writes the chunks compressed, as store_format_minor 11 may.
 	Gzip bool
 }
+
+// Usage is what a call of the model used. Input includes Cached.
+type Usage struct{ Input, Cached, Output int }
 
 // Store is a session store that a test goes on writing like Vibe does:
 // entries are added in memory, Publish writes them as the next generation.
@@ -81,8 +93,20 @@ type Store struct {
 
 // New returns an empty store below saveDir ([session_logging] save_dir).
 func New(saveDir string, s Session) *Store {
-	return &Store{saveDir: saveDir, session: s, clock: Start, cwd: s.Cwd}
+	if s.Start.IsZero() {
+		s.Start = Start
+	}
+	if s.Model == "" {
+		s.Model = "kompass-modell-1"
+	}
+	if s.Call == (Usage{}) {
+		s.Call = Usage{Input: 1200, Cached: 1000, Output: 80}
+	}
+	return &Store{saveDir: saveDir, session: s, clock: s.Start, cwd: s.Cwd}
 }
+
+// Wait lets d pass before the next entry.
+func (s *Store) Wait(d time.Duration) { s.clock = s.clock.Add(d) }
 
 // Dir is the session directory, the transcript_path of a hook.
 func (s *Store) Dir() string { return filepath.Join(s.saveDir, "unified", s.session.ID) }
@@ -128,6 +152,11 @@ func (s *Store) Answer(t string) {
 		"turnId": s.turn(), "content": text(t), "outcome": map[string]any{"type": "committed"}})
 }
 
+// Think adds a thinking block of the model.
+func (s *Store) Think(t string) {
+	s.Add(Entry{"type": "reasoning", "id": "reasoning-" + s.action(), "turnId": s.turn(), "text": t, "summary": []any{}})
+}
+
 // Turn adds a message of the user and its answer.
 func (s *Store) Turn(user, answer string) {
 	s.User(user)
@@ -165,11 +194,22 @@ func (s *Store) Tool(name string, input map[string]any, output string) Entry {
 // Spawn adds the start of the subagent with this session ID and its result.
 // The session of the subagent is a store of its own.
 func (s *Store) Spawn(childID, name, task, output string) {
+	s.StartAgent(childID, name, task)
+	s.AgentResult(childID, name, output)
+}
+
+// StartAgent adds the call that starts a subagent; Vibe goes on while the
+// subagent works.
+func (s *Store) StartAgent(childID, name, task string) {
 	s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "turnId": s.turn(), "title": "agents.spawn",
 		"toolCallId": fmt.Sprintf("typescript:1:call%05d:0:tool:0", s.actions),
 		"detail": map[string]any{"kind": "subagent", "toolName": "agents.spawn", "agentName": name,
 			"childSessionId": childID, "input": map[string]any{"agent": "explore", "task": task}},
 		"state": map[string]any{"status": "completed", "output": map[string]any{"type": "success", "content": []any{}}}})
+}
+
+// AgentResult adds what the subagent answered.
+func (s *Store) AgentResult(childID, name, output string) {
 	s.Add(Entry{"type": "agent_result", "id": "agent-result-subagent:" + childID + ":" + name + ":1:completed",
 		"agentPath": "/root/" + name, "childSessionId": childID, "outcome": "completed", "output": output})
 }
@@ -240,12 +280,43 @@ func (s *Store) Summarize(entryID string, upTo bool, summary string) {
 	}
 }
 
-// usage is what n calls used; every call of the fixture costs the same.
-func usage(n int, in, cached, out, total string) map[string]any {
-	return map[string]any{in: 1200 * n, cached: 1000 * n, out: 80 * n, total: 1280 * n}
+// usage is what n calls used; every call of a session costs the same.
+func (s *Store) usage(n int, in, cached, out, total string) map[string]any {
+	c := s.session.Call
+	return map[string]any{in: c.Input * n, cached: c.Cached * n, out: c.Output * n, total: (c.Input + c.Output) * n}
 }
 
-func encode(t testing.TB, v any) []byte {
+// failer is the part of testing.TB the functions that write use, so that
+// Write works without a test.
+type failer interface {
+	Helper()
+	Fatal(args ...any)
+}
+
+// thrower is the failer of Write: Fatal panics with a writeError.
+type thrower struct{}
+
+type writeError struct{ error }
+
+func (thrower) Helper()           {}
+func (thrower) Fatal(args ...any) { panic(writeError{errors.New(fmt.Sprint(args...))}) }
+
+// Write is Publish for a program: it returns the error.
+func (s *Store) Write() (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			we, ok := r.(writeError)
+			if !ok {
+				panic(r)
+			}
+			err = fmt.Errorf("vibestore: %w", we.error)
+		}
+	}()
+	s.publish(thrower{})
+	return nil
+}
+
+func encode(t failer, v any) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
@@ -257,7 +328,7 @@ func encode(t testing.TB, v any) []byte {
 }
 
 // write stores a document and returns the SHA-256 of it without the newline.
-func write(t testing.TB, path string, b []byte) string {
+func write(t failer, path string, b []byte) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -268,7 +339,7 @@ func write(t testing.TB, path string, b []byte) string {
 	return sum(b)
 }
 
-func compress(t testing.TB, b []byte) []byte {
+func compress(t failer, b []byte) []byte {
 	t.Helper()
 	var z bytes.Buffer
 	w := gzip.NewWriter(&z)
@@ -292,13 +363,18 @@ func sum(b []byte) string {
 // removes the chunks no kept manifest names.
 func (s *Store) Publish(t testing.TB) {
 	t.Helper()
+	s.publish(t)
+}
+
+func (s *Store) publish(t failer) {
+	t.Helper()
 	dir := s.Dir()
 	var lines []byte
 	for i, id := range s.journal {
 		lines = append(lines, encode(t, map[string]any{"type": "action_result", "sequence": s.sequence + 1 + i,
 			"recovery_journal_record_version": 1, "payload": map[string]any{"action_id": id, "state": "succeeded",
 				"result": map[string]any{"action_id": id, "type": "completion_succeeded", "result": map[string]any{
-					"finish_reason": "stop", "usage": usage(1, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}}}})...)
+					"finish_reason": "stop", "usage": s.usage(1, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}}}})...)
 	}
 	s.journal = nil
 	write(t, filepath.Join(dir, "journal", fmt.Sprintf("%016d.jsonl", s.sequence+1)), lines)
@@ -328,8 +404,8 @@ func (s *Store) Publish(t testing.TB) {
 		"session_id": s.session.ID, "snapshot_sequence": s.sequence,
 		"snapshot": map[string]any{"format": "harness.public-session-state/v1", "history": map[string]any{"entries": []any{}},
 			"session": map[string]any{"id": s.session.ID, "parentSessionId": parent, "rootSessionId": root,
-				"createdAt": Start.UnixMilli(), "updatedAt": s.clock.UnixMilli(),
-				"tokenUsage": usage(s.calls, "inputTokens", "cachedInputTokens", "outputTokens", "totalTokens")}}}))
+				"createdAt": s.session.Start.UnixMilli(), "updatedAt": s.clock.UnixMilli(),
+				"tokenUsage": s.usage(s.calls, "inputTokens", "cachedInputTokens", "outputTokens", "totalTokens")}}}))
 	depth := 0
 	if s.session.Kind == "subagent" {
 		depth = 1
@@ -342,7 +418,7 @@ func (s *Store) Publish(t testing.TB) {
 	checkpoint := write(t, filepath.Join(gen, "checkpoint.json"), encode(t, map[string]any{"checkpoint_version": 1}))
 	manifest := write(t, filepath.Join(gen, "manifest.json"), encode(t, map[string]any{
 		"manifest_version": 1, "session_id": s.session.ID, "generation": generation, "snapshot_sequence": s.sequence,
-		"created_at": s.clock.Format(time.RFC3339), "execution_state": "quiescent",
+		"created_at": s.clock.UTC().Format(time.RFC3339), "execution_state": "quiescent",
 		"projection_state":         map[string]any{"path": "projection-state.json", "sha256": projection, "chunks": chunks},
 		"runtime_state":            map[string]any{"path": "runtime-state.json", "sha256": runtime, "chunks": nil},
 		"checkpoint":               map[string]any{"path": "checkpoint.json", "sha256": checkpoint, "chunks": []any{}, "checkpoint_version": 1},
@@ -374,7 +450,7 @@ func (s *Store) metadata() map[string]any {
 	return m
 }
 
-func (s *Store) writeMeta(t testing.TB, parent any) {
+func (s *Store) writeMeta(t failer, parent any) {
 	t.Helper()
 	source := "auto"
 	if s.session.Renamed {
@@ -382,15 +458,15 @@ func (s *Store) writeMeta(t testing.TB, parent any) {
 	}
 	write(t, filepath.Join(s.Dir(), "meta.json"), encode(t, map[string]any{
 		"session_id": s.session.ID, "parent_session_id": parent, "runtime": "local",
-		"start_time": Start.Format(time.RFC3339), "end_time": s.clock.Format(time.RFC3339),
+		"start_time": s.session.Start.UTC().Format(time.RFC3339), "end_time": s.clock.UTC().Format(time.RFC3339),
 		"title": s.session.Title, "title_source": source, "username": "mara", "archived_at": nil, "git_branch": nil, "git_commit": nil,
 		"origin_directory": s.session.Cwd, "environment": map[string]any{"working_directory": s.cwd},
-		"config":      map[string]any{"active_model": "kompass-modell", "model_name": "kompass-modell-1"},
-		"token_usage": usage(s.calls, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}))
+		"config":      map[string]any{"active_model": "kompass-modell", "model_name": s.session.Model},
+		"token_usage": s.usage(s.calls, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}))
 }
 
 // collect removes what the newest two generations do not need.
-func (s *Store) collect(t testing.TB) {
+func (s *Store) collect(t failer) {
 	t.Helper()
 	for _, sub := range []string{"generations", "journal"} {
 		es, err := os.ReadDir(filepath.Join(s.Dir(), sub))
