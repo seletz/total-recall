@@ -113,9 +113,9 @@ func (s *Store) action() string {
 }
 
 // User adds the message that starts a turn.
-func (s *Store) User(t string) {
+func (s *Store) User(t string) Entry {
 	n := len(s.entries)
-	s.Add(Entry{"type": "message", "id": fmt.Sprintf("message-%s-%03d", s.session.ID[len(s.session.ID)-4:], n),
+	return s.Add(Entry{"type": "message", "id": fmt.Sprintf("message-%s-%03d", s.session.ID[len(s.session.ID)-4:], n),
 		"role": "user", "source": "turn_start", "turnId": fmt.Sprintf("turn-%03d", n), "content": text(t)})
 }
 
@@ -145,8 +145,8 @@ func (s *Store) turn() any {
 
 // Bash adds a finished shell call of the model: one entry holds the call and
 // its result.
-func (s *Store) Bash(command, output string) {
-	s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "turnId": s.turn(), "title": "file_system.bash",
+func (s *Store) Bash(command, output string) Entry {
+	return s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "turnId": s.turn(), "title": "file_system.bash",
 		"toolCallId": fmt.Sprintf("call%05d", s.actions),
 		"detail": map[string]any{"kind": "tool", "toolName": "file_system.bash",
 			"input": map[string]any{"command": command, "timeout_seconds": 120}},
@@ -212,6 +212,32 @@ func (s *Store) Rewind(entryID string) {
 	s.entries = s.entries[:i:i]
 	s.Add(Entry{"type": "checkpoint", "id": "checkpoint-rewind-" + entryID, "kind": "rewind",
 		"message": "Conversation rewound", "details": map[string]any{"entryId": entryID, "inplace": true, "restoreFiles": false}})
+}
+
+// Summarize replaces a side of the user message with the ID by a summary, as
+// "summarize from here" and "summarize up to here" of /rewind do. The
+// checkpoint of the latter stands first and is dated just before the
+// message; its updatedAt is the time of the cut.
+func (s *Store) Summarize(entryID string, upTo bool, summary string) {
+	i := slices.IndexFunc(s.entries, func(e Entry) bool { return e["id"] == entryID })
+	if i < 0 {
+		panic("vibestore: no entry " + entryID)
+	}
+	anchor, kept, scope := s.entries[i], slices.Clone(s.entries[i:]), "from_here"
+	s.entries = s.entries[:i:i]
+	s.clock = s.clock.Add(time.Second)
+	cut := s.clock.UnixMilli()
+	e := Entry{"type": "checkpoint", "id": fmt.Sprintf("checkpoint-summary-%s-%d", entryID, cut), "kind": "summary",
+		"message": "Conversation summarized", "createdAt": cut, "updatedAt": cut}
+	if upTo {
+		scope, s.entries = "up_to_here", nil
+		e["createdAt"] = anchor["createdAt"].(int64) - 1
+	}
+	e["details"] = map[string]any{"entryId": entryID, "summary": summary, "scope": scope}
+	s.Add(e)
+	if upTo {
+		s.entries = append(s.entries, kept...)
+	}
 }
 
 // usage is what n calls used; every call of the fixture costs the same.

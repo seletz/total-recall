@@ -11,8 +11,8 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"slices"
-	"strings"
 )
 
 const (
@@ -33,6 +33,15 @@ const (
 // errFormat is the error of a session in a format the adapter cannot read.
 var errFormat = errors.New("unknown store format")
 
+// formatError is errFormat with the CURRENT that says so.
+type formatError struct{ cur currentDoc }
+
+func (e formatError) Error() string {
+	return fmt.Sprintf("%v %s, minor %d", errFormat, e.cur.Format, e.cur.Minor)
+}
+
+func (e formatError) Unwrap() error { return errFormat }
+
 // Types and marks of the entries of the history.
 const (
 	typeMessage    = "message"
@@ -41,14 +50,20 @@ const (
 	typeCheckpoint = "checkpoint"
 	typeNotice     = "notice"
 
-	importedPrefix        = "imported-"
-	importedSummaryPrefix = "checkpoint-summary-imported-"
+	// kindSummary is the kind of the checkpoint that stands for a part of
+	// the conversation the user had summarized.
+	kindSummary = "summary"
 )
+
+// importedID matches the IDs of copied entries. The checkpoint of a cut at
+// a copied message has a longer one.
+var importedID = regexp.MustCompile(`^(checkpoint-summary-)?imported-[0-9]+$`)
 
 // entry is one entry of the history: the fields all have, and its JSON.
 type entry struct {
 	ID               string `json:"id"`
 	Type             string `json:"type"`
+	Kind             string `json:"kind"` // of a checkpoint
 	CreatedAt        int64  `json:"createdAt"`
 	UpdatedAt        int64  `json:"updatedAt"`
 	GenerationStatus string `json:"generationStatus"`
@@ -65,9 +80,10 @@ func (e *entry) UnmarshalJSON(b []byte) error {
 }
 
 // imported reports whether the entry is a copy from another session.
-func (e entry) imported() bool {
-	return strings.HasPrefix(e.ID, importedPrefix) || strings.HasPrefix(e.ID, importedSummaryPrefix)
-}
+func (e entry) imported() bool { return importedID.MatchString(e.ID) }
+
+// summary reports whether the entry stands for a summarized part.
+func (e entry) summary() bool { return e.Type == typeCheckpoint && e.Kind == kindSummary }
 
 // unfinished reports whether Vibe is still writing the entry.
 func (e entry) unfinished() bool { return e.GenerationStatus == "in_progress" }
@@ -126,6 +142,7 @@ type runtimeDoc struct {
 }
 
 type metaDoc struct {
+	Runtime         string `json:"runtime"`
 	Title           string `json:"title"`
 	TitleSource     string `json:"title_source"`
 	StartedBy       string `json:"started_by_session_id"`
@@ -146,7 +163,8 @@ type metaDoc struct {
 }
 
 // state is one consistent state of a session. entries may lack entries
-// from the start that are older than the cursor it was loaded for.
+// that are older than the cursor it was loaded for, but not a summary at
+// the start.
 type state struct {
 	projection projectionDoc
 	runtime    runtimeDoc
@@ -202,7 +220,7 @@ func (a *Adapter) load(ctx context.Context, dir string, cursor int64) (*state, e
 			return nil, err
 		}
 		if cur.Format != StoreFormat || cur.Minor > MaxStoreFormatMinor || cur.Layout == "log" || cur.Generation == "" {
-			return nil, fmt.Errorf("%w %s, minor %d", errFormat, cur.Format, cur.Minor)
+			return nil, formatError{cur}
 		}
 		st, err := a.loadGeneration(ctx, dir, cur.Generation, cursor)
 		switch {
@@ -247,6 +265,15 @@ func (a *Adapter) loadGeneration(ctx context.Context, dir, generation string, cu
 		if slices.ContainsFunc(parts[len(parts)-1], func(e entry) bool {
 			return e.Type != typeNotice && e.CreatedAt < cursor-1
 		}) {
+			// Except for the summary of all before a message: it takes the
+			// first place, dated just before that message.
+			first, err := a.readChunk(dir, filepath.Base(manifest.Projection.Chunks[0]))
+			if err != nil {
+				return nil, err
+			}
+			if len(first) > 0 && first[0].summary() {
+				parts = append(parts, first[:1])
+			}
 			break
 		}
 		if err := ctx.Err(); err != nil {

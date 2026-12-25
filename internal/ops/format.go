@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/harness"
+	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
 )
 
@@ -118,6 +119,9 @@ func FormatReport(w io.Writer, r harness.FormatReport) {
 	}
 	if len(vs) == 0 {
 		vs = []string{"none"}
+		if r.Harness == vibe.HarnessName {
+			vs = []string{"not stored in the sessions"}
+		}
 	}
 	p("versions (newest first): %s\n", strings.Join(vs, ", "))
 	section := func(title string, m map[string]*harness.Finding) {
@@ -147,8 +151,30 @@ func FormatReport(w io.Writer, r harness.FormatReport) {
 	if r.Clean() {
 		p("no unknown record types, content blocks or missing fields\n")
 	} else {
-		p("\nfindings: the adapter may need an update (see docs: Hooks, \"Nach einem Claude-Code-Update\")\n")
+		see := `Hooks, "Nach einem Claude-Code-Update"`
+		if r.Harness == vibe.HarnessName {
+			see = `Befehle, "doctor"`
+		}
+		p("\nfindings: the adapter may need an update (see docs: %s)\n", see)
 	}
+	var left []string
+	for _, k := range skipped {
+		if n := r.Skipped[k.key]; n > 0 {
+			left = append(left, fmt.Sprintf("%d %s", n, k.text))
+		}
+	}
+	if len(left) > 0 {
+		p("skipped: %s (not read, no finding)\n", strings.Join(left, ", "))
+	}
+	for _, n := range r.Notes {
+		p("note: %s\n", n)
+	}
+}
+
+// skipped are the reasons of FormatReport.Skipped, in the order printed.
+var skipped = []struct{ key, text string }{
+	{"old_format", "old format"}, {"imported", "imported only"},
+	{"target_runtime", "target runtime"}, {"newer_format", "newer store format"},
 }
 
 func sortedKeys(m map[string]*harness.Finding) []string {

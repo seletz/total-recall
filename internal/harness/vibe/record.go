@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 // the tool name of a command the user ran with "!".
 const (
 	kindSubagent = "subagent"
+	kindFork     = "fork"
 	kindShell    = "shell"
 	manualShell  = "shell"
 )
@@ -64,9 +67,12 @@ type messageEntry struct {
 
 type effectEntry struct {
 	Detail struct {
-		Kind     string          `json:"kind"`
-		ToolName string          `json:"toolName"`
-		Input    json.RawMessage `json:"input"`
+		Kind     string `json:"kind"`
+		ToolName string `json:"toolName"`
+		// AgentName and ChildSessionID are those of a subagent.
+		AgentName      string          `json:"agentName"`
+		ChildSessionID string          `json:"childSessionId"`
+		Input          json.RawMessage `json:"input"`
 	} `json:"detail"`
 	State struct {
 		Status     string          `json:"status"`
@@ -133,9 +139,14 @@ func (r *reader) record(e entry, at int64) model.Record {
 	if out, xs, err := blobref.Extract(e.raw, attachmentRule); err == nil {
 		raw, atts = string(out), xs
 	}
-	// Vibe derives the ID of an effect from the call; two sessions can
-	// have the same.
+	// Vibe derives the ID of an effect from the ID the provider gave the
+	// call: two sessions can have the same, and so can two calls of one
+	// session when a rewind dropped the first. The archive keeps both; the
+	// creation time, which Vibe never changes, tells them apart.
 	id := r.facts.ID + "#" + e.ID
+	if e.Type == typeEffect {
+		id += "@" + strconv.FormatInt(e.CreatedAt, 10)
+	}
 	base := model.Event{ID: id, SessionID: r.facts.ID, TS: millis(e.CreatedAt), SourcePath: r.path, SourceOffset: at, Raw: raw}
 
 	var events []model.Event
@@ -159,10 +170,16 @@ func (r *reader) record(e entry, at int64) model.Record {
 		var d struct {
 			Kind    string `json:"kind"`
 			Message string `json:"message"`
+			Details struct {
+				Summary string `json:"summary"`
+			} `json:"details"`
 		}
 		_ = json.Unmarshal(e.raw, &d)
 		base.Kind, base.Role, base.Actor = model.KindSystem, model.RoleSystem, model.ActorAutomation
 		base.Text = cmp.Or(d.Message, d.Kind)
+		if d.Details.Summary != "" {
+			base.Text += "\n" + d.Details.Summary
+		}
 		events = []model.Event{base}
 	}
 	sess := r.facts
@@ -250,6 +267,22 @@ func (r *reader) effect(e entry, ev model.Event) []model.Event {
 	res.TS = millis(max(e.CreatedAt, e.UpdatedAt))
 	res.Text = cut(resultText(d), r.a.toolResultMax)
 	return []model.Event{use, res}
+}
+
+// subagentName returns what the entry that started a subagent says about it
+// and the subagent's own files do not: its name. ok is false for any other
+// entry, and when the session of the subagent is not there to be read.
+func (r *reader) subagentName(e entry) (child model.Session, ok bool) {
+	if e.Type != typeEffect {
+		return child, false
+	}
+	var d effectEntry
+	_ = json.Unmarshal(e.raw, &d)
+	id := d.Detail.ChildSessionID
+	if id == "" || id != filepath.Base(id) || d.Detail.AgentName == "" || !isSession(filepath.Join(filepath.Dir(r.path), id)) {
+		return child, false
+	}
+	return model.Session{ID: prefixed(id), Harness: HarnessName, NativeID: id, ParentID: r.facts.ID, AgentName: d.Detail.AgentName}, true
 }
 
 // toolInputKeys are the input fields that say what a call is about, in
@@ -442,4 +475,15 @@ func ParseSessionUsage(raw string) (u SessionUsage, ok bool) {
 	}
 	t := line.TokenUsage
 	return SessionUsage{InputTokens: t.Input, CachedInputTokens: t.Cached, OutputTokens: t.Output}, true
+}
+
+// ParseForkedFrom reads from the line of a session meta record the ID of
+// the session this one is a fork of; "" when it is none. A rewind into a
+// new session makes a fork as well.
+func ParseForkedFrom(raw string) string {
+	var line sessionState
+	if json.Unmarshal([]byte(raw), &line) != nil || line.Kind != kindFork {
+		return ""
+	}
+	return prefixed(line.Parent)
 }

@@ -123,7 +123,7 @@ func (a *Adapter) saveDirs() ([]string, error) {
 		if err := add(filepath.Join(home, "logs", "session")); err != nil {
 			return nil, err
 		}
-		if dir := a.configuredSaveDir(home); dir != "" {
+		if dir := a.readSessionLogging(home).SaveDir; dir != "" {
 			if err := add(dir); err != nil {
 				return nil, err
 			}
@@ -132,12 +132,27 @@ func (a *Adapter) saveDirs() ([]string, error) {
 	return out, nil
 }
 
-// configuredSaveDir reads [session_logging] save_dir the way Vibe does for
-// a user: config.toml before the fragments in config.d, of which a later
-// one wins. A file that cannot be read is logged and left out.
-func (a *Adapter) configuredSaveDir(home string) string {
-	files, _ := filepath.Glob(filepath.Join(home, "config.d", "*.toml")) // sorted; only a bad pattern fails
+// sessionLogging is what Vibe's configuration of one home says in
+// [session_logging], as far as it matters here.
+type sessionLogging struct {
+	// SaveDir is the absolute directory of the sessions, "" when none is set
+	// or it cannot be used; SaveDirFile names the file that sets one.
+	SaveDir, SaveDirFile string
+	// Relative is a save_dir that is not read because it is relative.
+	Relative string
+	// DisabledIn names the file that turns the saving of sessions off.
+	DisabledIn string
+	// Unreadable are the configuration files that cannot be read.
+	Unreadable []string
+}
+
+// readSessionLogging reads [session_logging] the way Vibe does for a user:
+// config.toml before the fragments in config.d, of which a later one wins.
+func (a *Adapter) readSessionLogging(home string) sessionLogging {
+	var out sessionLogging
+	files, _ := filepath.Glob(filepath.Join(escapeGlob(home), "config.d", "*.toml")) // sorted; only a bad pattern fails
 	files = append(files, filepath.Join(home, "config.toml"))
+	var haveDir, haveEnabled bool
 	for _, f := range slices.Backward(files) {
 		b, err := a.readFile(f)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -146,35 +161,45 @@ func (a *Adapter) configuredSaveDir(home string) string {
 		var c struct {
 			SessionLogging struct {
 				SaveDir string `toml:"save_dir"`
+				Enabled *bool  `toml:"enabled"`
 			} `toml:"session_logging"`
 		}
 		if err == nil {
 			err = toml.Unmarshal(b, &c)
 		}
 		if err != nil {
-			a.logf("vibe: save_dir not read from %s: %v", f, err)
+			a.logf("vibe: [session_logging] not read from %s: %v", f, err)
+			out.Unreadable = append(out.Unreadable, f)
 			continue
 		}
+		if on := c.SessionLogging.Enabled; on != nil && !haveEnabled {
+			haveEnabled = true
+			if !*on {
+				out.DisabledIn = f
+			}
+		}
 		dir := c.SessionLogging.SaveDir
+		if dir == "" || haveDir {
+			continue
+		}
+		haveDir = true
 		if rest, ok := strings.CutPrefix(dir, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
 			user, err := os.UserHomeDir()
 			if err != nil {
 				a.logf("vibe: save_dir %s: %v", dir, err)
-				return ""
+				continue
 			}
 			dir = filepath.Join(user, rest)
-		}
-		if dir == "" {
-			continue
 		}
 		if !filepath.IsAbs(dir) {
 			// Vibe resolves it against the directory it was started in.
 			a.logf("vibe: relative save_dir %q in %s ignored", dir, f)
-			return ""
+			out.Relative, out.SaveDirFile = dir, f
+			continue
 		}
-		return dir
+		out.SaveDir, out.SaveDirFile = dir, f
 	}
-	return ""
+	return out
 }
 
 // resolve resolves the symbolic links in path as far as it exists.
@@ -291,12 +316,26 @@ type Skipped struct {
 	// Imported are sessions of nothing but messages copied from another
 	// session or another tool, whose original is elsewhere.
 	Imported int
+	// Target are sessions of the experimental "target" runtime, which keeps
+	// them in other files.
+	Target int
 	// NewerFormat are sessions in a store format this version cannot read.
 	NewerFormat int
 }
 
 // Skipped counts what Sources and Parse leave out. It reads every session.
 func (a *Adapter) Skipped() (Skipped, error) {
+	return a.survey(context.Background(), func(_ string, _ *state, err error) error {
+		if errors.Is(err, errFormat) {
+			return nil
+		}
+		return err
+	})
+}
+
+// survey loads every session, hands each state or the error of loading it to
+// visit, whose error ends the survey, and counts what is left out.
+func (a *Adapter) survey(ctx context.Context, visit func(src string, st *state, err error) error) (Skipped, error) {
 	var n Skipped
 	dirs, err := a.saveDirs()
 	if err != nil {
@@ -308,23 +347,46 @@ func (a *Adapter) Skipped() (Skipped, error) {
 			return n, err
 		}
 		n.OldFormat += len(old)
+		all, err := filepath.Glob(filepath.Join(escapeGlob(dir), unifiedDir, "*"))
+		if err != nil {
+			return n, err
+		}
+		for _, s := range all {
+			if !isSession(s) && a.targetRuntime(s) {
+				n.Target++
+			}
+		}
 	}
 	srcs, err := a.Sources()
 	if err != nil {
 		return n, err
 	}
 	for _, src := range srcs {
-		st, err := a.load(context.Background(), src, 0)
+		st, err := a.load(ctx, src, 0)
+		if cerr := ctx.Err(); cerr != nil {
+			return n, cerr
+		}
 		switch {
 		case errors.Is(err, errFormat):
 			n.NewerFormat++
-		case err != nil:
-			return n, err
-		case !st.hasOwn() && slices.ContainsFunc(st.entries, entry.imported):
+		case err == nil && !st.hasOwn() && slices.ContainsFunc(st.entries, entry.imported):
 			n.Imported++
+		}
+		if err := visit(src, st, err); err != nil {
+			return n, err
 		}
 	}
 	return n, nil
+}
+
+// targetRuntime reports whether the session in dir ran on the "target"
+// runtime: meta.json says so or, when it cannot be read, its journal is there.
+func (a *Adapter) targetRuntime(dir string) bool {
+	var meta metaDoc
+	if err := a.readJSON(filepath.Join(dir, "meta.json"), &meta); err != nil {
+		return isFile(filepath.Join(dir, "target", "session.json"))
+	}
+	return meta.Runtime == "target"
 }
 
 // escapeGlob makes the special characters of a path literal.
@@ -382,6 +444,12 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 		}
 		last = e.CreatedAt
 		if e.CreatedAt < cursor {
+			// A summary is dated where it stands; it was made at updatedAt.
+			if e.summary() && e.UpdatedAt >= cursor-1 {
+				if err := emit(r.record(e, pos)); err != nil {
+					return pos, err
+				}
+			}
 			continue
 		}
 		if e.unfinished() && !stale {
@@ -393,6 +461,11 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 		at := max(cursor, newest, e.CreatedAt)
 		if err := emit(r.record(e, at)); err != nil {
 			return at, err
+		}
+		if child, ok := r.subagentName(e); ok {
+			if err := emit(model.Record{Session: child}); err != nil {
+				return at, err
+			}
 		}
 		newest, pos = at, at+1
 	}

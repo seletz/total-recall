@@ -57,6 +57,11 @@ report: pushes that fail, rows not delivered for a day, and on a central
 archive hosts with sessions in conflict or a clock off by more than 30 s
 (field "sync_findings" with --json).
 
+With --harness vibe the sessions are checked too for store formats the
+adapter cannot read, and the report names the sessions it leaves out (fields
+"skipped" with --json) and whether Vibe's [session_logging] saves no sessions
+or saves them elsewhere ("notes"). Both are no findings.
+
 Exit code 0: nothing unknown. 2: findings (run it after a harness update).
 Hints are no findings and never change the exit code.
 
@@ -98,7 +103,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 		}
 		if len(checkers) == 0 {
-			return usagef("doctor: no enabled harness %q with a format check (supported: claude, crush, opencode, cowork, claude-ai)", name)
+			return usagef("doctor: no enabled harness %q with a format check (supported: claude, crush, opencode, vibe, cowork, claude-ai)", name)
 		}
 		reports := make([]harness.FormatReport, 0, len(checkers))
 		problems := cfg.Problems()
@@ -206,7 +211,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		return nil
 	})
 	c.Flags().BoolVar(&setup, "setup", false, "run the setup checks of the TUI (hooks, MCP entry, binary, directories) instead of the format check")
-	c.Flags().StringVar(&name, "harness", "claude", "harness to check: claude, crush, opencode, cowork or claude-ai (the imported exports)")
+	c.Flags().StringVar(&name, "harness", "claude", "harness to check: claude, crush, opencode, vibe, cowork or claude-ai (the imported exports)")
 	c.Flags().IntVar(&days, "days", 30, "hint at projects with activity in the last N days that have no [[project]] or no category (0 = off)")
 	of.register(c)
 	return c
