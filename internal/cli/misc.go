@@ -238,14 +238,15 @@ func (e *env) hooksCmd() *cobra.Command {
 	var crushrc bool
 	p := &cobra.Command{
 		Use:   "print",
-		Short: "Print the hook configuration (JSON) for a harness",
+		Short: "Print the hook configuration for a harness",
 		Long: `Print the hooks block for the harness settings. For Claude Code, merge it
 into ~/.claude/settings.json; for Crush, into ~/.config/crush/crush.json
 (do not replace existing hooks), or with --crushrc as lines for Crush's
 shell config ~/.config/crush/crushrc. OpenCode has no shell hooks: for it, the
 command prints a plugin (JavaScript) to save as
 ~/.config/opencode/plugins/total-recall.js; it names the database of
-[harness.opencode].`,
+[harness.opencode]. For Vibe it prints the entries (TOML) to append to
+~/.vibe/hooks.toml, or hooks.toml in $VIBE_HOME.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if crushrc && h != "crush" {
@@ -267,11 +268,14 @@ command prints a plugin (JavaScript) to save as
 				}
 				_, err = io.WriteString(cmd.OutOrStdout(), ops.OpenCodePlugin(binary, ops.TildeHome(cfg.Harness.OpenCode.DB, cmp.Or(e.app.Home, cfg.Home))))
 				return err
+			case "vibe":
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), ops.VibeHooks(binary))
+				return err
 			}
-			return fmt.Errorf("unknown harness %q (supported: claude, crush, opencode)", h)
+			return fmt.Errorf("unknown harness %q (supported: claude, crush, opencode, vibe)", h)
 		},
 	}
-	p.Flags().StringVar(&h, "harness", "claude", "harness: claude, crush or opencode")
+	p.Flags().StringVar(&h, "harness", "claude", "harness: claude, crush, opencode or vibe")
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the hooks, e.g. an absolute path")
 	p.Flags().BoolVar(&crushrc, "crushrc", false, "with --harness crush: hook lines for Crush's shell config crushrc instead of the crush.json block")
 	c.AddCommand(p)

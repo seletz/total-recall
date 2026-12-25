@@ -44,8 +44,8 @@ func (e *env) ingestCmd() *cobra.Command {
   ingest --all             ingest every source of every enabled harness and
                            its project memory (ingest.store_memory)
   ingest --hook            read a hook JSON payload from stdin and ingest its
-                           transcript and the project memory; on SessionStart
-                           also --all. Exit code is always 0, errors go to the
+                           transcript, its subagents and the project memory; on
+                           SessionStart also --all. Exit code is always 0, errors go to the
                            log file.
   ingest --regit           re-resolve git root and remote URL for the working
                            directory of every session (bypassing the cache)
@@ -267,7 +267,8 @@ func (e *env) runHook(ctx context.Context, detach bool, payloadFile string) erro
 			}
 		}
 	}
-	sessionStart := p.HookEventName == "SessionStart"
+	// Vibe writes its event names with underscores.
+	sessionStart := p.HookEventName == "SessionStart" || p.HookEventName == "session_start"
 	if len(paths) == 0 && !sessionStart {
 		log.Errorf("hook %s (session %s): no transcript_path in payload", p.HookEventName, p.SessionID)
 		return nil
@@ -312,6 +313,11 @@ func (e *env) runHook(ctx context.Context, detach bool, payloadFile string) erro
 		}
 	}
 	if len(paths) > 0 {
+		if !sessionStart { // it reads every source below
+			paths = append(paths, subagentSources(ctx, d.Adapters, paths, func(err error) {
+				log.Errorf("hook %s: subagents: %v", p.HookEventName, err)
+			})...)
+		}
 		report(ingest.Run(ctx, d, paths))
 	}
 	switch {
@@ -323,4 +329,24 @@ func (e *env) runHook(ctx context.Context, detach bool, payloadFile string) erro
 	}
 	e.hookPush(ctx, cfg, st, log, p.HookEventName)
 	return nil
+}
+
+// subagentSources returns the sources of the subagents of the sessions in
+// paths, of the adapters that know them (harness.SubagentSourcer).
+func subagentSources(ctx context.Context, adapters []harness.Adapter, paths []string, fail func(error)) []string {
+	var out []string
+	for _, a := range adapters {
+		ss, ok := a.(harness.SubagentSourcer)
+		if !ok {
+			continue
+		}
+		for _, p := range paths {
+			subs, err := ss.SubagentSources(ctx, p)
+			if err != nil {
+				fail(err)
+			}
+			out = append(out, subs...)
+		}
+	}
+	return out
 }

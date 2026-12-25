@@ -60,7 +60,7 @@ total-recall ingest --hook --detach < hook.json                   # aus einem Ho
 | Option | Bedeutung |
 |---|---|
 | `--all` | alle Quellen aller aktiven Harnesses, dazu ihr [Projekt-Gedächtnis](#memory) (`ingest.store_memory`) |
-| `--hook` | Hook-JSON von stdin lesen (`transcript_path`, `agent_transcript_path`, `session_id`, `cwd`, `hook_event_name`) und diese Datei(en) einlesen, danach das [Projekt-Gedächtnis](#memory). Bei `SessionStart` zusätzlich alles wie `--all`. Exit-Code immer 0, Fehler ins Log, nichts auf stdout |
+| `--hook` | Hook-JSON von stdin lesen (`transcript_path`, `agent_transcript_path`, `session_id`, `cwd`, `hook_event_name`) und diese Datei(en) einlesen, danach das [Projekt-Gedächtnis](#memory). Bei Vibe auch die Subagenten der Session. Bei `SessionStart` (Vibe: `session_start`) zusätzlich alles wie `--all`. Exit-Code immer 0, Fehler ins Log, nichts auf stdout |
 | `--regit` | Git-Root und Remote-URL für das Arbeitsverzeichnis jeder Session neu bestimmen (am Cache vorbei) und die Sessions aktualisieren. Für veraltete Git-Infos, etwa nach einem umbenannten Remote. Ein Verzeichnis, das sich nicht mehr auflösen lässt (gelöschter Worktree), behält seinen gespeicherten Wert. Allein oder zusammen mit `--all`; braucht `git.resolve = true` |
 | `--reread` | die angegebenen Dateien bzw. mit `--all` alle Quellen von Anfang an lesen statt ab dem gespeicherten Lesestand. Events sind idempotent (nichts wird doppelt), Sessions werden zusammengeführt; so bekommen Sessions nachträglich, was ältere Versionen noch nicht gespeichert haben, etwa Fortsetzung und Account (Schema v4). Nur mit `PATH…` oder `--all` |
 | `--rewrite-raw` | nur zusammen mit `--reread`: die gespeicherte Rohzeile (`raw`, `raw_truncated`) jedes bereits vorhandenen Events durch die neu gelesene, neu maskierte [vollständige Zeile](40-schema.md#raw) ersetzen und ihre Bilder und Dokumente als [Blobs](40-schema.md#blobs) nachtragen; auch Events, die bisher keine Rohzeile hatten (altes Limit), bekommen sie. `text`, `actor` und der Volltextindex bleiben unverändert, nichts wird doppelt. Bringt Archive aus der Zeit vor v1.3.0 (Auszüge, keine Blobs) auf den heutigen Stand und repariert solche, in denen frühere Versionen ganze Werte in `raw` maskiert ([#130](https://github.com/seletz/total-recall/issues/130)) oder Geheimnisse in Arrays nicht erkannt haben ([#162](https://github.com/seletz/total-recall/issues/162)). Braucht `ingest.store_raw = true`, sonst Fehler |
@@ -2086,7 +2086,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode), bei Vibe `hooks vibe` (die Hooks für `session_start`, `notification` und `session_end` in `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`; je weiterem Eintrag in `homes` eine Zeile `hooks vibe 2` usw., mit `!`, wenn sie fehlen) und `data vibe` (die Zahl der Sessions und Subagenten). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {
@@ -2130,6 +2130,21 @@ archive          fail   ~/Library/Application Support/total-recall/archive.db mi
 
 Liegt das Plugin aus `hooks print --harness opencode`, heißt die Zeile `plugin opencode  ok     ~/.config/opencode/plugins/total-recall.js: after every turn`.
 
+Mit eingeschaltetem [Vibe](20-konfiguration.md#harness-vibe), wenn in `hooks.toml` erst der Hook für `session_start` steht (Ausgabe in einem synthetischen Home):
+
+```text
+CHECK        STATE  TEXT
+config       ok     ~/.config/total-recall/config.toml loaded
+hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
+hooks vibe   fail   ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
+mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
+backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
+transcripts  ok     ~/.claude/projects
+data vibe    ok     ~/.vibe: 2 sessions, 1 subagent
+archive      fail   ~/Library/Application Support/total-recall/archive.db missing; run ingest all (actions) or wait for the first hook
+```
+
 Mit eingeschaltetem [Cowork](20-konfiguration.md#harness-cowork) gibt es nur die Zeile `data cowork`, denn Cowork kennt keine Hooks. Sie zählt die Sessions im Sitzungsverzeichnis von Claude Desktop und wie viele davon ein lokales Transkript haben (Ausgabe in einem synthetischen Home):
 
 ```text
@@ -2162,7 +2177,7 @@ no unknown record types, content blocks or missing fields
 
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code oder Crush, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -2180,28 +2195,33 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 
 *Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert. `data opencode` nennt die Datenbank*
 
+![Config, Seite setup mit Vibe: die Zeile hooks vibe meldet fehlende Hooks in ~/.vibe/hooks.toml, darunter der Block zum Kopieren (c); data vibe zählt die Sessions und Subagenten](../assets/screenshots/config-setup-vibe.png)
+
+*Seite setup mit eingeschaltetem Vibe: `hooks vibe` ist markiert und meldet, dass `notification` und `session_end` fehlen; darunter der Block für `hooks.toml`, den ++c++ kopiert. `data vibe` zählt die Sessions und Subagenten*
+
 ![Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben](../assets/screenshots/config-setup-cowork.png)
 
 *Seite setup mit eingeschaltetem Cowork: `data cowork` ist markiert und zählt die Sessions im Sitzungsverzeichnis von Claude Desktop; eine Zeile für Hooks gibt es nicht*
 
 ## `hooks print` { #hooks-print }
 
-Gibt die Hook-Konfiguration einer Harness als JSON aus: für Claude Code den Block für `~/.claude/settings.json`, für Crush den für `~/.config/crush/crush.json`. OpenCode hat keine Hooks; für `--harness opencode` gibt der Befehl stattdessen ein Plugin (JavaScript) für `~/.config/opencode/plugins/total-recall.js` aus, das die Datenbank aus [`[harness.opencode]`](20-konfiguration.md#harness-opencode) nennt.
+Gibt die Hook-Konfiguration einer Harness aus, bei Claude Code und Crush als JSON: für Claude Code den Block für `~/.claude/settings.json`, für Crush den für `~/.config/crush/crush.json`. OpenCode hat keine Hooks; für `--harness opencode` gibt der Befehl stattdessen ein Plugin (JavaScript) für `~/.config/opencode/plugins/total-recall.js` aus, das die Datenbank aus [`[harness.opencode]`](20-konfiguration.md#harness-opencode) nennt. Für `--harness vibe` sind es Einträge (TOML) für `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`.
 
 ```sh
 total-recall hooks print --harness claude
 total-recall hooks print --harness crush
 total-recall hooks print --harness opencode > ~/.config/opencode/plugins/total-recall.js
+total-recall hooks print --harness vibe >> ~/.vibe/hooks.toml
 total-recall hooks print --binary "$(command -v total-recall)"   # mit absolutem Pfad
 ```
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | `claude` (Default), `crush` oder `opencode` |
+| `--harness NAME` | `claude` (Default), `crush`, `opencode` oder `vibe` |
 | `--crushrc` | nur mit `--harness crush`: die Hooks als Zeilen für Crushs Shell-Konfiguration `~/.config/crush/crushrc` (`hook add <Event> --command '…'`) statt des Blocks für `crush.json` |
 | `--binary BEFEHL` | Befehl in den Hooks, Default `total-recall` |
 
-Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen), das Plugin für OpenCode [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen).
+Den Block und was jeder Hook tut: [Hooks einrichten](../how-to/20-hooks-einrichten.md), für Crush [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen), das Plugin für OpenCode [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen), für Vibe [Vibe anbinden](../how-to/29-vibe-anbinden.md#2-hooks-eintragen). In der TUI zeigt und kopiert die Seite [setup](30-tui.md#setup) dieselben Blöcke.
 
 ## `mcp` { #mcp }
 

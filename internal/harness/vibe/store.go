@@ -2,6 +2,7 @@ package vibe
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -86,6 +87,24 @@ func (e entry) summary() bool { return e.Type == typeCheckpoint && e.Kind == kin
 
 // unfinished reports whether Vibe is still writing the entry.
 func (e entry) unfinished() bool { return e.GenerationStatus == "in_progress" }
+
+// childID is the session ID of the subagent the entry starts or has the
+// result of, "" for other entries.
+func (e entry) childID() string {
+	if e.Type != typeEffect && e.Type != typeResult {
+		return ""
+	}
+	var c struct {
+		ID     string `json:"childSessionId"`
+		Detail struct {
+			ID string `json:"childSessionId"`
+		} `json:"detail"`
+	}
+	if json.Unmarshal(e.raw, &c) != nil {
+		return ""
+	}
+	return cmp.Or(c.ID, c.Detail.ID)
+}
 
 // tokenUsage is the sum of the model use of a session. Input includes the
 // cached tokens.

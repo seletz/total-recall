@@ -828,3 +828,52 @@ func TestSameMillisecond(t *testing.T) {
 		t.Errorf("second run: %d events, cursor %d -> %d", len(events(recs)), cur, end)
 	}
 }
+
+// TestSubagentSources: a hook names the main session only; its subagents,
+// also those of a subagent, are found through the history.
+func TestSubagentSources(t *testing.T) {
+	const (
+		child      = "child-aaaaaaaaaaaaaaaaaaaaaaaa"
+		grandchild = "child-bbbbbbbbbbbbbbbbbbbbbbbb"
+		unwritten  = "child-cccccccccccccccccccccccc"
+		foreign    = "child-dddddddddddddddddddddddd"
+	)
+	home := t.TempDir()
+	dir := saveDir(t, home)
+	root := vibestore.New(dir, vibestore.Session{ID: vibestore.RootID, Kind: "root", Cwd: cwd})
+	root.User("Los")
+	root.Spawn(child, "karte", "Prüfe die Karte", "ok")
+	root.Spawn(unwritten, "neu", "Fang an", "ok")
+	root.Spawn("../"+foreign, "weg", "Nicht folgen", "ok")
+	root.Publish(t)
+	mid := vibestore.New(dir, vibestore.Session{ID: child, Kind: "subagent", Parent: vibestore.RootID, Cwd: cwd})
+	mid.User("Prüfe die Karte")
+	mid.Spawn(grandchild, "detail", "Prüfe ein Detail", "ok")
+	mid.Spawn(child, "selbst", "Kreis", "ok") // a cycle ends
+	mid.Publish(t)
+	for _, id := range []string{grandchild, foreign} {
+		s := vibestore.New(dir, vibestore.Session{ID: id, Kind: "subagent", Parent: child, Cwd: cwd})
+		s.Turn("Prüfe", "ok")
+		s.Publish(t)
+	}
+	at := func(id string) string { return filepath.Join(filepath.Dir(root.Dir()), id) }
+	tests := []struct {
+		name, path string
+		want       []string
+	}{
+		{"root", at(vibestore.RootID), []string{at(child), at(grandchild)}},
+		{"subagent", at(child), []string{at(grandchild)}},
+		{"without subagents", at(grandchild), nil},
+		{"not written yet", at("e0000000-0000-4000-8000-00000000000e"), nil},
+		{"of another harness", filepath.Join(home, "x.jsonl"), nil},
+	}
+	a := adapter(home)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := a.SubagentSources(context.Background(), tt.path)
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("SubagentSources = %v, %v, want %v", got, err, tt.want)
+			}
+		})
+	}
+}

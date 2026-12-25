@@ -958,11 +958,13 @@ Sieben Prüfungen der Installation, je Zeile `√`, `!` (in Ordnung, mit Hinweis
 - **data crush** (nur mit `harness.crush.enabled`, nach `transcripts`): `projects.json` im Datenverzeichnis von Crush (`harness.crush.data_dir`) und wie viele seiner Projekte eine `crush.db` haben. Ohne `projects.json` ein `!`: Crush legt sie mit der ersten Session an.
 - **plugin opencode** (nur mit `harness.opencode.enabled`, nach `hooks`): das Plugin `~/.config/opencode/plugins/total-recall.js` (bzw. unter `$XDG_CONFIG_HOME/opencode/plugins`) liegt, ist das von `total-recall` (Markierung in der ersten Zeile) und nennt die Datenbank aus `harness.opencode.db`. Die Datei wird nur gelesen.
 - **data opencode** (nur mit `harness.opencode.enabled`, nach `transcripts`): die Datenbank von OpenCode (`harness.opencode.db`). Fehlt sie, ein `!`: OpenCode legt sie mit der ersten Session an.
+- **hooks vibe** (nur mit `harness.vibe.enabled`, nach `hooks`): `hooks.toml` im Home von Vibe (`~/.vibe` bzw. `$VIBE_HOME`) führt bei `session_start`, `notification` (mit `turn_completed`) und `session_end` `total-recall ingest --hook` aus, `session_end` zusätzlich das Backup. Gelesen wird die Datei wie von Vibe: Einträge ohne Namen und doppelte Namen zählen nicht. Je weiterem Home in `harness.vibe.homes` folgt eine Zeile `hooks vibe 2` usw.; fehlen dort die Hooks, ein `!`. Die Datei wird nur gelesen.
+- **data vibe** (nur mit `harness.vibe.enabled`, nach `transcripts`): die Homes von Vibe und wie viele Sessions und Subagenten dort liegen. Ein `!`, wenn ein Home fehlt oder es noch keine Session gibt.
 - **data cowork** (nur mit `harness.cowork.enabled`, nach `transcripts`): das Sitzungsverzeichnis von Claude Desktop (`harness.cowork.dir`), wie viele Sessions es dort gibt und wie viele davon ein lokales Transkript haben. Ein `!`, wenn das Verzeichnis fehlt oder keine Session ein lokales Transkript hat (neuere Sessions von Cowork laufen in der Cloud). Cowork kennt keine Hooks, darum gibt es keine Zeile dafür.
 
 Die Spalte der Namen ist so breit wie der längste, damit `plugin opencode` neben den kurzen Namen in der Flucht steht.
 
-Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Bei `hooks crush` ist es der Block für `crush.json` (`hooks print --harness crush`), bei `plugin opencode` das Plugin (`hooks print --harness opencode`). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md), [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen) und [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen); die TUI schreibt weder in die Einstellungen von Claude Code noch in die von Crush oder OpenCode.
+Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block für Claude Code, wie ihn [`hooks print`](10-befehle.md#hooks-print) ausgibt; `c` (`config_copy`) kopiert ihn in die Zwischenablage (über das Terminal, OSC 52). Bei `hooks crush` ist es der Block für `crush.json` (`hooks print --harness crush`), bei `plugin opencode` das Plugin (`hooks print --harness opencode`), bei `hooks vibe` sind es die Einträge für `hooks.toml` (`hooks print --harness vibe`). Eintragen muss man ihn selbst, siehe [Hooks einrichten](../how-to/20-hooks-einrichten.md), [Crush anbinden](../how-to/25-crush-anbinden.md#3-hooks-eintragen), [OpenCode anbinden](../how-to/26-opencode-anbinden.md#3-plugin-eintragen) und [Vibe anbinden](../how-to/29-vibe-anbinden.md#2-hooks-eintragen); die TUI schreibt weder in die Einstellungen von Claude Code noch in die von Crush, OpenCode oder Vibe.
 
 ![Config, Seite setup mit dem projects-Ordner eines zweiten Kontos: transcripts nennt beide Ordner, die Zeile hooks arbeit meldet, dass in dessen settings.json die Hooks fehlen, darunter der Hook-Block zum Kopieren (c)](../assets/screenshots/config-setup-accounts.png)
 
@@ -975,6 +977,10 @@ Unter den Prüfungen steht der Block der markierten Zeile, sonst der Hook-Block 
 ![Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank](../assets/screenshots/config-setup-opencode.png)
 
 *Seite setup mit eingeschaltetem OpenCode: `plugin opencode` ist markiert, das Plugin fehlt noch; darunter das Plugin, das ++c++ kopiert*
+
+![Config, Seite setup mit Vibe: die Zeile hooks vibe meldet fehlende Hooks in ~/.vibe/hooks.toml, darunter der Block zum Kopieren (c); data vibe zählt die Sessions und Subagenten](../assets/screenshots/config-setup-vibe.png)
+
+*Seite setup mit eingeschaltetem Vibe: `hooks vibe` ist markiert und meldet, dass `notification` und `session_end` fehlen; darunter der Block für `hooks.toml`, den ++c++ kopiert*
 
 ![Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben](../assets/screenshots/config-setup-cowork.png)
 

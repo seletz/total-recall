@@ -55,6 +55,15 @@ type HookSourcer interface {
 	HookSources(cwd string) []string
 }
 
+// SubagentSourcer is implemented by adapters whose harness keeps every
+// subagent in a source of its own but names only the one of the main
+// session to a hook (Vibe: subagents run no session hooks). ingest --hook
+// also reads the sources the adapter returns for the path of the payload;
+// a path that is not the adapter's has none.
+type SubagentSourcer interface {
+	SubagentSources(ctx context.Context, path string) ([]string, error)
+}
+
 // Reclassifier is implemented by adapters that can derive the actor of a
 // stored user message again, after the classification rules changed
 // (ingest --reclassify). ev carries the stored text and raw record;

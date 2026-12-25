@@ -49,6 +49,14 @@ func setupHarnessChecks(opts SetupEnv, part harnessPart) []Check {
 	if cfg.Harness.Cowork.Enabled && part == harnessData {
 		out = append(out, coworkDataCheck(opts))
 	}
+	if cfg.Harness.Vibe.Enabled {
+		switch part {
+		case harnessHooks:
+			out = append(out, vibeHooksChecks(opts)...)
+		case harnessData:
+			out = append(out, vibeDataCheck(opts))
+		}
+	}
 	return out
 }
 
@@ -172,8 +180,8 @@ func CrushRCHooks(binary string) string {
 }
 
 // hookCommands reduces the commands per event to the events that run
-// total-recall: ingest on every event, the backup too on SessionEnd.
-func hookCommands(cmds map[string][]string) map[string]bool {
+// total-recall: ingest on every event, the backup too on the event end.
+func hookCommands(cmds map[string][]string, end string) map[string]bool {
 	out := map[string]bool{}
 	for ev, list := range cmds {
 		ingest, backup := false, false
@@ -185,7 +193,7 @@ func hookCommands(cmds map[string][]string) map[string]bool {
 				backup = true
 			}
 		}
-		out[ev] = ingest && (ev != "SessionEnd" || backup)
+		out[ev] = ingest && (ev != end || backup)
 	}
 	return out
 }
@@ -211,7 +219,7 @@ func crushJSONHooks(path string) (map[string]bool, error) {
 			cmds[crushEvent(ev)] = append(cmds[crushEvent(ev)], h.Command)
 		}
 	}
-	return hookCommands(cmds), nil
+	return hookCommands(cmds, "SessionEnd"), nil
 }
 
 // crushRCHooks reads the hook lines of a crushrc: "hook add EVENT …
@@ -230,7 +238,7 @@ func crushRCHooks(path string) (map[string]bool, error) {
 		}
 		cmds[crushEvent(f[2])] = append(cmds[crushEvent(f[2])], strings.Join(f[3:], " "))
 	}
-	return hookCommands(cmds), nil
+	return hookCommands(cmds, "SessionEnd"), nil
 }
 
 // crushDataCheck reports Crush's projects: projects.json in the data
