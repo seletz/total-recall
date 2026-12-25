@@ -423,6 +423,7 @@ One object per session.
 | field | meaning |
 |---|---|
 | `session` | the session as in `sessions --json` |
+| `forked_from` | `show`, next to `session`: the session this one was forked from (Vibe), whose copied messages are only in the source; else `null` |
 | `session_usage` | what the harness itself keeps about the model use when its events carry no tokens (Crush, Vibe), else `null`; numbers the harness does not keep are `null`. Crush: `harness`, `cost` (sum of the session, `cost_scope` `"session"`), `context_tokens` and `last_output_tokens` (values of the last step, not sums; `tokens_scope` `"last_step"`). Vibe: `input_tokens` (cached included), `cached_input_tokens` and `output_tokens`, sums of the session (`tokens_scope` `"session"`), no cost |
 | `events` | array of events, oldest first |
 

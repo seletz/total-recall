@@ -184,6 +184,9 @@ func (m Model) header() string {
 func (m Model) extraHeader() []string {
 	s := m.session
 	var out, links []string
+	if m.forkedFrom != "" {
+		links = append(links, "forked from "+m.forkedFrom)
+	}
 	if s.ContinuedFrom != "" {
 		links = append(links, "continued from "+s.ContinuedFrom)
 	}

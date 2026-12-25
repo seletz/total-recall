@@ -58,6 +58,20 @@ func LoadSessionUsage(ctx context.Context, st *store.Store, sessionID string) (*
 	return nil, nil
 }
 
+// LoadForkedFrom returns the ID of the session that sessionID is a fork of,
+// as the harness recorded it; "" when it is none. A fork is no subagent: it
+// counts as a session of its own and has no parent (Vibe, #576).
+func LoadForkedFrom(ctx context.Context, st *store.Store, sessionID string) (string, error) {
+	if name, _, _ := strings.Cut(sessionID, ":"); name != vibe.HarnessName {
+		return "", nil
+	}
+	raw, ok, err := st.LatestMeta(ctx, sessionID, vibe.MetaSession)
+	if err != nil || !ok {
+		return "", err
+	}
+	return vibe.ParseForkedFrom(raw), nil
+}
+
 // HarnessLabel is the display name of a harness in notes ("Crush").
 func HarnessLabel(name string) string {
 	switch name {

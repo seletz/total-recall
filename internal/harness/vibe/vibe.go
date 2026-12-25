@@ -342,6 +342,12 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 		}
 		last = e.CreatedAt
 		if e.CreatedAt < cursor {
+			// A summary is dated where it stands; it was made at updatedAt.
+			if e.summary() && e.UpdatedAt >= cursor-1 {
+				if err := emit(r.record(e, pos)); err != nil {
+					return pos, err
+				}
+			}
 			continue
 		}
 		if e.unfinished() && !stale {
@@ -353,6 +359,11 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 		at := max(cursor, newest, e.CreatedAt)
 		if err := emit(r.record(e, at)); err != nil {
 			return at, err
+		}
+		if child, ok := r.subagentName(e); ok {
+			if err := emit(model.Record{Session: child}); err != nil {
+				return at, err
+			}
 		}
 		newest, pos = at, at+1
 	}
