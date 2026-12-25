@@ -1,6 +1,7 @@
 package vibe
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -151,5 +152,29 @@ func TestImportedMark(t *testing.T) {
 		if got := (entry{ID: id}).imported(); got != want {
 			t.Errorf("imported(%s) = %v, want %v", id, got, want)
 		}
+	}
+}
+
+// What a rewind, a summary, a /cd and a fork leave behind is known to doctor.
+func TestBranchesAreNoDrift(t *testing.T) {
+	home := t.TempDir()
+	vibestore.Demo(t, saveDir(t, home))
+	s := solo(t, home, nil)
+	s.Turn("eins", "eins!")
+	dropped := s.User("zwei")
+	call := s.Bash("peile norden", "Norden")
+	s.Publish(t)
+	s.Rewind(dropped["id"].(string))
+	s.Relocate("/home/mara/hafen")
+	kept := s.User("drei")
+	s.Bash("peile osten", "Osten")["id"] = call["id"]
+	s.Summarize(kept["id"].(string), true, "Es ging um Norden.")
+	s.Publish(t)
+	r, err := adapter(home).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Sources != 4 || len(r.UnknownRecordTypes)+len(r.UnknownBlockTypes)+len(r.MissingFields) != 0 || r.Malformed.Count != 0 {
+		t.Errorf("report = %+v", r)
 	}
 }

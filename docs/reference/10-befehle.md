@@ -180,12 +180,16 @@ Bestimmt abgeleitete Felder gespeicherter Events neu, ohne die Transkripte zu le
 ```sh
 total-recall reindex --actors --dry-run   # zeigen, was sich ändern würde
 total-recall reindex --actors             # anwenden
+total-recall reindex --tool-input         # Pfad oder Befehl der Tool-Aufrufe von Crush
 ```
 
 | Option | Bedeutung |
 |---|---|
 | `--actors` | den Actor jeder gespeicherten User-Nachricht mit den aktuellen Regeln neu bestimmen (eingebaute Regeln plus [`[harness.claude.actors]`](20-konfiguration.md#harnessclaudeactors)) und die Events aktualisieren, deren Actor sich ändert. Idempotent: ein zweiter Lauf mit denselben Regeln ändert nichts |
+| `--tool-input` | den gespeicherten Argumenttext der Tool-Aufrufe neu bestimmen, siehe [`--tool-input`](#reindex-tool-input). Idempotent |
 | `--dry-run` | nur zählen, nichts schreiben |
+
+Ohne `--actors` und `--tool-input` bricht der Befehl ab; beide zusammen laufen nacheinander.
 
 `--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Zahl steht als `input kinds set` in der Ausgabe, wenn sie nicht 0 ist.
 
@@ -204,7 +208,29 @@ reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, hum
 - Die Textregeln (Präfixe, Kopfzeilen eingefügter Blöcke) laufen über den gespeicherten Text; die Flags des Records (`origin.kind`, `isMeta`, geplante Prompts) kommen aus `raw`. Fehlt `raw` (`ingest.store_raw = false` oder Zeile größer als `ingest.raw_max_bytes`) und trifft keine Textregel, bleibt der Actor stehen; die Zahl steht als `undecided` in der Ausgabe.
 - Typischer Anlass: ein Koordinator hat Aufträge in Sessions eingefügt, die als `human` gezählt wurden, siehe [Stundenzettel füllen](../how-to/45-stundenzettel.md#mehrere-agenten).
 
-**In der TUI:** Ansicht Config (Taste `4`), Seite actions, Zeile `reindex actors (dry run)` (läuft sofort) oder `reindex actors` (wartet auf `y`), ++enter++. Das Ergebnis steht unter der Liste ([TUI, Config](30-tui.md#config)).
+### Argumente der Tool-Aufrufe: `--tool-input` { #reindex-tool-input }
+
+Bis v1.18.0 speicherte der Crush-Adapter bei Tool-Aufrufen das JSON der Argumente, darum fand [`stats --tools --path`](#stats-tools) sie nicht. Jetzt speichert er wie die anderen Adapter Pfad oder Befehl. `--tool-input` zieht die schon archivierten Aufrufe nach, aus `raw`, ohne die Datenbanken von Crush zu lesen. Nötig ist das nur, wenn das Archiv Sessions von Crush enthält; [`[harness.crush]`](20-konfiguration.md#harness-crush) muss eingeschaltet sein. Claude Code, Cowork, OpenCode und Vibe speicherten schon Pfad oder Befehl.
+
+```console
+$ total-recall reindex --tool-input --dry-run
+reindex --tool-input (dry run): 6 tool calls, 4 would change (7ms)
+
+$ total-recall reindex --tool-input
+reindex --tool-input: 6 tool calls, 4 changed (5ms)
+
+$ total-recall stats --tools --path sensor/rain.go --since 2026-10-01
+TOOL   COUNT
+edit   1
+view   1
+total  2
+```
+
+`tool calls` zählt die geprüften Aufrufe von Crush. Fehlt `raw` (`ingest.store_raw = false` oder Zeile größer als `ingest.raw_max_bytes`), reicht der gespeicherte Text, solange er nicht gekürzt wurde; sonst bleibt er stehen und die Ausgabe nennt die Zahl als `undecided (no raw record)`. Danach findet auch die [Volltextsuche](#search) den Pfad statt des JSON; die übrigen Argumente, etwa `old_string`, stehen nur noch in `raw`.
+
+In der TUI gibt es für `--tool-input` keine Aktion; die Wirkung zeigt sie in jeder Session von Crush, deren Tool-Aufrufe dann mit Pfad oder Befehl erscheinen.
+
+**In der TUI (`--actors`):** Ansicht Config (Taste `4`), Seite actions, Zeile `reindex actors (dry run)` (läuft sofort) oder `reindex actors` (wartet auf `y`), ++enter++. Das Ergebnis steht unter der Liste ([TUI, Config](30-tui.md#config)).
 
 ![Config, Seite Actions: reindex actors (dry run) prüft die gespeicherten Nachrichten gegen die aktuellen Actor-Regeln und ändert nichts](../assets/screenshots/config-reindex-actors.png)
 
@@ -1134,9 +1160,9 @@ total-recall stats --tools --path '*/internal/store/*' --path-in all   # auch Na
 
 **`--path GLOB` und seine Grenzen.** Der Filter prüft die *Argumente* des Aufrufs, so wie das Archiv sie speichert: im Event steht von der Eingabe des Tools nur ein Text (`events.text`), nicht die ganze Eingabe. Es ist das erste vorhandene Feld aus `command`, `file_path`, `path`, `url`, `query`, `pattern`, `description`, `prompt`, `message`, `skill`, sonst das JSON der Eingabe, **auf 1 KiB gekürzt**. Daraus folgt:
 
-- **Welche Tools geprüft werden: `--path-in`.** Standard ist `--path-in paths`: der Glob wird nur auf Aufrufe von Tools geprüft, deren Argument ein Pfad, ein Pfadmuster oder ein Befehl ist: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write` (`file_path`), `Glob`, `Grep` (`path`, sonst `pattern`) und `LS` (`path`), bei Vibe `file_system.bash` und `process.start` (`command`), `file_system.read_file` und `file_system.write_file` (`path`) und `file_system.edit` (`file_path`). Eine Nachricht an eine andere Session (`SendMessage`), ein Prompt für einen Sub-Agenten (`Task`), eine URL (`WebFetch`), eine Suchanfrage oder ein MCP-Tool nennen einen Pfad oft nur im Text und zählen deshalb **nicht** als Arbeit an dieser Datei. `--path-in all` prüft wie in v1.6.0 jeden Aufruf. Die Liste steht an einer Stelle im Code (`store.PathTools`). Weil das Archiv nur den *einen* Text je Aufruf speichert, nicht den Namen des Feldes, entscheidet der Toolname, nicht das Feld: ein `Grep` ohne `path` zählt mit seinem Muster, `NotebookEdit` fehlt (sein Pfad steht nicht unter den gespeicherten Feldern), und ein MCP-Tool, das wirklich Dateien bearbeitet, braucht `--path-in all`. `--path-in` verlangt `--path`; ohne `--path` zählt `--tools` alle Aufrufe.
+- **Welche Tools geprüft werden: `--path-in`.** Standard ist `--path-in paths`: der Glob wird nur auf Aufrufe von Tools geprüft, deren Argument ein Pfad, ein Pfadmuster oder ein Befehl ist: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write` (`file_path`), `Glob`, `Grep` (`path`, sonst `pattern`) und `LS` (`path`), bei Crush und OpenCode `bash` und `shell` (`command`), `read`, `view`, `edit`, `multiedit`, `write`, `download` (`file_path`), `glob`, `grep` (`path`, sonst `pattern`), `list` und `ls` (`path`), bei Vibe `file_system.bash` und `process.start` (`command`), `file_system.read_file` und `file_system.write_file` (`path`) und `file_system.edit` (`file_path`). Eine Nachricht an eine andere Session (`SendMessage`), ein Prompt für einen Sub-Agenten (`Task`), eine URL (`WebFetch`), eine Suchanfrage oder ein MCP-Tool nennen einen Pfad oft nur im Text und zählen deshalb **nicht** als Arbeit an dieser Datei. `--path-in all` prüft wie in v1.6.0 jeden Aufruf. Die Liste steht an einer Stelle im Code (`store.PathTools`). Weil das Archiv nur den *einen* Text je Aufruf speichert, nicht den Namen des Feldes, entscheidet der Toolname, nicht das Feld: ein `Grep` ohne `path` zählt mit seinem Muster, `NotebookEdit` fehlt (sein Pfad steht nicht unter den gespeicherten Feldern), und ein MCP-Tool, das wirklich Dateien bearbeitet, braucht `--path-in all`. `--path-in` verlangt `--path`; ohne `--path` zählt `--tools` alle Aufrufe.
 - **Datei-Tools** (`Read`, `Edit`, `Write`, …): der Glob muss auf den **ganzen** Pfad passen, also `*/internal/store/*` oder `/home/me/proj/*.go`, nicht `internal/store`. SQLite-GLOB: `*`, `?` und `[a-z]` (auch über `/` hinweg), Groß- und Kleinschreibung zählt.
-- **Bash** (und die Befehle von Vibe): der Glob darf **irgendwo im Befehl** passen (der Filter setzt `*` davor und dahinter). `--path /w/app` findet `ls /w/app/src` und `git -C /w/app status`, aber auch `echo /w/app`. Ob der Pfad Ziel oder nur Teil eines Arguments ist, erkennt der Filter nicht; Pfade in Variablen, Shell-Expansion (`$HOME`, `~`, relative Pfade nach einem `cd`) und Pipes über mehrere Verzeichnisse werden nicht aufgelöst.
+- **Bash** (ebenso `bash`, `shell` und die Befehle von Vibe): der Glob darf **irgendwo im Befehl** passen (der Filter setzt `*` davor und dahinter). `--path /w/app` findet `ls /w/app/src` und `git -C /w/app status`, aber auch `echo /w/app`. Ob der Pfad Ziel oder nur Teil eines Arguments ist, erkennt der Filter nicht; Pfade in Variablen, Shell-Expansion (`$HOME`, `~`, relative Pfade nach einem `cd`) und Pipes über mehrere Verzeichnisse werden nicht aufgelöst.
 - **Lange Befehle**: ein Pfad hinter der 1-KiB-Grenze wird nicht gefunden. Wer das Original braucht, liest es mit `sql` aus `raw_text(raw)` (nur mit `store_raw`).
 - **Andere Tools** (nur mit `--path-in all`: `WebFetch`, `Task`, MCP-Tools, …) werden auf ihr erstes bekanntes Feld oder ihr JSON als Ganzes geprüft; ein Glob wie `*pfad*` trifft dort zuverlässiger als ein genauer Pfad.
 - Die Pfade stehen so im Archiv, wie der Agent sie geschrieben hat (maskiert wie jeder Text); es gibt keine Normalisierung zwischen absolut und relativ.
@@ -1936,6 +1962,7 @@ Prüft die Transkripte einer Harness auf Format-Drift: Hat Claude Code etwas Neu
 total-recall doctor                  # Claude Code
 total-recall doctor --harness crush  # Crush
 total-recall doctor --harness opencode  # OpenCode
+total-recall doctor --harness vibe      # Mistral Vibe CLI
 total-recall doctor --harness cowork    # Cowork (Claude Desktop)
 total-recall doctor --harness claude-ai # die importierten Exporte von claude.ai
 total-recall doctor --json
@@ -1994,10 +2021,10 @@ hint: 3 sources are recorded under a linked path of a transcript listed elsewher
 
 | Option | Bedeutung |
 |---|---|
-| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
+| `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `vibe`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
-| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `malformed`, `versions`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
+| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `unknown_fields`, `malformed`, `versions`, `skipped`, `notes`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
 
 Exit-Code 0: nichts Unbekanntes (Hinweise zählen nicht). Exit-Code 2: Befunde. Siehe [Nach einem Claude-Code-Update](../how-to/20-hooks-einrichten.md#nach-einem-claude-code-update).
 
@@ -2014,6 +2041,43 @@ Auf der Zentrale, wenn die Uhr eines Hosts abweicht:
 live sync:
   host host-b: clock off by 3m0s against this receiver; run NTP on both hosts
 ```
+
+### `doctor --harness vibe` { #doctor-vibe }
+
+Prüft alle Sessions der [Mistral Vibe CLI](20-konfiguration.md#harness-vibe) (seit v1.19.0, [#577](https://github.com/seletz/total-recall/issues/577)); dafür muss `[harness.vibe]` eingeschaltet sein. Die Ausgabe, hier für absichtlich verschobene, erfundene Sessions:
+
+```text
+harness vibe: 3 sources, 6 lines
+versions (newest first): not stored in the sessions
+
+unknown record types:
+  hologram                                1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:hologram-1
+  layout log                              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+  store_format_minor 12                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+
+unknown content block types:
+  effect.state.status/paused              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:effect-ac710000-0000-5000-8000-000000000001
+  message/video                           1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:assistant-video
+
+findings: the adapter may need an update (see docs: Befehle, "doctor")
+skipped: 1 old format, 1 imported only, 1 target runtime, 1 newer store format (not read, no finding)
+note: [session_logging] enabled = false in /Users/me/.vibe/config.toml: Vibe saves no sessions, there is nothing new to read
+```
+
+`sources` sind die Sessions, `lines` die Einträge ihrer Verläufe. Die Version von Vibe steht in keiner Session, `doctor` nennt darum keine.
+
+| Befund | Bedeutung |
+|---|---|
+| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 11 oder `layout: "log"` ([#594](https://github.com/seletz/total-recall/issues/594)). Solche Sessions werden nicht eingelesen |
+| unbekannte Content-Block-Typen | ein neuer Block in einer Nachricht (`message/video`) oder ein neuer Wert in einem Feld, das der Adapter auswertet (`effect.state.status/paused`), etwa Rolle und Herkunft einer Nachricht oder die Art eines Tool-Aufrufs |
+| fehlende Felder | Felder, die der Adapter liest, etwa `createdAt` eines Eintrags oder `toolName` eines Aufrufs |
+| kaputte Zeilen | eine Session, deren Dateien kein gültiges JSON sind, unvollständig sind oder einen anderen Typ als erwartet enthalten, oder ein einzelner solcher Eintrag |
+
+Was der Adapter absichtlich auslässt, steht unter `skipped` und ist kein Befund (der Exit-Code bleibt 0): Sessions im alten Format (`session_*/messages.jsonl`), Sessions, die nur importierte Nachrichten enthalten, Sessions des experimentellen Laufzeitsystems `target` und Sessions in neuerem Speicherformat (diese sind zusätzlich ein Befund). Mit `--json` steht es als `skipped` mit `old_format`, `imported`, `target_runtime` und `newer_format`.
+
+Die Zeilen `note:` (`notes` im JSON) sind Hinweise aus der Konfiguration von Vibe, aus `config.toml` und `config.d` jedes Home aus `[harness.vibe] homes` (ohne `homes`: `$VIBE_HOME`, sonst `~/.vibe`): `[session_logging] enabled = false` (Vibe speichert nichts), ein verlegtes `save_dir` (gelesen wird an beiden Orten), ein relatives `save_dir` (wird nicht gelesen) und eine Datei, die sich nicht lesen lässt. Sie ändern den Exit-Code nicht.
+
+In der TUI: Ansicht Config, Seite actions, [`doctor`](30-tui.md#config). Die Aktion prüft alle eingeschalteten Harnesses und zeigt je Harness denselben Bericht mit `skipped` und `note:`.
 
 ### `doctor --setup` { #doctor-setup }
 

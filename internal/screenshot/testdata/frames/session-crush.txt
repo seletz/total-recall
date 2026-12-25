@@ -11,7 +11,7 @@ Der Regensensor auf dem Dach meldet bei Sonne 0,2 mm. Kalibriere den Nullpunkt.
 Ich lese zuerst den Treiber des Sensors.
 
 ── 2026-10-27 20:10:12  tool_use view
-{"file_path":"sensor/rain.go"}
+sensor/rain.go
 
 ── 2026-10-27 20:10:13  tool (tool_result)
 package sensor
@@ -24,7 +24,7 @@ Der Nullpunkt ist fest auf 0. Ich lese ihn jetzt aus der Konfiguration und ziehe
 mm.
 
 ── 2026-10-27 20:11:10  tool_use edit
-{"file_path":"sensor/rain.go","old_string":"const offsetMM = 0.0","new_string":"var offsetMM = config.RainOffset()"}
+sensor/rain.go
 
 ── 2026-10-27 20:11:12  tool (tool_result)
 Edited sensor/rain.go

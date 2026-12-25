@@ -261,7 +261,7 @@ func (a *Adapter) record(path string, at int64, m row, sessions map[string]row, 
 			var d toolCallData
 			_ = json.Unmarshal(p.Data, &d)
 			e := model.Event{Kind: model.KindToolUse, Role: model.RoleAssistant, Actor: model.ActorAgent,
-				ToolName: d.Name, Model: msgModel, Text: cut(d.Input, a.toolInputMax)}
+				ToolName: d.Name, Model: msgModel, Text: cut(toolInputText(d.Input), a.toolInputMax)}
 			if d.StartedAtMs > 0 {
 				e.TS = time.UnixMilli(d.StartedAtMs).UTC()
 			}
