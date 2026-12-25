@@ -441,6 +441,12 @@ Im JSON sind dann `input_tokens`, `cached_input_tokens` und `output_tokens` gese
 "session_usage": {"harness": "vibe", "cost": null, "cost_scope": null, "context_tokens": null, "last_output_tokens": null, "input_tokens": 1200, "cached_input_tokens": 1000, "output_tokens": 80, "tokens_scope": "session"}
 ```
 
+**Herkunft eines Forks** ([#576](https://github.com/seletz/total-recall/issues/576)). Eine Session von [Vibe](20-konfiguration.md#harness-vibe), die mit `/branch` oder einem Rewind in eine neue Session entstanden ist, nennt im Kopf die Session, von der sie abzweigt, als `forked from`; der Session-Kopf der [TUI](30-tui.md) ebenso. Die übernommenen Nachrichten stehen nur in der Ursprungs-Session. Im JSON ist es das Feld `forked_from` neben `session` (immer vorhanden, sonst `null`):
+
+```text
+forked from  vibe:0c0a5500-0000-4000-8000-00000000a001
+```
+
 Bilder und Dokumente, die in der Session eingefügt oder von Tools geliefert wurden, erscheinen als Event mit Platzhalter (`[image image/png 84.3 KiB]`) und darunter je Anhang eine Zeile `attachment` mit Hash, Medientyp und Größe; [`blob HASH --out DATEI`](#blob) schreibt die Datei. Im JSON hat jedes Event `attachments` (immer vorhanden, `[]` ohne) mit `sha256`, `media_type`, `bytes` und `position`. Anhänge in Tool-Ergebnissen sind nur mit `--all` zu sehen.
 
 Die Filter wirken in dieser Reihenfolge: erst `--all`, dann das Zeitfenster und `--from-event`, dann `--offset` und `--limit`. Ohne Grenzen bleibt die Ausgabe vollständig; bei mehr als 2000 Events steht ein Hinweis auf stderr, wie sich die Ausgabe begrenzen lässt. Mit `--from-event` und einem Event, das ohne `--all` nicht sichtbar ist (etwa ein Tool-Ergebnis), beginnt die Ausgabe bei der nächsten Nachricht. Ein leeres Fenster liefert mit `--json` eine leere Liste `"events": []`.

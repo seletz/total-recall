@@ -74,6 +74,8 @@ type loadedMsg struct {
 	// usage is the harness's own account of the session's model use
 	// (Crush, #446); nil for every other harness or a failed lookup.
 	usage *ops.SessionUsage
+	// forkedFrom is the session this one was forked from (#576), or "".
+	forkedFrom string
 }
 
 // chromeHeight is the number of chrome rows inside the body: two header
@@ -105,8 +107,9 @@ type Model struct {
 	err     error
 	session store.SessionInfo
 	// usage is the harness's own account of the model use (#446), nil if none.
-	usage  *ops.SessionUsage
-	events []model.Event
+	usage      *ops.SessionUsage
+	forkedFrom string
+	events     []model.Event
 	// attached counts the attachments by event ID, for the events that
 	// are listed (with tools off, the events of tool results are not);
 	// attachedEvents lists those events in transcript order.
@@ -311,6 +314,7 @@ func (m Model) load() (tea.Model, tea.Cmd) {
 		if res.err == nil {
 			res.atts, _ = st.SessionAttachmentList(ctx, s.ID)
 			res.usage, _ = ops.LoadSessionUsage(ctx, st, s.ID)
+			res.forkedFrom, _ = ops.LoadForkedFrom(ctx, st, s.ID)
 		}
 		return res
 	}
@@ -327,7 +331,7 @@ func (m Model) loadedResult(msg loadedMsg) (tea.Model, tea.Cmd) {
 	m.err = msg.err
 	m.loaded = msg.err == nil
 	m.session, m.events, m.all = msg.session, msg.events, msg.all
-	m.usage = msg.usage
+	m.usage, m.forkedFrom = msg.usage, msg.forkedFrom
 	m.setAttached(msg.atts)
 	refresh := m.refresh.on
 	m.refresh.on = false

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -104,6 +105,9 @@ func equalLines(t testing.TB, got, want []string) {
 func merged(recs []model.Record) (s model.Session) {
 	for _, r := range recs {
 		x := r.Session
+		if s.ID != "" && x.ID != s.ID {
+			continue // what a session knows about its subagent
+		}
 		s.ID, s.Harness, s.NativeID = x.ID, x.Harness, x.NativeID
 		for _, f := range []struct {
 			to   *string
@@ -206,7 +210,7 @@ func TestEventFacts(t *testing.T) {
 		t.Fatalf("events = %v", lines(recs))
 	}
 	use, res := evs[1], evs[2]
-	id := soloSID + "#" + e["id"].(string)
+	id := fmt.Sprintf("%s#%s@%d", soloSID, e["id"], e["createdAt"])
 	if use.ID != id || res.ID != id+".result" || use.SessionID != soloSID {
 		t.Errorf("IDs = %s, %s (session %s), want %s and .result", use.ID, res.ID, use.SessionID, id)
 	}

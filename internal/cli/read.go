@@ -767,7 +767,10 @@ type ShowJSON struct {
 	// SessionUsage is what the harness itself keeps about the session's
 	// model use when its events carry no tokens (Crush, Vibe); null otherwise.
 	SessionUsage *SessionUsageJSON `json:"session_usage"`
-	Events       []EventJSON       `json:"events"`
+	// ForkedFrom is the session this one was forked from (Vibe: /branch,
+	// or a rewind into a new session); null otherwise (since v1.19.0).
+	ForkedFrom NullString  `json:"forked_from"`
+	Events     []EventJSON `json:"events"`
 }
 
 // SessionUsageJSON is a harness's own account of a session's model use.
@@ -909,8 +912,12 @@ window.`,
 		if err != nil {
 			return err
 		}
+		forkedFrom, err := ops.LoadForkedFrom(cmd.Context(), st, s.ID)
+		if err != nil {
+			return err
+		}
 		if o.format.IsJSON() {
-			out := ShowJSON{Session: sessionJSON(s, accounts), SessionUsage: sessionUsageJSON(usage), Events: make([]EventJSON, 0, len(evs))}
+			out := ShowJSON{Session: sessionJSON(s, accounts), SessionUsage: sessionUsageJSON(usage), ForkedFrom: NullString(forkedFrom), Events: make([]EventJSON, 0, len(evs))}
 			for _, ev := range evs {
 				out.Events = append(out.Events, eventJSON(ev, atts[ev.ID]))
 			}
@@ -933,6 +940,9 @@ window.`,
 		}
 		if s.ParentID != "" {
 			hdr = append(hdr, []string{"parent", s.ParentID})
+		}
+		if forkedFrom != "" {
+			hdr = append(hdr, []string{"forked from", forkedFrom})
 		}
 		// A session another host delivered (central archive of a pool).
 		if a, err := st.Archive(cmd.Context()); err == nil && s.Host != "" && s.Host != a.Host {

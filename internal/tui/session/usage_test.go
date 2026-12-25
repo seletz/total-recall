@@ -7,6 +7,13 @@ import (
 	"github.com/seletz/total-recall/internal/ops"
 )
 
+func TestForkedFromHeader(t *testing.T) {
+	want := []string{"forked from vibe:s1"}
+	if got := (Model{forkedFrom: "vibe:s1"}).extraHeader(); !slices.Equal(got, want) {
+		t.Errorf("header = %q, want %q", got, want)
+	}
+}
+
 // TestUsageHeader: the header says for each harness what its numbers are.
 func TestUsageHeader(t *testing.T) {
 	tests := []struct {

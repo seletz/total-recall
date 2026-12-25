@@ -24,7 +24,7 @@ var (
 		"effect.detail.kind":    {"tool", kindShell, "file_edit", "file_search", "file_read", "todo", "file_write", "user_question", "web_search", "web_fetch", "skill", kindSubagent, "worktree", "process", "scratchpad"},
 		"effect.state.status":   {"pending", "running", "blocked", "completed", "failed", "cancelled", "skipped"},
 		"agent_result.outcome":  {"completed", "failed", "cancelled"},
-		"session.identity.kind": {"root", kindSubagent, "fork"},
+		"session.identity.kind": {"root", kindSubagent, kindFork},
 		"session.title_source":  {"auto", "manual"},
 		"session.runtime":       {"local", "target"},
 	}

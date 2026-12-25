@@ -83,9 +83,10 @@ Die Einträge haben gemeinsame Felder: `id`, `type`, `sessionId`, `turnId`, `cre
 | `agent_result` | Ergebnis eines Subagenten, `childSessionId`, `outcome`, `output` |
 | `notice` | Hinweise der Oberfläche: Hook gelaufen, Agent gewechselt, Titel geändert, Ziel (`goal`) |
 
-Zwei Fallen:
+Drei Fallen:
 
 - **IDs von Einträgen sind nicht global eindeutig.** Vibe leitet `effect-<uuid>` aus dem Aufruf ab; dieselbe ID kam in drei Sessions vor. Innerhalb einer Session waren alle IDs eindeutig.
+- **Auch in einer Session kann eine ID zweimal vorkommen (Quelltext).** `effect-…` heißt nach der ID, die der Anbieter dem Aufruf gab. Vibe hängt `-<n>` nur an, solange der frühere Eintrag noch im Verlauf steht, also nicht nach einem Rewind.
 - **`createdAt` steigt entlang des Verlaufs**, außer bei `notice` aus Hooks: Die tragen die Startzeit des Hooks und stehen hinter späteren Einträgen.
 
 Ruft das Modell Tools über `run_typescript` auf, zeigt der Verlauf die inneren Aufrufe (etwa `agents.spawn`), nicht das Skript. Das steht nur im Modellkontext (`checkpoint.json`), ebenso die Zusammenfassung einer Kompaktierung.
@@ -117,6 +118,7 @@ Ein eigenes Verzeichnis `child-…` ohne `meta.json`. Die Herkunft steht im Kind
 | Fork (`/branch`) | neue Session, `parent_session_id` ist die Quelle, `identity.kind` ist `fork`. Übernommene Nachrichten sind Kopien `imported-<n>` mit `turnId: null`, `source: "harness"` und der **Zeit des Forks**; Tool-Aufrufe und Reasoning fehlen. Die Tokens beginnen bei 0 |
 | Rewind in eine neue Session | im Format wie ein Fork |
 | Rewind an Ort und Stelle | dieselbe Session; die Einträge ab der gewählten Nachricht verschwinden, auch `relocation` und `compaction`, und ein `checkpoint` `rewind` kommt dazu |
+| „Ab hier“ oder „bis hier zusammenfassen“ **(Quelltext)** | dieselbe Session; ein Teil des Verlaufs verschwindet, dafür steht dort ein `checkpoint` `summary` mit dem Text in `details.summary`. Bei „bis hier“ ist er der erste Eintrag, `createdAt` liegt 1 ms vor der gewählten Nachricht, `updatedAt` ist die Zeit des Schnitts |
 | Kompaktierung | dieselbe Session, der Verlauf bleibt vollständig, dazu ein `checkpoint` `compaction` ohne den Text der Zusammenfassung |
 | `/clear` | neue Session ohne Eltern-Session; `earlier_session_ids` in der neuen, `cleared_into` in der alten `meta.json` |
 
@@ -129,14 +131,14 @@ Der App-Server von Vibe bietet beide Arten von Rewind an. Die Anbindung an Edito
 | `Session.ID`, `NativeID` | `vibe:<session-id>` |
 | `ParentID` | nur bei `identity.kind` `subagent`: `parent_session_id`. Ein Fork ist kein Subagent; seine Herkunft kommt in den Meta-Record |
 | `Name`, `AITitle` | `title`, je nach `title_source` `manual` oder `auto` |
-| `AgentName` | bei Subagenten `detail.agentName` aus der Eltern-Session |
+| `AgentName` | bei Subagenten `detail.agentName` aus der Eltern-Session, beim Lesen der Eltern-Session nachgetragen |
 | `Cwd` (erstes Verzeichnis) | `session_metadata.origin_cwd` (steht dort erst nach einem `/cd`), sonst `session_metadata.cwd` |
 | `GitRoot`, `GitRemoteURL`, `GitBranch` | wie bei den anderen Harnesses aus `Cwd` |
 | `Model` | `config.model_name`; bei Subagenten leer (das der Eltern-Session wäre geraten) |
 | `ContinuedIn` | leer: `/clear` beginnt eine neue Session, `cleared_into` steht im Meta-Record |
 | `HarnessVersion`, `AccountID`, `OrganizationID` | leer |
 | `StartedAt`, `EndedAt` | Zeiten der Events |
-| `Event.ID` | `vibe:<session-id>#<eintrag-id>`, das Tool-Ergebnis mit `.result` |
+| `Event.ID` | `vibe:<session-id>#<eintrag-id>`, bei `effect` mit `@<createdAt>` dahinter; das Tool-Ergebnis mit `.result` |
 | `Event.TS` | `createdAt`; das Tool-Ergebnis `updatedAt` |
 
 | Eintrag | Event |
