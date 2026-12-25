@@ -123,11 +123,11 @@ func (p tenantsPage) shortHelp(m *Model) []key.Binding {
 	case tmodeRunning:
 		return nil
 	}
-	return []key.Binding{m.keys.Move, m.keys.Select, m.keys.Remove}
+	return []key.Binding{m.keys.Move, m.keys.Ends, m.keys.Select, m.keys.Remove}
 }
 
 func (p tenantsPage) fullHelp(m *Model) [][]key.Binding {
-	return [][]key.Binding{{m.keys.Up, m.keys.Down, m.keys.Select, m.keys.Remove}, {m.keys.Next, m.keys.Prev, m.keys.Confirm, m.keys.Back}}
+	return [][]key.Binding{{m.keys.Up, m.keys.Down, m.keys.Top, m.keys.Bottom, m.keys.Select, m.keys.Remove}, {m.keys.Next, m.keys.Prev, m.keys.Confirm, m.keys.Back}}
 }
 
 // reload loads the tenants, the review list and the manual assignments.

@@ -33,4 +33,4 @@
  no_match: no rule matches and the login names no tenant · enter assigns it by hand
  enter assigns the marked session by hand, x drops a manual assignment; both ask first
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- tab page • ↑/↓ move • enter edit / run • x remove • 1 search • 2 stats • 3 activity • ? help • q quit
+ tab page • ↑/↓ move • g/G top/bottom • enter edit / run • x remove • 1 search • 2 stats • 3 activity • ? help • q quit

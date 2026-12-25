@@ -871,7 +871,7 @@ In der Wahl wählen ++left++/++right++ (auch ++tab++/++shift+tab++, ++up++/++dow
 
 *Vor dem Schreiben: `y` ordnet von Hand zu, ++esc++ bricht ab*
 
-Mit `g` / ++home++ (`config_top`) und `G` / ++end++ (`config_bottom`) springt die Markierung auf die erste und die letzte Zeile der Seite. Die ID-Spalte der Prüfliste ist so breit, dass auch die Kurz-ID eines Subagents (`agent-` und 8 Zeichen) vollständig dasteht; ohne Titel zeigt `NAME` den Projektnamen, ohne Startzeit steht `(no start)` da. Das Bild zeigt eine Prüfliste mit allen drei Fällen (ein Subagent, eine Session ohne Titel, eine ohne Startzeit; erfundene Sessions eines eigenen kleinen Archivs, nicht die des Demo-Archivs), die Markierung steht nach `G` auf der letzten Zeile.
+Mit `g` / ++home++ (`config_top`) und `G` / ++end++ (`config_bottom`) springt die Markierung auf die erste und die letzte Zeile der Seite; die Fußzeile nennt sie als `g/G top/bottom`. Die ID-Spalte der Prüfliste ist so breit, dass auch die Kurz-ID eines Subagents (`agent-` und 8 Zeichen) vollständig dasteht; ohne Titel zeigt `NAME` den Projektnamen, ohne Startzeit steht `(no start)` da. Das Bild zeigt eine Prüfliste mit allen drei Fällen (ein Subagent, eine Session ohne Titel, eine ohne Startzeit; erfundene Sessions eines eigenen kleinen Archivs, nicht die des Demo-Archivs), die Markierung steht nach `G` auf der letzten Zeile.
 
 ![Config, Seite Tenants: Prüfliste mit Subagent, Session ohne Titel und Session ohne Startzeit](../assets/screenshots/config-tenants-review.png)
 

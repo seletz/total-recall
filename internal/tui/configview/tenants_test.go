@@ -3,6 +3,7 @@ package configview
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 	"github.com/seletz/total-recall/internal/tui/tuitest"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -221,5 +223,29 @@ func TestShortSession(t *testing.T) {
 	s.NativeID, s.ParentID, s.Name = "4f8e1c2a-9b7d", "", "Fix"
 	if got, want := shortSession(s), `4f8e1c2a "Fix"`; got != want {
 		t.Errorf("shortSession = %q, want %q", got, want)
+	}
+}
+
+// TestTenantsHelpNamesTopBottom: the footer and the help of the tenants
+// page name the keys that jump to the ends of the list (#569).
+func TestTenantsHelpNamesTopBottom(t *testing.T) {
+	h, _ := newTenantEnv(t)
+	m := drive(t, New(h.options(t)), "tab", "tab", "tab")
+	named := func(bs []key.Binding) bool {
+		return slices.ContainsFunc(bs, func(b key.Binding) bool {
+			return b.Help().Key == "g/G" && b.Help().Desc == "top/bottom"
+		})
+	}
+	if !named(m.ShortHelp()) {
+		t.Errorf("footer lacks g/G: %v", m.ShortHelp())
+	}
+	var help []string
+	for _, b := range slices.Concat(m.FullHelp()...) {
+		help = append(help, b.Help().Desc)
+	}
+	for _, want := range []string{"top of the list", "bottom of the list"} {
+		if !slices.Contains(help, want) {
+			t.Errorf("help lacks %q: %v", want, help)
+		}
 	}
 }

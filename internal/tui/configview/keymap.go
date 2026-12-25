@@ -25,6 +25,7 @@ type KeyMap struct {
 	Back        key.Binding
 	ForceQuit   key.Binding
 	Pages, Move key.Binding
+	Ends        key.Binding
 }
 
 func newKeyMap(m keys.Map) KeyMap {
@@ -50,5 +51,6 @@ func newKeyMap(m keys.Map) KeyMap {
 		// The footer names tab only; the help lists shift+tab as well.
 		Pages: m.Group("page", keys.ConfigNext),
 		Move:  m.Group("move", keys.ConfigUp, keys.ConfigDown),
+		Ends:  m.Group("top/bottom", keys.ConfigTop, keys.ConfigBottom),
 	}
 }
