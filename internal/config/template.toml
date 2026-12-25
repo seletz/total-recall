@@ -145,7 +145,9 @@ enabled = false
 # The Mistral Vibe CLI keeps every session in a directory of its own below
 # logs/session in its home, or where [session_logging] save_dir in its
 # config.toml says; both are read, and nothing is written there.
-# `ingest --all` (and every Claude Code SessionStart hook) reads them.
+# `ingest --all` (and every Claude Code SessionStart hook) reads them; the
+# hooks for hooks.toml in the home print with
+# `total-recall hooks print --harness vibe`.
 enabled = false
 # One home per account. Default: $VIBE_HOME or ~/.vibe.
 # homes = ["~/.vibe"]

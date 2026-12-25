@@ -243,6 +243,46 @@ func (a *Adapter) Source(path string) (string, bool) {
 	return p, true
 }
 
+// subagentPrefix starts the session ID of a subagent.
+const subagentPrefix = "child-"
+
+// IsSubagent reports whether the session directory is that of a subagent.
+func IsSubagent(dir string) bool { return strings.HasPrefix(filepath.Base(dir), subagentPrefix) }
+
+// SubagentSources implements harness.SubagentSourcer: the directories of
+// the subagents the session in path started, and of theirs, as its history
+// names them. They lie next to it. It reads only these sessions, not all
+// there are; a subagent an in-place rewind dropped from the history is left
+// to Sources.
+func (a *Adapter) SubagentSources(ctx context.Context, path string) ([]string, error) {
+	root, ok := a.Source(path)
+	if !ok {
+		return nil, nil
+	}
+	seen := map[string]bool{root: true}
+	var out []string
+	for queue := []string{root}; len(queue) > 0; queue = queue[1:] {
+		st, err := a.load(ctx, queue[0], 0)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errFormat) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		for _, e := range st.entries {
+			id := e.childID()
+			dir := filepath.Join(filepath.Dir(root), id)
+			if !strings.HasPrefix(id, subagentPrefix) || id != filepath.Base(id) || seen[dir] || !isSession(dir) {
+				continue
+			}
+			seen[dir] = true
+			out = append(out, dir)
+			queue = append(queue, dir)
+		}
+	}
+	return out, nil
+}
+
 // Skipped counts the sessions on disk the adapter does not read.
 type Skipped struct {
 	// OldFormat are sessions of Vibe versions before the unified store
@@ -365,4 +405,7 @@ func (a *Adapter) Parse(ctx context.Context, path string, cursor int64, emit fun
 	return pos, emit(r.sessionRecord(pos))
 }
 
-var _ harness.CursorSource = (*Adapter)(nil)
+var (
+	_ harness.CursorSource    = (*Adapter)(nil)
+	_ harness.SubagentSourcer = (*Adapter)(nil)
+)

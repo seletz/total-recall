@@ -43,6 +43,8 @@ type Shot struct {
 	// OpenCode renders against the home with [harness.opencode] enabled
 	// (Env.OpenCode).
 	OpenCode bool
+	// Vibe renders against the home with [harness.vibe] enabled (Env.Vibe).
+	Vibe bool
 	// Cowork renders against the home with [harness.cowork] enabled
 	// (Env.Cowork).
 	Cowork bool
@@ -300,6 +302,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush"},
 	{Name: "config-setup-opencode", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, OpenCode: true,
 		Caption: "Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin in ~/.config/opencode/plugins fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank"},
+	{Name: "config-setup-vibe", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Vibe: true,
+		Caption: "Config, Seite setup mit Vibe: die Zeile hooks vibe meldet, dass in ~/.vibe/hooks.toml die Hooks nach jedem Turn und am Ende fehlen, darunter der Block zum Kopieren (c); data vibe zählt die Sessions und Subagenten"},
 	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Cowork: true,
 		Caption: "Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben; eine Zeile für Hooks gibt es nicht, Cowork kennt keine"},
 	{Name: "config-setup-accounts", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Accounts: true,
@@ -327,6 +331,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.Crush
 	case s.OpenCode && env != nil:
 		env = env.OpenCode
+	case s.Vibe && env != nil:
+		env = env.Vibe
 	case s.Cowork && env != nil:
 		env = env.Cowork
 	case s.Accounts && env != nil:

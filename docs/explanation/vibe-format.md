@@ -175,7 +175,7 @@ Was ein Hook in den Dateien vorfindet, gemessen:
 | `notification`, `turn_completed` | Generation mit dem Turn (7 von 7 Turns) | nein |
 | `session_end` | vollständig (3 von 3 Sessions) | höchstens 2 s zusammen mit `notification`, dann bricht Vibe ab |
 
-Empfehlung:
+Empfehlung (`total-recall hooks print --harness vibe` gibt sie aus, dazu ein Backup bei `session_end`; [Vibe anbinden](../how-to/29-vibe-anbinden.md)):
 
 ```toml
 [[hooks]]
@@ -196,9 +196,9 @@ command = "total-recall ingest --hook --detach"
 ```
 
 - **`notification` statt `post_agent`.** `post_agent` käme immer einen Turn zu früh und hielte Vibe auf. Warten mehrere Nachrichten in der Schlange, meldet Vibe `turn_completed` nur nach der letzten; das schadet nicht.
-- **`--detach` ist nötig.** Vibe bricht den Hook nach den 2 s ab. Ein Prozess in einer eigenen Sitzung (`setsid`, so startet `--detach`) lief im Versuch weiter, der Hook selbst nicht. Mit dem echten `total-recall` prüft das [#575](https://github.com/seletz/total-recall/issues/575).
+- **`--detach` ist nötig.** Vibe bricht den Hook nach den 2 s ab. Ein Prozess in einer eigenen Sitzung (`setsid`, so startet `--detach`) lief im Versuch weiter, der Hook selbst nicht. Mit dem echten `total-recall` und Vibe 3.2.8 geprüft ([#575](https://github.com/seletz/total-recall/issues/575)): Hält ein anderer Prozess das Archiv länger gesperrt, liest der Hook mit `--detach` den letzten Turn nach dem Ende von Vibe ein; ohne bricht Vibe ihn ab, und der Turn fehlt bis zum nächsten Nachlesen.
 - **Nichts auf stdout, Exit 0.** Bei `session_start` wertet Vibe stdout als JSON aus; anderer Text gilt als Fehler.
-- **Subagenten** lösen weder `session_start` noch `session_end` aus. Ein Lauf für die Eltern-Session liest deshalb auch deren Kinder.
+- **Subagenten** lösen weder `session_start` noch `session_end` aus. Ein Lauf für die Eltern-Session liest deshalb auch deren Kinder; ihre IDs stehen als `childSessionId` im Verlauf.
 - **Nach einem Absturz** kommt kein `session_end`. Das Nachlesen bei `session_start` schließt die Lücke, wie bei [Claude Code](hooks.md#das-nachlesen-beim-start).
 
 ## Lücken

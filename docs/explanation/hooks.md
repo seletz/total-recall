@@ -22,6 +22,8 @@ Ein Beispiel für das JSON, das Claude Code bei `Stop` schickt:
 }
 ```
 
+Andere Harnesses schicken dieselben Felder, soweit sie sie haben; was bei Vibe anders ist, steht [unten](#vibe).
+
 Bei `SubagentStop` kommen unter anderem `agent_id`, `agent_type` und `agent_transcript_path` dazu. `transcript_path` ist dann das Transkript der Haupt-Session, `agent_transcript_path` das des Subagents (`<session>/subagents/agent-<id>.jsonl`); `total-recall` liest beide. Die Feldnamen folgen der [Hooks-Referenz von Claude Code](https://code.claude.com/docs/en/hooks) (geprüft am 2026-11-01).
 
 Zum Ausprobieren ohne Claude Code: `total-recall ingest --hook < stop.json`.
@@ -53,5 +55,16 @@ Beim `SessionStart` liest `total-recall` zusätzlich alles nach (wie `ingest --a
 - Sessions ohne `SessionEnd`, zum Beispiel weil das Terminal geschlossen wurde.
 
 Weil nur Neues gelesen wird, ist das auch bei vielen Transkripten schnell.
+
+## Vibe { #vibe }
+
+Die [Mistral Vibe CLI](../how-to/29-vibe-anbinden.md) ruft `total-recall` mit demselben Befehl auf. Vier Dinge sind anders:
+
+- `transcript_path` nennt ein **Verzeichnis**, das der Session. Vor dem ersten Turn gibt es darin noch nichts zu lesen; das ist kein Fehler.
+- Je Turn kommt der Hook über `notification` mit `turn_completed`. `post_agent` klingt passender, läuft aber, bevor Vibe den Turn in die Session geschrieben hat.
+- **Subagenten** haben eigene Verzeichnisse, lösen aber kein `session_start` und kein `session_end` aus. Ein Lauf für eine Session liest deshalb auch ihre Subagenten und deren Subagenten. Bei `session_start` ist das nicht nötig, dort wird alles nachgelesen.
+- Beim Beenden bricht Vibe laufende Hooks **nach 2 s** ab, mit allem, was zu ihrer Prozessgruppe gehört. `--detach` startet in einer eigenen Sitzung und läuft weiter. Geprüft mit Vibe 3.2.8 und einem Archiv, das länger gesperrt war: Mit `--detach` kam der letzte Turn an, ohne nicht.
+
+Speichert Vibe keine Sessions (`[session_logging] enabled = false`), ist `transcript_path` leer, und es gibt nichts einzulesen; im Log steht dann `no transcript_path in payload`.
 
 Die Einzelheiten zu Offsets, Locks, Batches und dem Hook-Modus stehen in der Spezifikation unter [Ingest, Hooks, Nebenläufigkeit](design.md#ingest-hooks-nebenlaufigkeit).

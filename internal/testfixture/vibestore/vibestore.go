@@ -162,6 +162,18 @@ func (s *Store) Tool(name string, input map[string]any, output string) Entry {
 		"state":      map[string]any{"status": "completed", "outputText": output}})
 }
 
+// Spawn adds the start of the subagent with this session ID and its result.
+// The session of the subagent is a store of its own.
+func (s *Store) Spawn(childID, name, task, output string) {
+	s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "turnId": s.turn(), "title": "agents.spawn",
+		"toolCallId": fmt.Sprintf("typescript:1:call%05d:0:tool:0", s.actions),
+		"detail": map[string]any{"kind": "subagent", "toolName": "agents.spawn", "agentName": name,
+			"childSessionId": childID, "input": map[string]any{"agent": "explore", "task": task}},
+		"state": map[string]any{"status": "completed", "output": map[string]any{"type": "success", "content": []any{}}}})
+	s.Add(Entry{"type": "agent_result", "id": "agent-result-subagent:" + childID + ":" + name + ":1:completed",
+		"agentPath": "/root/" + name, "childSessionId": childID, "outcome": "completed", "output": output})
+}
+
 // Shell adds a command the user ran with "!".
 func (s *Store) Shell(command, output string) {
 	s.Add(Entry{"type": "effect", "id": "effect-" + s.action(), "title": "shell: " + command,
@@ -415,13 +427,7 @@ func Demo(t testing.TB, saveDir string) {
 	root.Publish(t)
 	root.Relocate("/home/mara/hafen")
 	root.User("Lass die Karte prüfen")
-	root.Add(Entry{"type": "effect", "id": "effect-" + root.action(), "turnId": root.turn(), "title": "agents.spawn",
-		"toolCallId": "typescript:1:call00001:0:tool:0",
-		"detail": map[string]any{"kind": "subagent", "toolName": "agents.spawn", "agentName": "karte",
-			"childSessionId": ChildID, "input": map[string]any{"agent": "explore", "task": "Prüfe die Karte"}},
-		"state": map[string]any{"status": "completed", "output": map[string]any{"type": "success", "content": []any{}}}})
-	root.Add(Entry{"type": "agent_result", "id": "agent-result-subagent:" + ChildID + ":karte:1:completed",
-		"agentPath": "/root/karte", "childSessionId": ChildID, "outcome": "completed", "output": "Die Karte stimmt."})
+	root.Spawn(ChildID, "karte", "Prüfe die Karte", "Die Karte stimmt.")
 	root.Answer("Die Karte stimmt.")
 	root.Add(Entry{"type": "checkpoint", "id": "checkpoint-compaction-" + root.action(), "kind": "compaction",
 		"message": "Context compacted", "details": map[string]any{"attempt": 1, "summaryLength": 40, "trigger": "manual"}})

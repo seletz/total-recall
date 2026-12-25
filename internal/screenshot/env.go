@@ -52,6 +52,11 @@ type Env struct {
 	// default place. The setup shot of OpenCode renders against it. nil in
 	// OpenCode itself.
 	OpenCode *Env
+	// Vibe is a home whose config enables [harness.vibe]: hooks.toml in
+	// ~/.vibe runs total-recall at the start of a session only, and there
+	// are two sessions and a subagent. The setup shot of Vibe renders
+	// against it. nil in Vibe itself.
+	Vibe *Env
 	// Cowork is a home whose config enables [harness.cowork] with Claude
 	// Desktop's sessions directory at its macOS place: three sessions, two
 	// of them with a local transcript. The setup shot of Cowork renders
@@ -128,6 +133,11 @@ func (e *Env) Reset() error {
 			return err
 		}
 	}
+	if e.Vibe != nil {
+		if err := e.Vibe.Reset(); err != nil {
+			return err
+		}
+	}
 	if e.Cowork != nil {
 		if err := e.Cowork.Reset(); err != nil {
 			return err
@@ -198,6 +208,10 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		return nil, err
 	}
 	if e.OpenCode, err = newOpenCodeHome(filepath.Join(dir, "home-opencode"), dbPath); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	if e.Vibe, err = newVibeHome(filepath.Join(dir, "home-vibe"), dbPath); err != nil {
 		_ = e.Close()
 		return nil, err
 	}
@@ -457,6 +471,52 @@ func newOpenCodeHome(home, dbPath string) (*Env, error) {
 	}
 	if err := os.WriteFile(db, nil, 0o644); err != nil {
 		return fail(err)
+	}
+	return e, nil
+}
+
+// newVibeHome lays out the home of the Vibe setup shot: the demo archive,
+// [harness.vibe] enabled, a hooks.toml that runs total-recall on
+// session_start only, and the directories of two sessions and a subagent
+// (the check only counts them).
+func newVibeHome(home, dbPath string) (*Env, error) {
+	e, err := newHome(home, dbPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*Env, error) {
+		_ = e.Store.Close()
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	const off = "enabled = false\n# One home per account. Default: $VIBE_HOME"
+	text := strings.Replace(string(e.configText), off, "enabled = true\n# One home per account. Default: $VIBE_HOME", 1)
+	if text == string(e.configText) {
+		return fail(fmt.Errorf("no %q in the [harness.vibe] section of the config template", off))
+	}
+	e.configText = []byte(text)
+	if err := e.Reset(); err != nil {
+		return fail(err)
+	}
+	if e.Config, err = config.Load(config.Options{GOOS: "linux", Home: home, Getenv: func(string) string { return "" },
+		Hostname: func() (string, error) { return demo.Host, nil }}); err != nil {
+		return fail(err)
+	}
+	if !e.Config.Harness.Vibe.Enabled {
+		return fail(errors.New("harness.vibe not enabled in the Vibe home"))
+	}
+	first, _, _ := strings.Cut(ops.VibeHooks("total-recall"), "\n\n")
+	vibeHome := filepath.Join(home, ".vibe")
+	files := map[string]string{filepath.Join(vibeHome, "hooks.toml"): first + "\n"}
+	for _, id := range []string{"c4a1d001-0001-4000-8000-000000000001", "c4a1d002-0002-4000-8000-000000000002", "child-c4a1d003000340008000d003"} {
+		files[filepath.Join(vibeHome, "logs", "session", "unified", id, "CURRENT")] = "{}\n"
+	}
+	for p, content := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			return fail(err)
+		}
 	}
 	return e, nil
 }
@@ -736,6 +796,9 @@ func (e *Env) Close() error {
 	}
 	if e.OpenCode != nil {
 		err = errors.Join(err, e.OpenCode.Store.Close())
+	}
+	if e.Vibe != nil {
+		err = errors.Join(err, e.Vibe.Store.Close())
 	}
 	if e.Cowork != nil {
 		err = errors.Join(err, e.Cowork.Store.Close())
