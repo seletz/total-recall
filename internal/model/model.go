@@ -130,13 +130,13 @@ func (s Session) DisplayName() string {
 
 // ShortNativeID is a prefix of a native session ID long enough to tell
 // sessions apart: 8 characters of a UUID, 14 of a Claude subagent
-// ("agent-" + 8), 16 of an OpenCode session ("ses_" + the 12 hex digits of
+// ("agent-" + 8) or a Vibe subagent ("child-" + 8), 16 of an OpenCode session ("ses_" + the 12 hex digits of
 // its creation time, unique per millisecond; the first 4 of them change
 // only every 17 minutes). It is a reference the CLI accepts for the session.
 func ShortNativeID(id string) string {
 	n := 8
 	switch {
-	case strings.HasPrefix(id, "agent-"):
+	case strings.HasPrefix(id, "agent-"), strings.HasPrefix(id, "child-"):
 		n = 14
 	case strings.HasPrefix(id, "ses_"):
 		n = 16

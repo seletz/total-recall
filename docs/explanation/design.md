@@ -43,6 +43,7 @@ icon: lucide/drafting-compass
 | Claude-Code-Datei-Historie | `~/.claude/file-history/<session>/<hash>@v<N>` (nur gelesen) | neben dem projects-Ordner des Transkripts, also `CLAUDE_CONFIG_DIR` |
 | Crush-Sessions | je Projekt `<projekt>/.crush/crush.db` (SQLite, nur lesend geöffnet), die Projekte aus `~/.local/share/crush/projects.json` | `harness.crush.data_dir`, `CRUSH_GLOBAL_DATA`, `XDG_DATA_HOME` |
 | OpenCode-Sessions | `~/.local/share/opencode/opencode.db` (eine SQLite-Datenbank für alle Projekte, nur lesend geöffnet) | `harness.opencode.db`, `XDG_DATA_HOME` |
+| Vibe-Sessions | je Session ein Verzeichnis `~/.vibe/logs/session/unified/<id>` (nur gelesen) | `harness.vibe.homes`, `VIBE_HOME`, `save_dir` in der `config.toml` von Vibe |
 | OpenCode-Plugin | `~/.config/opencode/plugins/total-recall.js` (von `hooks print --harness opencode`, vom Nutzer abgelegt) | `XDG_CONFIG_HOME` |
 | Cowork-Sessions (Claude Desktop) | `~/Library/Application Support/Claude/local-agent-mode-sessions/<konto>/<org>/local_<id>{.json,/.claude/projects/**/*.jsonl}` (nur gelesen) | `harness.cowork.dir`, `APPDATA` |
 
@@ -120,6 +121,10 @@ data_dir = "~/.local/share/crush"     # Default: $CRUSH_GLOBAL_DATA, $XDG_DATA_H
 enabled = false                       # OpenCode (#428), standardmäßig aus
 db = "~/.local/share/opencode/opencode.db"   # Default: $XDG_DATA_HOME/opencode/opencode.db, ~/.local/share/opencode/opencode.db
 
+[harness.vibe]
+enabled = false                       # Mistral Vibe CLI (#574), standardmäßig aus
+homes = ["~/.vibe"]                   # Default: $VIBE_HOME, ~/.vibe; ein Eintrag je Konto
+
 [harness.cowork]
 enabled = false                       # Cowork in Claude Desktop (#494), standardmäßig aus
 dir = "~/Library/Application Support/Claude/local-agent-mode-sessions"   # Default: so unter macOS, %APPDATA%\Claude\… unter Windows, sonst keiner
@@ -191,6 +196,7 @@ internal/harness          Adapter-Interface + Registry
 internal/harness/claude   Adapter Claude Code (JSONL)
 internal/harness/crush    Adapter Crush (SQLite je Projekt, Cursor-Quelle); crushdb schreibt synthetische Crush-Datenbanken für Tests und Demo
 internal/harness/opencode Adapter OpenCode 2.x (eine SQLite-Datenbank, Cursor-Quelle); opencodedb schreibt synthetische OpenCode-Datenbanken für Tests und Demo
+internal/harness/vibe     Adapter Mistral Vibe CLI (ein Verzeichnis je Session, Cursor-Quelle); testfixture/vibestore schreibt synthetische Sessions für Tests
 internal/harness/cowork   Adapter Cowork in Claude Desktop (lokale Sessions, Transkripte im Format von Claude Code)
 internal/harness/claudeai Import des Datenexports von claude.ai (conversations.json); aiexport schreibt synthetische Exporte für Tests
 internal/gitinfo          cwd -> git root, remote URL, branch (mit Cache)
@@ -600,9 +606,9 @@ Die Fixtures brauchen mindestens eine Quelle mit zwei Records, die Events erzeug
 
 Für die Format-Drift-Prüfung (`total-recall doctor`) implementiert ein Adapter zusätzlich `harness.FormatChecker`; die bekannten Record- und Block-Typen exportiert er, damit Parser und Prüfung dieselben Listen benutzen.
 
-### Datenbanken als Quelle (Cursor) { #cursor-quellen }
+### Datenbanken und Verzeichnisse als Quelle (Cursor) { #cursor-quellen }
 
-Manche Harnesses schreiben kein Transkript, an das nur angehängt wird, sondern eine SQLite-Datenbank, deren Zeilen sie beim Streamen an Ort und Stelle aktualisieren (Crush: eine `crush.db` je Projekt, OpenCode: eine zentrale Datenbank). Ein Byte-Offset ergibt dort keinen Sinn. Ein solcher Adapter erfüllt zusätzlich `harness.CursorSource` (Markierungsmethode `OffsetIsCursor`). Dann ist der Offset von `Parse` ein undurchsichtiger, monotoner Cursor des Adapters (etwa die Position einer Zeile), und `ingest` vergleicht ihn nie mit der Dateigröße: Es speichert den Cursor, den `Parse` liefert, in `sources.offset` und gibt ihn beim nächsten Lauf zurück; ab 0 („von vorn“) liest nur `--reread`. Bewegt sich der Cursor nicht und kommt nichts Neues, zählt die Quelle als unverändert, und ihre Zeile in `sources` bleibt, wie sie ist. `sources.size` ist dann die Größe der Datei, nur zur Anzeige.
+Manche Harnesses schreiben kein Transkript, an das nur angehängt wird, sondern eine SQLite-Datenbank, deren Zeilen sie beim Streamen an Ort und Stelle aktualisieren (Crush: eine `crush.db` je Projekt, OpenCode: eine zentrale Datenbank), oder ein Verzeichnis, dessen Inhalt sie nach jedem Turn ersetzen (Vibe). Ein Byte-Offset ergibt dort keinen Sinn. Ein solcher Adapter erfüllt zusätzlich `harness.CursorSource` (Markierungsmethode `OffsetIsCursor`). Dann ist der Offset von `Parse` ein undurchsichtiger, monotoner Cursor des Adapters (etwa die Position einer Zeile), und `ingest` vergleicht ihn nie mit der Dateigröße: Es speichert den Cursor, den `Parse` liefert, in `sources.offset` und gibt ihn beim nächsten Lauf zurück; ab 0 („von vorn“) liest nur `--reread`. Bewegt sich der Cursor nicht und kommt nichts Neues, zählt die Quelle als unverändert, und ihre Zeile in `sources` bleibt, wie sie ist. `sources.size` ist dann die Größe der Datei, nur zur Anzeige.
 
 Für `Parse` einer Cursor-Quelle gilt:
 
@@ -612,6 +618,8 @@ Für `Parse` einer Cursor-Quelle gilt:
 - Passt der Cursor nicht mehr zur Quelle (Datenbank ersetzt), beginnt der Adapter selbst wieder bei 0; Events sind idempotent.
 
 Die Konformitäts-Suite hat dafür `harnesstest.RunCursor`. Weil sich eine Datenbank nicht als Text einchecken lässt, baut der Test die Quellen selbst (`harnesstest.CursorFixture`: `Build` legt sie an, `Grow` schreibt weiter wie die Harness, mit einem fertigen und einem noch unfertigen Eintrag, `Finish` schließt den unfertigen ab). Geprüft werden Quellen, Felder, stabile IDs, Abbruch und Fehler von `emit` wie bei `Run`; statt der Zeilen-Prüfungen: Ein erneutes `Parse` ab dem Cursor liefert nichts und denselben Cursor; nach `Grow` liefert `Parse` ab dem alten Cursor genau das Neue (alt plus neu gleich ein Lauf ab 0); nach `Finish` kommt der zuvor unfertige Eintrag vollständig, der Cursor hat ihn nicht übersprungen.
+
+Eine Cursor-Quelle darf ein Verzeichnis sein ([Vibe](#vibe)); die Suite verlangt nur von Transkript-Quellen eine Datei. `sources.size` ist dann die Größe des Verzeichniseintrags und sagt nichts aus.
 
 Wo die Datenbanken liegen, weiß der Adapter (`Sources`); einzelne Pfade für `ingest PATH…` beansprucht er über `ingest.PathOwner`.
 
@@ -647,6 +655,19 @@ OpenCode ([#428](https://github.com/seletz/total-recall/issues/428), gebaut gege
 **Lücken zum gemeinsamen Schema** ([#186](https://github.com/seletz/total-recall/issues/186)): `account_id`, `organization_id` und `continued_in` bleiben leer (OpenCode kennt Forks, `fork_session_id`, aber keine Fortsetzung; der Fork steht im Meta-Record `session`). Kosten je Runde stehen nur in `raw` des Meta-Records `assistant`. Ein eigener Titel lässt sich von einem erzeugten nicht trennen. Die kurze ID einer Session (`sessions`, `timeline`) ist bei OpenCode 16 Zeichen lang: Die ID ist `ses_`, 12 Hex-Ziffern der Zeit (Millisekunden × 4096, für Sessions invertiert) und 14 Zufallszeichen; die ersten 8 Zeichen wechseln nur alle 17 Minuten.
 
 **Einlesen ohne Hooks.** OpenCode startet keine Shell-Befehle auf Ereignisse, lädt aber Plugins (JavaScript in `$XDG_CONFIG_HOME/opencode/plugins/`, sonst `~/.config/opencode/plugins/`). `hooks print --harness opencode` gibt eines aus (`ops.OpenCodePlugin`, erste Zeile `ops.OpenCodePluginMarker`, Ort `ops.OpenCodePluginPath`): Beim Laden ruft es `ingest --hook --detach` mit `hook_event_name` `SessionStart` (liest alles nach) und `backup --if-older 24h --detach`, danach nach jedem Ende einer Ausführung (`session.execution.succeeded`, `…failed`, `…interrupted`, höchstens ein Lauf je zwei Sekunden) mit `Stop`. Die Ereignisse nennen nur die Session, kein Verzeichnis; das Plugin trägt deshalb die Datenbank aus `[harness.opencode] db` als `transcript_path` ein, und `ingest` findet den Adapter darüber (`Owns`), ohne `HookSourcer`. Liegt die Datenbank unter dem Home-Verzeichnis, steht sie im Plugin mit `~/` (`ops.TildeHome`), und das Plugin ergänzt beim Laden das Home von OpenCode: dieselbe Datei passt auf jeden Rechner, und der Screenshot enthält keinen Pfad des Rechners, der ihn erzeugt. Die Setup-Prüfung (`doctor --setup`, TUI-Seite setup; `ops.setupHarnessChecks`) hat für OpenCode die Zeilen `plugin opencode` (Datei unter `OpenCodePluginPath`, Marker, `const DB = home(…)` passt zur Konfiguration, mit `~` oder absolut; die Zeile trägt das Plugin zum Kopieren) und `data opencode` (die Datenbank existiert, sonst Hinweis); die Namensspalte der Seite ist so breit wie der längste Name. Es startet die Prozesse abgelöst und wartet nie, Fehler gehen ins Log von OpenCode. Geprüft gegen OpenCode 2.4.3 in einem eigenen Datenverzeichnis: Laden, `SessionStart` und `Stop` nach einer Runde mit der Session-ID.
+
+### Vibe { #vibe }
+
+Die Mistral Vibe CLI ([#574](https://github.com/seletz/total-recall/issues/574), Format: [Session-Format der Vibe CLI](vibe-format.md)) hält jede Session, auch die eines Subagenten, in einem eigenen Verzeichnis `<save_dir>/unified/<id>` und schreibt nach jedem Turn einen vollständigen neuen Stand (Generation) hinein. Die Quelle ist das Verzeichnis, `internal/harness/vibe` ist eine [Cursor-Quelle](#cursor-quellen).
+
+- **Wo.** Je Eintrag in `homes` `logs/session` und, wenn `[session_logging] save_dir` in `config.toml` oder `config.d/*.toml` von Vibe ein anderes Verzeichnis nennt, auch dieses. Links werden aufgelöst; `ingest.SourceOwner` gibt einem Pfad aus einem Hook denselben Namen wie `Sources`.
+- **Lesen, während Vibe schreibt.** Vibe behält nur zwei Generationen. Verschwindet eine Datei beim Lesen, beginnt der Adapter mit der dann aktuellen Generation neu. Fehlt etwas in einer Generation, die aktuell bleibt, ist das ein Fehler. Gelesen wird erst, wenn die Generation vollständig im Speicher ist. Chunks dürfen mit gzip gepackt sein.
+- **Cursor.** Das größte `createdAt` der gelesenen Einträge in Millisekunden plus eins, `notice` ausgenommen: Hinweise von Hooks tragen die Startzeit des Hooks und stehen hinter späteren Einträgen. Hinweise nach dem letzten gelesenen Eintrag liefert jeder Lauf noch einmal (gleiche ID). Vor einem unfertigen Eintrag bleibt der Cursor stehen, bis er fertig ist oder die Session eine Stunde ruht (`vibe.StaleAfter`). Nach einem Rewind an Ort und Stelle bleiben die gelöschten Nachrichten im Archiv.
+- **Actor.** `human` ist nur, was ein Mensch getippt hat (`turn_start`, `turn_steer`, `!befehl`). Vibe beginnt auch andere Turns so: Aufträge an Subagenten, die Aufgabe einer von einem Agenten gestarteten Session und Nachrichten anderer Sessions sind `peer`, geplante Prompts und Abo-Ereignisse `automation`.
+- **Ausgelassen.** Übernommene Einträge (`imported-…`, aus einem Fork oder dem Import aus einem anderen Werkzeug): Das Original steht in seiner Quelle. Eine Session nur aus solchen Einträgen erscheint nicht; was darin danach geschrieben wird, schon. Sessions im alten Format (`session_*/messages.jsonl`) und in einem neueren Speicherformat als Minor 11 werden nicht gelesen. `Adapter.Skipped` zählt alle drei; die Anzeige in `doctor` ist [#577](https://github.com/seletz/total-recall/issues/577).
+- **Tokens.** Vibe hält sie dauerhaft nur als Summe je Session, wie [Crush](#crush) seine Kosten: Die Events haben keine, die Summe steht im Meta-Record `session` und in `show`. Kosten speichert Vibe nicht.
+- **Tool-Aufrufe.** `text` ist das erste bekannte Feld der Eingabe in derselben Reihenfolge wie bei Claude Code (`command`, `file_path`, `path`, …), dazu `task` für Subagenten; `stats --tools --path` findet damit Dateien und Befehle.
+- **`/clear`** beginnt eine neue Session; `continued_in` bleibt leer, `cleared_into` steht im Meta-Record. Der Benutzername aus `meta.json`, Einstellungen und Systemprompt werden nicht übernommen. `account_id`, `organization_id` und `harness_version` nennt Vibe nicht.
 
 ### Cowork { #cowork }
 

@@ -400,7 +400,19 @@ last output  5310 tokens  (last step, Crush)
 Im JSON steht dasselbe im Feld `session_usage` (immer vorhanden, `null` bei Sessions anderer Harnesses): `harness`, `cost`, `cost_scope` (`"session"`), `context_tokens`, `last_output_tokens` und `tokens_scope` (`"last_step"`). Die Zahlen stammen aus dem neuesten Meta-Record `session` der Session. Die Events einer Crush-Session haben `tokens_in` und `tokens_out` `null`: unbekannt, nicht 0 (wie jedes Event ohne Token-Angabe, etwa die Eingaben des Menschen).
 
 ```json
-"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "tokens_scope": "last_step"}
+"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "input_tokens": null, "cached_input_tokens": null, "output_tokens": null, "tokens_scope": "last_step"}
+```
+
+**Tokens einer Vibe-Session** ([#574](https://github.com/seletz/total-recall/issues/574)). [Vibe](20-konfiguration.md#harness-vibe) speichert ebenfalls keine Tokens je Nachricht, aber echte **Summen der Session**; `show` druckt sie in einer Zeile, der Session-Kopf der [TUI](30-tui.md) ebenso. Die Eingabe enthält den Teil aus dem Cache. Kosten speichert Vibe nicht.
+
+```text
+tokens  1200 input (1000 cached), 80 output  (sum of the session, Vibe)
+```
+
+Im JSON sind dann `input_tokens`, `cached_input_tokens` und `output_tokens` gesetzt und `tokens_scope` ist `"session"`; `cost`, `cost_scope`, `context_tokens` und `last_output_tokens` sind `null`:
+
+```json
+"session_usage": {"harness": "vibe", "cost": null, "cost_scope": null, "context_tokens": null, "last_output_tokens": null, "input_tokens": 1200, "cached_input_tokens": 1000, "output_tokens": 80, "tokens_scope": "session"}
 ```
 
 Bilder und Dokumente, die in der Session eingefügt oder von Tools geliefert wurden, erscheinen als Event mit Platzhalter (`[image image/png 84.3 KiB]`) und darunter je Anhang eine Zeile `attachment` mit Hash, Medientyp und Größe; [`blob HASH --out DATEI`](#blob) schreibt die Datei. Im JSON hat jedes Event `attachments` (immer vorhanden, `[]` ohne) mit `sha256`, `media_type`, `bytes` und `position`. Anhänge in Tool-Ergebnissen sind nur mit `--all` zu sehen.
@@ -962,7 +974,7 @@ Die JSON-Ausgabe ist die Grundlage für `monthly_stats.py` im Vault:
 }
 ```
 
-**Sessions ohne Tokens je Event** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) speichert keine Tokens je Nachricht; seine Sessions fehlen in allen Token-Summen. `tokens.without_event_tokens` (immer vorhanden, `[]` ohne solche) zählt je Harness die Sessions im Zeitraum mit Agenten-Events, von denen keines Tokens trägt, und `--tokens` druckt sie nach den Tabellen. Demo-Pool, letzte Oktoberwoche:
+**Sessions ohne Tokens je Event** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) und [Vibe](20-konfiguration.md#harness-vibe) speichern keine Tokens je Nachricht; ihre Sessions fehlen in allen Token-Summen. `tokens.without_event_tokens` (immer vorhanden, `[]` ohne solche) zählt je Harness die Sessions im Zeitraum mit Agenten-Events, von denen keines Tokens trägt, und `--tokens` druckt sie nach den Tabellen. Demo-Pool, letzte Oktoberwoche:
 
 ```sh
 total-recall stats --since 2026-10-26 --until 2026-10-31 --tokens
@@ -983,7 +995,7 @@ not in these sums, sessions with agent events but no tokens per event:
 "without_event_tokens": [{"harness": "crush", "sessions": 4}]
 ```
 
-Was Crush stattdessen festhält, zeigt [`show`](#show). Dieselbe Zahl nennt das [Analyse-Tool](15-analyse.md#ohne-tokens) bei `usage` und `tokens`.
+Was sie stattdessen festhalten, zeigt [`show`](#show). Dieselbe Zahl nennt das [Analyse-Tool](15-analyse.md#ohne-tokens) bei `usage` und `tokens`.
 
 `input` ist immer `fresh + cache_read + cache_write + unsplit`. `unsplit` ist die Eingabe von Events, deren Aufteilung unbekannt ist, weil ihre Rohzeile fehlt (zu groß für `ingest.raw_max_bytes`, oder vor v1.3.0 gekürzt); `ingest --all --reread --rewrite-raw` holt sie aus den Transkripten nach, soweit die noch da sind. `output` enthält die Thinking-Tokens des Modells. Die Zahlen gelten für alle Events mit Token-Angaben, nicht nur für menschliche und Agenten-Events wie die Aktivitäts-Tabellen; `by_day` rechnet in lokaler Zeit, `by_model` zeigt `null` für Events ohne Modell. Eine Kostenschätzung gibt es nicht: Preise ändern sich je Modell und Vertrag.
 
@@ -1116,9 +1128,9 @@ total-recall stats --tools --path '*/internal/store/*' --path-in all   # auch Na
 
 **`--path GLOB` und seine Grenzen.** Der Filter prüft die *Argumente* des Aufrufs, so wie das Archiv sie speichert: im Event steht von der Eingabe des Tools nur ein Text (`events.text`), nicht die ganze Eingabe. Es ist das erste vorhandene Feld aus `command`, `file_path`, `path`, `url`, `query`, `pattern`, `description`, `prompt`, `message`, `skill`, sonst das JSON der Eingabe, **auf 1 KiB gekürzt**. Daraus folgt:
 
-- **Welche Tools geprüft werden: `--path-in`.** Standard ist `--path-in paths`: der Glob wird nur auf Aufrufe von Tools geprüft, deren Argument ein Pfad, ein Pfadmuster oder ein Befehl ist: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write` (`file_path`), `Glob`, `Grep` (`path`, sonst `pattern`) und `LS` (`path`). Eine Nachricht an eine andere Session (`SendMessage`), ein Prompt für einen Sub-Agenten (`Task`), eine URL (`WebFetch`), eine Suchanfrage oder ein MCP-Tool nennen einen Pfad oft nur im Text und zählen deshalb **nicht** als Arbeit an dieser Datei. `--path-in all` prüft wie in v1.6.0 jeden Aufruf. Die Liste steht an einer Stelle im Code (`store.PathTools`). Weil das Archiv nur den *einen* Text je Aufruf speichert, nicht den Namen des Feldes, entscheidet der Toolname, nicht das Feld: ein `Grep` ohne `path` zählt mit seinem Muster, `NotebookEdit` fehlt (sein Pfad steht nicht unter den gespeicherten Feldern), und ein MCP-Tool, das wirklich Dateien bearbeitet, braucht `--path-in all`. `--path-in` verlangt `--path`; ohne `--path` zählt `--tools` alle Aufrufe.
+- **Welche Tools geprüft werden: `--path-in`.** Standard ist `--path-in paths`: der Glob wird nur auf Aufrufe von Tools geprüft, deren Argument ein Pfad, ein Pfadmuster oder ein Befehl ist: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write` (`file_path`), `Glob`, `Grep` (`path`, sonst `pattern`) und `LS` (`path`), bei Vibe `file_system.bash` und `process.start` (`command`), `file_system.read_file` und `file_system.write_file` (`path`) und `file_system.edit` (`file_path`). Eine Nachricht an eine andere Session (`SendMessage`), ein Prompt für einen Sub-Agenten (`Task`), eine URL (`WebFetch`), eine Suchanfrage oder ein MCP-Tool nennen einen Pfad oft nur im Text und zählen deshalb **nicht** als Arbeit an dieser Datei. `--path-in all` prüft wie in v1.6.0 jeden Aufruf. Die Liste steht an einer Stelle im Code (`store.PathTools`). Weil das Archiv nur den *einen* Text je Aufruf speichert, nicht den Namen des Feldes, entscheidet der Toolname, nicht das Feld: ein `Grep` ohne `path` zählt mit seinem Muster, `NotebookEdit` fehlt (sein Pfad steht nicht unter den gespeicherten Feldern), und ein MCP-Tool, das wirklich Dateien bearbeitet, braucht `--path-in all`. `--path-in` verlangt `--path`; ohne `--path` zählt `--tools` alle Aufrufe.
 - **Datei-Tools** (`Read`, `Edit`, `Write`, …): der Glob muss auf den **ganzen** Pfad passen, also `*/internal/store/*` oder `/home/me/proj/*.go`, nicht `internal/store`. SQLite-GLOB: `*`, `?` und `[a-z]` (auch über `/` hinweg), Groß- und Kleinschreibung zählt.
-- **Bash**: der Glob darf **irgendwo im Befehl** passen (der Filter setzt `*` davor und dahinter). `--path /w/app` findet `ls /w/app/src` und `git -C /w/app status`, aber auch `echo /w/app`. Ob der Pfad Ziel oder nur Teil eines Arguments ist, erkennt der Filter nicht; Pfade in Variablen, Shell-Expansion (`$HOME`, `~`, relative Pfade nach einem `cd`) und Pipes über mehrere Verzeichnisse werden nicht aufgelöst.
+- **Bash** (und die Befehle von Vibe): der Glob darf **irgendwo im Befehl** passen (der Filter setzt `*` davor und dahinter). `--path /w/app` findet `ls /w/app/src` und `git -C /w/app status`, aber auch `echo /w/app`. Ob der Pfad Ziel oder nur Teil eines Arguments ist, erkennt der Filter nicht; Pfade in Variablen, Shell-Expansion (`$HOME`, `~`, relative Pfade nach einem `cd`) und Pipes über mehrere Verzeichnisse werden nicht aufgelöst.
 - **Lange Befehle**: ein Pfad hinter der 1-KiB-Grenze wird nicht gefunden. Wer das Original braucht, liest es mit `sql` aus `raw_text(raw)` (nur mit `store_raw`).
 - **Andere Tools** (nur mit `--path-in all`: `WebFetch`, `Task`, MCP-Tools, …) werden auf ihr erstes bekanntes Feld oder ihr JSON als Ganzes geprüft; ein Glob wie `*pfad*` trifft dort zuverlässiger als ein genauer Pfad.
 - Die Pfade stehen so im Archiv, wie der Agent sie geschrieben hat (maskiert wie jeder Text); es gibt keine Normalisierung zwischen absolut und relativ.

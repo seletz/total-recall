@@ -333,6 +333,22 @@ enabled = true
 # db = "~/.local/share/opencode/opencode.db"
 ```
 
+### `[harness.vibe]` { #harness-vibe }
+
+Die Mistral Vibe CLI als weitere Harness, seit v1.19.0 ([#574](https://github.com/seletz/total-recall/issues/574)). Gelesen wird nur; in das Verzeichnis von Vibe wird nie geschrieben. `ingest --all` liest alle Sessions, ebenso jeder `SessionStart`-Hook von Claude Code. Was gelesen wird und was nicht: [Design](../explanation/design.md#vibe).
+
+`enabled`
+:   Vibe einlesen: jede Session unter `logs/session/unified` in einem der `homes`, Subagenten eingeschlossen. Default: `false`.
+
+`homes`
+:   Die Home-Verzeichnisse von Vibe, eines je Konto. Default wie bei Vibe selbst: `$VIBE_HOME`, sonst `~/.vibe`. Nennt die `config.toml` von Vibe (oder eine Datei in `config.d`) unter `[session_logging]` ein `save_dir`, wird es zusätzlich gelesen; ein relativer Pfad dort wird mit einer Zeile im Log übergangen. Ein fehlendes Verzeichnis ist kein Fehler.
+
+```toml
+[harness.vibe]
+enabled = true
+# homes = ["~/.vibe", "~/.vibe-arbeit"]
+```
+
 ### `[harness.cowork]` { #harness-cowork }
 
 Cowork, der Agentenmodus von Claude Desktop, als weitere Harness. Claude Desktop hat die Sessions von Cowork eine Zeit lang lokal abgelegt, je Session ein Verzeichnis mit Transkripten im Format von Claude Code; neuere Sessions laufen in der Cloud und haben kein lokales Transkript. `total-recall` liest die lokalen, nur lesend ([Design](../explanation/design.md#cowork)). Das Projekt einer Session ist der Ordner, den man in Claude Desktop mit ihr verbunden hat; Titel und Gedächtnis kommen mit. Hooks gibt es nicht: `ingest --all` liest die Sessions, ebenso jeder `SessionStart`-Hook von Claude Code.
@@ -656,4 +672,5 @@ Tastenbelegung der TUI: je Aktion eine Taste (`global_quit = "x"`) oder eine Lis
 | `CRUSH_GLOBAL_DATA` | Default von `harness.crush.data_dir` |
 | `APPDATA` | unter Windows Default von `harness.cowork.dir` |
 | `TOTAL_RECALL_EXPERIMENTAL` | schaltet experimentelle Funktionen ein, kommagetrennt; `sync`: der Live-Abgleich (`push`, `receive`, `[central]`) |
+| `VIBE_HOME` | Default von `harness.vibe.homes` |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Default-Pfade (auch `harness.crush.data_dir`, `harness.opencode.db` und der Ort des OpenCode-Plugins) |

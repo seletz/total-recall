@@ -20,6 +20,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness/cowork"
 	"github.com/seletz/total-recall/internal/harness/crush"
 	"github.com/seletz/total-recall/internal/harness/opencode"
+	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
 	"github.com/seletz/total-recall/internal/logfile"
 	"github.com/seletz/total-recall/internal/redact"
@@ -138,6 +139,9 @@ func adapters(cfg *config.Config, logf func(string, ...any)) []harness.Adapter {
 			claude.WithAutomationPrefixes(cc.Actors.AutomationPrefixes...),
 			claude.WithSkipRecordTypes(cc.SkipRecordTypes...),
 			claude.WithLogf(logf)))
+	}
+	if c := cfg.Harness.Vibe; c.Enabled {
+		out = append(out, vibe.New(c.Homes, vibe.WithToolResultMaxBytes(cfg.Ingest.ToolResultMaxBytes), vibe.WithLogf(logf)))
 	}
 	return out
 }

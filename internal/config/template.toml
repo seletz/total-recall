@@ -141,6 +141,15 @@ enabled = false
 # (macOS) or %APPDATA%\Claude\local-agent-mode-sessions (Windows).
 # dir = "~/Library/Application Support/Claude/local-agent-mode-sessions"
 
+[harness.vibe]
+# The Mistral Vibe CLI keeps every session in a directory of its own below
+# logs/session in its home, or where [session_logging] save_dir in its
+# config.toml says; both are read, and nothing is written there.
+# `ingest --all` (and every Claude Code SessionStart hook) reads them.
+enabled = false
+# One home per account. Default: $VIBE_HOME or ~/.vibe.
+# homes = ["~/.vibe"]
+
 [work]
 # Normal working time for the activity per day (`stats --workday`, TUI view
 # "activity"). Core hours as HH:MM-HH:MM (local time, not before day_start):

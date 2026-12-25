@@ -34,6 +34,7 @@ func TestShortNativeID(t *testing.T) {
 		{"4f8e1c2a-9b7d-4e21-8a55-0c1d2e3f4a5b", "4f8e1c2a"},
 		{"agent-a0123456789abcdef", "agent-a0123456"},
 		{"agent-a01", "agent-a01"},
+		{"child-0c0a5500000000000000b001", "child-0c0a5500"},
 		{"ses_0123456789abcdefgh", "ses_0123456789ab"},
 		{"short", "short"},
 		{"", ""},

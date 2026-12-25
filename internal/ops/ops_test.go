@@ -58,6 +58,11 @@ func TestAdapters(t *testing.T) {
 		t.Errorf("Adapters with crush enabled = %v", got)
 	}
 	cfg.Harness.Crush.Enabled = false
+	cfg.Harness.Vibe.Enabled = true
+	if got := Adapters(cfg); len(got) != 1 || got[0].Name() != "vibe" {
+		t.Errorf("Adapters with vibe enabled = %v", got)
+	}
+	cfg.Harness.Vibe.Enabled = false
 	cfg.Harness.OpenCode.Enabled = true
 	if got := Adapters(cfg); len(got) != 1 || got[0].Name() != "opencode" {
 		t.Errorf("Adapters with opencode enabled = %v", got)
