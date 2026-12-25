@@ -73,6 +73,15 @@ type ToolInputer interface {
 	ToolInput(ev model.Event) (text string, ok bool)
 }
 
+// ToolTexter is implemented by adapters whose text of a tool call may be
+// recomputed for events already stored (reindex --tool-input). ev carries the
+// event ID, the stored text and the raw record; text is what the adapter
+// would store for the call now. ok is false when it cannot be recovered; the
+// stored text then stays.
+type ToolTexter interface {
+	ToolText(ev model.Event) (text string, ok bool)
+}
+
 // InputKinder is implemented by adapters that can derive how a stored human
 // message reached the harness (model.InputKind) from its text and raw
 // record (ingest --reclassify). ok is false when it cannot be decided from

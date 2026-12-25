@@ -54,4 +54,3 @@ counts working days with time.`,
 	rf.add(cmd, "category", report.WorktimeByNames)
 	return cmd
 }
-

@@ -20,6 +20,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Behoben
 
 - **`doctor` endete mit Exit 2: Typ `call-started`** ([#571](https://github.com/seletz/total-recall/issues/571)): Claude Code schreibt seit dem 17.12.2026 je Werkzeugaufruf einen Record `call-started` mit dem Namen und der Eingabe des Werkzeugs. [`doctor`](10-befehle.md#doctor) meldete ihn als unbekannten Record-Typ. Jetzt ist er ein bekannter Meta-Record. Die Eingabe steht zwar auch im Aufruf der Antwort, der Record wird aber meist vor diesem geschrieben: Bricht die Session dazwischen ab, ist er die einzige Kopie, darum wird er behalten. Archiviert war er schon vorher, mit der ganzen Zeile; `reindex` oder neu einlesen ist nicht nötig.
+- **`stats --tools --path` übersah Crush und OpenCode** ([#582](https://github.com/seletz/total-recall/issues/582)): Die Vorgabe kannte nur die Tool-Namen von Claude Code und Vibe, und der Crush-Adapter speicherte statt Pfad oder Befehl das JSON der Argumente. Jetzt zählen auch `bash`, `edit`, `view`, `grep` und die übrigen [Datei- und Befehls-Tools](10-befehle.md#stats-tools) beider Harnesses, und Crush speichert Pfad oder Befehl wie Claude Code. Wer Sessions von Crush im Archiv hat, zieht sie einmal mit [`total-recall reindex --tool-input`](10-befehle.md#reindex-tool-input) nach (vorher zählen: `--dry-run`); neu einlesen ist nicht nötig, für OpenCode ist gar nichts zu tun.
 
 ## v1.18.0
 
