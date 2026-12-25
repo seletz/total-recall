@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.19.0 (unveröffentlicht)
+
+### Behoben
+
+- **`doctor` endete mit Exit 2: Typ `call-started`** ([#571](https://github.com/seletz/total-recall/issues/571)): Claude Code schreibt seit dem 17.12.2026 je Werkzeugaufruf einen Record `call-started` mit dem Namen und der Eingabe des Werkzeugs. [`doctor`](10-befehle.md#doctor) meldete ihn als unbekannten Record-Typ. Jetzt ist er ein bekannter Meta-Record. Die Eingabe steht zwar auch im Aufruf der Antwort, der Record wird aber meist vor diesem geschrieben: Bricht die Session dazwischen ab, ist er die einzige Kopie, darum wird er behalten. Archiviert war er schon vorher, mit der ganzen Zeile; `reindex` oder neu einlesen ist nicht nötig.
+
 ## v1.18.0
 
 !!! note "Upgrade"

@@ -490,3 +490,32 @@ func TestCheckFormatRelocated(t *testing.T) {
 		t.Errorf("sources, lines = %d, %d, want 1, 3", r.Sources, r.Lines)
 	}
 }
+
+// TestCheckFormatCallStarted: Claude Code writes a call-started record per
+// tool call, with the tool input. It is a known meta record: not drift, and
+// kept even without a tool_use block (a call started and never written to
+// the message), with no event. The fixture is synthetic.
+func TestCheckFormatCallStarted(t *testing.T) {
+	if !slices.Contains(MetaRecordTypes(), "call-started") {
+		t.Errorf("call-started not in metaTypes")
+	}
+	cs := `{"type":"call-started","timestamp":"2026-10-02T10:00:01.000Z","sessionId":"` + sid + `","promptUuid":"p1","lastRowUuid":"u1","toolUseId":"toolu_synthetic","name":"Bash","input":{"command":"echo synthetic"}}`
+	dir := writeTree(t, map[string]string{
+		"-w/s.jsonl": drUserLine("u1", "2.1.346", `"hi"`) + "\n" + cs + "\n",
+	})
+	r, err := New(dir).CheckFormat(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Clean() {
+		t.Errorf("call-started reported as drift: %+v", r.UnknownRecordTypes)
+	}
+
+	recs, _ := parseFile(t, New(""), writeFile(t, "p/"+sid+".jsonl", cs+"\n"), 0)
+	if len(recs) != 1 || len(recs[0].Events) != 0 || len(recs[0].Meta) != 1 {
+		t.Fatalf("records = %+v", recs)
+	}
+	if m := recs[0].Meta[0]; m.Type != "call-started" || m.Raw != cs {
+		t.Errorf("meta = %+v", m)
+	}
+}
