@@ -102,12 +102,13 @@ func TestSynthetic(t *testing.T) {
 	}
 	// Claude transcripts below the projects directory, Crush databases in
 	// the project directories, OpenCode's one database in its data
-	// directory.
-	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ? AND path <> ?)"
+	// directory, Vibe's session directories in its home.
+	const outside = "(path NOT LIKE ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ? AND path <> ? AND path NOT LIKE ?)"
+	vibeSrc := demo.VibeHome + "/logs/session/unified/%"
 	crushDB := demo.Home + "/src/%/.crush/crush.db"
 	coworkSrc := demo.CoworkDir + "/%/.claude/projects/%"
-	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
-		t.Errorf("%d sources outside %s and the Crush and OpenCode databases", n, demo.Projects)
+	if n := count(t, db, "SELECT count(*) FROM sources WHERE "+outside, demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport, vibeSrc); n != 0 {
+		t.Errorf("%d sources outside %s and the sources of the other harnesses", n, demo.Projects)
 	}
 	// The memory was scanned in the demo's projects dir (#495), the one
 	// of the second login (#530) and Cowork's sessions directory (#498).
@@ -123,8 +124,8 @@ func TestSynthetic(t *testing.T) {
 	if n := count(t, db, "SELECT count(*) FROM memory_files f JOIN memory_projects p ON p.id = f.project_id WHERE p.root = ?", demo.AccountProjects); n != 2 {
 		t.Errorf("%d memory files of the second login, want 2", n)
 	}
-	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ? AND s.path <> ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport); n != 0 {
-		t.Errorf("%d events without a source or with one outside %s and the Crush and OpenCode databases", n, demo.Projects)
+	if n := count(t, db, "SELECT count(*) FROM events e LEFT JOIN sources s ON s.id = e.source_id WHERE s.path IS NULL OR (s.path NOT LIKE ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ? AND s.path <> ? AND s.path NOT LIKE ?)", demo.Projects+"/%", crushDB, demo.OpenCodeDB, coworkSrc, demo.ClaudeAIExport, vibeSrc); n != 0 {
+		t.Errorf("%d events without a source or with one outside %s and the sources of the other harnesses", n, demo.Projects)
 	}
 	if n := count(t, db, "SELECT count(*) FROM sources WHERE harness = 'crush'"); n != 1 {
 		t.Errorf("%d Crush databases, want 1", n)

@@ -33,8 +33,9 @@ func TestMCPToolStatsPagesAddUp(t *testing.T) {
 			if len(want) <= tc.bound || whole.Total == 0 {
 				t.Skipf("%d bytes, %d calls: no pages to test", len(want), whole.Total)
 			}
-			// Each page reruns the CLI: aim for few pages, not tiny ones.
-			bound := max(tc.bound, len(want)/3+1)
+			// Each page reruns the CLI: aim for few pages, not tiny ones; every
+			// page repeats by_tool, which has a line per tool of every harness.
+			bound := max(tc.bound, len(want)*2/3)
 			p.srv.MaxBytes = bound
 			pages, hints := p.crawl("stats", map[string]any{"tools": true, "by": tc.by, "since": since, "until": until})
 			if len(pages) < 2 {

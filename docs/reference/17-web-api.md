@@ -95,7 +95,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "version": "1.17.1",
   "schema": 16,
   "archive_id": "de00000000000000000000000000a001",
-  "revision": 2885,
+  "revision": 2898,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "features": [
@@ -164,7 +164,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
   "tenants": [
     {
       "name": "acme",
-      "sessions": 414
+      "sessions": 417
     },
     {
       "name": "globex",
@@ -176,12 +176,12 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock http://localhost/v1/
     },
     {
       "name": "privat",
-      "sessions": 261
+      "sessions": 262
     }
   ],
   "review": 2,
   "unassigned": 0,
-  "revision": 2885
+  "revision": 2898
 }
 ```
 
@@ -194,7 +194,7 @@ Der Chat im claude.ai-Projekt Reiseplanung passt zu Regeln von privat und hooli 
 | `unassigned` | Sessions weder zugeordnet noch auf der Prüfliste: noch nicht zugeordnet (vor dem ersten Einlesen mit Mandanten) oder von einem Host ohne Mandanten empfangen |
 | `revision` | Stand des Änderungszählers, gelesen vor den Zahlen; sie sind mindestens so neu |
 
-Die `sessions` der Mandanten, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 951).
+Die `sessions` der Mandanten, `review` und `unassigned` ergeben zusammen alle Sessions des Archivs (hier 955).
 
 ### `GET /v1/changes` { #changes }
 
@@ -220,7 +220,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
     {
       "op": "upsert",
       "reason": null,
-      "revision": 1918,
+      "revision": 1927,
       "session_id": "claude:7d1e0001-0001-4000-8000-000000000001",
       "session": {
         "id": "claude:7d1e0001-0001-4000-8000-000000000001",
@@ -244,7 +244,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
     {
       "op": "upsert",
       "reason": null,
-      "revision": 1919,
+      "revision": 1928,
       "session_id": "claude:7d1e0002-0002-4000-8000-000000000002",
       "session": {
         "id": "claude:7d1e0002-0002-4000-8000-000000000002",
@@ -266,9 +266,9 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
       }
     }
   ],
-  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoxOTE5LCJzIjoiY2xhdWRlOjdkMWUwMDAyLTAwMDItNDAwMC04MDAwLTAwMDAwMDAwMDAwMiIsImIiOjI4ODV9",
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoxOTI4LCJzIjoiY2xhdWRlOjdkMWUwMDAyLTAwMDItNDAwMC04MDAwLTAwMDAwMDAwMDAwMiIsImIiOjI4OTh9",
   "has_more": true,
-  "revision": 2885
+  "revision": 2898
 }
 ```
 
@@ -322,9 +322,9 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
   "tenant": "globex",
   "review": false,
   "changes": [],
-  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyODYxLCJzIjoiY3J1c2g6Y2FsbC1yYWluLTMiLCJiIjoyODg1fQ",
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyODcwLCJzIjoiY3J1c2g6Y2FsbC1yYWluLTMiLCJiIjoyODk4fQ",
   "has_more": false,
-  "revision": 2885
+  "revision": 2898
 }
 ```
 
@@ -338,14 +338,14 @@ Ordnet jemand eine Session von globex einem anderen Mandanten zu (hier `tenant s
     {
       "op": "remove",
       "reason": "tenant_changed",
-      "revision": 2887,
+      "revision": 2900,
       "session_id": "claude:7d1e02cd-02cd-4000-8000-0000000002cd",
       "session": null
     }
   ],
-  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyODg3LCJzIjoiY2xhdWRlOjdkMWUwMmNkLTAyY2QtNDAwMC04MDAwLTAwMDAwMDAwMDJjZCIsImIiOjI4ODd9",
+  "next_cursor": "eyJ2IjoxLCJhIjoiZGUwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEwMDEiLCJyIjoyOTAwLCJzIjoiY2xhdWRlOjdkMWUwMmNkLTAyY2QtNDAwMC04MDAwLTAwMDAwMDAwMDJjZCIsImIiOjI5MDB9",
   "has_more": false,
-  "revision": 2887
+  "revision": 2900
 }
 ```
 
@@ -359,7 +359,7 @@ Ordnet jemand eine Session von globex einem anderen Mandanten zu (hier `tenant s
 {
   "error": {
     "kind": "cursor_expired",
-    "message": "the exits up to revision 2887 were pruned after this pass began (2885); read from the beginning"
+    "message": "the exits up to revision 2900 were pruned after this pass began (2898); read from the beginning"
   }
 }
 ```
@@ -387,13 +387,13 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
   "grid_seconds": 900,
   "rounding": "up",
   "rounding_scope": "category",
-  "revision": 2885,
+  "revision": 2898,
   "days": [
     {
       "day": "2026-10-27",
       "raw_seconds": 11325,
       "rounded_seconds": 11700,
-      "revision": 2851,
+      "revision": 2860,
       "projects": [
         {
           "project": "kompass",
@@ -413,7 +413,7 @@ $ curl --unix-socket ~/.local/share/total-recall/serve.sock 'http://localhost/v1
       "day": "2026-10-28",
       "raw_seconds": 10335,
       "rounded_seconds": 10800,
-      "revision": 2658,
+      "revision": 2667,
       "projects": [
         {
           "project": "kompass",

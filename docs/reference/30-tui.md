@@ -498,7 +498,7 @@ Zu jedem Anhang gehört der Kopf (Typ, Größe, Position unter den Anhängen, di
 
 *Statistik: gestapeltes Chart je Tag und Projekt, Kacheln mit Kennzahlen, Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) tragen ihre Farbe aus `[[project]]`, die übrigen Projekte die freien Reihenfarben*
 
-- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis; auf einem Archiv mit [Mandanten](#mandanten) auch `t` Mandant, dazu der Filter `tenant:`), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md) oder [OpenCode](../how-to/26-opencode-anbinden.md) als eigene Reihe da.
+- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis; auf einem Archiv mit [Mandanten](#mandanten) auch `t` Mandant, dazu der Filter `tenant:`), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`, `vibe main`, `vibe subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md), [OpenCode](../how-to/26-opencode-anbinden.md) oder [Vibe](../how-to/29-vibe-anbinden.md#6-auswerten) als eigene Reihe da.
 
 ![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt](../assets/screenshots/stats-agent.png)
 

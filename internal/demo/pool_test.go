@@ -132,7 +132,8 @@ func TestPoolHosts(t *testing.T) {
 func TestPoolTokensAndModels(t *testing.T) {
 	p := sharedPool(t)
 	all := rawDB(t, p.All)
-	if n := count(t, all, "SELECT count(*) FROM events WHERE actor = 'agent' AND (model IS NULL OR model = '')"); n != 0 {
+	// Vibe names no model for a subagent.
+	if n := count(t, all, "SELECT count(*) FROM events e JOIN sessions s ON s.id = e.session_id WHERE e.actor = 'agent' AND (e.model IS NULL OR e.model = '') AND NOT (s.harness = 'vibe' AND s.parent_id IS NOT NULL)"); n != 0 {
 		t.Errorf("%d agent events without a model", n)
 	}
 	if n := count(t, all, "SELECT count(*) FROM events WHERE actor = 'agent' AND model = 'test-model'"); n != 0 {

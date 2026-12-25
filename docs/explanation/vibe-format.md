@@ -133,7 +133,8 @@ Der App-Server von Vibe bietet beide Arten von Rewind an. Die Anbindung an Edito
 | `Name`, `AITitle` | `title`, je nach `title_source` `manual` oder `auto` |
 | `AgentName` | bei Subagenten `detail.agentName` aus der Eltern-Session, beim Lesen der Eltern-Session nachgetragen |
 | `Cwd` (erstes Verzeichnis) | `session_metadata.origin_cwd` (steht dort erst nach einem `/cd`), sonst `session_metadata.cwd` |
-| `GitRoot`, `GitRemoteURL`, `GitBranch` | wie bei den anderen Harnesses aus `Cwd` |
+| `GitRoot`, `GitRemoteURL` | wie bei den anderen Harnesses aus `Cwd` |
+| `GitBranch` | leer (siehe [Lücken](#lucken)) |
 | `Model` | `config.model_name`; bei Subagenten leer (das der Eltern-Session wäre geraten) |
 | `ContinuedIn` | leer: `/clear` beginnt eine neue Session, `cleared_into` steht im Meta-Record |
 | `HarnessVersion`, `AccountID`, `OrganizationID` | leer |
@@ -206,16 +207,15 @@ command = "total-recall ingest --hook --detach"
 ## Lücken
 
 - **Kein Modell und keine Tokens je Nachricht**, keine Kosten, keine Version von Vibe, kein Konto.
-- **Kein Branch.** Er kommt aus dem Verzeichnis zum Zeitpunkt des Einlesens, bei alten Sessions also womöglich falsch.
+- **Kein Branch.** Vibe speichert keinen, und der des Verzeichnisses beim Einlesen wäre bei alten Sessions womöglich falsch. Das Feld bleibt leer.
 - **Verworfene Nachrichten** nach einem Rewind an Ort und Stelle fehlen, wenn vorher kein Hook lief.
 - **`/cd` wechselt Projekt und Mandant nicht:** Das Archiv kennt ein Verzeichnis je Session, das erste.
-- **Kurz-ID:** `ShortNativeID` kürzt auf 8 Zeichen, von `child-…` blieben zwei Hex-Ziffern. Es braucht einen Fall wie bei `agent-`.
 - **Importierte Sessions:** Vibe kann Sessions anderer Werkzeuge übernehmen (`import_provenance`, `external_import`) **(Quelltext)**. Sie stünden doppelt im Archiv, wenn auch die andere Harness eingelesen wird.
 - **Altformat** `session_*/messages.jsonl` **(Quelltext)**: Nachrichten im Stil der OpenAI-API. Nur nötig, wenn jemand alte Sessions hat.
-- **Zweites Laufzeitsystem** (`meta.json` `runtime: "target"`) **(Quelltext)**: experimentell und standardmäßig aus, mit anderen Dateien unter `target/`. `doctor` sollte solche Sessions zählen.
+- **Zweites Laufzeitsystem** (`meta.json` `runtime: "target"`) **(Quelltext)**: experimentell und standardmäßig aus, mit anderen Dateien unter `target/`. `doctor` zählt solche Sessions unter `skipped`.
 
-**Datenschutz:** `runtime-state.json` enthält den Systemprompt und Einstellungen, `checkpoint.json` den ganzen Modellkontext, `meta.json` den Benutzernamen. Davon wird nur übernommen, was oben in der Abbildung steht. `.env` und `config.toml` von Vibe braucht der Adapter nicht, außer `[session_logging]`.
+**Datenschutz:** `runtime-state.json` enthält den Systemprompt und Einstellungen, `checkpoint.json` den ganzen Modellkontext, `meta.json` den Benutzernamen. Davon wird nur übernommen, was oben in der Abbildung steht. `checkpoint.json` und `.env` öffnet der Adapter nicht, aus `config.toml` und `config.d` nimmt er nur `[session_logging]` ([Datenschutz](datenschutz.md#vibe)).
 
 ## Fixtures
 
-`internal/testfixture/vibestore` schreibt synthetische Sessions in diesem Format: eine mit Tool-Aufruf, `/cd`, Subagent und Kompaktierung, dazu den Subagenten und einen Fork; `Publish` und `Rewind` schreiben weiter wie Vibe. Die Dateien entstehen im Test, weil ihre Namen Hashes des Inhalts sind. Der Test daneben liest sie genau nach dieser Beschreibung.
+`internal/testfixture/vibestore` schreibt synthetische Sessions in diesem Format: eine mit Tool-Aufruf, `/cd`, Subagent und Kompaktierung, dazu den Subagenten und einen Fork; `Publish` und `Rewind` schreiben weiter wie Vibe. Das Demo-Archiv baut damit seine Vibe-Sessions (`internal/demo`). Die Dateien werden erzeugt statt eingecheckt, weil ihre Namen Hashes des Inhalts sind. Der Test daneben liest sie genau nach dieser Beschreibung.

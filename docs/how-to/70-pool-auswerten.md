@@ -39,7 +39,7 @@ Ab dann hält das tägliche Backup aus dem Hook die Kopie aktuell; im Pool liegt
 ```text
 $ total-recall pool
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     650       15114   ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v16     654       15142   ok
 host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v16     301       6912    ok
 ```
 
@@ -72,7 +72,7 @@ total-recall-analytics build --pool
 
 ```text
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 1 (full) from host-a (host host-a), seq 0..15114: 15114 events in 650 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
+  batch 1 (full) from host-a (host host-a), seq 0..15142: 15142 events in 654 sessions (0 without human or agent events), 40 models, 9 tests passed, 1.334s
   batch 2 (full) from host-b (host host-b), seq 0..6912: 6912 events in 301 sessions (0 without human or agent events), 40 models, 9 tests passed, 450ms
 ```
 
@@ -85,14 +85,14 @@ $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 10.5 MiB, 11 views, zone Europe/Berlin
 
 SOURCE  HOST    EVENTS  SESSIONS  LAST SEQ  BACKLOG   CHANGED  LAST BATCH                   ARCHIVE
-host-a  host-a  15114   650       15114     new copy  0        1 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-a/archive-2026-12-01.db
+host-a  host-a  15142   654       15142     new copy  0        1 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-a/archive-2026-12-01.db
 host-b  host-b  6912    301       6912      0         0        2 full 2026-12-01T13:56:20Z  /home/mara/.cache/total-recall/pool/host-b/archive-2026-12-01.db
 
 host-a: new copy in the pool, archive-2026-12-01-1457.db.zst: run total-recall-analytics build --pool
 
 $ total-recall-analytics build --pool
 /home/mara/.local/share/total-recall/analytics.duckdb: pool /srv/pool/total-recall, 2 archives
-  batch 3 (incremental) from host-a (host host-a), seq 15114..15224: 110 new events, 16 sessions reloaded (220 events, 0 without human or agent events), 40 models, 9 tests passed, 209ms
+  batch 3 (incremental) from host-a (host host-a), seq 15142..15252: 110 new events, 16 sessions reloaded (220 events, 0 without human or agent events), 40 models, 9 tests passed, 209ms
   batch 4 (incremental) from host-b (host host-b), seq 6912..6912: 0 new events, 0 sessions reloaded (0 events, 0 without human or agent events), 40 models, 9 tests passed, 180ms
 ```
 
@@ -103,16 +103,17 @@ In der TUI nennt die Kopfzeile dasselbe (`1 new pool copy`), ++shift+b++ oder ei
 ```text
 $ total-recall-analytics usage --by host
 TOTAL  HOST    SESSIONS  HUMAN  AGENT  TOOL CALLS  TOKENS IN  TOKENS OUT
-total  host-a       650   2082   7556        5326   99391648     1236020
+total  host-a       654   2087   7569        5333   99391648     1236020
 total  host-b       301   1039   3457        2360   45018319      563130
 
 not in these sums, sessions with agent events but no tokens per event:
   claude-ai: 3 sessions
   crush: 4 sessions (Crush keeps no tokens per event; total-recall show names its cost and the last step's tokens)
+  vibe: 4 sessions (Vibe keeps no tokens per event; total-recall show names the sums of the session)
 
 $ total-recall-analytics worktime --by host
 TOTAL  HOST    DAYS   HOURS
-total  host-a   121  300:33
+total  host-a   122  301:05
 total  host-b    94  141:16
 ```
 

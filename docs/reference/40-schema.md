@@ -101,7 +101,7 @@ key                      value
 archive_id               de00000000000000000000000000a001
 deleted_rev              0
 host                     host-a
-revision                 2885
+revision                 2898
 tenant_exits_pruned_rev  0
 ```
 
@@ -160,7 +160,7 @@ Im Demo-Archiv:
 
 ```text
 host  sessions
-      951
+      955
 ```
 
 ## Projekt-Gedächtnis { #memory }

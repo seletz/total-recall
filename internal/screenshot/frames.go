@@ -98,12 +98,13 @@ func must(loc *time.Location, err error) *time.Location {
 // stats window is the 28 days up to 2026-11-01, all of October. The
 // activity shots show the hand-laid week of 2026-06-01 with Fronleichnam on
 // the Thursday, that week moved three days back by ↑, and June 2026 as the
-// month.
+// month. The stats of Vibe end in the week of its sessions, in August.
 var (
 	searchNow = demo.Now
 	statsNow  = time.Date(2026, 11, 1, 12, 0, 0, 0, berlin)
 	weekNow   = time.Date(2026, 6, 7, 12, 0, 0, 0, berlin)
 	monthNow  = time.Date(2026, 6, 30, 12, 0, 0, 0, berlin)
+	vibeNow   = time.Date(2026, 8, 9, 12, 0, 0, 0, berlin)
 )
 
 // Shots are the screenshots of the docs, in the order of docs/reference/30-tui.md.
@@ -196,6 +197,14 @@ var Shots = []Shot{
 		Caption: "Suche über alle Harnesses: Treffer in einem importierten Chat von claude.ai, die ID mit Präfix claude-ai:, das Projekt aus der Zuordnungsdatei"},
 	{Name: "session-claude-ai", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "Schwarzwald", Now: searchNow,
 		Keys: []string{"enter", "T"}, Caption: "Ein Chat aus dem Export von claude.ai: die Nachricht nennt Anhang und hochgeladene Datei, das Projekt ist das Projekt Reiseplanung in claude.ai (/claude.ai/Reiseplanung)"},
+	{Name: "search-vibe", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.VibeQuery, Now: searchNow,
+		Caption: "Suche über alle Harnesses: Treffer in Sessions von Vibe, die Vorschau mit der ID vibe:"},
+	{Name: "session-vibe", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "nachrechnen", Now: searchNow,
+		Keys: []string{"enter", "T", "g"}, Caption: "Eine Session von Vibe: im Kopf die Tokens als Summe der Session; Prompt, Antworten und Tool-Aufrufe wie bei Claude Code"},
+	{Name: "session-vibe-fork", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.VibeForkQuery, Now: searchNow,
+		Keys: []string{"enter", "T", "g"}, Caption: "Ein Fork in Vibe: der Kopf nennt mit forked from die Session, aus der er entstand; kopierte Nachrichten stehen nur dort"},
+	{Name: "stats-agent-vibe", Width: Width, Height: Height, Start: tui.ViewStats, Now: vibeNow, Keys: []string{"a"},
+		Caption: "Statistik je Agent in den vier Wochen bis 9. August: vibe main und vibe subagent neben den anderen Harnesses"},
 	{Name: "stats-agent", Width: Width, Height: Height, Start: tui.ViewStats, Now: statsNow, Keys: []string{"a"},
 		Caption: "Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt"},
 	{Name: "pool-search", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "gpx", Now: searchNow, Central: true,

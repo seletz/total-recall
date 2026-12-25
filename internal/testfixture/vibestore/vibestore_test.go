@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The reader below does what docs/explanation/vibe-format.md says a reader
@@ -263,5 +264,48 @@ func TestRewindInPlace(t *testing.T) {
 	}
 	if got := read(t, s.Dir()).entries; len(got) != 5 {
 		t.Errorf("%d entries after the new turn, want 5", len(got))
+	}
+}
+
+// TestStoreSettings: a store for a program says when it starts, how long its
+// steps take, which model answers and what a call costs, and is written
+// without a test.
+func TestStoreSettings(t *testing.T) {
+	start := time.Date(2026, 8, 7, 14, 5, 0, 0, time.UTC)
+	s := New(t.TempDir(), Session{ID: RootID, Kind: "root", Cwd: "/home/mara/kompass", Start: start, Model: "kompass-gross",
+		Call: Usage{Input: 5000, Cached: 4000, Output: 300}})
+	if e := s.User("Hallo"); e["createdAt"] != start.Add(time.Second).UnixMilli() {
+		t.Errorf("first entry at %v, want one second after %s", e["createdAt"], start)
+	}
+	s.Wait(40 * time.Second)
+	s.Answer("Hallo.")
+	if got, want := s.entries[1]["createdAt"], start.Add(42*time.Second).UnixMilli(); got != want {
+		t.Errorf("entry after a pause of 40 s at %v, want %d", got, want)
+	}
+	if err := s.Write(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(s.Dir(), "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"start_time":"2026-08-07T14:05:00Z"`, `"model_name":"kompass-gross"`,
+		`"token_usage":{"cached_input_tokens":4000,"input_tokens":5000,"output_tokens":300,"total_tokens":5300}`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("meta.json lacks %s:\n%s", want, b)
+		}
+	}
+}
+
+// TestWriteError: Write returns what went wrong instead of ending a test.
+func TestWriteError(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(file, Session{ID: RootID, Kind: "root"})
+	s.User("Hallo")
+	if err := s.Write(); err == nil {
+		t.Error("no error for a save_dir that is a file")
 	}
 }

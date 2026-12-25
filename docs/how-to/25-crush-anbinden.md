@@ -220,7 +220,7 @@ last output  5310 tokens  (last step, Crush)
 Im JSON (`show --json`) steht dasselbe unter `session_usage` ([`show`](../reference/10-befehle.md#show)); die Events selbst haben `tokens_in` und `tokens_out` `null` (unbekannt, nicht 0), zum Beispiel eine Antwort des Agenten:
 
 ```json
-"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "tokens_scope": "last_step"},
+"session_usage": {"harness": "crush", "cost": 0.21, "cost_scope": "session", "context_tokens": 48200, "last_output_tokens": 5310, "input_tokens": null, "cached_input_tokens": null, "output_tokens": null, "tokens_scope": "last_step"},
 "events": [ … {"kind": "message", "actor": "agent", "model": "glm-5", "tokens_in": null, "tokens_out": null, …} … ]
 ```
 

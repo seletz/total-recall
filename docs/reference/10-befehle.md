@@ -252,21 +252,22 @@ Ausgabe gegen das Demo-Archiv, gleich nach einem Backup:
 ```text
 database                 /home/mara/.local/share/total-recall/archive.db
 host                     host-a  archive de00000000000000000000000000a001
-size                     11.1 MiB
+size                     11.2 MiB
 page size                4096  (total-recall maintenance rebuilds with 16384 and saves space)
 schema                   v17 (binary supports v17)
-sessions                 951
-events                   22026
-sources                  943
-raw                      1.7 MiB in 22026 events, compressed 4.2x (estimated from 2000 rows)
+sessions                 955
+events                   22054
+sources                  947
+raw                      1.7 MiB in 22054 events, compressed 4.2x (estimated from 2000 rows)
 blobs                    24 blobs, 5.4 KiB (4.3 KiB stored): 19 attachments 3.6 KiB, 5 files 735 B
-meta records             0.0 MiB in 20 records
+meta records             0.0 MiB in 25 records
 memory                   11 files in 8 projects (1 deleted), 18 versions, 3.2 KiB (2.5 KiB stored)
 last ingest (claude)     2026-11-02 10:00  (25d17h ago)
 last ingest (claude-ai)  2026-11-02 10:00  (25d17h ago)
 last ingest (cowork)     2026-11-02 10:00  (25d17h ago)
 last ingest (crush)      2026-11-02 10:00  (25d17h ago)
 last ingest (opencode)   2026-11-02 10:00  (25d17h ago)
+last ingest (vibe)       2026-11-02 10:00  (25d17h ago)
 last backup              /home/mara/Documents/total-recall/archive-2026-11-28.db.zst  (0s ago)
 log                      /home/mara/.local/share/total-recall/total-recall.log
 
@@ -286,9 +287,9 @@ recent errors (last 24h, since 2026-11-27 03:55): none
   "pool_dir": null,
   "pool_copy": null,
   "pool_copy_at": null,
-  "db_size_bytes": 11603968,
+  "db_size_bytes": 11694080,
   "page_size": 4096,
-  "schema_version": 16,
+  "schema_version": 17,
 ```
 
 **Letztes Backup.** `last backup` hat drei Zustände. Mit Backup steht der Pfad mit Alter da (`ok`). Ist das Verzeichnis lesbar und leer oder fehlt es, steht `none in <Verzeichnis>` (`none`). Kann `status` das Verzeichnis nicht lesen (jeder Fehler beim Lesen außer „nicht vorhanden“ zählt: `operation not permitted`, `permission denied`, Ein-/Ausgabefehler), etwa weil es unter `~/Documents` liegt und der aufrufenden App die macOS-Freigabe fehlt (`operation not permitted`), ist der Zustand `unknown`, und das sagt **nichts** über die Backups: Die Zeile nennt den Grund, darunter steht ein Hinweis (`hint:`). Der Hinweis hängt vom Verzeichnis ab: Nur wenn es unter macOS wirklich in `~/Documents`, `~/Desktop` oder `~/Downloads` liegt **und** der Fehler `operation not permitted` ist (so meldet macOS die Datenschutz-Sperre), nennt er die Freigabe und den betroffenen Ordner; sonst, auch bei `permission denied` in einem dieser Ordner (das sind gewöhnliche Dateirechte), heißt er „Dateirechte prüfen“. „Die Backups sind in Ordnung“ steht nur darin, wenn die Statusdatei (siehe unten) ein Backup der letzten 48 Stunden belegt. Die Abhilfe bei der Freigabe: der App (Terminal) unter Datenschutz & Sicherheit → Dateien und Ordner den Zugriff auf „Dokumente“ geben und **danach das Terminal bzw. die App neu starten**, denn laufende Prozesse behalten die alten Rechte; oder `[backup] dir` außerhalb von `~/Documents` legen. Die Zeit des letzten Backups kennt `status` trotzdem: Jedes Backup schreibt neben die Datenbank die kleine Statusdatei `<db>.backup.json` (Zeit, Datei, Größe), und `status` liest sie, wenn das Verzeichnis nicht lesbar ist (auch ein übersprungener Lauf von `backup --if-older` legt sie an, wenn sie fehlt). Ein lesbares Verzeichnis gilt immer mehr als die Statusdatei. Im JSON stehen dafür `last_backup_state` (`ok`, `none` oder `unknown`), bei `unknown` `last_backup_reason` (`no access: operation not permitted`) und `last_backup_hint`, sonst `null`; `last_backup` und `last_backup_at` bleiben wie bisher (bei `unknown` aus der Statusdatei oder `null`). Der Exit-Code ändert sich nicht.
@@ -301,7 +302,7 @@ recent errors (last 24h, since 2026-11-27 03:55): none
 
 ```text
 push                     https://central.example:8787  last 2026-12-01 15:09  (0s ago), no backlog
-pool host                host-a  seen 0s ago, 8 deliveries, 15114 events, clock 0s
+pool host                host-a  seen 0s ago, 8 deliveries, 15142 events, clock 0s
 pool host                host-b  seen 0s ago, 4 deliveries, 6912 events, clock 0s
 ```
 
@@ -604,12 +605,12 @@ Je Mandant die Zahl seiner Sessions (alle, auch Subagenten), dazu die Prüfliste
 
 ```text
 TENANT    SESSIONS  
-acme      414       
+acme      417       
 globex    274       
 hooli     0         
-privat    261       
+privat    262       
 (review)  2         tenant review lists them
-total     951       
+total     955       
 ```
 
 ```console
@@ -618,7 +619,7 @@ $ total-recall tenant list --json
   "tenants": [
     {
       "name": "acme",
-      "sessions": 414,
+      "sessions": 417,
       "configured": true
     },
     {
@@ -633,13 +634,13 @@ $ total-recall tenant list --json
     },
     {
       "name": "privat",
-      "sessions": 261,
+      "sessions": 262,
       "configured": true
     }
   ],
   "review": 2,
   "unassigned": 0,
-  "sessions": 951
+  "sessions": 955
 }
 ```
 
@@ -1006,7 +1007,7 @@ Die JSON-Ausgabe ist die Grundlage für `monthly_stats.py` im Vault:
 }
 ```
 
-**Sessions ohne Tokens je Event** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) und [Vibe](20-konfiguration.md#harness-vibe) speichern keine Tokens je Nachricht; ihre Sessions fehlen in allen Token-Summen. `tokens.without_event_tokens` (immer vorhanden, `[]` ohne solche) zählt je Harness die Sessions im Zeitraum mit Agenten-Events, von denen keines Tokens trägt, und `--tokens` druckt sie nach den Tabellen. Demo-Pool, letzte Oktoberwoche:
+**Sessions ohne Tokens je Event** ([#446](https://github.com/seletz/total-recall/issues/446)). [Crush](../how-to/25-crush-anbinden.md#kosten-und-tokens) und [Vibe](../how-to/29-vibe-anbinden.md#tokens) speichern keine Tokens je Nachricht; ihre Sessions fehlen in allen Token-Summen. `tokens.without_event_tokens` (immer vorhanden, `[]` ohne solche) zählt je Harness die Sessions im Zeitraum mit Agenten-Events, von denen keines Tokens trägt, und `--tokens` druckt sie nach den Tabellen. Demo-Pool, letzte Oktoberwoche:
 
 ```sh
 total-recall stats --since 2026-10-26 --until 2026-10-31 --tokens
@@ -1651,7 +1652,7 @@ total-recall pool --dir /srv/pool/total-recall --json
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     650       15114   ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     654       15142   ok
 host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    ok
 ```
 
@@ -1659,7 +1660,7 @@ host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de0000000000
 
 ```text
 HOST    BACKUP                     AGE     SIZE       ARCHIVE HOST  ARCHIVE                           SCHEMA  SESSIONS  EVENTS  NOTE
-host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     650       15114   ok
+host-a  archive-2026-11-28.db.zst  0s ago  1.9 MiB    host-a        de00000000000000000000000000b00a  v17     654       15142   ok
 host-b  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    same archive as host-c
 host-c  archive-2026-11-28.db.zst  0s ago  945.7 KiB  host-b        de00000000000000000000000000b00b  v17     301       6912    archive names host host-b; same archive as host-b
 ```
@@ -1689,12 +1690,12 @@ total-recall push --json
                  SENT
 target           https://central.example:8787
 changesets       9
-sessions         650
-events           15114
-meta records     13
+sessions         654
+events           15142
+meta records     18
 memory versions  0
 blobs            2 (1.2 KiB)
-new centrally    15114 events, 650 sessions
+new centrally    15142 events, 654 sessions
 ```
 
 | Option | Bedeutung |
@@ -2360,10 +2361,10 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
 
 ```json
 {
-  "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 326}],
-  "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 326, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
-  "unassigned": {"paths": 6, "sessions": 427},
-  "totals": {"paths": 7, "sessions": 753},
+  "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 328}],
+  "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 328, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
+  "unassigned": {"paths": 6, "sessions": 428},
+  "totals": {"paths": 7, "sessions": 756},
   "problem": null,
   "preview": null
 }
@@ -2371,7 +2372,7 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
 
 `keys` sind nach Sessions absteigend sortiert; `name` ist der Name ohne Definition, `project` die zugehörige Definition (`null`: kein Projekt), `remote` und `last` sind `null`, wenn unbekannt. `problem` nennt den ersten Fehler der Definitionsliste (sonst `null`); Definitionen, die nicht bestehen, bleiben bei der Zuordnung draußen. Alle Schlüssel sind immer vorhanden.
 
-**`--preview`** prüft einen Entwurf, ohne zu speichern (`--match` wiederholbar und Pflicht, `--name`, `--description`, `--color` wie bei [`config project add`](#config-project)). Trägt der Entwurf den Namen einer vorhandenen Definition, ersetzt er sie (`replaces`), sonst kommt er ans Ende; die erste passende Definition gewinnt, deshalb nimmt eine frühere ihm Pfade weg. `preview` enthält `definition`, `paths` und `sessions` (was der Entwurf bekäme), `matched_sessions` (alles, was seine Muster treffen), `matches` (je Treffer `key`, `name`, `sessions`, `taken_by` oder `null`) und `text`, die Zeile der TUI („matches 1 path · 326 sessions: kompass“). Auch hier gilt Summe = Teile: Die `sessions` der Treffer ohne `taken_by` sind `sessions`, mit `taken_by` dazu `matched_sessions`. Ohne `--preview` sind die Entwurfs-Flags ein Fehler (`usage`), ein leeres Muster oder eine falsche Farbe `validation`.
+**`--preview`** prüft einen Entwurf, ohne zu speichern (`--match` wiederholbar und Pflicht, `--name`, `--description`, `--color` wie bei [`config project add`](#config-project)). Trägt der Entwurf den Namen einer vorhandenen Definition, ersetzt er sie (`replaces`), sonst kommt er ans Ende; die erste passende Definition gewinnt, deshalb nimmt eine frühere ihm Pfade weg. `preview` enthält `definition`, `paths` und `sessions` (was der Entwurf bekäme), `matched_sessions` (alles, was seine Muster treffen), `matches` (je Treffer `key`, `name`, `sessions`, `taken_by` oder `null`) und `text`, die Zeile der TUI („matches 1 path · 328 sessions: kompass“). Auch hier gilt Summe = Teile: Die `sessions` der Treffer ohne `taken_by` sind `sessions`, mit `taken_by` dazu `matched_sessions`. Ohne `--preview` sind die Entwurfs-Flags ein Fehler (`usage`), ein leeres Muster oder eine falsche Farbe `validation`.
 
 **In der TUI.** `config projects` ist die Seite **projects** (`total-recall tui config`, ++tab++ zweimal): oben die Definitionen mit Sessions und Mustern, darunter unter `UNMATCHED` die Pfade ohne Projekt, mit den Zahlen der Ausgabe. `--preview` ist die Vorschau beim Bearbeiten eines Musters: Die Zeile `pattern …` unter der Linie zeigt beim Tippen, welche Pfade und wie viele Sessions es trifft und was eine frühere Definition wegnimmt.
 

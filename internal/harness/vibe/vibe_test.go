@@ -390,6 +390,72 @@ func TestImage(t *testing.T) {
 	}
 }
 
+// TestPrivateStaysOut: what Vibe keeps next to the conversation is not
+// archived: the credentials and settings of its home, the system prompt, the
+// model context and the user name (docs/explanation/datenschutz.md).
+func TestPrivateStaysOut(t *testing.T) {
+	home := t.TempDir()
+	s := solo(t, home, nil)
+	s.Turn("Peile", "Norden.")
+	s.Publish(t)
+	const secret = "geheim-42"
+	add := func(key string, paths ...string) {
+		t.Helper()
+		if len(paths) == 0 {
+			t.Fatalf("no file for %s", key)
+		}
+		for _, p := range paths {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(b, &doc); err != nil {
+				t.Fatal(err)
+			}
+			doc[key] = secret
+			if b, err = json.Marshal(doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, append(b, '\n'), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	glob := func(name string) []string {
+		ps, _ := filepath.Glob(filepath.Join(s.Dir(), "generations", "*", name))
+		return ps
+	}
+	add("system_prompt", glob("runtime-state.json")...)
+	add("messages", glob("checkpoint.json")...)
+	add("username", filepath.Join(s.Dir(), "meta.json"))
+	for name, text := range map[string]string{".env": "MISTRAL_API_KEY=" + secret, "config.toml": "[providers]\napi_key = \"" + secret + "\"\n"} {
+		if err := os.WriteFile(filepath.Join(home, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := adapter(home)
+	read, opened := a.readFile, map[string]bool{}
+	a.readFile = func(p string) ([]byte, error) {
+		opened[filepath.Base(p)] = true
+		return read(p)
+	}
+	if _, err := a.Sources(); err != nil {
+		t.Fatal(err)
+	}
+	recs, _ := parse(t, a, s.Dir(), 0)
+	b, err := json.Marshal(recs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) < 3 || strings.Contains(string(b), secret) {
+		t.Errorf("%d records, or a private value among them:\n%s", len(recs), b)
+	}
+	if !opened["config.toml"] || opened[".env"] || opened["checkpoint.json"] {
+		t.Errorf("opened %v, want config.toml but neither .env nor checkpoint.json", opened)
+	}
+}
+
 func TestSessionMeta(t *testing.T) {
 	home := t.TempDir()
 	s := solo(t, home, nil)
