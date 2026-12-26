@@ -31,6 +31,12 @@ day_start = "04:00"
 # Log file for hook errors. Empty = total-recall.log next to the database.
 log = ""
 
+# Temp directories: a session working there that no [[project]] matches
+# belongs to no project (a subagent still counts to its parent's). Default:
+# /tmp, /private/tmp, /var/folders, /private/var/folders and $TMPDIR.
+# [] = off.
+# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
+
 # JSON registry of the logins (read only): {"accounts": {"<name>": {"group":
 # "firma", "dir": "~/.logins/<name>"}}}. The IDs are read from
 # <dir>/.claude.json (oauthAccount.accountUuid, organizationUuid); entries of

@@ -149,6 +149,9 @@ type Config struct {
 	// name, description, colour and the patterns that assign sessions to
 	// them. ProjectResolver validates and compiles them.
 	Projects []Project `toml:"project"`
+	// TempDirs are the path prefixes of temp directories: a session there
+	// that no [[project]] matches belongs to no project.
+	TempDirs []string `toml:"temp_dirs"`
 	// Tenants are the tenant rules ([[tenant]]) in file order.
 	// TenantResolver validates and compiles them.
 	Tenants []TenantRule `toml:"tenant"`
@@ -745,6 +748,7 @@ var fields = []struct {
 	{"accounts", func(c *Config) string { return formatAccounts(c.Accounts) }},
 	{"account", func(c *Config) string { return formatAccountEntries(c.AccountEntries) }},
 	{"account_registry", func(c *Config) string { return c.AccountRegistry }},
+	{"temp_dirs", func(c *Config) string { return formatList(c.TempDirs) }},
 	{"project", func(c *Config) string { return formatProjects(c.Projects) }},
 	{"tenant", func(c *Config) string { return formatTenants(c.Tenants) }},
 }
@@ -829,6 +833,23 @@ func formatList(l []string) string {
 	return "[" + strings.Join(q, ", ") + "]"
 }
 
+// defaultTempDirs are the temp directories of the system: the usual ones
+// and $TMPDIR when it is none of them.
+func defaultTempDirs(getenv func(string) string) []string {
+	dirs := []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}
+	t := getenv("TMPDIR")
+	if t == "" {
+		return dirs
+	}
+	if t = filepath.Clean(t); t == "/" || !filepath.IsAbs(t) {
+		return dirs
+	}
+	if (project.Resolver{}).WithTempDirs(dirs).Temp(t) {
+		return dirs
+	}
+	return append(dirs, t)
+}
+
 // defaults returns the built-in configuration for the given platform.
 func defaults(goos, home string, getenv func(string) string) *Config {
 	c := &Config{Timezone: "Europe/Berlin", DayStart: DefaultDayStart}
@@ -841,6 +862,7 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		}
 		c.DB = filepath.Join(data, "total-recall", "archive.db")
 	}
+	c.TempDirs = defaultTempDirs(getenv)
 	c.Backup = Backup{Dir: filepath.Join(home, "Documents", "total-recall"), KeepDaily: 7, MinInterval: Duration{24 * time.Hour}}
 	c.Redact = Redact{Enabled: true, ExtraPatterns: []string{}, Allow: []string{}}
 	c.Ingest = Ingest{ToolResultMaxBytes: 4096, RawMaxBytes: DefaultRawMaxBytes, StoreRaw: true, StoreBlobs: true, StoreMemory: true, StoreFileHistory: true}
@@ -1102,6 +1124,9 @@ func (c *Config) readFile(expand func(string) string, text []byte) error {
 	for _, p := range []*string{&c.DB, &c.Log, &c.Backup.Dir, &c.Backup.PoolDir, &c.Harness.Claude.ProjectsDir, &c.Harness.Crush.DataDir, &c.Harness.OpenCode.DB, &c.Harness.Cowork.Dir, &c.AccountRegistry, &c.Central.TokenFile, &c.Central.CA, &c.Serve.Socket, &c.Serve.TokenFile} {
 		*p = expand(*p)
 	}
+	for i, p := range c.TempDirs {
+		c.TempDirs[i] = expand(p)
+	}
 	for i, p := range c.Harness.Claude.ProjectsDirs {
 		c.Harness.Claude.ProjectsDirs[i] = expand(p)
 	}
@@ -1265,7 +1290,7 @@ func (c *Config) ProjectResolver() (project.Resolver, error) {
 	if err != nil {
 		return project.Resolver{}, fmt.Errorf("config: %w", err)
 	}
-	return r, nil
+	return r.WithTempDirs(c.TempDirs), nil
 }
 
 // HasTenants reports whether the configuration uses tenants: a [[tenant]]
@@ -1358,7 +1383,7 @@ func (c *Config) PageResolver() (project.Resolver, error) {
 	if rerr != nil {
 		return project.Resolver{}, rerr
 	}
-	return r, err
+	return r.WithTempDirs(c.TempDirs), err
 }
 
 // DraftResolver is the resolver with the draft in place of the index-th
@@ -1383,7 +1408,8 @@ func (c *Config) DraftResolver(index int, draft Project) (project.Resolver, erro
 	if index < 0 || index >= len(c.Projects) {
 		defs = append(defs, d)
 	}
-	return project.NewResolver(defs, c.Home)
+	r, err := project.NewResolver(defs, c.Home)
+	return r.WithTempDirs(c.TempDirs), err
 }
 
 // ValidateCentral checks the [central] table: a known push mode, and a

@@ -373,6 +373,7 @@ func Compute(events []Event, s Settings, opts Options) Report {
 		if p == nil {
 			p = &projAcc{key: e.Project, remote: e.Remote, roots: map[string]bool{}}
 			switch {
+			case e.Project == "": // no project: no source
 			case e.root != e.Project:
 				p.source = SourceRule
 			case e.rootDir:

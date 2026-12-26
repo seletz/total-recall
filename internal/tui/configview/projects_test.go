@@ -498,3 +498,13 @@ func TestProjectNamesNoColor(t *testing.T) {
 	}
 	requireContains(t, out, "kompass", "notizen", "beta")
 }
+
+// A directory below temp_dirs is no project: it is not offered as
+// unmatched, only counted.
+func TestProjectsTempDirs(t *testing.T) {
+	h := newActivityEnv(t, twoProjects)
+	h.cfg.TempDirs = []string{"/w/beta"}
+	f := frame(projects(t, h))
+	requireContains(t, f, "TEMPORARY  4 sessions in 1 path below temp_dirs: no project")
+	requireLacks(t, f, "UNMATCHED", "/w/beta")
+}

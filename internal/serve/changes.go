@@ -216,7 +216,7 @@ func (s *Server) session(si store.SessionInfo, project func(store.ProjectRef) (s
 	switch {
 	case rule != "":
 		out.ProjectKey, out.ProjectSource = nullable(rule), nullable("rule")
-	case ref.Key == "":
+	case name == "": // no working directory, or a temporary one
 	case ref.Dir:
 		out.ProjectKey, out.ProjectSource = nullable(ref.Key), nullable("cwd")
 	default:
