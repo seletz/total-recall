@@ -190,3 +190,36 @@ func (s *Store) LatestMeta(ctx context.Context, sessionID, typ string) (raw stri
 	}
 	return raw, true, nil
 }
+
+// Repositories returns the main repositories the archive knows, each with
+// its remote URL ("" without one): the git roots of the sessions and of the
+// working directories resolved so far, and the repositories the meta
+// records of Vibe sessions name (repository_root, origin_directory). The
+// last ones are only what Vibe wrote, not checked with git.
+func (s *Store) Repositories(ctx context.Context) (map[string]string, error) {
+	const vibeMeta = `SELECT CASE WHEN json_valid(raw_text(raw)) THEN json_extract(raw_text(raw), '$.%s') END, NULL
+		FROM session_meta WHERE type = 'session' AND session_id >= 'vibe:' AND session_id < 'vibe;'`
+	rows, err := s.db().QueryContext(ctx, `SELECT root, MAX(url) FROM (
+		SELECT git_root AS root, git_remote_url AS url FROM sessions
+		UNION ALL SELECT git_root, git_remote_url FROM dirs
+		UNION ALL `+fmt.Sprintf(vibeMeta, "repository_root")+`
+		UNION ALL `+fmt.Sprintf(vibeMeta, "origin_directory")+`
+	) WHERE root <> '' GROUP BY root`)
+	if err != nil {
+		return nil, fmt.Errorf("store: repositories: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var root string
+		var url sql.NullString
+		if err := rows.Scan(&root, &url); err != nil {
+			return nil, fmt.Errorf("store: repositories: %w", err)
+		}
+		out[root] = url.String
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: repositories: %w", err)
+	}
+	return out, nil
+}

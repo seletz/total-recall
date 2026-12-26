@@ -61,7 +61,7 @@ total-recall ingest --hook --detach < hook.json                   # aus einem Ho
 |---|---|
 | `--all` | alle Quellen aller aktiven Harnesses, dazu ihr [Projekt-Gedächtnis](#memory) (`ingest.store_memory`) |
 | `--hook` | Hook-JSON von stdin lesen (`transcript_path`, `agent_transcript_path`, `session_id`, `cwd`, `hook_event_name`) und diese Datei(en) einlesen, danach das [Projekt-Gedächtnis](#memory). Bei Vibe auch die Subagenten der Session. Bei `SessionStart` (Vibe: `session_start`) zusätzlich alles wie `--all`. Exit-Code immer 0, Fehler ins Log, nichts auf stdout |
-| `--regit` | Git-Root und Remote-URL für das Arbeitsverzeichnis jeder Session neu bestimmen (am Cache vorbei) und die Sessions aktualisieren. Für veraltete Git-Infos, etwa nach einem umbenannten Remote. Ein Verzeichnis, das sich nicht mehr auflösen lässt (gelöschter Worktree), behält seinen gespeicherten Wert. Allein oder zusammen mit `--all`; braucht `git.resolve = true` |
+| `--regit` | Git-Root und Remote-URL für das Arbeitsverzeichnis jeder Session neu bestimmen (am Cache vorbei) und die Sessions aktualisieren. Für veraltete Git-Infos, etwa nach einem umbenannten Remote. Ein Verzeichnis, das sich nicht mehr auflösen lässt (gelöschter Worktree), behält seinen gespeicherten Wert. Worktrees von Vibe unter `…/worktrees/` werden auch nach dem Löschen [ihrem Hauptrepository zugeordnet](../how-to/29-vibe-anbinden.md#worktrees), auch für Sessions, die schon im Archiv sind. Allein oder zusammen mit `--all`; braucht `git.resolve = true` |
 | `--reread` | die angegebenen Dateien bzw. mit `--all` alle Quellen von Anfang an lesen statt ab dem gespeicherten Lesestand. Events sind idempotent (nichts wird doppelt), Sessions werden zusammengeführt; so bekommen Sessions nachträglich, was ältere Versionen noch nicht gespeichert haben, etwa Fortsetzung und Account (Schema v4). Nur mit `PATH…` oder `--all` |
 | `--rewrite-raw` | nur zusammen mit `--reread`: die gespeicherte Rohzeile (`raw`, `raw_truncated`) jedes bereits vorhandenen Events durch die neu gelesene, neu maskierte [vollständige Zeile](40-schema.md#raw) ersetzen und ihre Bilder und Dokumente als [Blobs](40-schema.md#blobs) nachtragen; auch Events, die bisher keine Rohzeile hatten (altes Limit), bekommen sie. `text`, `actor` und der Volltextindex bleiben unverändert, nichts wird doppelt. Bringt Archive aus der Zeit vor v1.3.0 (Auszüge, keine Blobs) auf den heutigen Stand und repariert solche, in denen frühere Versionen ganze Werte in `raw` maskiert ([#130](https://github.com/seletz/total-recall/issues/130)) oder Geheimnisse in Arrays nicht erkannt haben ([#162](https://github.com/seletz/total-recall/issues/162)). Braucht `ingest.store_raw = true`, sonst Fehler |
 | `--detach` | als losgelöster Hintergrundprozess weiterlaufen und sofort zurückkehren. Ausgabe und Fehler gehen ins Log |
@@ -727,6 +727,21 @@ $ total-recall handoff te
 total-recall: more than one project matches "te": fahrtenbuch, wetterwarte
 ```
 
+**Gleiche Remote-URL unter mehreren Projekten.** Stehen Sessions desselben Repositories unter einem weiteren Projekt, etwa aus einem zweiten Klon an einem anderen Ort, fehlen sie in der Übersicht. Der Kopf nennt sie dann mit der [`[[project]]`](20-konfiguration.md#project)-Regel, die sie zusammenführt; zusammengeführt wird nichts von selbst. Genannt werden nur Projekte mit Sessions desselben Mandanten. Auf einer Kopie des Demo-Archivs, in der die Sessions aus Crush unter `~/work/wetterwarte` liegen, mit `total-recall handoff src/wetterwarte --sessions 3`:
+
+````markdown
+- History: 218 sessions (claude 218), 2026-05-04 to 2026-10-28
+- Same remote, not part of this overview: work/wetterwarte (3 sessions)
+
+This rule in the configuration of total-recall joins them (add it). That is for the person to do, not for you:
+
+```toml
+[[project]]
+name = "wetterwarte"
+match = ["https://git.invalid/mara/wetterwarte"]
+```
+````
+
 **Kürzung.** Weggelassen werden nur ganze Einträge. Erst kommen die kurzen Teile (Offenes, Dateien, Befehle, Referenzen), dann das Gedächtnis mit bis zu 60 % vom Rest (mehr, wenn die Sessions weniger brauchen), dann die Sessions, neueste zuerst. Im Gedächtnis stehen Notizen vom Typ `feedback` vorn, dann `project`, ohne Typ, `reference`. Eine Notiz, die nicht passt, wird zu einer Zeile mit Beschreibung und Befehl; was ganz fehlt, wird gezählt, so dass die Zahlen aufgehen. Zitate enden nach 240 Zeichen. Aus `total-recall handoff kompass --max-bytes 3500`:
 
 ```markdown
@@ -742,7 +757,7 @@ total-recall: more than one project matches "te": fahrtenbuch, wetterwarte
 
 **Datenschutz.** Jeder Text wird bei der Ausgabe noch einmal maskiert, mit den Regeln aus `[redact]` von heute (mit `redact.enabled = false` nicht). Gehören die Sessions des Projekts mehreren Mandanten, fehlt das Gedächtnis ganz, auch mit `--tenant`: Es hat im Archiv keinen Mandanten. Die Übersicht sagt das. Siehe [Datenschutz](../explanation/datenschutz.md#handoff).
 
-**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`. Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
+**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
 
 ```json
 {"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
@@ -2205,6 +2220,20 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 
 `project` ist der Anzeigename, `key` der Schlüssel des Projekts (wie bei `stats --worktime`), `missing` nennt `project` (kein `[[project]]` passt) und/oder `category` (keine Kategorie deckt es ab), `last_active` die Zeit der letzten eigenen Nachricht (UTC). Ohne Hinweise ist `hints` `[]`.
 
+**Hinweis auf gleiche Remote-URL.** Stehen Sessions desselben Repositories (gleiche Remote-URL) unter mehreren Projekten, etwa zwei Klone an verschiedenen Orten, nennt `doctor` sie und die fertige [`[[project]]`](20-konfiguration.md#project)-Regel, die sie zusammenführt. Von selbst wird nichts zusammengeführt. Auf einer Kopie des Demo-Archivs mit einem zweiten Klon von wetterwarte:
+
+````text
+same remote URL under several projects (hint, no finding):
+  https://git.invalid/mara/wetterwarte: src/wetterwarte, work/wetterwarte
+  to count them as one, add this to config.toml:
+
+[[project]]
+name = "wetterwarte"
+match = ["https://git.invalid/mara/wetterwarte"]
+````
+
+Gehört eines der Projekte schon zu einer Definition, ist der Block diese Definition, ergänzt um die Remote-URL: Er **ersetzt** den alten (`replace the [[project]] "NAME" in config.toml with this`). Sind alle Projekte definiert, gelten sie als absichtlich getrennt und es gibt keinen Hinweis. Nur echte URLs zählen, keine relativen Pfade als Remote. Der Hinweis hängt nicht von `--days` ab, ist kein Befund, und steht mit `--json` auf stderr und als Feld `split_remotes` in jedem Bericht (`remote`, `projects` mit `name` und `keys`, `extends`, `rule`; `[]` ohne).
+
 **Hinweis auf iCloud.** Liegt das Backup-Verzeichnis (`[backup] dir`) in einer iCloud-/File-Provider-Domain, wird jedes Backup mitsynchronisiert, bei einem großen Archiv mehrere hundert MiB pro Tag. `doctor` sagt das dann, mit einem Vorschlag für ein Verzeichnis außerhalb (`~/Library/Application Support/total-recall/backups`). Erkannt wird es unter macOS am Attribut `com.apple.file-provider-domain-id` auf dem Verzeichnis oder einem Elternverzeichnis, auf anderen Systemen nie. Auch dieser Hinweis ist kein Befund: Der Exit-Code bleibt 0. Im Text steht er auf stdout, mit `--json` auf stderr und als Feld `backup_hint` in jedem Bericht (`dir`, `domain_dir`, `hint`; `null` ohne Hinweis); `--days 0` schaltet ihn nicht ab.
 
 **Hinweis zur Login-Registry.** Einträge der [Registry](20-konfiguration.md#account-registry), die übersprungen wurden (kein lesbares `dir`, keine IDs) oder deren Login von mehreren Einträgen beansprucht wird, ohne dass `"pick": false` entscheidet, meldet `doctor` unter „account registry“; mit `--json` auf stderr und als Feld `account_hints` (Liste von Texten, `[]` ohne) in jedem Bericht. Auch das ist kein Befund. Die übrigen Befehle schweigen darüber. Der Standardpfad bleibt `~/Documents/total-recall`.
@@ -2220,7 +2249,7 @@ hint: 3 sources are recorded under a linked path of a transcript listed elsewher
 | `--harness NAME` | zu prüfende Harness: `claude` (Default), `crush`, `opencode`, `vibe`, `cowork` oder `claude-ai` (die mit [`import`](#import) eingelesenen Exporte, soweit sie noch auf der Platte liegen) |
 | `--days N` | Zeitfenster des Hinweises auf nicht eingerichtete Projekte, Default 30; 0 schaltet ihn ab |
 | `--setup` | statt des Format-Checks die [Setup-Prüfungen](#doctor-setup) der TUI, nur lesend |
-| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `unknown_fields`, `malformed`, `versions`, `skipped`, `notes`, dazu `hints`); Konfigurationsprobleme gehen dann auf stderr |
+| `--json` | Liste von Berichten (`unknown_record_types`, `unknown_block_types`, `missing_fields`, `unknown_fields`, `malformed`, `versions`, `skipped`, `notes`, dazu `hints`, `split_remotes`); Konfigurationsprobleme gehen dann auf stderr |
 
 Exit-Code 0: nichts Unbekanntes (Hinweise zählen nicht). Exit-Code 2: Befunde. Siehe [Nach einem Claude-Code-Update](../how-to/20-hooks-einrichten.md#nach-einem-claude-code-update).
 
