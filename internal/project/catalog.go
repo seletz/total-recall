@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/seletz/total-recall/internal/store"
@@ -10,6 +11,9 @@ import (
 
 // ErrNoMatch is wrapped by Catalog.Scope when no project matches.
 var ErrNoMatch = fmt.Errorf("no project matches")
+
+// ErrAmbiguous is wrapped by Catalog.ScopeOne when several projects match.
+var ErrAmbiguous = fmt.Errorf("ambiguous project")
 
 // Source is what a catalog is built from; *store.Store implements it.
 type Source interface {
@@ -162,6 +166,66 @@ func (c *Catalog) Scope(ref string) (*store.ProjectScope, error) {
 		return sc, nil
 	}
 	return nil, fmt.Errorf("%w %q", ErrNoMatch, ref)
+}
+
+// ScopeOne is Scope for exactly one project: a part of a name, path or
+// URL that fits several projects is ErrAmbiguous naming them.
+func (c *Catalog) ScopeOne(ref string) (*store.ProjectScope, error) {
+	sc, err := c.Scope(ref)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range c.keys {
+		if k.name == ref || k.ref.Key == ref || k.ref.Remote == ref {
+			return sc, nil
+		}
+	}
+	for _, m := range c.mem {
+		if m.name == ref || m.p.Key == ref || m.p.Cwd == ref || m.p.GitRoot == ref || m.p.GitRemoteURL == ref {
+			return sc, nil
+		}
+	}
+	var names []string
+	add := func(n string) {
+		if !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	for _, k := range c.keys {
+		if slices.Contains(sc.Keys, k.ref.Key) {
+			add(k.name)
+		}
+	}
+	for _, m := range c.mem {
+		if containsID(sc.MemoryProjectIDs, m.p.ID) {
+			add(m.name)
+		}
+	}
+	if len(names) > 1 {
+		slices.Sort(names)
+		return nil, fmt.Errorf("%w %q: it fits %s", ErrAmbiguous, ref, strings.Join(names, ", "))
+	}
+	return sc, nil
+}
+
+// MemoryKey is the raw project key of the memory project id, "" while its
+// directory is unknown.
+func (c *Catalog) MemoryKey(id int64) string {
+	for _, m := range c.mem {
+		if m.p.ID == id {
+			return m.ref.Key
+		}
+	}
+	return ""
+}
+
+// MemoryIDs are the IDs of every memory project.
+func (c *Catalog) MemoryIDs() []int64 {
+	ids := make([]int64, len(c.mem))
+	for i, m := range c.mem {
+		ids[i] = m.p.ID
+	}
+	return ids
 }
 
 func containsID(ids []int64, id int64) bool {

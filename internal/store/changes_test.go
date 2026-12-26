@@ -104,11 +104,14 @@ func TestChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ = s.Changes(ctx, ChangesQuery{Tenant: "acme", AfterRev: before.Revision, AfterID: afterAll, Limit: 10})
-	if len(p.Entries) != 1 || p.Entries[0].Op != OpRemove || p.Entries[0].Reason != "tenant_changed" || p.Entries[0].SessionID != "claude:a" || p.Entries[0].Session != nil {
+	// The subagent goes with its parent.
+	if len(p.Entries) != 2 || p.Entries[0].Op != OpRemove || p.Entries[0].Reason != "tenant_changed" || p.Entries[0].SessionID != "claude:a" || p.Entries[0].Session != nil ||
+		p.Entries[1].Op != OpRemove || p.Entries[1].SessionID != "claude:a-sub" {
 		t.Errorf("acme after the change = %v", entries(p))
 	}
 	p, _ = s.Changes(ctx, ChangesQuery{Tenant: "globex", AfterRev: before.Revision, AfterID: afterAll, Limit: 10})
-	if len(p.Entries) != 1 || p.Entries[0].Op != OpUpsert || p.Entries[0].SessionID != "claude:a" || p.Entries[0].Session.TenantSource != "manual" {
+	if len(p.Entries) != 2 || p.Entries[0].Op != OpUpsert || p.Entries[0].SessionID != "claude:a" || p.Entries[0].Session.TenantSource != "manual" ||
+		p.Entries[1].SessionID != "claude:a-sub" || p.Entries[1].Session.TenantSource != "rule" {
 		t.Errorf("globex after the change = %v", entries(p))
 	}
 	// A session leaving the review list leaves a remove there.
@@ -183,7 +186,7 @@ func TestPruneTenantExits(t *testing.T) {
 		t.Fatal(err)
 	}
 	n, err := s.PruneTenantExits(ctx, mid.Revision)
-	if err != nil || n != 1 {
+	if err != nil || n != 2 {
 		t.Fatalf("prune = %d, %v", n, err)
 	}
 	if got := exits(t, s); !slices.Equal(got, []string{"globex claude:g tenant_changed"}) {
@@ -229,7 +232,7 @@ func TestPruneExitsMaintenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Deleted != 1 || res.PrunedRev != rev.Revision || res.Backup == "" {
+	if res.Deleted != 2 || res.PrunedRev != rev.Revision || res.Backup == "" {
 		t.Errorf("result = %+v", res)
 	}
 	if !errors.Is(during, ErrMaintenance) {

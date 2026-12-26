@@ -34,6 +34,9 @@ type App struct {
 	// Hostname returns the machine's host name, the default of the config
 	// key host; default os.Hostname.
 	Hostname func() (string, error)
+	// Getwd returns the working directory, whose project handoff takes
+	// without an argument; default os.Getwd.
+	Getwd func() (string, error)
 	// Now is the clock; default time.Now.
 	Now func() time.Time
 	// Context is the context of the run; default context.Background. A
@@ -74,6 +77,9 @@ func (a *App) defaults() {
 	}
 	if a.Hostname == nil {
 		a.Hostname = os.Hostname
+	}
+	if a.Getwd == nil {
+		a.Getwd = os.Getwd
 	}
 	if a.StartDetached == nil {
 		a.StartDetached = startDetached
@@ -167,6 +173,7 @@ func newRoot(app *App) (*cobra.Command, *env) {
 		e.showCmd(),
 		e.blobCmd(),
 		e.memoryCmd(),
+		e.handoffCmd(),
 		e.tenantCmd(),
 		e.searchCmd(),
 		e.timelineCmd(),
@@ -198,6 +205,10 @@ type env struct {
 	// schemaOutdated is set by openRead when the archive has an older
 	// schema than this binary: query errors then carry the migrate hint.
 	schemaOutdated bool
+	// lock restricts every read to a project or tenant (mcp --project,
+	// --tenant); scopeApplied records that openRead did so.
+	lock         *mcpLock
+	scopeApplied bool
 }
 
 // loadConfig loads the effective configuration with the global flags. Its

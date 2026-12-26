@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -134,6 +135,7 @@ func mcpTools() []mcp.Tool {
 			Params: []mcp.Param{
 				pCursor,
 				{Name: "project", Type: "string", Description: "only projects whose name, path or harness key matches"},
+				{Name: "tenant", Type: "string", Description: "only the memory of this tenant"},
 				{Name: "at", Type: "string", Description: "the files as they were at this date (local time)"},
 				{Name: "history", Type: "string", Description: "the versions of this file (path relative to the memory directory, e.g. MEMORY.md)"},
 				{Name: "timeline", Type: "boolean", Description: "every change of every file (added, changed, deleted), newest first, up to `at` when given"},
@@ -186,9 +188,24 @@ func (e *env) runCLI(ctx context.Context, argv []string) (string, bool) {
 		TerminalWidth: func() int { return 0 },
 	}
 	app.defaults()
-	root, _ := newRoot(app)
+	root, child := newRoot(app)
+	child.lock = e.lock
 	root.SetArgs(app.Args)
-	if err := root.ExecuteContext(ctx); err != nil {
+	if e.lock != nil {
+		if err := e.checkLock(ctx, argv); err != nil {
+			writeJSONError(&out, err)
+			return out.String(), true
+		}
+	}
+	err := root.ExecuteContext(ctx)
+	if err == nil && e.lock != nil && !child.scopeApplied {
+		// Fail closed: a command that does not read through openRead has
+		// not been restricted.
+		out.Reset()
+		writeJSONError(&out, e.lock.refuse("the command %q cannot be restricted", argv[0]))
+		return out.String(), true
+	}
+	if err != nil {
 		if out.Len() == 0 {
 			writeJSONError(&out, err)
 		}
@@ -210,6 +227,7 @@ func (e *env) globalArgs(argv []string) []string {
 }
 
 func (e *env) mcpCmd() *cobra.Command {
+	var project, tenantName string
 	c := &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the read-only MCP server on stdio (started by the harness)",
@@ -218,16 +236,34 @@ as a child process; there is no port and no daemon. It offers read-only
 tools (search, sessions, show, stats, memory, status) that return the JSON
 of the CLI commands. A result over 32 KiB comes in pages (cursor argument).
 
+--project and --tenant lock the server: every tool sees only that project
+or the sessions of that tenant, and a call asking for another is an error.
+
 Register it with a harness: total-recall mcp print --harness NAME --command`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s := &mcp.Server{Name: ops.MCPServerName, Version: version.Version, Instructions: mcpInstructions,
+			instructions := mcpInstructions
+			lock, err := newMCPLock(cmd, project, tenantName)
+			if err != nil {
+				return err
+			}
+			if lock != nil {
+				e.lock = lock
+				if err := e.checkLockStart(cmd.Context()); err != nil {
+					return err
+				}
+				instructions += " This server is locked to " + lock.String() + ": it shows nothing else, and asking for another project or tenant is an error."
+			}
+			s := &mcp.Server{Name: ops.MCPServerName, Version: version.Version, Instructions: instructions,
 				Tools: mcpTools(), Run: e.runCLI}
 			return s.Serve(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
+	c.Flags().StringVar(&project, "project", "", "lock the server to this project (name, path or remote URL, as in search --project; exactly one)")
+	c.Flags().StringVar(&tenantName, "tenant", "", "lock the server to the sessions of this tenant")
 	var h, binary string
 	var asCommand bool
+	var lockProject, lockTenant string
 	p := &cobra.Command{
 		Use:   "print",
 		Short: "Print the MCP server entry for a harness",
@@ -236,23 +272,34 @@ the mcpServers block of a .mcp.json, for Crush the "mcp" block of
 crush.json, for OpenCode the "mcp.servers" block of opencode.json, for Vibe
 the [[mcp_servers]] table of config.toml. --command prints the line that
 registers it instead: the harness's "mcp add" command, for Crush a line of
-~/.config/crush/crushrc. Nothing is written.`,
+crushrc. With --project or --tenant the entry starts a locked server, and
+--command registers it for the current project only; "vibe mcp add" cannot
+do that, so Vibe takes the block in .vibe/config.toml. Nothing is written.`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !slices.Contains(ops.MCPHarnesses, h) {
+				return usagef("unknown harness %q (supported: %s)", h, strings.Join(ops.MCPHarnesses, ", "))
+			}
+			lock, err := newMCPLock(cmd, lockProject, lockTenant)
+			if err != nil {
+				return err
+			}
 			text := ops.MCPBlock
 			if asCommand {
 				text = ops.MCPAddCommand
 			}
-			out, ok := text(h, binary)
+			out, ok := text(h, binary, lock.args()...)
 			if !ok {
-				return usagef("unknown harness %q (supported: %s)", h, strings.Join(ops.MCPHarnesses, ", "))
+				return usagef("\"vibe mcp add\" writes the user config, which would lock every project: add the block of this command without --command to the project's .vibe/config.toml")
 			}
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), out)
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), out)
 			return err
 		},
 	}
 	p.Flags().StringVar(&h, "harness", "claude", "harness: "+strings.Join(ops.MCPHarnesses, ", "))
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the entry, e.g. an absolute path")
+	p.Flags().StringVar(&lockProject, "project", "", "lock the server to this project")
+	p.Flags().StringVar(&lockTenant, "tenant", "", "lock the server to this tenant")
 	p.Flags().BoolVar(&asCommand, "command", false, "print the line that registers the server (`claude mcp add` …) instead of the entry")
 	c.AddCommand(p)
 	return c

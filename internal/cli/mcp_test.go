@@ -277,6 +277,16 @@ func TestMCPPrintHarnesses(t *testing.T) {
 			t.Errorf("%s --command: %q", h, out)
 		}
 	}
+	for _, h := range []string{"crush", "opencode", "vibe"} {
+		block, _ := ops.MCPBlock(h, "total-recall", "--project", "kompass")
+		if out := e.mustRun(t, "mcp", "print", "--harness", h, "--project", "kompass"); out != block+"\n" || !strings.Contains(out, "kompass") {
+			t.Errorf("%s locked: %q", h, out)
+		}
+	}
+	// vibe mcp add only writes the user config: a locked server must not land there.
+	if r := e.run(t, "", "mcp", "print", "--harness", "vibe", "--command", "--tenant", "acme"); r.stdout != "" || !strings.Contains(r.stderr, ".vibe/config.toml") {
+		t.Errorf("vibe locked --command: stdout %q, stderr %q", r.stdout, r.stderr)
+	}
 	if r := e.run(t, "", "mcp", "print", "--harness", "x"); !strings.Contains(r.stderr, "claude, crush, opencode, vibe") {
 		t.Errorf("stderr = %q", r.stderr)
 	}

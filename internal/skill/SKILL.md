@@ -101,7 +101,7 @@ LIMIT 50"
 
 ## MCP server
 
-`total-recall mcp` is a read-only MCP server on stdio; the harness starts it as a child process (no port, no daemon). When the tools `search`, `sessions`, `show`, `stats`, `memory`, `status` and `timeline` of a server named `total-recall` are available in this session, **use them instead of shell commands**: they return exactly the `--json` output of the commands of the same name, so everything above (fields, error kinds, time stamps) applies unchanged. Without the server, use the CLI as described above. `sql`, `blob`, `ingest`, `backup`, `migrate` and every other writing command have no tool; for grouping, counting and joining, `sql` through the CLI stays the way.
+`total-recall mcp` is a read-only MCP server on stdio; the harness starts it as a child process (no port, no daemon). When the tools `search`, `sessions`, `show`, `stats`, `memory`, `status` and `timeline` of a server named `total-recall` are available in this session, **use them instead of shell commands**: they return exactly the `--json` output of the commands of the same name, so everything above (fields, error kinds, time stamps) applies unchanged. Without the server, use the CLI as described above. `sql`, `blob`, `ingest`, `backup`, `migrate` and every other writing command have no tool; for grouping, counting and joining, `sql` through the CLI stays the way. The server may be locked to one project or tenant (`mcp --project` / `--tenant`, its instructions say so): then every tool shows only that and asking for another is a `usage` error. Do not work around it with the CLI.
 
 | Tool | Arguments (`*` = required) |
 | --- | --- |
@@ -109,7 +109,7 @@ LIMIT 50"
 | `sessions` | `cursor`, `since`, `until`, `repo`, `harness`, `name`, `account`, `account_group`, `host`, `tenant`, `project`, `has_attachment` (`any`, `image` or `document`), `actor` (with `has_attachment`: whose event carries it), `subagents`, `limit` (default 50, at most 500) |
 | `show` | `session*`, `cursor`, `since`, `until`, `from_event`, `offset`, `all`, `limit` (default 200, at most 1000) |
 | `stats` | `cursor`, `month`, `since`, `until`, `period`, `by`, `account_group`, `host`, `tenant`, `harness`, `top`, `tools`, `path`, `path_in`, `day`, `workday`, `blocks`, `worktime`, `sessions`, `summary`, `range`, `all_events` |
-| `memory` | `cursor`, `project`, `at`, `history`, `timeline` (not with `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
+| `memory` | `cursor`, `project`, `tenant`, `at`, `history`, `timeline` (not with `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
 | `status` | none |
 | `timeline` | `cursor`, `since`, `until`, `project`, `repo`, `host`, `tenant`, `actor` (default `human`, or `all`; with `all=true` and no `actor`: `all`), `all`, `text_width` (default 160), `fields` (default `event_id,ts_local,session_id,project,actor,input_kind,kind,text,text_truncated`; `all` for every key; a name given twice counts once, empty means the default; fewer keys mean fewer pages: for an overview of a whole day use `fields: "ts_local,actor,text"` with `text_width: 80`), `limit` (leave out for all; large windows come in pages) |
 
@@ -160,7 +160,7 @@ Subagents are separate sessions with `parent_id` set and a native id like `agent
 
 A resumed session is a new session: `continued_in` of the old one holds the full id of the new one (the new one may not be archived yet), and `sessions --json` derives `continued_from` the other way round. Follow the chain with `show` to read a piece of work that spans several sessions. `account_id` and `organization_id` say which harness account the session ran on; one account can belong to several organizations (a single and a team subscription), so a login is the pair. `sessions --account NAME|ID` filters by it, `stats --by account` groups by it, and the accounts can be named and put into groups (`[[account]]`, `[accounts]` or a login registry): `--account-group G` filters `sessions`, `search` and `stats`, `stats --by account-group` groups by it. In a central archive of a pool (live sync), `--host H` keeps the sessions of one host in `sessions`, `search`, `timeline` and `stats`, `stats --by host` groups by host, and `show` names the host of a session that came from another host; the hosts sum to the total. Subagent sessions count with the login of their parent. `unknown` is a session without any login, i.e. archived before the harness wrote the record. Archives written before schema v4 get both after `total-recall ingest --all --reread`.
 
-A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME` and `stats --tenant NAME` keep one tenant (also with `--workday` and `--worktime`: that tenant's days and working time alone), `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
+A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME`, `memory --tenant NAME` (project memory, schema v18) and `stats --tenant NAME` keep one tenant (also with `--workday` and `--worktime`: that tenant's days and working time alone), `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
 
 `stats --harness NAME` keeps the sessions of one harness (`claude`, `crush`, `opencode`, `vibe`, ...), like `sessions --harness` and `search --harness`; not with `--tools` or `--day` (since v1.20.0).
 
@@ -268,6 +268,11 @@ The project memory of the harness (Claude Code: the `memory/*.md` files of every
 | `memory_projects.harness` | e.g. `claude` |
 | `memory_projects.key` | the harness's native project key (Claude Code: the project directory name, the cwd with every non-alphanumeric character as `-`) |
 | `memory_projects.cwd` | the project's working directory, NULL while unknown; join `dirs` on `cwd` for the git root |
+| `memory_projects.tenant` | tenant (Mandant) of the memory (schema v18), NULL without one: not assigned yet, or on the review list (`tenant_review`) |
+| `memory_projects.tenant_source` | `rule` (`[[tenant]]`) or `account` (the logins of the project's sessions), else NULL |
+| `memory_projects.tenant_review` | why it has no tenant: `ambiguous` or `no_match`, else NULL |
+| `memory_projects.tenant_candidates` | with `ambiguous`: the possible tenants as a JSON list, sorted; else NULL |
+| `memory_projects.changed_rev` | revision of the row's last insert or change (change tracking, schema v18), NULL for rows unchanged since before v18; for copies of the archive, not for queries |
 | `memory_files.id` | primary key, `rowid` of `memory_fts` |
 | `memory_files.project_id` | `memory_projects.id` |
 | `memory_files.path` | path relative to the memory directory, e.g. `MEMORY.md` |
@@ -353,10 +358,10 @@ The archive holds **conversation**, not artifacts (the project memory of the har
 | `total-recall sessions --json [--since D] [--until D] [--repo R] [--harness H] [--name N] [--account A] [--account-group G] [--project P] [--has-attachment[=image\|document] [--actor A]] [--limit N] [--subagents] [--all-sessions]` | sessions newest first; `--has-attachment` keeps the sessions with an image or a document (the kind goes after `=`; `--actor` says whose event carries it, e.g. `human` for what the user pasted, `tool` for screenshots of tool results) and `attachment_count` counts those attachments; `--name` is a substring of the display name; `--account` is a configured name, an account id or a prefix of it; `--all-sessions` includes sessions without events |
 | `total-recall show SESSION --json [--since D] [--until D] [--limit N] [--offset N] [--from-event ID] [--all]` | conversation of one session; without bounds the whole session; `--from-event` starts at the `event_id` of a search hit; every event lists its `attachments` |
 | `total-recall blob HASH --out FILE` (or `--json`) | writes an attachment (image, document) of the archive to FILE, or prints a JSON value of a meta record (a system prompt) to stdout; `HASH` from `show` (`attachments[].sha256`, a unique prefix suffices) or from `session_meta.raw`; `--json` prints type, size and the events, meta records and memory files (`memory`: `project`, `project_key`, `harness`, `path`, `ts`) that refer to it. Only when the user asks for the picture, document or prompt itself |
-| `total-recall memory --json [--project P] [--at D] [--deleted]` | what the agent remembers: the memory files of every project the harness keeps outside the transcripts (Claude Code: `memory/*.md`), as they are now or were at `D`; `--project` matches the project name, path or harness key (exactly, else as a part); `total-recall blob SHA256` prints a file's content. Use it when the user asks what the agent remembered or noted about a project |
-| `total-recall memory --timeline --json [--project P] [--at DATE]` | every change of every memory file in one call, newest first, like the timeline of the TUI: `kind` added, changed or deleted, `delta_bytes`, the hashes of the version and of the one it replaces; instead of one `--history` call per file; MCP: `memory` with `timeline` |
-| `total-recall memory --history FILE --json [--project P]` | the versions of one memory file, oldest first, deletions included (`sha256` null); `--project` when the file name is in several projects |
-| `total-recall memory --grep WORDS --json [--project P] [--raw] [--limit N]` | full-text search over the current content of the memory files, best first, with snippets; the same as `search --type memory` |
+| `total-recall memory --json [--project P] [--tenant NAME] [--at D] [--deleted]` | what the agent remembers: the memory files of every project the harness keeps outside the transcripts (Claude Code: `memory/*.md`), as they are now or were at `D`; `--project` matches the project name, path or harness key (exactly, else as a part); `total-recall blob SHA256` prints a file's content. Use it when the user asks what the agent remembered or noted about a project |
+| `total-recall memory --timeline --json [--project P] [--tenant NAME] [--at DATE]` | every change of every memory file in one call, newest first, like the timeline of the TUI: `kind` added, changed or deleted, `delta_bytes`, the hashes of the version and of the one it replaces; instead of one `--history` call per file; MCP: `memory` with `timeline` |
+| `total-recall memory --history FILE --json [--project P] [--tenant NAME]` | the versions of one memory file, oldest first, deletions included (`sha256` null); `--project` when the file name is in several projects |
+| `total-recall memory --grep WORDS --json [--project P] [--tenant NAME] [--raw] [--limit N]` | full-text search over the current content of the memory files, best first, with snippets; the same as `search --type memory` |
 | `total-recall search [WORDS] --json [--type T[,T…]] [filters as sessions] [--project P] [--actor A] [--tool NAME] [--session ID] [--raw] [--has-attachment[=image\|document]] [--limit N]` | full-text hits with snippets; `--has-attachment` keeps the events (and sessions) with an image or document, each event hit lists its `attachments` and `attachment_count`, and **without WORDS** it lists the newest events with attachments (how to find pasted images and documents; the kind goes after `=`); all words must match; `--raw` passes FTS5 syntax through. `--type` picks what is searched: `event` (default: messages, tool calls, tool results), `input` (what the human typed or pasted), `answer` (messages of the agent), `tool_call` (`--tool NAME` keeps one tool), `tool_result`, `image` and `document` (events with such an attachment; without WORDS the newest), `file` (content of the backup copies of edited files), `session` (name, title, agent name), `memory` (current memory files); hits come grouped by type in the order given, each with `type`; `--limit` counts per type; `--project` narrows every type to a project (name as in `stats --by project`, else a part of name, path or remote URL). A flag that does not apply to a selected type is a `usage` error |
 | `total-recall search WORDS --by-session --json [same filters] [--order first_hit\|hits]` | one row per session with first and last hit, hit count and the snippet of the first hit; oldest first, or most hits first; type `event` only |
 | `total-recall timeline --json [--since T] [--until T] [--project P] [--repo R] [--actor human\|agent\|…\|all] [--all] [--text-width N] [--fields F] [--limit N]` | what happened in a time window across all sessions, oldest first; default the human's messages, so "was the evening after 20:00 still work, and on what?" is one call. `--since`/`--until` take a time (`YYYY-MM-DDTHH:MM`, local) or a date and `--since` must be before `--until`; an unknown `--actor` is a `usage` error; `--all` without `--actor` means every actor; each event has `ts` (UTC), `ts_local`, `session_id`, `session_name`, `project`, `repo`, `actor`, `input_kind` (typed, pasted, bash, remote; null for other actors or when unknown), `kind` and `text` (one line, cut to `--text-width`; `text_chars` and `text_truncated` say so; `--fields` keeps only some keys, the MCP tool defaults to a compact set without `ts`, `session_name`, `repo` and `text_chars` so that a day needs fewer pages). Lists exactly the events `stats` counts as `human` in the same window |
@@ -552,6 +557,10 @@ One object per memory file, by project name and path; the version valid at `--at
 | `project_path` | readable place of the memory directory (cwd, else git root, else decoded from the key and found on disk; `~` for home), as in the memory tab of the TUI; `null` while it cannot be told (never a guess) |
 | `project_path_source` | `cwd`, `git_root`, `key` (decoded from the key, the only existing directory that fits) or `unknown` (then `project_path` is `null` and `project` is the key) |
 | `harness` | e.g. `claude` |
+| `tenant` | tenant (Mandant) of the project's memory; `null` on the review list or while unassigned (since v1.20.0) |
+| `tenant_source` | where `tenant` comes from: `rule` or `account` (never `manual`); `null` without a tenant |
+| `review_reason` | why the memory has no tenant: `ambiguous` or `no_match`; `null` otherwise |
+| `review_candidates` | with `ambiguous`: the possible tenants, sorted; `[]` otherwise |
 | `cwd` | the project's working directory, `null` while unknown |
 | `git_root` | its git root, `null` without one |
 | `path` | path relative to the memory directory |
@@ -573,6 +582,10 @@ One object per version of the file, oldest first.
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |
+| `tenant` | as in `memory --json` |
+| `tenant_source` | as in `memory --json` |
+| `review_reason` | as in `memory --json` |
+| `review_candidates` | as in `memory --json` |
 | `path` | the file |
 | `ts` | time of the version: the file's mtime, for a deletion the scan that noticed it (UTC) |
 | `observed_at` | the scan that recorded the version (UTC) |
@@ -592,6 +605,10 @@ One object per change of any file of the selected projects, newest first (same t
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |
+| `tenant` | as in `memory --json` |
+| `tenant_source` | as in `memory --json` |
+| `review_reason` | as in `memory --json` |
+| `review_candidates` | as in `memory --json` |
 | `path` | the file |
 | `kind` | `added` (first version, or back after a deletion), `changed` or `deleted` |
 | `ts` | time of the version (UTC), as in `memory --history` |
@@ -614,6 +631,10 @@ One object per memory file whose current content matches, best first.
 | `project_path` | as in `memory --json` |
 | `project_path_source` | as in `memory --json` |
 | `harness` | as in `memory --json` |
+| `tenant` | as in `memory --json` |
+| `tenant_source` | as in `memory --json` |
+| `review_reason` | as in `memory --json` |
+| `review_candidates` | as in `memory --json` |
 | `path` | the file |
 | `sha256` | hash of the current content |
 | `changed` | time of the current version (UTC) |

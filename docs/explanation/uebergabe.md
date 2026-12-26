@@ -4,8 +4,8 @@ icon: lucide/arrow-right-left
 ---
 # Spike: Übergabe an eine andere Harness
 
-!!! note "Vorschlag, noch nicht umgesetzt"
-    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Den Befehl `total-recall handoff` gibt es noch nicht. Was hier als Ausgabe steht, stammt aus einem Prototyp (`spikes/handoff`) über dem synthetischen Demo-Archiv.
+!!! note "Teilweise umgesetzt"
+    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)); `--save`, `--out` und `--harness` noch nicht. Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
 
 Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Mistral Vibe weiter. Der neue Agent soll wissen, was der alte wusste: das Projekt-Gedächtnis und die Historie.
 
@@ -247,7 +247,7 @@ Gekürzt wird nur in ganzen Einträgen. Eine Gedächtnis-Datei, die nicht passt,
 **Mandanten.**
 
 - Gehören die Sessions eines Projekts zu mehreren Mandanten, oder sind manche ungeklärt, bricht `handoff` ab und verlangt `--tenant`.
-- **Das Gedächtnis hat im Archiv keinen Mandanten**, nur Sessions haben einen. Bei gemischten Projekten lässt `handoff` es deshalb ganz weg und sagt das. Besser wäre ein Mandant am Gedächtnis-Projekt, siehe Sub-Issue 7.
+- **Das Gedächtnis hat einen eigenen Mandanten** (seit Schema v18, [#589](https://github.com/seletz/total-recall/issues/589)). `handoff` kann das Gedächtnis damit auf den gewählten Mandanten beschränken. Der Prototyp konnte das nicht und ließ es bei gemischten Projekten ganz weg.
 - Der MCP-Server sieht das ganze Archiv. Wer nach Kunden trennen muss, braucht einen Server, der auf Projekt oder Mandant festgelegt ist (Sub-Issue 5).
 
 **Nicht ins öffentliche Repository.**
@@ -273,9 +273,9 @@ Das Gedächtnis selbst wandert nicht zurück: Archiviert wird bisher nur das von
 
 ## Der Prototyp
 
-`spikes/handoff` ist ein eigenes kleines Programm mit Tests, kein Befehl von `total-recall`, und öffnet das Archiv nur lesend. Er hat drei Fragen geklärt: Die Übersicht ist ohne Modell brauchbar, die Obergrenze lässt sich exakt einhalten (der Test prüft Grenzen in 13-Byte-Schritten), und die Laufzeit spielt keine Rolle (unter 0,1 s über dem Demo-Archiv mit 22 026 Events; an einem großen Archiv nicht gemessen).
+`spikes/handoff` war ein eigenes kleines Programm mit Tests; der Befehl `handoff` (Paket `internal/handoff`) hat es ersetzt. Der Prototyp hat drei Fragen geklärt: Die Übersicht ist ohne Modell brauchbar, die Obergrenze lässt sich exakt einhalten (der Test prüft Grenzen in 13-Byte-Schritten), und die Laufzeit spielt keine Rolle (unter 0,1 s über dem Demo-Archiv mit 22 026 Events; an einem großen Archiv nicht gemessen).
 
-Noch nicht enthalten: Konfiguration mit Projektregeln und eigenen Schwärzungsregeln, `--save` und `--out`, JSON, und bei Gedächtnis aus mehreren Konten oder Worktrees die Angabe, woher eine Datei stammt.
+Im Prototyp noch nicht enthalten: Konfiguration mit Projektregeln und eigenen Schwärzungsregeln, `--save` und `--out`, JSON, und bei Gedächtnis aus mehreren Konten oder Worktrees die Angabe, woher eine Datei stammt.
 
 ## Offene Entscheidungen
 
@@ -297,7 +297,7 @@ Noch nicht angelegt, in dieser Reihenfolge.
 4. **`mcp print` und Skill für Crush, OpenCode und Vibe.** `--harness` um die drei erweitern, Skill nach `~/.agents/skills` dokumentieren, Setup-Prüfung in `doctor --setup` und TUI ergänzen.
 5. **MCP-Server auf Projekt oder Mandant festlegen.** `total-recall mcp --project P` oder `--tenant T` schränkt jedes Tool ein, auch `memory`; ein anderer Filter im Aufruf ist ein Fehler, keine leere Liste.
 6. **`stats --tools --path` für Crush und OpenCode** (erledigt mit v1.19.0, [#582](https://github.com/seletz/total-recall/issues/582)). Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`.
-7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
+7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Umgesetzt mit [#589](https://github.com/seletz/total-recall/issues/589) (Schema v18). Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
 8. **Zuordnung über Harnesses hinweg absichern.** Hinweis, wenn dieselbe Remote-URL unter mehreren Projekten steht, mit fertiger Regel; gelöschte Worktrees von Vibe auflösen.
 9. **Übergabe in der TUI und Anleitung.** Ansicht der Übersicht mit Kopieren und Sichern, How-to je Zielharness mit Screenshots.
 

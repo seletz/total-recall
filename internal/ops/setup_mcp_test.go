@@ -220,3 +220,29 @@ func TestSetupChecksSkill(t *testing.T) {
 		})
 	}
 }
+
+func TestMCPLocked(t *testing.T) {
+	t.Parallel()
+	args := []string{"--project", "kompass", "--tenant", "acme"}
+	tests := []struct {
+		harness, block, command string
+	}{
+		{"claude", `"--project",`, "claude mcp add --scope local total-recall -- total-recall mcp --project kompass --tenant acme"},
+		{"crush", `"--project",`, "mcp add total-recall --command total-recall --args mcp --args --project --args kompass --args --tenant --args acme"},
+		{"opencode", `"--project",`, "opencode mcp add total-recall -- total-recall mcp --project kompass --tenant acme"},
+		{"vibe", `args = ["mcp", "--project", "kompass", "--tenant", "acme"]`, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.harness, func(t *testing.T) {
+			t.Parallel()
+			block, _ := MCPBlock(tt.harness, "total-recall", args...)
+			if !strings.Contains(block, tt.block) || !strings.Contains(block, `"acme"`) {
+				t.Errorf("block = %s", block)
+			}
+			command, ok := MCPAddCommand(tt.harness, "total-recall", args...)
+			if command != tt.command || ok != (tt.command != "") {
+				t.Errorf("command = %q, %v", command, ok)
+			}
+		})
+	}
+}

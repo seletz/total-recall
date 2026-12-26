@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/seletz/total-recall/internal/config"
@@ -251,18 +252,38 @@ type MCPServer struct {
 
 // ClaudeMCPServer returns the entry for the "mcpServers" object of Claude
 // Code (stdio, started by the harness as a child process).
-func ClaudeMCPServer(binary string) MCPServer {
-	return MCPServer{Type: "stdio", Command: binary, Args: []string{"mcp"}}
+// args follow "mcp", e.g. --project NAME.
+func ClaudeMCPServer(binary string, args ...string) MCPServer {
+	return MCPServer{Type: "stdio", Command: binary, Args: append([]string{"mcp"}, args...)}
 }
 
 // ClaudeMCPConfig returns the {"mcpServers": ...} block for binary, as it
 // goes into a project's .mcp.json or the mcpServers key of ~/.claude.json.
-func ClaudeMCPConfig(binary string) map[string]any {
-	return map[string]any{"mcpServers": map[string]any{MCPServerName: ClaudeMCPServer(binary)}}
+func ClaudeMCPConfig(binary string, args ...string) map[string]any {
+	return map[string]any{"mcpServers": map[string]any{MCPServerName: ClaudeMCPServer(binary, args...)}}
 }
 
 // ClaudeMCPAddCommand returns the `claude mcp add` command line that
-// registers the server for the user.
-func ClaudeMCPAddCommand(binary string) string {
-	return "claude mcp add --scope user " + MCPServerName + " -- " + shellWord(binary) + " mcp"
+// registers the server for the user. With args (a locked server) it
+// registers it for the project the command is run in (--scope local).
+func ClaudeMCPAddCommand(binary string, args ...string) string {
+	scope, tail := "user", ""
+	if len(args) > 0 {
+		scope = "local"
+	}
+	for _, a := range args {
+		tail += " " + shellWord(a)
+	}
+	return "claude mcp add --scope " + scope + " " + MCPServerName + " -- " + shellWord(binary) + " mcp" + tail
+}
+
+// shellWord quotes s for a POSIX shell unless it needs none.
+func shellWord(s string) string {
+	plain := func(r rune) bool {
+		return r == '-' || r == '_' || r == '.' || r == '/' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+	}
+	if s != "" && strings.IndexFunc(s, func(r rune) bool { return !plain(r) }) < 0 {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

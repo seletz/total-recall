@@ -17,6 +17,7 @@ import (
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/tenant"
 	"github.com/seletz/total-recall/internal/tui/memview"
 )
 
@@ -34,16 +35,18 @@ type MemoryFileJSON struct {
 	ProjectKey        string     `json:"project_key"`
 	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
-	Cwd               NullString `json:"cwd"`
-	GitRoot           NullString `json:"git_root"`
-	Path              string     `json:"path"`
-	SHA256            NullString `json:"sha256"`
-	Bytes             int64      `json:"bytes"`
-	Deleted           bool       `json:"deleted"`
-	Changed           string     `json:"changed"`
-	Versions          int        `json:"versions"`
-	// display is the project in the table (memProject.display).
-	display string
+	TenantStateJSON
+	Cwd      NullString `json:"cwd"`
+	GitRoot  NullString `json:"git_root"`
+	Path     string     `json:"path"`
+	SHA256   NullString `json:"sha256"`
+	Bytes    int64      `json:"bytes"`
+	Deleted  bool       `json:"deleted"`
+	Changed  string     `json:"changed"`
+	Versions int        `json:"versions"`
+	// display and tenant are the project and its tenant in the table
+	// (memProject.display, tenantCell).
+	display, tenant string
 }
 
 // MemoryVersionJSON is one version of `memory --history FILE --json`,
@@ -57,12 +60,13 @@ type MemoryVersionJSON struct {
 	ProjectKey        string     `json:"project_key"`
 	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
-	Path              string     `json:"path"`
-	TS                string     `json:"ts"`
-	ObservedAt        string     `json:"observed_at"`
-	SHA256            NullString `json:"sha256"`
-	Bytes             int64      `json:"bytes"`
-	Deleted           bool       `json:"deleted"`
+	TenantStateJSON
+	Path       string     `json:"path"`
+	TS         string     `json:"ts"`
+	ObservedAt string     `json:"observed_at"`
+	SHA256     NullString `json:"sha256"`
+	Bytes      int64      `json:"bytes"`
+	Deleted    bool       `json:"deleted"`
 }
 
 // MemoryEventJSON is one change of `memory --timeline --json`, newest
@@ -79,15 +83,16 @@ type MemoryEventJSON struct {
 	ProjectKey        string     `json:"project_key"`
 	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
-	Path              string     `json:"path"`
-	Kind              string     `json:"kind"`
-	TS                string     `json:"ts"`
-	ObservedAt        string     `json:"observed_at"`
-	SHA256            NullString `json:"sha256"`
-	Bytes             int64      `json:"bytes"`
-	PrevTS            NullString `json:"prev_ts"`
-	PrevSHA256        NullString `json:"prev_sha256"`
-	DeltaBytes        int64      `json:"delta_bytes"`
+	TenantStateJSON
+	Path       string     `json:"path"`
+	Kind       string     `json:"kind"`
+	TS         string     `json:"ts"`
+	ObservedAt string     `json:"observed_at"`
+	SHA256     NullString `json:"sha256"`
+	Bytes      int64      `json:"bytes"`
+	PrevTS     NullString `json:"prev_ts"`
+	PrevSHA256 NullString `json:"prev_sha256"`
+	DeltaBytes int64      `json:"delta_bytes"`
 }
 
 // MemoryHitJSON is one hit of `memory --grep WORDS --json`: a file whose
@@ -100,10 +105,11 @@ type MemoryHitJSON struct {
 	ProjectKey        string     `json:"project_key"`
 	MemoryRoot        NullString `json:"memory_root"`
 	Harness           string     `json:"harness"`
-	Path              string     `json:"path"`
-	SHA256            NullString `json:"sha256"`
-	Changed           string     `json:"changed"`
-	Snippet           NullString `json:"snippet"`
+	TenantStateJSON
+	Path    string     `json:"path"`
+	SHA256  NullString `json:"sha256"`
+	Changed string     `json:"changed"`
+	Snippet NullString `json:"snippet"`
 }
 
 // MemoryUseJSON is a memory file that had a blob as content (blob --json).
@@ -136,6 +142,17 @@ func (p memProject) display() string {
 		return p.Name
 	}
 	return p.Name + " (" + p.RootLabel + ")"
+}
+
+// tenantState is the tenant assignment of the project's memory.
+func (p memProject) tenantState() TenantStateJSON {
+	return TenantStateJSON{Tenant: NullString(p.Tenant), TenantSource: NullString(p.TenantSource),
+		ReviewReason: NullString(p.TenantReview), ReviewCandidates: append([]string{}, p.TenantCandidates...)}
+}
+
+// tenantCell is the tenant in a table, as in the list of the sessions.
+func (p memProject) tenantCell() string {
+	return tenantCell(store.SessionInfo{Tenant: p.Tenant, TenantReview: p.TenantReview})
 }
 
 // memoryProjects loads the memory projects and names them like
@@ -280,7 +297,7 @@ func projectIDs(ps []memProject) []int64 {
 
 func (e *env) memoryCmd() *cobra.Command {
 	var of outputFlags
-	var projectRef, at, history, grep string
+	var projectRef, at, history, grep, tenantName string
 	var deleted, raw, timeline bool
 	var limit int
 	c := &cobra.Command{
@@ -301,7 +318,11 @@ versioned, redacted, deletions included.
                                deleted), newest first; with --at only up to DATE
 
 --project narrows to the projects whose name, path or harness key matches
-(exactly, else as a part). The content of a version: blob SHA256.`,
+(exactly, else as a part), --tenant to the memory of one tenant; both
+together to what fits both. The memory of a project belongs to the tenant
+the [[tenant]] rules name for its directory, repository or remote URL, else
+to the one of the logins its sessions ran on. The content of a version:
+blob SHA256.`,
 		Args: usageArgs(cobra.NoArgs),
 	}
 	c.RunE = e.readRun(&of, func(cmd *cobra.Command, _ []string, o *output) error {
@@ -319,6 +340,11 @@ versioned, redacted, deletions included.
 		}
 		if grep == "" && (raw || limit != 0) {
 			return usagef("--raw and --limit go with --grep")
+		}
+		if tenantName != "" {
+			if err := tenant.ValidName(tenantName); err != nil {
+				return usagef("--tenant: %v", err)
+			}
 		}
 		cfg, err := e.loadConfig()
 		if err != nil {
@@ -343,6 +369,12 @@ versioned, redacted, deletions included.
 		if err != nil {
 			return err
 		}
+		if tenantName != "" {
+			if st.Version() < store.MemoryTenantVersion {
+				return errKind(ErrKindDB, fmt.Errorf("%w: --tenant needs schema v%d", store.ErrSchemaOutdated, store.MemoryTenantVersion))
+			}
+			ps = slices.DeleteFunc(slices.Clone(ps), func(p memProject) bool { return p.Tenant != tenantName })
+		}
 		byID := make(map[int64]memProject, len(ps))
 		for _, p := range ps {
 			byID[p.ID] = p
@@ -363,7 +395,7 @@ versioned, redacted, deletions included.
 			out := make([]MemoryHitJSON, 0, len(hits))
 			for _, h := range hits {
 				p := byID[h.ProjectID]
-				out = append(out, MemoryHitJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Path: h.Path, SHA256: NullString(h.SHA256),
+				out = append(out, MemoryHitJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, TenantStateJSON: p.tenantState(), Path: h.Path, SHA256: NullString(h.SHA256),
 					Changed: isoTime(h.Changed), Snippet: NullString(h.Snippet)})
 			}
 			if o.format.IsJSON() {
@@ -386,8 +418,8 @@ versioned, redacted, deletions included.
 		out := make([]MemoryFileJSON, 0, len(files))
 		for _, f := range files {
 			p := byID[f.ProjectID]
-			out = append(out, MemoryFileJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Cwd: NullString(p.Cwd), GitRoot: NullString(p.GitRoot),
-				Path: f.Path, SHA256: NullString(f.SHA256), Bytes: f.Bytes, Deleted: f.Deleted, Changed: isoTime(f.Changed), Versions: f.Versions, display: p.display()})
+			out = append(out, MemoryFileJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, TenantStateJSON: p.tenantState(), Cwd: NullString(p.Cwd), GitRoot: NullString(p.GitRoot),
+				Path: f.Path, SHA256: NullString(f.SHA256), Bytes: f.Bytes, Deleted: f.Deleted, Changed: isoTime(f.Changed), Versions: f.Versions, display: p.display(), tenant: p.tenantCell()})
 		}
 		// By project name (the store orders by ID), then path.
 		sort.SliceStable(out, func(i, j int) bool {
@@ -402,6 +434,12 @@ versioned, redacted, deletions included.
 		if o.format.IsJSON() {
 			return writeList(o, out)
 		}
+		// The TENANT column appears when a project shown is assigned (a
+		// tenant or the review list), as in the list of the sessions.
+		tenants := false
+		for _, p := range ps {
+			tenants = tenants || p.tenantCell() != ""
+		}
 		rows := make([][]string, 0, len(out))
 		for _, f := range out {
 			size := sizeLabel(f.Bytes)
@@ -409,17 +447,26 @@ versioned, redacted, deletions included.
 				size = "deleted"
 			}
 			changed, _ := time.Parse(store.TimeFormat, f.Changed)
-			rows = append(rows, []string{o.cell(f.display, 24), o.cell(pathCell(f.ProjectPath), 40), f.Path, localTime(changed, loc), size, strconv.Itoa(f.Versions)})
+			row := []string{o.cell(f.display, 24), o.cell(pathCell(f.ProjectPath), 40), f.Path, localTime(changed, loc), size, strconv.Itoa(f.Versions)}
+			if tenants {
+				row = append(row, f.tenant)
+			}
+			rows = append(rows, row)
 		}
 		if len(rows) == 0 {
 			_, _ = fmt.Fprintln(e.app.Stderr, "no memory files")
 			return nil
 		}
-		return o.table([]string{"PROJECT", "PATH", "FILE", "CHANGED", "SIZE", "VERSIONS"}, rows)
+		head := []string{"PROJECT", "PATH", "FILE", "CHANGED", "SIZE", "VERSIONS"}
+		if tenants {
+			head = append(head, "TENANT")
+		}
+		return o.table(head, rows)
 	})
 	of.register(c)
 	f := c.Flags()
 	f.StringVar(&projectRef, "project", "", "only projects whose name, path or harness key matches (exactly, else as a part)")
+	f.StringVar(&tenantName, "tenant", "", "only the memory of this tenant ([[tenant]], tenant of [[account]])")
 	f.StringVar(&at, "at", "", "the files as they were at this time (YYYY-MM-DD, YYYY-MM-DDTHH:MM, local time)")
 	f.BoolVar(&deleted, "deleted", false, "include deleted files")
 	f.BoolVar(&timeline, "timeline", false, "every change of every file, newest first (as the timeline of the TUI)")
@@ -461,7 +508,7 @@ func (e *env) memoryHistory(ctx context.Context, o *output, st *store.Store, ps 
 			continue
 		}
 		kept = append(kept, v)
-		out = append(out, MemoryVersionJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, Path: file, TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed),
+		out = append(out, MemoryVersionJSON{Project: p.Name, ProjectPath: NullString(p.Path), ProjectPathSource: p.PathSource, ProjectKey: p.Key, MemoryRoot: NullString(p.Root), Harness: p.Harness, TenantStateJSON: p.tenantState(), Path: file, TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed),
 			SHA256: NullString(v.SHA256), Bytes: v.Bytes, Deleted: v.Deleted})
 	}
 	if o.format.IsJSON() {
@@ -526,7 +573,7 @@ func (e *env) memoryTimeline(ctx context.Context, o *output, st *store.Store, ps
 	out := make([]MemoryEventJSON, 0, len(items))
 	for _, it := range items {
 		v := it.ev.Version
-		j := MemoryEventJSON{Project: it.p.Name, ProjectPath: NullString(it.p.Path), ProjectPathSource: it.p.PathSource, ProjectKey: it.p.Key, MemoryRoot: NullString(it.p.Root), Harness: it.p.Harness, Path: it.ev.Path, Kind: it.ev.Kind.String(),
+		j := MemoryEventJSON{Project: it.p.Name, ProjectPath: NullString(it.p.Path), ProjectPathSource: it.p.PathSource, ProjectKey: it.p.Key, MemoryRoot: NullString(it.p.Root), Harness: it.p.Harness, TenantStateJSON: it.p.tenantState(), Path: it.ev.Path, Kind: it.ev.Kind.String(),
 			TS: isoTime(v.TS), ObservedAt: isoTime(v.Observed), SHA256: NullString(v.SHA256), Bytes: v.Bytes, DeltaBytes: it.ev.Delta}
 		if it.ev.Kind == memview.Changed {
 			j.PrevTS, j.PrevSHA256 = NullString(isoTime(it.ev.Prev)), NullString(it.ev.PrevSHA)

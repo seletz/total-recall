@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -291,6 +292,14 @@ type MemoryProject struct {
 	Files, Deleted, Versions int
 	// LastChange is the time of the latest version.
 	LastChange time.Time
+	// Tenant is the tenant of the project's memory and TenantSource where it
+	// comes from (rule, account); without one TenantReview says why
+	// (ambiguous, no_match) and TenantCandidates which tenants are in
+	// question. All empty: not assigned (AssignMemoryTenants). A caller that
+	// must keep tenants apart takes only the projects whose Tenant is the
+	// one it serves.
+	Tenant, TenantSource, TenantReview string
+	TenantCandidates                   []string
 }
 
 // MemoryProjects lists the projects with memory, by harness and key.
@@ -299,7 +308,8 @@ func (s *Store) MemoryProjects(ctx context.Context) ([]MemoryProject, error) {
 		(SELECT count(*) FROM memory_files f WHERE f.project_id = p.id AND f.sha256 IS NOT NULL),
 		(SELECT count(*) FROM memory_files f WHERE f.project_id = p.id AND f.sha256 IS NULL),
 		(SELECT count(*) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id WHERE f.project_id = p.id),
-		(SELECT max(v.ts) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id WHERE f.project_id = p.id)
+		(SELECT max(v.ts) FROM memory_versions v JOIN memory_files f ON f.id = v.file_id WHERE f.project_id = p.id),
+		`+s.memoryTenantCols("p")+`
 		FROM memory_projects p LEFT JOIN dirs d ON d.cwd = p.cwd ORDER BY p.harness, p.key, p.root`)
 	if err != nil {
 		return nil, fmt.Errorf("store: memory projects: %w", err)
@@ -308,9 +318,16 @@ func (s *Store) MemoryProjects(ctx context.Context) ([]MemoryProject, error) {
 	out := []MemoryProject{}
 	for rows.Next() {
 		var p MemoryProject
-		var last sql.NullString
-		if err := rows.Scan(&p.ID, &p.Harness, &p.Key, &p.Root, &p.Cwd, &p.GitRoot, &p.GitRemoteURL, &p.Files, &p.Deleted, &p.Versions, &last); err != nil {
+		var last, tn, tsrc, trev, tcand sql.NullString
+		if err := rows.Scan(&p.ID, &p.Harness, &p.Key, &p.Root, &p.Cwd, &p.GitRoot, &p.GitRemoteURL, &p.Files, &p.Deleted, &p.Versions, &last,
+			&tn, &tsrc, &trev, &tcand); err != nil {
 			return nil, fmt.Errorf("store: memory projects: %w", err)
+		}
+		p.Tenant, p.TenantSource, p.TenantReview = tn.String, tsrc.String, trev.String
+		if tcand.String != "" {
+			if err := json.Unmarshal([]byte(tcand.String), &p.TenantCandidates); err != nil {
+				return nil, fmt.Errorf("store: memory projects: tenant candidates of %s:%s: %w", p.Harness, p.Key, err)
+			}
 		}
 		p.LastChange = parseTime(last)
 		out = append(out, p)
@@ -326,6 +343,9 @@ type MemoryFilter struct {
 	At time.Time
 	// Deleted includes files that are deleted at that time.
 	Deleted bool
+	// Tenant restricts to the memory of this tenant, together with
+	// ProjectIDs; empty means all, also memory without a tenant.
+	Tenant string
 }
 
 // MemoryFile is a memory file in the version valid at a point in time.
@@ -372,6 +392,13 @@ func (s *Store) MemoryFiles(ctx context.Context, f MemoryFilter) ([]MemoryFile, 
 		q += " AND v.sha256 IS NOT NULL"
 	}
 	cond, args := projectCond("mf.project_id", f.ProjectIDs, args)
+	if f.Tenant != "" {
+		if err := s.needMemoryTenants(); err != nil {
+			return nil, err
+		}
+		cond += " AND mf.project_id IN (SELECT id FROM memory_projects WHERE tenant = ?)"
+		args = append(args, f.Tenant)
+	}
 	q += cond + " ORDER BY mf.project_id, mf.path"
 	rows, err := s.db().QueryContext(ctx, q, args...)
 	if err != nil {
@@ -483,6 +510,9 @@ type MemorySearchOptions struct {
 	// Repo is a case-insensitive substring of the project's working
 	// directory, git root or remote URL; Harness an exact harness name.
 	Repo, Harness string
+	// Tenant restricts to the memory of this tenant; empty means all, also
+	// memory without a tenant.
+	Tenant string
 	// HighlightStart/End wrap matches in snippets; default "[" and "]".
 	HighlightStart, HighlightEnd string
 }
@@ -544,6 +574,13 @@ func (s *Store) SearchMemory(ctx context.Context, query string, o MemorySearchOp
 	if o.Harness != "" {
 		q += " AND mp.harness = ?"
 		args = append(args, o.Harness)
+	}
+	if o.Tenant != "" {
+		if err := s.needMemoryTenants(); err != nil {
+			return nil, err
+		}
+		q += " AND mp.tenant = ?"
+		args = append(args, o.Tenant)
 	}
 	q += " ORDER BY bm25(memory_fts), f.project_id, f.path"
 	if o.Limit > 0 {

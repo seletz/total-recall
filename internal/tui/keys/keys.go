@@ -111,6 +111,7 @@ const (
 	MemoryDiff     = "memory_diff"
 	MemoryBase     = "memory_base"
 	MemoryTimeline = "memory_timeline"
+	MemoryTenant   = "memory_tenant"
 
 	AttachPrev     = "attach_prev"
 	AttachNext     = "attach_next"
@@ -245,6 +246,7 @@ var Actions = []Action{
 	{MemoryDiff, Memory, []string{"d"}, "diff"},
 	{MemoryBase, Memory, []string{"c"}, "compare"},
 	{MemoryTimeline, Memory, []string{"t"}, "timeline"},
+	{MemoryTenant, Memory, []string{"T"}, "tenant (list)"},
 
 	{AttachPrev, Attach, []string{"left", "p"}, "previous attachment"},
 	{AttachNext, Attach, []string{"right", "n"}, "next attachment"},

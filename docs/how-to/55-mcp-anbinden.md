@@ -36,6 +36,120 @@ Die Seite **setup** der [TUI](../reference/30-tui.md#setup) hat dafür die Zeile
 
 Prüfen in Claude Code: `/mcp` listet den Server `total-recall` mit seinen Tools.
 
+## Je Kundenprojekt einbinden { #festlegen }
+
+Ohne Einschränkung liest jede Session mit dem Server das ganze Archiv, also auch die Sessions anderer Kunden. Mit `--project` oder `--tenant` ist der Server auf ein Projekt oder einen [Mandanten](../reference/20-konfiguration.md#tenant) festgelegt:
+
+| Option | Der Server zeigt |
+|---|---|
+| `--project NAME` | nur dieses Projekt: Name wie in `stats --by project`, Pfad oder Remote-URL. Es muss **genau ein** Projekt treffen |
+| `--tenant NAME` | nur die Sessions dieses Mandanten |
+| beide | die Sessions des Projekts, die dem Mandanten gehören |
+
+Im Verzeichnis des Projekts eintragen. `--scope local` gilt nur dort und hat Vorrang vor einem gleichnamigen Eintrag im User-Scope:
+
+```sh
+cd ~/src/kompass
+total-recall mcp print --command --project kompass
+```
+
+```text
+claude mcp add --scope local total-recall -- total-recall mcp --project kompass
+```
+
+Ohne `--command` kommt der Eintrag für die `.mcp.json` des Projekts:
+
+```sh
+total-recall mcp print --project kompass
+```
+
+```json
+{
+  "mcpServers": {
+    "total-recall": {
+      "type": "stdio",
+      "command": "total-recall",
+      "args": [
+        "mcp",
+        "--project",
+        "kompass"
+      ]
+    }
+  }
+}
+```
+
+Mit `--harness crush`, `opencode` oder `vibe` geben `--project` und `--tenant` den gesperrten Eintrag für die [anderen Harnesses](#andere-harnesses) aus. Er gehört in die Konfiguration des Projekts:
+
+=== "Crush"
+
+    ```sh
+    total-recall mcp print --harness crush --command --project kompass
+    ```
+
+    ```sh
+    mcp add total-recall --command total-recall --args mcp --args --project --args kompass
+    ```
+
+    Die Zeile gehört in die `crushrc` des Projekts.
+
+=== "OpenCode"
+
+    ```sh
+    total-recall mcp print --harness opencode --command --project kompass
+    ```
+
+    ```sh
+    opencode mcp add total-recall -- total-recall mcp --project kompass
+    ```
+
+    Ohne `--global`: OpenCode trägt den Server in die Konfiguration des Projekts ein.
+
+=== "Vibe"
+
+    `vibe mcp add` schreibt nur in die Konfiguration des Benutzers und würde damit jedes Projekt festlegen. `--command` ist hier deshalb ein Fehler; der Block gehört in die `.vibe/config.toml` des Projekts, die Vibe nur in vertrauten Ordnern liest:
+
+    ```sh
+    total-recall mcp print --harness vibe --project kompass
+    ```
+
+    ```toml
+    [[mcp_servers]]
+    name = "total-recall"
+    transport = "stdio"
+    command = "total-recall"
+    args = ["mcp", "--project", "kompass"]
+    ```
+
+    Die Vibe-Dokumentation sagt nicht, was gilt, wenn auch die Konfiguration des Benutzers einen Server `total-recall` hat. Nimm ihn dort heraus, sonst ist die Trennung nicht sicher.
+
+**Was die Einschränkung bewirkt:**
+
+- **Jedes Tool** sieht nur den erlaubten Ausschnitt, auch `memory` und `status`. Zahlen und Summen gelten für den Ausschnitt; die Arbeitszeit eines Projekts allein kann höher sein als sein Anteil an der Arbeitszeit über alle Projekte.
+- **Ein anderes Projekt oder ein anderer Mandant ist ein Fehler**, keine leere Liste. Das gilt für die Argumente `project`, `repo` und `tenant`; eine Session außerhalb ist `not_found`. Gegen das Demo-Archiv, mit `--project kompass`, für `search` mit `{"query": "sensor", "project": "wetterwarte"}`:
+
+    ```json
+    {"error":{"kind":"usage","message":"this server is locked to project \"kompass\": argument \"project\" \"wetterwarte\" is outside it"}}
+    ```
+
+- **Beim Start** bricht der Server ab, wenn das Projekt oder der Mandant unbekannt ist oder der Name auf mehrere Projekte passt:
+
+    ```text
+    total-recall: no project matches "gibtsnicht"
+    ```
+
+    Ein Projekt ohne eine einzige archivierte Session ist ebenfalls unbekannt. Wird ein Name erst später mehrdeutig, schlagen die Aufrufe fehl, statt zwei Projekte zu mischen.
+
+- **Gedächtnis mit `--tenant`:** Das Projekt-Gedächtnis hat noch keinen eigenen Mandanten. Gezeigt wird es nur für Projekte, deren Sessions **alle** dem Mandanten gehören. Gibt es in einem Projekt auch nur eine Session eines anderen Mandanten, eine ungeklärte oder keine, fehlt sein Gedächtnis ganz.
+- **`status`** zählt nur den Ausschnitt und zeigt keine Fehler aus dem Log, denn die nennen Pfade aller Projekte. Pfade, Größe und Backups des Archivs bleiben sichtbar.
+
+**Was sie nicht bewirkt:**
+
+- Ein Agent mit Shell kann weiterhin `total-recall search` aufrufen und sieht dann alles. Die Einschränkung gilt nur für den MCP-Server; wer trennen muss, erlaubt dem Agenten die CLI nicht und gibt ihm den [Skill](50-agenten-anbinden.md) nicht.
+- Texte erlaubter Sessions bleiben, wie sie sind. Wird darin ein anderer Kunde erwähnt, steht er im Ergebnis.
+
+In der TUI gibt es dafür keinen Schalter: Die Seite [setup](../reference/30-tui.md#setup) prüft, ob ein Eintrag da ist, und kopiert nur den ohne Einschränkung.
+
 ## Crush, OpenCode und Mistral Vibe { #andere-harnesses }
 
 `mcp print --harness crush|opencode|vibe` gibt den Eintrag in der Form aus, die die jeweilige Harness erwartet; mit `--command` statt dessen die Zeile, die ihn einträgt. Geschrieben wird nichts, auch hier trägst du selbst ein. Die Formate sind an den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/01-mcps.md), [OpenCode](https://opencode.ai/docs/mcp-servers/) und [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli/mcp-servers) geprüft, nicht mit laufenden Harnesses ausprobiert.
@@ -169,7 +283,7 @@ Alle Tools sind schreibgeschützt und geben das JSON des gleichnamigen Befehls z
 | `sessions` | [`sessions`](../reference/10-befehle.md#sessions) | `cursor`, `since`, `until`, `repo`, `harness`, `name`, `account`, `account_group`, `host`, `tenant`, `project`, `has_attachment` (`any`, `image`, `document`), `actor` (mit `has_attachment`: wessen Event den Anhang trägt), `subagents`, `limit` (Default 50, höchstens 500) |
 | `show` | [`show`](../reference/10-befehle.md#show) | `session*`, `cursor`, `since`, `until`, `from_event`, `offset`, `all`, `limit` (Default 200, höchstens 1000) |
 | `stats` | [`stats`](../reference/10-befehle.md#stats) | `cursor`, `month`, `since`, `until`, `period`, `by`, `account_group`, `host`, `tenant`, `top`, `tools`, `path`, `path_in`, `day`, `workday`, `blocks`, `worktime`, `sessions`, `summary`, `range`, `all_events` |
-| `memory` | [`memory`](../reference/10-befehle.md#memory) | `cursor`, `project`, `at`, `history`, `timeline` (alle Änderungen aller Dateien, neueste zuerst; nicht mit `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
+| `memory` | [`memory`](../reference/10-befehle.md#memory) | `cursor`, `project`, `tenant`, `at`, `history`, `timeline` (alle Änderungen aller Dateien, neueste zuerst; nicht mit `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
 | `status` | [`status`](../reference/10-befehle.md#status) | keine |
 | `timeline` | [`timeline`](../reference/10-befehle.md#timeline) | `cursor`, `since`, `until`, `project`, `repo`, `host`, `tenant`, `actor` (Default `human`, oder `all`; mit `all=true` ohne `actor` gilt `all`), `all`, `text_width` (Default 160), `fields` (Default die kompakten Schlüssel ohne `ts`, `session_name`, `repo`, `text_chars`; `all` = alle; ein doppelter Name zählt einmal, ein leerer Wert ist der Default; für einen Tagesüberblick `ts_local,actor,text` mit `text_width` 80), `limit` (ohne Angabe alle; große Fenster kommen in Seiten) |
 
@@ -254,4 +368,4 @@ Ein fehlgeschlagener Aufruf trägt `isError: true` und das Fehlerobjekt der CLI 
 
 ## Datenschutz
 
-Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness. Mit dem Server kann **jede** Session, in der er eingetragen ist, das ganze Archiv lesen, auch Sessions aus anderen Repositories. Das ist der Zweck, aber gut zu wissen: Willst du das für ein Repository nicht, trag den Server nicht im User-Scope, sondern nur in den `.mcp.json` der Projekte ein, in denen du ihn willst. Mehr dazu in [Datenschutz](../explanation/datenschutz.md#mcp).
+Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness. Mit dem Server kann **jede** Session, in der er eingetragen ist, das ganze Archiv lesen, auch Sessions aus anderen Repositories. Das ist der Zweck, aber gut zu wissen: Willst du das für ein Repository nicht, [leg den Server dort auf das Projekt oder den Mandanten fest](#festlegen) oder trag ihn nur in den `.mcp.json` der Projekte ein, in denen du ihn willst. Mehr dazu in [Datenschutz](../explanation/datenschutz.md#mcp).

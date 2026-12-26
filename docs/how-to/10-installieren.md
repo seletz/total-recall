@@ -124,6 +124,23 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
+**v1.20.0 (Schema v18)** gibt dem [Projekt-Gedächtnis](../reference/10-befehle.md#memory) einen Mandanten ([#589](https://github.com/seletz/total-recall/issues/589)). Die Migration legt nur Spalten, einen Index und Trigger an und dauert Millisekunden; Schritt 3 und 4 entfallen. Zugeordnet wird danach: beim nächsten `ingest --all` oder Hook von selbst, sofort mit `total-recall tenant recompute`. Ohne Mandanten in der Konfiguration ist nichts weiter zu tun. Gegen eine Kopie des Demo-Archivs, die v1.19.0 angelegt hat:
+
+```text
+$ total-recall migrate --yes
+database  /home/mara/.local/share/total-recall/archive.db  (11.2 MiB)
+schema    v17 -> v18, 1 pending migration:
+  v18   tenants of the project memory: memory_projects.tenant, tenant_source, tenant_review and tenant_candidates, and change tracking for memory_projects; moves no data, the next `ingest --all` or `tenant recompute` assigns the tenants
+backup    /home/mara/.local/share/total-recall/archive.db.pre-v17.bak
+space     about 13.9 MiB free needed next to the database (copy and migration)
+store: schema v17 -> v18: backup written to /home/mara/.local/share/total-recall/archive.db.pre-v17.bak
+store: migration v18 applied (3ms)
+migrated v17 -> v18 (52ms); the copy /home/mara/.local/share/total-recall/archive.db.pre-v17.bak can be removed once everything works
+$ total-recall tenant recompute
+955 sessions checked, 0 changed, 0 manual left alone
+8 memory projects checked, 8 changed
+```
+
 **v1.18.0 (Schema v17)** gibt jeder Session eine eigene Revision ihrer Zuordnung zu Mandant und Projekt (`assign_rev`, [Änderungszähler](../reference/40-schema.md#changed_rev), [#561](https://github.com/seletz/total-recall/issues/561)). Ein [lokaler Leser](56-lokaler-leser.md) der Arbeitszeit liest danach bei einer neuen Nachricht in einer langen Session nur noch deren Tag neu, nicht alle Tage der Session. Die Migration schreibt nur die Zeilen von `sessions` (Startwert ist ihr `changed_rev`) und dauert Millisekunden (auf einer Kopie mit 1,9 GB: 6 ms, mit der Sicherungskopie 1,8 s); Schritt 3 und 4 entfallen. Gegen eine Kopie des Demo-Archivs, die v1.17.1 angelegt hat:
 
 ```text

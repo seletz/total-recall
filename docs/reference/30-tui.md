@@ -391,13 +391,13 @@ Das Gedächtnis hat einen **Reiter** in der Kopfzeile (`5 memory`, Taste `5`, `t
 
 ### Reiter memory { #memory-reiter }
 
-Der Reiter listet die **Projekte mit Gedächtnis**, nach Name sortiert, mit demselben Namen wie `stats --by project` (Definitionen `[[project]]` zuerst). Je Zeile stehen der Name, der **Pfad** des Verzeichnisses (Arbeitsverzeichnis oder Repository einer Session; `~` für das Home-Verzeichnis), der Harness, die Zahl der Dateien (bei gelöschten mit Zusatz, `3 files, 1 deleted`) und der Zeitpunkt der letzten Änderung (`-`, wenn es keinen gibt). Ein Projekt mit mehreren Gedächtnis-Verzeichnissen steht mehrfach, der Pfad unterscheidet die Zeilen. Hat dasselbe Verzeichnis ein Gedächtnis in den projects-Ordnern mehrerer Konten ([`projects_dirs`](20-konfiguration.md#projects_dirs)), steht hinter dem Namen das Konto in Klammern, der Name des Ordners, der den projects-Ordner enthält: `kompass (.claude)` und `kompass (arbeit)` im Demo-Archiv; die beiden Zeilen stehen nebeneinander, der Viewer nennt das Konto im Kopf. Ein Projekt ohne Session im Archiv kennt nur den Schlüssel der Harness, und der ist verlustbehaftet (jedes Zeichen außer Buchstaben und Ziffern ist ein `-`): Sein Pfad wird nur gezeigt, wenn er auf diesem Rechner existiert und der einzige ist, der zum Schlüssel passt. Sonst steht `(path unknown)` und der Name ist der Schlüssel (`-home-mara-src-archiv-alt` im Demo-Archiv); solche Zeilen stehen am Ende der Liste. Ein falscher Pfad erscheint nie als sicher. Die Spalten stehen untereinander, ein zu langer Pfad wird links gekürzt (`…`), denn sein Ende unterscheidet. Verzeichnisse ganz ohne Datei blendet der Reiter aus; die Statuszeile zählt sie (`(1 without files)`) und nennt Projekte, Dateien und Versionen. Das ist die Liste, die der Befehl [`memory`](10-befehle.md#memory) je Projekt zusammenfasst.
+Der Reiter listet die **Projekte mit Gedächtnis**, nach Name sortiert, mit demselben Namen wie `stats --by project` (Definitionen `[[project]]` zuerst). Je Zeile stehen der Name, der **Pfad** des Verzeichnisses (Arbeitsverzeichnis oder Repository einer Session; `~` für das Home-Verzeichnis), der Harness, auf einem [Archiv mit Mandanten](#mandanten) der Mandant, die Zahl der Dateien (bei gelöschten mit Zusatz, `3 files, 1 deleted`) und der Zeitpunkt der letzten Änderung (`-`, wenn es keinen gibt). Ein Projekt mit mehreren Gedächtnis-Verzeichnissen steht mehrfach, der Pfad unterscheidet die Zeilen. Hat dasselbe Verzeichnis ein Gedächtnis in den projects-Ordnern mehrerer Konten ([`projects_dirs`](20-konfiguration.md#projects_dirs)), steht hinter dem Namen das Konto in Klammern, der Name des Ordners, der den projects-Ordner enthält: `kompass (.claude)` und `kompass (arbeit)` im Demo-Archiv; die beiden Zeilen stehen nebeneinander, der Viewer nennt das Konto im Kopf. Ein Projekt ohne Session im Archiv kennt nur den Schlüssel der Harness, und der ist verlustbehaftet (jedes Zeichen außer Buchstaben und Ziffern ist ein `-`): Sein Pfad wird nur gezeigt, wenn er auf diesem Rechner existiert und der einzige ist, der zum Schlüssel passt. Sonst steht `(path unknown)` und der Name ist der Schlüssel (`-home-mara-src-archiv-alt` im Demo-Archiv); solche Zeilen stehen am Ende der Liste. Ein falscher Pfad erscheint nie als sicher. Die Spalten stehen untereinander, ein zu langer Pfad wird links gekürzt (`…`), denn sein Ende unterscheidet. Verzeichnisse ganz ohne Datei blendet der Reiter aus; die Statuszeile zählt sie (`(1 without files)`) und nennt Projekte, Dateien und Versionen. Das ist die Liste, die der Befehl [`memory`](10-befehle.md#memory) je Projekt zusammenfasst.
 
 ![Reiter memory: die Projekte mit Gedächtnis, je Verzeichnis Name, Pfad, Harness, Zahl der Dateien und letzte Änderung (`kompass` dreimal: in den projects-Ordnern zweier Konten und als Worktree; ein Projekt ohne bekannten Pfad am Ende, ein leeres Verzeichnis ist ausgeblendet); Enter oder ein zweiter Klick öffnet das Gedächtnis](../assets/screenshots/memory-tab.png)
 
 *Reiter memory: die Projekte mit Gedächtnis, je Verzeichnis Name, Pfad, Harness, Zahl der Dateien und letzte Änderung (`kompass` dreimal: in den projects-Ordnern zweier Konten und als Worktree; ein Projekt ohne bekannten Pfad am Ende, ein leeres Verzeichnis ist ausgeblendet); Enter oder ein zweiter Klick öffnet das Gedächtnis*
 
-**Bedienung.** Mit der Maus: ein Klick auf `5 memory` in der Kopfzeile öffnet den Reiter, das Rad oder ein Klick auf eine Zeile bewegt die Markierung, ein zweiter Klick auf die markierte Zeile öffnet das Gedächtnis des Projekts. Mit der Tastatur: `5`, ++up++/++down++ (`k`/`j`) oder ++pgup++/++pgdn++, ++enter++ öffnet. Der Viewer liegt als Ebene über dem Reiter, die Kopfzeile zeigt `[5 memory] › kompass`; ++esc++ führt zurück in die Projektliste, die Markierung bleibt.
+**Bedienung.** Mit der Maus: ein Klick auf `5 memory` in der Kopfzeile öffnet den Reiter, das Rad oder ein Klick auf eine Zeile bewegt die Markierung, ein zweiter Klick auf die markierte Zeile öffnet das Gedächtnis des Projekts. Mit der Tastatur: `5`, ++up++/++down++ (`k`/`j`) oder ++pgup++/++pgdn++, ++enter++ öffnet, `T` filtert nach [Mandanten](#mandanten). Der Viewer liegt als Ebene über dem Reiter, die Kopfzeile zeigt `[5 memory] › kompass`; ++esc++ führt zurück in die Projektliste, die Markierung bleibt.
 
 ![Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste](../assets/screenshots/memory-tab-viewer.png)
 
@@ -704,7 +704,7 @@ total    kompass  93        301    1026
 total    *        93        301    1026
 ```
 
-**Suche.** Das Filterlabel hat das Segment `tenant:`; `T` in der Liste oder ein Klick darauf schaltet weiter (alle → jeder Mandant). Es gilt für Events, Dateien und Sessions, nicht für das Gedächtnis (mit dem Typ `memory` sagt das Label `(not memory)`). Die Treffer vom Typ `session` nennen ihren Mandanten (`tenant acme`, auf der Prüfliste `tenant (review)`), ebenso die zweite Kopfzeile der [Session](#session).
+**Suche.** Das Filterlabel hat das Segment `tenant:`; `T` in der Liste oder ein Klick darauf schaltet weiter (alle → jeder Mandant). Es gilt für Events, Dateien und Sessions, seit v1.20.0 auch für das Gedächtnis. Die Treffer vom Typ `session` nennen ihren Mandanten (`tenant acme`, auf der Prüfliste `tenant (review)`), ebenso die zweite Kopfzeile der [Session](#session).
 
 ![Suche mit Mandanten-Filter](../assets/screenshots/search-tenant.png)
 
@@ -724,6 +724,24 @@ session  2026-10-28 09:02  Streaming-Parser  kompass  claude:7d1e02c7-02c7-4000-
 session  2026-10-23 10:26  Streaming-Parser  kompass  claude:7d1e02b6-02b6-4000-8000-0000000002b6
     [Streaming]-Parser
 session: 3 of 30 hits, --limit 0 for all
+```
+
+**Memory.** Im Reiter `5 memory` steht der Mandant jedes Projekts in einer Spalte vor der Zahl der Dateien, `(review)` für ein Gedächtnis, dem die Regeln keinen eindeutigen Mandanten geben (seit v1.20.0, Schema v18). Die Kopfzeile hat `tenant:`; `T` oder ein Klick auf den Wert schaltet weiter (alle → jeder Mandant). Angeboten werden die Mandanten, denen ein Gedächtnis zugeordnet ist; ohne solche fehlt der Filter. Er bleibt beim Neuladen, die Markierung bleibt auf ihrem Projekt, solange es gezeigt wird.
+
+![Reiter memory, gefiltert auf den Mandanten globex: nur dessen Projekte, die Spalte vor der Zahl der Dateien nennt den Mandanten](../assets/screenshots/memory-tab-tenant.png)
+
+*Reiter memory gefiltert auf `globex` (`T` oder Klick auf `tenant:`): nur die Projekte des Mandanten, die Statuszeile nennt ihn*
+
+Auf der Kommandozeile [`memory --tenant`](10-befehle.md#memory), je Datei eine Zeile:
+
+```sh
+total-recall memory --tenant globex
+```
+
+```text
+PROJECT      PATH                        FILE        CHANGED           SIZE   VERSIONS  TENANT
+wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  91 B   1         globex
+wetterwarte  /home/mara/src/wetterwarte  sensors.md  2026-10-14 18:00  323 B  1         globex
 ```
 
 **Aktivität und Tagesansicht.** Die Umschaltzeile der Aktivität hat `tenant:`; `T` oder ein Klick darauf schaltet weiter. Die Tage zeigen dann nur die Events der Sessions dieses Mandanten: erste und letzte Aktivität, Spanne, Woche und Kennzahlen.
@@ -968,6 +986,8 @@ In der Wahl wählen ++left++/++right++ (auch ++tab++/++shift+tab++, ++up++/++dow
 
 *Vor dem Schreiben: `y` ordnet von Hand zu, ++esc++ bricht ab*
 
+Subagenten haben den [Mandanten ihrer Eltern-Session](10-befehle.md#tenant-subagents): Ordnet man hier eine Session mit Subagenten zu oder gibt sie mit `x` an die Regeln zurück, ziehen sie mit, und die Zahlen oben ändern sich um alle zusammen. Ein Subagent auf der Prüfliste verschwindet von ihr, sobald seine Eltern-Session zugeordnet ist.
+
 Mit `g` / ++home++ (`config_top`) und `G` / ++end++ (`config_bottom`) springt die Markierung auf die erste und die letzte Zeile der Seite; die Fußzeile nennt sie als `g/G top/bottom`. Die ID-Spalte der Prüfliste ist so breit, dass auch die Kurz-ID eines Subagents (`agent-` und 8 Zeichen) vollständig dasteht; ohne Titel zeigt `NAME` den Projektnamen, ohne Startzeit steht `(no start)` da. Das Bild zeigt eine Prüfliste mit allen drei Fällen (ein Subagent, eine Session ohne Titel, eine ohne Startzeit; erfundene Sessions eines eigenen kleinen Archivs, nicht die des Demo-Archivs), die Markierung steht nach `G` auf der letzten Zeile.
 
 ![Config, Seite Tenants: Prüfliste mit Subagent, Session ohne Titel und Session ohne Startzeit](../assets/screenshots/config-tenants-review.png)
@@ -1148,7 +1168,7 @@ Im Repo-Filter: ++enter++ (`search_open`) oder ++tab++ (`search_focus`) übernim
 
 ### Memory
 
-Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_down`) und ++pgup++/++pgdn++ (`memory_page_up`, `memory_page_down`) bewegen die Markierung, ++enter++ (`memory_open`) öffnet das Gedächtnis des Projekts. Im Viewer:
+Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_down`) und ++pgup++/++pgdn++ (`memory_page_up`, `memory_page_down`) bewegen die Markierung, ++enter++ (`memory_open`) öffnet das Gedächtnis des Projekts, `T` (`memory_tenant`) schaltet den Filter Mandant weiter: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)). Im Viewer:
 
 | Taste | Aktion | Wirkung |
 |---|---|---|

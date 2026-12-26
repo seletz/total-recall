@@ -24,6 +24,7 @@ Die Rezepte sind in der Reihenfolge nummeriert, in der man sie braucht:
 - [Agenten anbinden](50-agenten-anbinden.md): den eingebetteten Skill für Claude Code ablegen.
 - [Archiv per MCP anbinden](55-mcp-anbinden.md): den lokalen MCP-Server eintragen, damit der Agent das Archiv über Tools statt über Shell-Befehle abfragt.
 - [Einen lokalen Leser anbinden](56-lokaler-leser.md): ein Werkzeug auf demselben Rechner liest je Mandant Sessions und Arbeitszeit über die Web-API: Mandanten einrichten und prüfen, `serve` starten, `health`, `tenants`, Sessions mit Cursor abholen (`changes`), Arbeitszeit nach Revision nachladen (`worktime`), Fehler behandeln, die Prüfliste in der TUI.
+- [Projekt übergeben](57-projekt-uebergeben.md): mit `handoff` eine Übersicht aus Gedächtnis und Sessions für den nächsten Agenten erzeugen, auch in einer anderen Harness.
 - [Archiv warten](60-wartung.md): die Datenbankdatei mit größeren Seiten kompakter neu aufbauen, wann und wie.
 - [Einstellungen in der TUI ändern](65-einstellungen-tui.md): Werte der Konfiguration, Wartungsaktionen und die Prüfung der Installation in der Ansicht Config.
 - [Rechner im Pool benennen](68-host-benennen.md): der Host-Name, unter dem das Analyse-Tool die Archive eines Rechners führt, in CLI und TUI.

@@ -18,54 +18,62 @@ var MCPHarnesses = []string{"claude", "crush", "opencode", "vibe"}
 // MCPBlock returns the entry that registers `binary mcp` in the
 // configuration file of harness: JSON for Claude Code (.mcp.json), Crush
 // (crush.json) and OpenCode (opencode.json), TOML for Vibe (config.toml).
+// args are further arguments of `mcp`, those that lock the server.
 // ok is false for an unknown harness.
-func MCPBlock(harness, binary string) (block string, ok bool) {
+func MCPBlock(harness, binary string, args ...string) (block string, ok bool) {
+	argv := append([]string{"mcp"}, args...)
 	switch harness {
 	case "claude":
-		return jsonBlock(ClaudeMCPConfig(binary)), true
+		return jsonBlock(ClaudeMCPConfig(binary, args...)), true
 	case "crush":
-		return jsonBlock(map[string]any{"mcp": map[string]any{MCPServerName: ClaudeMCPServer(binary)}}), true
+		return jsonBlock(map[string]any{"mcp": map[string]any{MCPServerName: ClaudeMCPServer(binary, args...)}}), true
 	case "opencode":
 		entry := struct {
 			Type    string   `json:"type"`
 			Command []string `json:"command"`
-		}{"local", []string{binary, "mcp"}}
+		}{"local", append([]string{binary}, argv...)}
 		return jsonBlock(map[string]any{"mcp": map[string]any{"servers": map[string]any{MCPServerName: entry}}}), true
 	case "vibe":
 		// A JSON string is a TOML basic string.
-		return fmt.Sprintf("[[mcp_servers]]\nname = %s\ntransport = \"stdio\"\ncommand = %s\nargs = [\"mcp\"]",
-			jsString(MCPServerName), jsString(binary)), true
+		quoted := make([]string, len(argv))
+		for i, a := range argv {
+			quoted[i] = jsString(a)
+		}
+		return fmt.Sprintf("[[mcp_servers]]\nname = %s\ntransport = \"stdio\"\ncommand = %s\nargs = [%s]",
+			jsString(MCPServerName), jsString(binary), strings.Join(quoted, ", ")), true
 	}
 	return "", false
 }
 
 // MCPAddCommand returns the line that registers the server with harness: a
-// shell command, for Crush a line of its shell config crushrc. ok is false
-// for an unknown harness.
-func MCPAddCommand(harness, binary string) (line string, ok bool) {
+// shell command, for Crush a line of its shell config crushrc. With args (a
+// locked server) it registers it for the current project only. ok is false
+// for an unknown harness, and for Vibe with args: `vibe mcp add` writes the
+// user config only, which would lock every project.
+func MCPAddCommand(harness, binary string, args ...string) (line string, ok bool) {
 	b := shellWord(binary)
+	words := []string{"mcp"}
+	for _, a := range args {
+		words = append(words, shellWord(a))
+	}
 	switch harness {
 	case "claude":
-		return ClaudeMCPAddCommand(binary), true
+		return ClaudeMCPAddCommand(binary, args...), true
 	case "crush":
-		return "mcp add " + MCPServerName + " --command " + b + " --args mcp", true
+		return "mcp add " + MCPServerName + " --command " + b + " --args " + strings.Join(words, " --args "), true
 	case "opencode":
-		return "opencode mcp add " + MCPServerName + " --global -- " + b + " mcp", true
+		scope := " --global"
+		if len(args) > 0 {
+			scope = "" // the project's opencode.json
+		}
+		return "opencode mcp add " + MCPServerName + scope + " -- " + b + " " + strings.Join(words, " "), true
 	case "vibe":
+		if len(args) > 0 {
+			return "", false
+		}
 		return "vibe mcp add " + MCPServerName + " --transport stdio --command " + b + " --arg mcp", true
 	}
 	return "", false
-}
-
-// shellWord quotes s for a POSIX shell when it needs it.
-func shellWord(s string) string {
-	plain := func(r rune) bool {
-		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-+:@~", r)
-	}
-	if s != "" && strings.IndexFunc(s, func(r rune) bool { return !plain(r) }) < 0 {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // mcpEntry is one MCP server as a harness configures it.

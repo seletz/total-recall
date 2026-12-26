@@ -111,7 +111,7 @@ var typeDefs = []typeDef{
 	{TypeFile, (*Store).searchFileHits, fileFilters},
 	{TypeSession, (*Store).searchSessionHits, []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterName, FilterAccount, FilterAccountGroup,
 		FilterProject, FilterSession, FilterAttachment, FilterHost, FilterTenant}},
-	{TypeMemory, (*Store).searchMemoryHits, []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterProject, FilterRaw}},
+	{TypeMemory, (*Store).searchMemoryHits, []string{FilterSince, FilterUntil, FilterRepo, FilterHarness, FilterProject, FilterRaw, FilterTenant}},
 	{TypeAttachment, nil, nil},
 	{TypeMeta, nil, nil},
 }
@@ -254,8 +254,8 @@ type TypedQuery struct {
 	Types []HitType
 	// SessionFilter: Since/Until apply to the event time (event), the
 	// time the session was active (session) and the time of the current
-	// version (memory). Repo and Harness apply to all three types, Name
-	// and Account to events and sessions. Limit caps the hits per type
+	// version (memory). Repo, Harness and Tenant apply to all three types,
+	// Name and Account to events and sessions. Limit caps the hits per type
 	// (0 = no limit).
 	SessionFilter
 	// SessionID restricts events or sessions to one session.
@@ -660,7 +660,7 @@ func highlight(text string, terms []string, hs, he string) string {
 
 func (s *Store) searchMemoryHits(ctx context.Context, q TypedQuery) (TypeHits, error) {
 	g := TypeHits{Type: TypeMemory, Hits: []Hit{}}
-	o := MemorySearchOptions{Raw: q.Raw, Limit: q.Limit, Since: q.Since, Until: q.Until, Repo: q.Repo, Harness: q.Harness}
+	o := MemorySearchOptions{Raw: q.Raw, Limit: q.Limit, Since: q.Since, Until: q.Until, Repo: q.Repo, Harness: q.Harness, Tenant: q.Tenant}
 	o.HighlightStart, o.HighlightEnd = q.highlight()
 	if q.Project != nil {
 		if len(q.Project.MemoryProjectIDs) == 0 {
