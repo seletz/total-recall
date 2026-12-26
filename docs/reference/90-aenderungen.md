@@ -19,6 +19,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 - **Behoben:** Einlesen und [`reindex --actors`](10-befehle.md) stufen den ersten Prompt eines gestarteten Agenten jetzt gleich ein. Die Spawn-Erkennung nahm den zuletzt gesehenen Branch der Session; wechselte der Agent den Branch, wurde aus `automation` beim nächsten `reindex` `human` oder umgekehrt, und beim Einlesen hing das Ergebnis davon ab, wann das Transkript gelesen wurde. Jetzt zählt der Branch, auf dem der Prompt ankam (Claude Code und Cowork). ([#605](https://github.com/seletz/total-recall/issues/605))
 - **Geändert:** `reindex --actors` meldet gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Eingabearten getrennt; bisher zählte `set` auch die entfernten.
+- **Vibe: Speicherformat Minor 12** ([#594](https://github.com/seletz/total-recall/issues/594)): Sessions im [Log-Layout](../explanation/vibe-format.md#log-layout) (`layout: "log"`) werden eingelesen, auch während ein Turn läuft. Bisher wurden sie übersprungen und von `doctor` gemeldet. Das Layout stammt aus dem Quelltext von Vibe 3.2.8, der es liest, aber noch nicht schreibt; geprüft ist es nur an erfundenen Sessions. Sessions im bisherigen Layout lesen sich wie vorher. Kein neues Schema.
 
 ## v1.19.0
 
