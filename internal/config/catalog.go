@@ -140,6 +140,7 @@ var Catalog = []Key{
 	{"accounts", KindTable, nil, "Names for account and organization IDs (or \"account/organization\" for one login); edit them in the file"},
 	{"account", KindTable, nil, "Names, groups and tenants of logins [[account]]: id, organization, name, group, tenant; edit them in the file"},
 	{"account_registry", KindString, nil, "JSON login registry whose names and groups complete [[account]] and [accounts] (read only)"},
+	{"temp_dirs", KindList, nil, "Temp directories: sessions there that no [[project]] matches belong to no project; default the temp dirs of the system, [] = off"},
 	{"project", KindTable, nil, "Project definitions [[project]]: name, colour, patterns; see the projects page, edit them in the file"},
 	{"tenant", KindTable, nil, "Tenant rules [[tenant]]: name, patterns like [[project]]; a rule beats the tenant of [[account]]; edit them in the file"},
 }

@@ -520,3 +520,39 @@ func TestComputeWholeSeconds(t *testing.T) {
 }
 
 func (s Settings) withRules(r []Rule) Settings { s.Rules = r; return s }
+
+// A temp directory is no project: its time stays in the total, under
+// "(no project)" and without a source.
+func TestComputeTempDirs(t *testing.T) {
+	events := []Event{
+		ev(time.Date(2026, 10, 5, 8, 0, 0, 0, cet), "s1", "/w/alpha"),
+		ev(time.Date(2026, 10, 5, 8, 2, 0, 0, cet), "s2", "/tmp/x"),
+		ev(time.Date(2026, 10, 5, 8, 4, 0, 0, cet), "s3", "/tmp/y"),
+	}
+	res := project.Resolver{}.WithTempDirs([]string{"/tmp"})
+	on := Compute(events, defaults(), Options{Location: cet, Projects: res})
+	off := Compute(events, defaults(), Options{Location: cet})
+	var raw, rawOff time.Duration
+	var got []Project
+	for _, c := range on.Days[0].Categories {
+		raw += c.Raw
+		got = append(got, c.Projects...)
+	}
+	for _, c := range off.Days[0].Categories {
+		rawOff += c.Raw
+	}
+	if raw != rawOff || raw == 0 {
+		t.Errorf("raw %v with temp dirs, %v without", raw, rawOff)
+	}
+	for _, p := range got {
+		if strings.HasPrefix(p.Key, "/tmp") {
+			t.Errorf("temp project %+v", p)
+		}
+		if p.Key == "" && (p.Name != project.NoProject || p.Source != "" || len(p.Roots) != 2) {
+			t.Errorf("no project = %+v", p)
+		}
+	}
+	if len(got) != 2 {
+		t.Errorf("projects = %+v", got)
+	}
+}

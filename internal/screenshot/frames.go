@@ -64,6 +64,9 @@ type Shot struct {
 	// Review renders against the home with a subagent and a session
 	// without a start time on the review list (Env.Review).
 	Review bool
+	// Temp renders against the home whose temp_dirs name the notes
+	// directory of the demo (Env.Temp).
+	Temp bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -299,6 +302,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite Actions: Backup wartet auf die Bestätigung"},
 	{Name: "config-projects", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab"},
 		Caption: "Config, Seite Projects: die Projektdefinitionen der Datei mit Farbe, Beschreibung, Sessions und Mustern, darunter die Pfade des Archivs ohne Definition"},
+	{Name: "config-projects-temp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab"}, Temp: true,
+		Caption: "Config, Seite Projects mit temp_dirs: das Notizverzeichnis steht nicht unter UNMATCHED, sondern zählt unten als TEMPORARY"},
 	{Name: "config-projects-edit", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "enter", "j", "j", "enter"},
 		Caption: "Config, Seite Projects: das Formular von kompass mit offener Farbwahl und der Vorschau, was die Definition im Archiv trifft"},
 	{Name: "config-projects-pattern", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"tab", "tab", "j", "j", "j", "j", "enter", "j", "j", "j", "enter"},
@@ -372,6 +377,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.PoolHost
 	case s.Linked && env != nil:
 		env = env.Linked
+	case s.Temp && env != nil:
+		env = env.Temp
 	case s.Review && env != nil:
 		env = env.Review
 	}

@@ -29,7 +29,7 @@ func TestNames(t *testing.T) {
 		{"repo named other gets the parent directory", []string{"/w/other", "other"}, nil, "",
 			map[string]string{"/w/other": "w/other", "other": "other"}},
 		{"empty and duplicate keys", []string{"", "/w/alpha", "/w/alpha"}, nil, "",
-			map[string]string{"": "", "/w/alpha": "alpha"}},
+			map[string]string{"": NoProject, "/w/alpha": "alpha"}},
 		// Directories without a repository are shown as paths, with the home
 		// directory abbreviated to ~; they take no part in collision handling.
 		{"directory under home", []string{"/w/alpha", "/home/u/notes/x"}, []string{"/home/u/notes/x"}, "/home/u",

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,8 +15,8 @@ import (
 // always present. Sessions are the main sessions with a working directory
 // (the ones store.ProjectKeys counts, subagent sessions belong to their
 // parent), and they add up: the Sessions of all Definitions plus
-// Unassigned.Sessions are Totals.Sessions, as are the Sessions of all
-// Keys; the same holds for Paths.
+// Unassigned.Sessions plus Temporary.Sessions are Totals.Sessions, as are
+// the Sessions of all Keys; the same holds for Paths.
 type ConfigProjectsJSON struct {
 	// Definitions are the [[project]] entries in file order with what each
 	// gets of the archive.
@@ -25,7 +26,10 @@ type ConfigProjectsJSON struct {
 	Keys []ProjectKeyJSON `json:"keys"`
 	// Unassigned counts the keys no definition matches ("no project").
 	Unassigned CountJSON `json:"unassigned"`
-	Totals     CountJSON `json:"totals"`
+	// Temporary counts the keys below temp_dirs that no definition
+	// matches: they are no project.
+	Temporary CountJSON `json:"temporary"`
+	Totals    CountJSON `json:"totals"`
 	// Problem is the first error of the definition list, null without.
 	// Definitions that do not validate are left out of the assignment.
 	Problem NullString `json:"problem"`
@@ -58,6 +62,8 @@ type ProjectKeyJSON struct {
 	Sessions int        `json:"sessions"`
 	Last     NullString `json:"last"`
 	Project  NullString `json:"project"`
+	// Temporary: below temp_dirs and no definition matches it.
+	Temporary bool `json:"temporary"`
 }
 
 // ProjectPreviewJSON is what a draft definition would match, see --preview.
@@ -171,6 +177,13 @@ func projectsReport(cfg *config.Config, ar project.Archive, r project.Resolver) 
 		out.Definitions = append(out.Definitions, ProjectStatJSON{ProjectJSON: projectJSON(i, p), Paths: paths, Sessions: sessions})
 	}
 	out.Unassigned.Paths, out.Unassigned.Sessions = ar.Tally(as.Unmatched)
+	out.Temporary.Paths, out.Temporary.Sessions = ar.Tally(as.Temp)
+	for _, i := range as.Temp {
+		owner[i] = ""
+	}
+	for i := range out.Keys {
+		out.Keys[i].Temporary = slices.Contains(as.Temp, i)
+	}
 	out.Totals.Paths, out.Totals.Sessions = ar.Tally(allIndexes(len(ar.Keys)))
 	return out
 }
@@ -237,12 +250,19 @@ func writeProjectsTable(o *output, c ConfigProjectsJSON) error {
 		if p == "" {
 			p = "-"
 		}
+		if k.Temporary {
+			p = "(temporary)"
+		}
 		krows = append(krows, []string{k.Key, fmt.Sprint(k.Sessions), p})
 	}
 	if err := o.table([]string{"PATH", "SESSIONS", "PROJECT"}, krows); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(o.w, "\n%d sessions in %d paths; %d sessions in %d paths without a project\n", c.Totals.Sessions, c.Totals.Paths, c.Unassigned.Sessions, c.Unassigned.Paths)
+	_, _ = fmt.Fprintf(o.w, "\n%d sessions in %d paths; %d sessions in %d paths without a project", c.Totals.Sessions, c.Totals.Paths, c.Unassigned.Sessions, c.Unassigned.Paths)
+	if c.Temporary.Paths > 0 {
+		_, _ = fmt.Fprintf(o.w, "; %d sessions in %d temporary paths", c.Temporary.Sessions, c.Temporary.Paths)
+	}
+	_, _ = fmt.Fprintln(o.w)
 	if c.Problem != "" {
 		_, _ = fmt.Fprintf(o.w, "problem: %s\n", c.Problem)
 	}

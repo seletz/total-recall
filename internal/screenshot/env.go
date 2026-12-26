@@ -85,6 +85,10 @@ type Env struct {
 	// time: the shot of the tenant review list renders against it. nil in
 	// Review itself.
 	Review *Env
+	// Temp is a home on the demo archive whose temp_dirs name the notes
+	// directory: the shot of the projects page renders against it. nil in
+	// Temp itself.
+	Temp *Env
 	// linked is set in Linked: Reset rebuilds the archive.
 	linked bool
 	// configText is the config file as laid out; Reset writes it back.
@@ -148,7 +152,7 @@ func (e *Env) Reset() error {
 			return err
 		}
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review, e.Temp} {
 		if h != nil {
 			if err := h.Reset(); err != nil {
 				return err
@@ -236,6 +240,11 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		return nil, err
 	}
 	if e.Linked, err = newLinkedHome(filepath.Join(dir, "home-linked")); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	if e.Temp, err = newConfiguredHome(filepath.Join(dir, "home-temp"), dbPath,
+		`# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]`, `temp_dirs = ["/home/mara/notizen"]`); err != nil {
 		_ = e.Close()
 		return nil, err
 	}
@@ -806,7 +815,7 @@ func (e *Env) Close() error {
 	if e.Accounts != nil {
 		err = errors.Join(err, e.Accounts.Store.Close())
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review, e.Temp} {
 		if h != nil {
 			err = errors.Join(err, h.Store.Close())
 		}

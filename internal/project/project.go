@@ -18,6 +18,10 @@ import (
 	"strings"
 )
 
+// NoProject is the name of the empty key: sessions without a working
+// directory, or with one in a temp directory.
+const NoProject = "(no project)"
+
 // Names maps every key of a series to a unique project name. A key is the
 // path of a git root or, for sessions outside a repository, of a working
 // directory; dirs lists the keys of the latter kind (store.ActivitySeries
@@ -28,7 +32,7 @@ import (
 // Tilde(path, home); they never collide with repository names because the
 // path form keeps its leading "/" or "~". Keys that are not paths, such as
 // the store's "other", map to themselves. Duplicate keys are mapped once, an
-// empty key maps to "".
+// empty key maps to NoProject.
 func Names(keys []string, dirs []string, home string) map[string]string {
 	type entry struct {
 		parts []string // path components, root first
@@ -50,7 +54,7 @@ func Names(keys []string, dirs []string, home string) map[string]string {
 		}
 		switch {
 		case k == "":
-			out[k] = ""
+			out[k] = NoProject
 			continue
 		case isDir[k]:
 			out[k] = Tilde(k, home)

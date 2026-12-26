@@ -297,7 +297,7 @@ Das Objekt `session` enthält keine Nachrichten und keine Rohzeilen. Ein unbekan
 | `account` | das Login: sein Name aus der [Konfiguration](20-konfiguration.md#account), sonst `<account_id>/<organization_id>`; ein Subagent hat das seiner Eltern-Session; `null` ohne Login |
 | `tenant`, `tenant_source` | Mandant und Herkunft (`rule`, `account`, `manual`); ein [Subagent](10-befehle.md#tenant-subagents) hat den Mandanten seiner Eltern-Session |
 | `review_reason`, `review_candidates` | auf der Prüfliste der Grund (`ambiguous`, `no_match`) und bei `ambiguous` die Kandidaten |
-| `project` | der Projektname wie bei [`stats --by project --json`](10-befehle.md#stats-period) (ein Verzeichnis ohne Repository als voller Pfad) |
+| `project` | der Projektname wie bei [`stats --by project --json`](10-befehle.md#stats-period) (ein Verzeichnis ohne Repository als voller Pfad); `null` ohne Arbeitsverzeichnis und für [temporäre Verzeichnisse](20-konfiguration.md#temp-dirs), dann sind auch `project_key` und `project_source` `null` |
 | `project_key` | die Identität des Projekts: der Name der [`[[project]]`](20-konfiguration.md#project)-Regel, die passt, sonst `repo_path`. Eine Regel über mehrere Roots ist ein Projekt, wie bei `stats --by project` |
 | `project_source` | woher `project_key` kommt: `rule` (eine Regel), `git_root` oder `cwd` (ohne Repository) |
 | `repo_path`, `git_remote_url` | Git-Root (ohne Repository das Arbeitsverzeichnis) und Remote-URL |
@@ -468,9 +468,11 @@ total     6h01m  6h15m    2
 | `repo_paths` | die Git-Roots bzw. Arbeitsverzeichnisse, die an dem Tag Zeit beigetragen haben, sortiert; bei `git_root` und `cwd` genau eines, dasselbe wie `repo_path`, bei einer Definition eines oder mehrere |
 | `raw_seconds`, `rounded_seconds` | die Summe der Tage |
 
+Zeit ohne Projekt (ohne Arbeitsverzeichnis oder in [`temp_dirs`](20-konfiguration.md#temp-dirs)) steht als ein Eintrag mit `project` `(no project)`, leerem `project_key` und `project_source` und `repo_path` `null`; `repo_paths` nennt die Verzeichnisse, die beigetragen haben.
+
 Die `raw_seconds` der Projekte ergeben die des Tages. Ihre `rounded_seconds` ergeben die des Tages nur mit `rounding_scope` `project`; mit `category` wird die Summe je Kategorie einmal gerundet, dann zählt `rounded_seconds` des Tages.
 
-**Konfiguration geändert.** Eine neue Regel für Projekte oder Mandanten, eine andere Zeitzone oder Tagesgrenze, andere Einstellungen der Arbeitszeit ändern Antworten, ohne dass die Revision des Archivs steigt: Ein Projekt heißt anders, eine Session gehört zu einem anderen Tag, eine Rundung fällt anders aus. Ein Leser merkt sich darum auch `config_hash` aus `health`; ändert er sich, verwirft er, was er sich gemerkt hat, und liest von vorn. Das gilt besonders für die Regeln aus [`[[project]]`](20-konfiguration.md#project): Sie wirken beim Lesen, die Revision eines Tages steigt durch sie nie.
+**Konfiguration geändert.** Eine neue Regel für Projekte oder Mandanten, andere `temp_dirs`, eine andere Zeitzone oder Tagesgrenze, andere Einstellungen der Arbeitszeit ändern Antworten, ohne dass die Revision des Archivs steigt: Ein Projekt heißt anders, eine Session gehört zu einem anderen Tag, eine Rundung fällt anders aus. Ein Leser merkt sich darum auch `config_hash` aus `health`; ändert er sich, verwirft er, was er sich gemerkt hat, und liest von vorn. Das gilt besonders für die Regeln aus [`[[project]]`](20-konfiguration.md#project): Sie wirken beim Lesen, die Revision eines Tages steigt durch sie nie.
 
 ## Fehler { #fehler }
 
