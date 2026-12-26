@@ -76,6 +76,14 @@ func (h *Handoff) Markdown(maxBytes int, loc *time.Location) (string, error) {
 		basis = "In the latest session, subagents included."
 	}
 	files := counted("Files changed most", basis, h.Files, maxFiles, func(s string) string { return s })
+	if n := h.FilesOutside; n > 0 {
+		noun := "changes"
+		if n == 1 {
+			noun = "change"
+		}
+		files.always = true
+		files.intro += fmt.Sprintf(" %d %s of files outside of the project not listed.", n, noun)
+	}
 	files.more = "total-recall search WORD --type tool_call --tool edit" + inTenant
 	commands := counted("Commands run most", basis, h.Commands, maxCommands, func(s string) string { return "`" + strings.ReplaceAll(s, "`", "'") + "`" })
 	commands.more = "total-recall search WORD --type tool_call --tool bash" + inTenant

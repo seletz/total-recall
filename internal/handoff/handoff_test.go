@@ -226,11 +226,19 @@ func TestRelative(t *testing.T) {
 		{"session in a subdirectory", "/r/a/b.go", s("/r/a", "/r"), "a/b.go"},
 		{"relative to a subdirectory", "b.go", s("/r/a", "/r"), "a/b.go"},
 		{"worktree next to the root", "/r__worktrees/x/a.go", s("/r__worktrees/x", "/r"), "a.go"},
+		{"worktree, session in the main repository", "/r__worktrees/x/a/b.go", s("/r", "/r"), "a/b.go"},
+		{"worktree, session in a subdirectory of it", "/r__worktrees/x/a/b.go", s("/r__worktrees/x/a", "/r"), "a/b.go"},
+		{"worktree, session in another one", "/r__worktrees/x/a.go", s("/r__worktrees/y", "/r"), "a.go"},
+		{"worktree inside the repository", "/r/.claude/worktrees/x/a.go", s("/r", "/r"), "a.go"},
+		{"other inner worktree", "/r/.worktrees/x/a.go", s("/r", "/r"), "a.go"},
+		{"directory of another session", "/else/wt/a.go", s("/r", "/r"), "a.go"},
+		{"worktrees of another repository", "/q__worktrees/x/a.go", s("/r", "/r"), ""},
+		{"file next to the worktrees", "/r__worktrees/a.go", s("/r", "/r"), ""},
 		{"no repository", "/n/a.md", s("/n", ""), "a.md"},
 		{"outside", "/etc/hosts", s("/r", "/r"), ""},
 		{"name with dots", "/r/..a", s("/r", "/r"), "..a"},
 	} {
-		if got := relative(tt.path, tt.s); got != tt.want {
+		if got := relative(tt.path, tt.s, []string{"/r", "/else/wt"}); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
 		}
 	}
@@ -426,5 +434,46 @@ func TestSums(t *testing.T) {
 	}
 	if m := h.Memory; m.Files != 4 || m.Files != len(m.Notes)+m.User+m.IndexOnly {
 		t.Errorf("memory %+v", m)
+	}
+}
+
+// A coordinator in the main repository and agents in worktrees change the
+// same file; it counts once under one path. What lies outside of the
+// project is counted, so an empty list is no mystery.
+func TestFilesOfWorktrees(t *testing.T) {
+	st := archive(t)
+	ctx := context.Background()
+	wt := root + "__worktrees/"
+	add := func(id, parent, cwd string, paths ...string) {
+		t.Helper()
+		at := t0.AddDate(0, 0, 9)
+		var evs []model.Event
+		for i, p := range paths {
+			e := tool("Edit", p)
+			e.ID, e.SessionID, e.TS = id+"-"+string(rune('a'+i)), id, at
+			evs = append(evs, e)
+		}
+		s := model.Session{ID: id, Harness: "claude", NativeID: id, ParentID: parent, Cwd: cwd, GitRoot: root, StartedAt: at}
+		if err := st.WriteBatch(ctx, store.SourceState{Path: "/x/" + id, Harness: "claude"}, []model.Session{s}, evs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("claude:w1", "", root, wt+"a/route/sort.go", "/home/mara/notes.md")
+	add("claude:w2", "", wt+"b", wt+"b/route/sort.go")
+	add("claude:w3", "claude:w1", root, wt+"c/route/sort.go")
+	h := collect(t, st, Options{Recent: 2})
+	if want := []Count{{"route/sort.go", 3}}; !slices.Equal(h.Files, want) || h.FilesOutside != 1 {
+		t.Errorf("files %v, %d outside; want %v, 1", h.Files, h.FilesOutside, want)
+	}
+	out, err := h.Markdown(DefaultMaxBytes, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "3× route/sort.go") || !strings.Contains(out, "1 change of files outside of the project not listed") {
+		t.Errorf("document:\n%s", out)
+	}
+	h.Files = nil
+	if out, _ = h.Markdown(DefaultMaxBytes, time.UTC); !strings.Contains(out, "## Files changed most (0 of 0)") {
+		t.Error("only changes outside: the section is missing")
 	}
 }

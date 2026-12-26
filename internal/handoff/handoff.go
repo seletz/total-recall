@@ -91,8 +91,11 @@ type Handoff struct {
 	Latest []Session
 	// Files and Commands are sorted by count, the highest first.
 	Files, Commands []Count
-	Branches        []string
-	Refs            []string
+	// FilesOutside counts the changes of files outside of the project,
+	// which are not in Files.
+	FilesOutside int
+	Branches     []string
+	Refs         []string
 }
 
 // Count is a name and how often it occurs.
@@ -335,6 +338,14 @@ func (h *Handoff) readSessions(ctx context.Context, st *store.Store, all, recent
 	h.Window.Sessions = len(recent)
 	files, commands, branches := map[string]int{}, map[string]int{}, map[string]bool{}
 	var refs []worktime.Ref
+	var dirs []string // shortest first: a worktree before its subdirectories
+	for _, s := range all {
+		if s.ParentID == "" && s.GitRoot != "" {
+			dirs = append(dirs, s.GitRoot, s.Cwd)
+		}
+	}
+	slices.SortFunc(dirs, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b)) })
+	dirs = slices.Compact(dirs)
 	calls := func(s store.SessionInfo, evs []model.Event) {
 		for _, e := range evs {
 			if e.Kind != model.KindToolUse {
@@ -346,8 +357,14 @@ func (h *Handoff) readSessions(ctx context.Context, st *store.Store, all, recent
 					commands[c]++
 				}
 			case changesFile(e.ToolName):
-				if p := redact(relative(argument(e.Text, "file_path", "filePath", "path"), s)); p != "" {
-					files[p]++
+				arg := argument(e.Text, "file_path", "filePath", "path")
+				if arg == "" {
+					continue
+				}
+				if p := relative(arg, s, dirs); p != "" {
+					files[redact(p)]++
+				} else {
+					h.FilesOutside++
 				}
 			}
 		}
@@ -446,10 +463,12 @@ func argument(text string, names ...string) string {
 	return ""
 }
 
-// relative is path relative to the repository of the session, else to its
-// directory (a worktree lies outside of the main repository); "" for a
-// file outside of both, whose path says nothing about the project.
-func relative(path string, s store.SessionInfo) string {
+// relative is path as a file of the project, "" for one outside of it. A
+// file in a worktree is the file of the repository, also when the session
+// ran elsewhere (a coordinator in the main repository). dirs are the
+// directories of the other sessions of the project, for worktrees in a
+// place of their own.
+func relative(path string, s store.SessionInfo, dirs []string) string {
 	if path == "" {
 		return ""
 	}
@@ -459,16 +478,29 @@ func relative(path string, s store.SessionInfo) string {
 		}
 		path = filepath.Join(s.Cwd, path)
 	}
-	for _, base := range []string{s.GitRoot, s.Cwd} {
-		if base == "" {
-			continue
+	if s.GitRoot != "" {
+		for _, trees := range []string{s.GitRoot + gitinfo.WorktreeDirSuffix, s.GitRoot + "/.worktrees", s.GitRoot + "/.claude/worktrees"} {
+			if rel, ok := below(trees, path); ok {
+				_, file, _ := strings.Cut(rel, "/") // without the name of the worktree
+				return file
+			}
 		}
-		rel, err := filepath.Rel(base, path)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
+	}
+	for _, base := range append([]string{s.GitRoot, s.Cwd}, dirs...) {
+		if rel, ok := below(base, path); ok {
 			return rel
 		}
 	}
 	return ""
+}
+
+// below is path relative to base when it lies in it.
+func below(base, path string) (string, bool) {
+	if base == "" {
+		return "", false
+	}
+	rel, err := filepath.Rel(base, path)
+	return rel, err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // counts sorts by count, the highest first, then by name.

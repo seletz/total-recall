@@ -30,8 +30,9 @@ type HandoffJSON struct {
 	// LatestSessions, Open, Files, Commands, Branches and Refs come from
 	// the sessions of Window, the newest first.
 	LatestSessions []HandoffSessionJSON `json:"latest_sessions"`
-	Files          []HandoffFileJSON    `json:"files"`    // by count, highest first
-	Commands       []HandoffCommandJSON `json:"commands"` // by count, highest first
+	Files          []HandoffFileJSON    `json:"files"`         // by count, highest first
+	FilesOutside   int                  `json:"files_outside"` // changes of files outside of the project, not in Files
+	Commands       []HandoffCommandJSON `json:"commands"`      // by count, highest first
 	Branches       []string             `json:"branches"`
 	Refs           []string             `json:"refs"`
 }
@@ -109,7 +110,7 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 		Sessions: h.Sessions, Harnesses: []HandoffHarnessJSON{}, FirstStart: NullString(isoTime(h.First)), LastStart: NullString(isoTime(h.Last)),
 		Window: HandoffWindowJSON(h.Window), Open: []HandoffOpenJSON{},
 		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly},
-		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, Commands: []HandoffCommandJSON{},
+		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, FilesOutside: h.FilesOutside, Commands: []HandoffCommandJSON{},
 		Branches: append([]string{}, h.Branches...), Refs: append([]string{}, h.Refs...)}
 	for _, c := range h.Harnesses {
 		out.Harnesses = append(out.Harnesses, HandoffHarnessJSON{c.Name, c.Count})
