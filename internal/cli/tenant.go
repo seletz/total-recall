@@ -64,6 +64,9 @@ type TenantRecomputeJSON struct {
 	Checked int `json:"checked"`
 	Changed int `json:"changed"`
 	Manual  int `json:"manual"`
+	// MemoryChecked and MemoryChanged count the projects with memory.
+	MemoryChecked int `json:"memory_checked"`
+	MemoryChanged int `json:"memory_changed"`
 }
 
 func tenantState(s store.SessionInfo) TenantStateJSON {
@@ -364,14 +367,15 @@ func (e *env) tenantRecomputeCmd() *cobra.Command {
 	var of outputFlags
 	c := &cobra.Command{
 		Use:   "recompute",
-		Short: "Assign every session again with the current config (manual assignments stay)",
-		Long: `Resolves the tenant of every session again with the current [[tenant]]
+		Short: "Assign every session and project memory again with the current config (manual assignments stay)",
+		Long: `Resolves the tenant of every session and of every project memory again with the current [[tenant]]
 rules and [[account]] tenants and writes what changed; repeated with the
 same config it changes nothing. Manual assignments stay, as do sessions a
 central archive received from another host (that host assigns them).
 Without any tenant in the config it takes back every assignment that is
 not manual. Needed after a change of the rules: an ingest assigns only
-the sessions it writes and those not assigned yet.`,
+the sessions it writes and those not assigned yet (and every project
+memory).`,
 		Args: usageArgs(cobra.NoArgs),
 	}
 	c.RunE = e.readRun(&of, func(cmd *cobra.Command, _ []string, o *output) error {
@@ -397,14 +401,20 @@ the sessions it writes and those not assigned yet.`,
 		if err != nil {
 			return err
 		}
+		mem, err := st.AssignMemoryTenants(cmd.Context(), assign)
+		if err != nil {
+			return err
+		}
 		out.Checked, out.Changed, out.Manual = res.Checked, res.Changed, res.Manual
+		out.MemoryChecked, out.MemoryChanged = mem.Checked, mem.Changed
 		if o.format.IsJSON() {
 			return o.object(out)
 		}
 		if !out.Configured {
 			_, _ = fmt.Fprintln(o.w, "no tenants configured ([[tenant]] or tenant in [[account]]): assignments other than manual taken back")
 		}
-		_, err = fmt.Fprintf(o.w, "%d sessions checked, %d changed, %d manual left alone\n", out.Checked, out.Changed, out.Manual)
+		_, err = fmt.Fprintf(o.w, "%d sessions checked, %d changed, %d manual left alone\n%d memory projects checked, %d changed\n",
+			out.Checked, out.Changed, out.Manual, out.MemoryChecked, out.MemoryChanged)
 		return err
 	})
 	of.register(c)

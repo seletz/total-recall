@@ -151,6 +151,8 @@ var Shots = []Shot{
 		Keys: []string{"tab", "m", "e", "enter", "t", "j"}, Caption: "Zeitleiste eines Projekts: was wann hinzukam, sich änderte oder gelöscht wurde, rechts der Diff der markierten Änderung"},
 	{Name: "memory-tab", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Caption: "Reiter 5 memory: die Projekte mit Gedächtnis, je Projekt Harness, Zahl der Dateien und letzte Änderung; Enter oder ein zweiter Klick öffnet das Gedächtnis"},
+	{Name: "memory-tab-tenant", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys: []string{"T", "T"}, Caption: "Reiter memory mit Mandanten-Filter (T oder Klick auf tenant): nur die Projekte des Mandanten, die Spalte vor der Zahl der Dateien nennt ihn"},
 	{Name: "memory-tab-viewer", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Keys: []string{"j", "j", "enter"}, Caption: "Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste"},
 	{Name: "memory-tab-account", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,

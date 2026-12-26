@@ -86,7 +86,8 @@ type Deps struct {
 	// the config by the caller); after a run Run and All assign it to the
 	// sessions not assigned yet and those the run changed. nil assigns
 	// none (a config with a bad [[tenant]] rule: the sessions wait for the
-	// next ingest or tenant recompute).
+	// next ingest or tenant recompute). All and Memory assign the memory
+	// projects with it too.
 	Tenants func(store.TenantInput) store.TenantAssignment
 	// Logf receives diagnostics; default discard.
 	Logf func(format string, args ...any)
@@ -135,9 +136,11 @@ type Summary struct {
 	MemoryRead, MemoryVersions, MemoryDeleted int
 	// Tenants counts the sessions that got a tenant, or another one, or
 	// went on or changed on the review list (Deps.Tenants).
-	Tenants  int
-	Errors   []FileError
-	Duration time.Duration
+	Tenants int
+	// MemoryTenants counts the memory projects of which the same is true.
+	MemoryTenants int
+	Errors        []FileError
+	Duration      time.Duration
 }
 
 // runner is the state of one Run/All call.
@@ -246,6 +249,7 @@ func All(ctx context.Context, d Deps) (Summary, error) {
 			return r.finish(start), err
 		}
 	}
+	r.assignMemoryTenants(ctx)
 	return r.finish(start), nil
 }
 
@@ -274,6 +278,21 @@ func (r *runner) assignTenants(ctx context.Context) {
 		return
 	}
 	r.sum.Tenants += st.Changed
+}
+
+// assignMemoryTenants assigns the tenant of the memory projects
+// (Deps.Tenants), all of them: they are few, and what decides (their
+// directory, the logins of their sessions) changes without them.
+func (r *runner) assignMemoryTenants(ctx context.Context) {
+	if r.deps.Tenants == nil {
+		return
+	}
+	st, err := r.deps.Store.AssignMemoryTenants(ctx, r.deps.Tenants)
+	if err != nil {
+		r.fail("memory tenants", err)
+		return
+	}
+	r.sum.MemoryTenants += st.Changed
 }
 
 func (r *runner) finish(start time.Time) Summary {

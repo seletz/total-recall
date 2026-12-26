@@ -247,7 +247,7 @@ Gekürzt wird nur in ganzen Einträgen. Eine Gedächtnis-Datei, die nicht passt,
 **Mandanten.**
 
 - Gehören die Sessions eines Projekts zu mehreren Mandanten, oder sind manche ungeklärt, bricht `handoff` ab und verlangt `--tenant`.
-- **Das Gedächtnis hat im Archiv keinen Mandanten**, nur Sessions haben einen. Bei gemischten Projekten lässt `handoff` es deshalb ganz weg und sagt das. Besser wäre ein Mandant am Gedächtnis-Projekt, siehe Sub-Issue 7.
+- **Das Gedächtnis hat einen eigenen Mandanten** (seit Schema v18, [#589](https://github.com/seletz/total-recall/issues/589)). `handoff` kann das Gedächtnis damit auf den gewählten Mandanten beschränken. Der Prototyp konnte das nicht und ließ es bei gemischten Projekten ganz weg.
 - Der MCP-Server sieht das ganze Archiv. Wer nach Kunden trennen muss, braucht einen Server, der auf Projekt oder Mandant festgelegt ist (Sub-Issue 5).
 
 **Nicht ins öffentliche Repository.**
@@ -297,7 +297,7 @@ Noch nicht angelegt, in dieser Reihenfolge.
 4. **`mcp print` und Skill für Crush, OpenCode und Vibe.** `--harness` um die drei erweitern, Skill nach `~/.agents/skills` dokumentieren, Setup-Prüfung in `doctor --setup` und TUI ergänzen.
 5. **MCP-Server auf Projekt oder Mandant festlegen.** `total-recall mcp --project P` oder `--tenant T` schränkt jedes Tool ein, auch `memory`; ein anderer Filter im Aufruf ist ein Fehler, keine leere Liste.
 6. **`stats --tools --path` für Crush und OpenCode** (erledigt mit v1.19.0, [#582](https://github.com/seletz/total-recall/issues/582)). Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`.
-7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
+7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Umgesetzt mit [#589](https://github.com/seletz/total-recall/issues/589) (Schema v18). Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
 8. **Zuordnung über Harnesses hinweg absichern.** Hinweis, wenn dieselbe Remote-URL unter mehreren Projekten steht, mit fertiger Regel; gelöschte Worktrees von Vibe auflösen.
 9. **Übergabe in der TUI und Anleitung.** Ansicht der Übersicht mit Kopieren und Sichern, How-to je Zielharness mit Screenshots.
 

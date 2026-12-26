@@ -133,6 +133,7 @@ func mcpTools() []mcp.Tool {
 			Params: []mcp.Param{
 				pCursor,
 				{Name: "project", Type: "string", Description: "only projects whose name, path or harness key matches"},
+				{Name: "tenant", Type: "string", Description: "only the memory of this tenant"},
 				{Name: "at", Type: "string", Description: "the files as they were at this date (local time)"},
 				{Name: "history", Type: "string", Description: "the versions of this file (path relative to the memory directory, e.g. MEMORY.md)"},
 				{Name: "timeline", Type: "boolean", Description: "every change of every file (added, changed, deleted), newest first, up to `at` when given"},

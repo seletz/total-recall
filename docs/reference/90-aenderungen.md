@@ -6,6 +6,22 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+!!! note "Upgrade"
+    **Neues Schema v18.** Erst sichern, dann migrieren; die Migration dauert Millisekunden und bewegt keine Daten:
+
+    ```sh
+    total-recall backup
+    total-recall migrate
+    total-recall tenant recompute   # nur mit Mandanten in der Konfiguration
+    ```
+
+    `tenant recompute` ordnet das vorhandene Projekt-Gedächtnis sofort zu. Ohne diesen Schritt tut es der nächste `ingest --all` oder Hook.
+
+- **Mandant am Projekt-Gedächtnis** ([#589](https://github.com/seletz/total-recall/issues/589)): Die Regeln aus [`[[tenant]]`](20-konfiguration.md#tenant) und der `tenant` des Logins gelten auch für das Gedächtnis der Projekte. [`memory --tenant NAME`](10-befehle.md#memory) zeigt nur das eines Mandanten, auch mit `--history`, `--timeline` und `--grep`; die Tabelle hat die Spalte `TENANT`, JSON die Felder `tenant`, `tenant_source`, `review_reason` und `review_candidates`. `search --type memory --tenant` ist kein Fehler mehr, das MCP-Tool `memory` hat das Argument `tenant`. In der TUI hat der [Reiter `5 memory`](30-tui.md#mandanten) die Spalte und den Filter (`T` oder Klick auf `tenant:`).
+- [`tenant recompute`](10-befehle.md#tenant-recompute) ordnet auch das Gedächtnis neu zu und meldet es in einer zweiten Zeile (JSON `memory_checked`, `memory_changed`).
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.

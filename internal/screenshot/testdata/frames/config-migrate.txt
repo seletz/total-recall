@@ -14,11 +14,11 @@
   merge sources             merge them into the path the scan lists after a backup; hooks skip meanwhile · migrate first
   doctor                    check the transcripts for format drift; reads only
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- migrate: migrate from schema v16 to v17 after a copy (archive.db.pre-v16.bak)
+ migrate: migrate from schema v17 to v18 after a copy (archive.db.pre-v17.bak)
  y confirms, esc cancels
-   schema    v16 -> v17, 1 pending migration:
-     v17   sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktim…
-   backup    ~/.local/share/total-recall/archive.db.pre-v16.bak
+   schema    v17 -> v18, 1 pending migration:
+     v18   tenants of the project memory: memory_projects.tenant, tenant_source, tenant_review and tenant_candidates, a…
+   backup    ~/.local/share/total-recall/archive.db.pre-v17.bak
    space     about 0.3 MiB free needed next to the database (copy and migration)
 
 

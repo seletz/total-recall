@@ -1,6 +1,8 @@
 package ingest
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/seletz/total-recall/internal/store"
@@ -71,5 +73,52 @@ func TestIngestFirstRuleAssignsAll(t *testing.T) {
 	sessions := e.count(t, "SELECT count(*) FROM sessions")
 	if sum.Events != 0 || sum.Tenants != sessions || e.count(t, "SELECT count(*) FROM sessions WHERE tenant = 'acme'") != sessions {
 		t.Errorf("first run with a rule: %d events, %d tenants assigned of %d sessions", sum.Events, sum.Tenants, sessions)
+	}
+}
+
+// TestIngestAssignsMemoryTenants: All assigns the memory projects after
+// the memory scan, Memory (the hook) those it finds alone; without news
+// neither moves the revision. Memory archived before the first rule gets
+// its tenant with the next run.
+func TestIngestAssignsMemoryTenants(t *testing.T) {
+	e := newEnv(t)
+	tf.Small(t, e.dir)
+	e.deps.StoreMemory = true
+	writeMem(t, e, "-w-alpha", "MEMORY.md", "notes of alpha")
+	if _, err := All(ctx, e.deps); err != nil {
+		t.Fatal(err)
+	}
+	const assigned = "SELECT count(*) FROM memory_projects WHERE tenant = 'acme' AND tenant_source = 'rule'"
+	if n := e.count(t, assigned); n != 0 {
+		t.Fatalf("%d memory projects assigned without tenants", n)
+	}
+	e.deps.Tenants = func(store.TenantInput) store.TenantAssignment {
+		return store.TenantAssignment{Tenant: "acme", Source: "rule"}
+	}
+	sum, err := All(ctx, e.deps)
+	if err != nil || sum.MemoryTenants != 1 || e.count(t, assigned) != 1 {
+		t.Errorf("All = %+v, %v; %d assigned", sum, err, e.count(t, assigned))
+	}
+	before, _ := e.st.Revision(ctx)
+	if sum, err := All(ctx, e.deps); err != nil || sum.MemoryTenants != 0 {
+		t.Errorf("again = %+v, %v", sum, err)
+	}
+	if after, _ := e.st.Revision(ctx); after.Revision != before.Revision {
+		t.Errorf("revision %d -> %d without news", before.Revision, after.Revision)
+	}
+	writeMem(t, e, "-w-beta", "MEMORY.md", "notes of beta")
+	if sum, err := Memory(ctx, e.deps); err != nil || sum.MemoryTenants != 1 || e.count(t, assigned) != 2 {
+		t.Errorf("Memory = %+v, %v; %d assigned", sum, err, e.count(t, assigned))
+	}
+}
+
+func writeMem(t *testing.T, e *env, key, name, content string) {
+	t.Helper()
+	p := filepath.Join(e.projects, key, "memory", name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

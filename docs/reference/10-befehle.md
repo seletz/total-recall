@@ -481,6 +481,7 @@ Zeigt das Projekt-Gedächtnis der Harness, wie es im Archiv liegt. Claude Code f
 total-recall memory                                # alle Dateien aller Projekte, wie sie jetzt sind
 total-recall memory --project kompass              # nur ein Projekt
 total-recall memory --at 2026-10-01                # wie sie am Ende dieses Tages waren
+total-recall memory --tenant globex                 # nur das Gedächtnis eines Mandanten
 total-recall memory --deleted                      # gelöschte Dateien mit anzeigen
 total-recall memory --history MEMORY.md --project "kompass (.claude)"   # alle Fassungen einer Datei
 total-recall memory --timeline                     # alle Änderungen aller Dateien, neueste zuerst
@@ -489,19 +490,37 @@ total-recall blob 5e0c9a41d2b7                     # Inhalt einer Fassung
 ```
 
 ```text
-PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS
--home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
-fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
-fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
-kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
-kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
-kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
-kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1
-kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1
-kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1
-wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1
-wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1
+PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS  TENANT
+-home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1         (review)
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1         privat
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1         privat
+kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4         acme
+kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1         acme
+kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3         acme
+kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1         acme
+kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1         acme
+kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1         acme
+wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1         globex
+wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1         globex
 ```
+
+**Mandant.** Seit v1.20.0 gehört das Gedächtnis eines Projekts zu einem [Mandanten](20-konfiguration.md#tenant), nach denselben Regeln wie die Sessions: Es zählt die Regel für Verzeichnis, Repository oder Remote-URL, sonst der `tenant` des Logins, unter dem die Sessions des Projekts liefen. Die Spalte `TENANT` erscheint, sobald ein gezeigtes Projekt zugeordnet ist; `(review)` heißt, dass die Regeln keinen eindeutigen Mandanten ergeben (im Demo-Archiv das Projekt, dessen Verzeichnis niemand kennt). In JSON stehen wie bei den Sessions `tenant`, `tenant_source` (`rule` oder `account`), `review_reason` und `review_candidates`, in allen vier Formen des Befehls. Nur ein Mandant:
+
+```sh
+total-recall memory --tenant globex
+```
+
+```text
+PROJECT      PATH                        FILE        CHANGED           SIZE   VERSIONS  TENANT
+wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  91 B   1         globex
+wetterwarte  /home/mara/src/wetterwarte  sensors.md  2026-10-14 18:00  323 B  1         globex
+```
+
+Von Hand lässt sich das Gedächtnis nicht zuordnen; `tenant set` wirkt nur auf Sessions. In der TUI ist es die Spalte und der Filter `tenant:` im [Reiter `5 memory`](30-tui.md#mandanten) (`T` oder ein Klick darauf):
+
+![Reiter memory, gefiltert auf den Mandanten globex: nur dessen Projekte, die Spalte vor der Zahl der Dateien nennt den Mandanten](../assets/screenshots/memory-tab-tenant.png)
+
+*Reiter `5 memory` mit Mandanten-Filter (`T` oder Klick auf `tenant:`): dieselben Dateien wie `total-recall memory --tenant globex`*
 
 Die Zeitleiste und der Verlauf einer Datei (Demo-Archiv):
 
@@ -533,6 +552,7 @@ total-recall: "MEMORY.md" is in the memory of 3 projects: kompass (.claude), kom
 | Option | Bedeutung |
 |---|---|
 | `--project P` | nur Projekte, deren Name, Pfad oder Schlüssel der Harness `P` ist; ohne genauen Treffer die, die `P` enthalten. Ein genauer Treffer auf Pfad oder Schlüssel geht vor: `/home/mara/src/kompass` wählt nur das Repository, nicht auch seine Worktrees, die dasselbe Git-Root und denselben Namen haben. Hat ein Projekt Gedächtnis in mehreren projects-Ordnern, wählt die Angabe aus der Tabelle mit dem Konto (`"kompass (arbeit)"`) oder das Gedächtnis-Verzeichnis (`/home/mara/.claude-accounts/arbeit/projects/-home-mara-src-kompass`, mit oder ohne `/memory`) genau eines. Der Name ist derselbe wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst); ein Projekt, dessen Verzeichnis unbekannt ist, heißt wie der Schlüssel der Harness (bei Claude Code der Verzeichnisname, etwa `-Users-me-src-kompass`). Kein Treffer ist `not_found` |
+| `--tenant NAME` | nur das Gedächtnis dieses [Mandanten](#tenant) (genauer Name; seit v1.20.0, Schema v18), auch mit `--history`, `--timeline` und `--grep`; mit `--project` zusammen, was auf beides passt. Kein Gedächtnis dieses Mandanten ist kein Fehler, die Ausgabe ist leer. Ein Archiv vor Schema v18 ist ein `db`-Fehler mit dem Hinweis auf `migrate`, nie eine ungefilterte Liste |
 | `--at ZEIT` | der Stand zu dieser Zeit (lokale Zeit, `YYYY-MM-DD` meint das Ende des Tages, sonst `YYYY-MM-DDTHH:MM`): je Datei die letzte Fassung bis dahin |
 | `--deleted` | gelöschte Dateien mit anzeigen (`SIZE` `deleted`, JSON `deleted: true`, `sha256: null`) |
 | `--history DATEI` | alle Fassungen einer Datei, älteste zuerst, Löschungen eingeschlossen; `DATEI` ist der Pfad im Gedächtnis-Verzeichnis. Liegt die Datei in mehreren der gewählten Projekte (`MEMORY.md` fast immer), ist das ein `ambiguous`-Fehler, der die Projekte nennt; teilen sich mehrere einen Namen, mit dem Pfad in Klammern, teilen sie auch den Pfad (zwei Harnesses in einem Ordner), mit dem Schlüssel der Harness; liegt dasselbe Projekt in mehreren projects-Ordnern, mit dem Konto wie in der Tabelle (`kompass (arbeit)`). Mit `--project` wählt die Angabe mit dem Konto als Ganzes genau ein Projekt, sonst der Name allein oder was in Klammern steht. Mit `--at` nur die Fassungen bis dahin |
@@ -544,18 +564,18 @@ total-recall: "MEMORY.md" is in the memory of 3 projects: kompass (.claude), kom
 **In der TUI.** Die Liste der Projekte mit Gedächtnis, die der Aufruf ohne Option zeigt, ist der Reiter **`5 memory`** (`total-recall tui memory` startet dort): je Verzeichnis Name (mit dem Konto in Klammern, wenn das Projekt in mehreren projects-Ordnern ein Gedächtnis hat), Pfad, Harness, Zahl der Dateien (und gelöschten) und letzte Änderung; ++enter++ oder ein zweiter Klick öffnet den [Memory-Viewer](30-tui.md#memory) des Projekts, ohne Suche. Aus einer Session führt `M` zum Gedächtnis ihres Projekts, bei mehreren Konten zu dem im projects-Ordner, in dem ihr Transkript liegt. Die Spalte `PATH` ist dieselbe wie im Reiter (Arbeitsverzeichnis oder Repository einer Session, `~` für das Home-Verzeichnis) und unterscheidet zwei Verzeichnisse desselben Projekts; in `--json` heißt das Feld `project_path`. **Der Pfad wird nie geraten:** Hat ein Projekt keine Session im Archiv, kennt nur der Schlüssel der Harness das Verzeichnis, und der ist verlustbehaftet (Claude Code schreibt jedes Zeichen außer Buchstaben und Ziffern als `-`; aus `mein-projekt/web-app` wird `mein-projekt-web-app`). `total-recall` setzt den Pfad daraus nur zusammen, wenn er auf diesem Rechner als Verzeichnis existiert und der einzige ist, der zum Schlüssel passt (`project_path_source` `key`); sonst steht `(path unknown)`, `project_path` ist `null` (`project_path_source` `unknown`) und der Name ist der Schlüssel, im Demo-Archiv das Projekt `-home-mara-src-archiv-alt` ohne Session. Gedächtnis auf einem anderen Rechner als dem, der es erzeugt hat, hat deshalb oft keinen Pfad. Die Ausgabe von `total-recall memory` gegen das Demo-Archiv:
 
 ```text
-PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS
--home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1
-fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1
-fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1
-kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4
-kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1
-kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3
-kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1
-kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1
-kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1
-wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1
-wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1
+PROJECT                    PATH                                   FILE                CHANGED           SIZE   VERSIONS  TENANT
+-home-mara-src-archiv-alt  (path unknown)                         MEMORY.md           2026-08-18 14:10  84 B   1         (review)
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-09-09 20:15  101 B  1         privat
+fahrtenbuch                /home/mara/src/fahrtenbuch             MEMORY.md           2026-08-04 09:25  65 B   1         privat
+kompass (.claude)          /home/mara/src/kompass                 MEMORY.md           2026-10-31 22:40  177 B  4         acme
+kompass (.claude)          /home/mara/src/kompass                 conventions.md      2026-10-28 09:30  308 B  1         acme
+kompass (.claude)          /home/mara/src/kompass                 release-process.md  2026-10-31 22:35  695 B  3         acme
+kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1         acme
+kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1         acme
+kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1         acme
+wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1         globex
+wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1         globex
 ```
 
 ![Reiter memory: die Projekte des Demo-Archivs mit Pfad, Harness, Zahl der Dateien und letzter Änderung; `kompass` steht dreimal, das Konto in Klammern und der Pfad unterscheiden die Zeilen](../assets/screenshots/memory-tab.png)
@@ -588,7 +608,7 @@ wetterwarte                /home/mara/src/wetterwarte             sensors.md    
 
 ## `tenant` { #tenant }
 
-Die Mandanten der Sessions ([`[[tenant]]`](20-konfiguration.md#tenant), `tenant` in [`[[account]]`](20-konfiguration.md#account); seit v1.17.0, Schema v16): wem eine Session gehört, welche auf der Prüfliste stehen, und die Zuordnung von Hand. Jedes Einlesen ordnet die Sessions zu, die es schreibt, und die noch nicht zugeordneten; nach einer Änderung der Regeln ordnet `tenant recompute` alle neu zu.
+Die Mandanten der Sessions ([`[[tenant]]`](20-konfiguration.md#tenant), `tenant` in [`[[account]]`](20-konfiguration.md#account); seit v1.17.0, Schema v16): wem eine Session gehört, welche auf der Prüfliste stehen, und die Zuordnung von Hand. Jedes Einlesen ordnet die Sessions zu, die es schreibt, und die noch nicht zugeordneten; nach einer Änderung der Regeln ordnet `tenant recompute` alle neu zu. Seit v1.20.0 (Schema v18) hat auch das [Projekt-Gedächtnis](#memory) einen Mandanten; `tenant list`, `review` und `set` handeln nur von Sessions, das Gedächtnis zeigt `memory`.
 
 ```sh
 total-recall tenant list                     # Mandanten mit ihren Sessions, die Prüfliste
@@ -699,21 +719,26 @@ JSON: `session_id`, die Zuordnung danach (`tenant`, `tenant_source`, `review_rea
 
 Ordnet jede Session mit den aktuellen Regeln neu zu und schreibt, was sich ändert; mit derselben Konfiguration noch einmal ändert es nichts. Zuordnungen von Hand bleiben, ebenso Sessions, die ein zentrales Archiv von einem anderen Host bekam (der Host ordnet sie zu). Ohne jeden Mandanten in der Konfiguration nimmt es alle Zuordnungen außer denen von Hand zurück. Nötig nach einer Änderung von `[[tenant]]` oder `tenant` in `[[account]]`: Das Einlesen ordnet nur die Sessions zu, die es schreibt, und die noch nicht zugeordneten.
 
+Seit v1.20.0 ordnet der Befehl auch das [Projekt-Gedächtnis](#memory) neu zu (zweite Zeile). Das tut auch jeder `ingest --all` und jeder Hook, der das Gedächtnis liest: Es sind wenige Projekte, deshalb folgt das Gedächtnis einer geänderten Regel schon beim nächsten Einlesen, die alten Sessions erst nach `tenant recompute`.
+
 Nach den Beispielen oben (eine Session von Hand bei `privat`):
 
 ```console
 $ total-recall tenant recompute
-950 sessions checked, 0 changed, 1 manual left alone
+954 sessions checked, 0 changed, 1 manual left alone
+8 memory projects checked, 0 changed
 $ total-recall tenant recompute --json
 {
   "configured": true,
-  "checked": 950,
+  "checked": 954,
   "changed": 0,
-  "manual": 1
+  "manual": 1,
+  "memory_checked": 8,
+  "memory_changed": 0
 }
 ```
 
-JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v16 ein `db`-Fehler mit dem Hinweis auf `migrate`.
+JSON: `configured` (ob die Konfiguration Mandanten hat), `checked` (neu zugeordnete Sessions), `changed` (davon mit anderer Zuordnung), `manual` (übergangen, von Hand zugeordnet), `memory_checked` und `memory_changed` (dasselbe für die Projekte mit Gedächtnis). Ein Fehler in `[[tenant]]` ist ein `config`-Fehler; ein Archiv vor Schema v18 ein `db`-Fehler mit dem Hinweis auf `migrate`.
 
 `show` nennt den Mandanten im Kopf der Session (`tenant  acme (rule)` oder `tenant  review: ambiguous (hooli, privat)`). In der TUI zeigt die Seite [Tenants](30-tui.md#tenants) der Config-Ansicht dieselben Zahlen und die Prüfliste; dort ordnet ++enter++ eine Session von Hand zu und `x` gibt sie an die Regeln zurück, beides nach einer Rückfrage. Statistik, Suche, Aktivität und Tagesansicht werten nach [Mandanten](30-tui.md#mandanten) aus und filtern nach ihnen wie `--by tenant` und `--tenant`.
 
@@ -754,7 +779,7 @@ FIRST             LAST              HITS  ID                  NAME              
 |---|---|
 | `--type T[,T…]` | was durchsucht wird, siehe [Typen](#search-types): `event` (Default), `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` |
 | `--tool NAME` | nur Aufrufe dieses Tools (`Bash`, `Edit`, …), ohne Rücksicht auf Groß- und Kleinschreibung (`--tool bash` findet `Bash`). Ohne `--type` heißt `--tool` automatisch `--type tool_call`; mit einem anderen Typ (außer `tool_call`) ist es ein `usage`-Fehler |
-| Filter wie `sessions` | auch `--host` und `--tenant` (nicht für `memory`); `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
+| Filter wie `sessions` | auch `--host` (nicht für `memory`) und `--tenant` (für `memory` seit v1.20.0); `--since`/`--until` gelten hier für die Zeit des Events (bei `session` für die Zeit, in der die Session lief, bei `memory` für die Zeit der aktuellen Fassung) |
 | `--project P` | nur dieses Projekt, bei jedem Typ: der Name wie bei [`stats --by project`](#stats-period) (Definitionen `[[project]]` zuerst), ein Pfad oder der Schlüssel der Harness eines Gedächtnis-Projekts; ohne genauen Treffer alle, deren Name, Pfad oder Remote-URL `P` enthält. Kein Treffer ist `not_found` |
 | `--actor A` | nur `human`, `agent`, `peer`, `automation` oder `tool`; gilt für `event`, bei `image` und `document` für das Event mit dem Anhang. Die Typen `input`, `answer`, `tool_call` und `tool_result` legen den Actor selbst fest, dort ist `--actor` ein `usage`-Fehler |
 | `--session ID` | nur in dieser Session; volle ID, native ID oder ein eindeutiges Präfix wie bei `show`, ein mehrdeutiges Präfix ist ein Fehler |
@@ -917,7 +942,7 @@ LOCAL                UTC        SESSION   NAME                   PROJECT  TEXT
 |---|---|
 | `--since`, `--until` | Zeitfenster, lokale Zeit: `YYYY-MM-DD` oder `YYYY-MM-DDTHH:MM`. `--since` ist inklusiv, `--until` exklusiv; ein Datum als `--until` schließt den ganzen Tag ein. `--since` muss vor `--until` liegen, sonst ist es ein `usage`-Fehler (auch im MCP-Tool) |
 | `--project P` | nur dieses Projekt: der Name wie bei [`stats --by project`](#stats-period), sonst ein Teil von Name, Pfad oder Remote-URL; Subagenten gehören zum Projekt ihrer Eltern-Session |
-| `--repo R`, `--harness H`, `--host H`, `--tenant NAME`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account`, `--account-group`, `--host` und `--tenant` gelten für die Typen `event`, `file` und `session`, bei `--type memory` sind sie ein `usage`-Fehler |
+| `--repo R`, `--harness H`, `--host H`, `--tenant NAME`, `--name N`, `--account A`, `--account-group G` | Filter wie bei [`sessions`](#sessions); `--account`, `--account-group` und `--host` gelten für die Typen `event`, `file` und `session`, bei `--type memory` sind sie ein `usage`-Fehler; `--tenant` gilt seit v1.20.0 auch dort (der [Mandant des Gedächtnisses](#memory)) |
 | `--actor A` | wessen Events: `human` (Default), `agent`, `peer`, `automation`, `tool` oder `all`; ein anderer Wert ist ein `usage`-Fehler mit den erlaubten Werten |
 | `--all` | auch Tool-Aufrufe und -Ergebnisse, System- und Meta-Events; Default nur Nachrichten. Ohne ausdrückliches `--actor` gilt dann `--actor all` (der Default `human` hätte keine Tool-Aufrufe); ein gesetztes `--actor`, auch `human`, gewinnt |
 | `--text-width N` | Zeichen des Textes je Event (Default 160, 0 = ganzer Text) |
