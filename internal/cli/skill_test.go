@@ -267,6 +267,7 @@ func TestSkillJSONFields(t *testing.T) {
 		{"search --type session --json", []string{"search", "researcher", "--type", "session", "--json"}, "[]", reflect.TypeOf(SessionSearchHitJSON{}), "", nil},
 		{"search --type memory --json", []string{"search", "sbom", "--type", "memory", "--json"}, "[]", reflect.TypeOf(MemorySearchHitJSON{}), "", nil},
 		{"search --type file --json", []string{"search", "cyclonedx", "--type", "file", "--json"}, "[]", reflect.TypeOf(FileSearchHitJSON{}), "", nil},
+		{"handoff --json", []string{"handoff", "/w/gamma", "--json"}, "", reflect.TypeOf(HandoffJSON{}), "", nil},
 		{"status --json", []string{"status", "--json"}, "", reflect.TypeOf(StatusJSON{}), "", nil},
 		{"pool --json", poolArgs, "", reflect.TypeOf(PoolJSON{}), "", nil},
 		{"pool --json hosts[]", poolArgs, "hosts[]", reflect.TypeOf(PoolHostJSON{}), "", nil},
