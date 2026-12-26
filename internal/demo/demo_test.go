@@ -22,7 +22,11 @@ var ctx = context.Background()
 // TOTAL_RECALL_DEMO_DB names a prebuilt one): a build takes a second, but
 // far longer under the race detector.
 func TestMain(m *testing.M) {
-	os.Exit(fixturedb.DemoMain(m))
+	code := fixturedb.DemoMain(m)
+	if poolDir != "" {
+		_ = os.RemoveAll(poolDir)
+	}
+	os.Exit(code)
 }
 
 func rawDB(t *testing.T, path string) *sql.DB {
