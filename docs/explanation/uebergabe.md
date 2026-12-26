@@ -224,6 +224,8 @@ Die Texte im Demo-Archiv sind kurz. Echte Sessions liegen darüber, aber begrenz
 2. **Gedächtnis** bekommt bis zu 60 % vom Rest, mehr, wenn die Sessions weniger brauchen. Reihenfolge: `feedback`, `project`, ohne Typ, `reference`, darin die neuesten zuerst.
 3. **Sessions**, neueste zuerst, füllen den Rest.
 
+Seit [#632](https://github.com/seletz/total-recall/issues/632) gilt statt Punkt 2 und 3: Gedächtnis vor älteren Sessions, siehe [Kürzung](../reference/10-befehle.md#handoff).
+
 Gekürzt wird nur in ganzen Einträgen. Eine Gedächtnis-Datei, die nicht passt, wird zu einer Zeile mit Beschreibung und Befehl zum Nachlesen; für die übrigen wird der Platz vorher zurückgelegt. Was ganz fehlt, wird gezählt, damit die Zahlen aufgehen. Dasselbe Projekt `kompass` mit 3500 Bytes:
 
 ```markdown

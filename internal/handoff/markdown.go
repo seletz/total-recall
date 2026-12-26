@@ -19,6 +19,9 @@ const (
 	// reserve is the room for the line that names the sections without
 	// any room.
 	reserve = 120
+	// keptSessions of the latest sessions have their room before the
+	// memory gets the rest.
+	keptSessions = 3
 )
 
 // entry is one item of a section, kept or left out as a whole; short is
@@ -32,6 +35,9 @@ type section struct {
 	entries            []entry
 	// always shows the section without entries, for what intro says.
 	always bool
+	// lines is the part of the room (1/lines) kept for the short forms
+	// while full entries are placed; 0 keeps room for all of them.
+	lines int
 }
 
 // Markdown renders the overview in at most maxBytes bytes, with dates in
@@ -148,7 +154,7 @@ func (h *Handoff) head(day func(time.Time) string) string {
 }
 
 func (h *Handoff) memorySection(day func(time.Time) string) section {
-	s := section{title: "Project memory", intro: "Notes the former agent kept, newest version. They reflect what was true at their date."}
+	s := section{title: "Project memory", lines: 4, intro: "Notes the former agent kept, newest version. They reflect what was true at their date."}
 	if h.Memory.LeftOut == LeftOutTenants {
 		s.always = true
 		s.intro = "Left out: the project has sessions of several tenants."
@@ -159,8 +165,13 @@ func (h *Handoff) memorySection(day func(time.Time) string) section {
 		if from := originText(n.Origins); from != "" {
 			about += ", from " + from
 		}
+		var older string
+		for _, v := range n.Older {
+			from := originText(v.Origins)
+			older += fmt.Sprintf("Older version from %s (%s): `total-recall blob %s`\n\n", from, day(v.Changed), v.SHA256)
+		}
 		s.entries = append(s.entries, entry{
-			full: fmt.Sprintf("### %s (%s)\n\n%s\n\n", n.Path, about, demote(n.Text)),
+			full: fmt.Sprintf("### %s (%s)\n\n%s\n\n%s", n.Path, about, demote(n.Text), older),
 			short: fmt.Sprintf("- %s (%s), text left out for size, %s: `total-recall blob %s`\n",
 				n.Path, about, clip(cmp.Or(n.Description, "no description"), aboutWidth), n.SHA256)})
 	}
@@ -190,12 +201,16 @@ func originText(list []Origin) string {
 	var paths []string
 	accounts := map[string][]string{}
 	for _, o := range list {
-		if _, ok := accounts[o.Path]; !ok {
-			paths = append(paths, o.Path)
-			accounts[o.Path] = nil
+		at := o.Path
+		if o.Harness != "" {
+			at += " [" + o.Harness + "]"
+		}
+		if _, ok := accounts[at]; !ok {
+			paths = append(paths, at)
+			accounts[at] = nil
 		}
 		if o.Account != "" {
-			accounts[o.Path] = append(accounts[o.Path], o.Account)
+			accounts[at] = append(accounts[at], o.Account)
 		}
 	}
 	for i, p := range paths {
@@ -217,9 +232,10 @@ func counted(title, intro string, list []Count, limit int, show func(string) str
 }
 
 // fit puts the sections into limit bytes, false when not even the line
-// about missing ones fits. The short ones go first, then memory with up
-// to 60 % of the rest (more if the sessions need less), then the
-// sessions. The order of the document stays that of list.
+// about missing ones fits. The short ones go first. The latest
+// keptSessions sessions keep their room (at most a third of the rest),
+// memory gets all else, and older sessions fill what it leaves. The order
+// of the document stays that of list.
 func fit(limit int, memory, sessions *section, list []*section) (string, bool) {
 	left := limit - reserve
 	if left < 0 {
@@ -243,8 +259,12 @@ func fit(limit int, memory, sessions *section, list []*section) (string, bool) {
 			place(s, left/6)
 		}
 	}
-	full, _ := sessions.render(1 << 30)
-	place(memory, max(left*6/10, left-len(full)))
+	latest := *sessions
+	latest.entries = sessions.entries[:min(keptSessions, len(sessions.entries))]
+	full, _ := latest.render(1 << 30)
+	// With the line that counts the older ones.
+	kept := len(full) + len(sessions.rest(len(sessions.entries)))
+	place(memory, left-min(kept, left/3))
 	place(sessions, left)
 	var b strings.Builder
 	var names []string
@@ -264,43 +284,56 @@ func fit(limit int, memory, sessions *section, list []*section) (string, bool) {
 	return b.String(), true
 }
 
-// render writes the section in at most room bytes: whole entries, the
-// short form of those that do not fit, and the number of the rest.
+// rest is the line about n entries left out.
+func (s *section) rest(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("- %d left out for size: `%s`\n", n, s.more)
+}
+
+// render writes the section in at most room bytes: whole entries in their
+// order, then the short form of those that did not fit, and the number of
+// the rest.
 func (s *section) render(room int) (string, bool) {
 	head := "\n## " + s.title + "\n\n"
 	if s.intro != "" {
 		head += s.intro + "\n\n"
 	}
-	rest := func(n int) string {
-		if n == 0 {
-			return ""
-		}
-		return fmt.Sprintf("- %d left out for size: `%s`\n", n, s.more)
-	}
-	// Room for the short form of every later entry comes first, so a long
-	// note never hides that the next ones exist.
-	short := make([]int, len(s.entries)+1)
+	size := len(head) + len(s.rest(len(s.entries)))
+	// later[i] is the room for the short form of every entry after i.
+	later := make([]int, len(s.entries)+1)
 	for i := len(s.entries) - 1; i >= 0; i-- {
-		short[i] = short[i+1] + len(s.entries[i].short)
+		later[i] = later[i+1] + len(s.entries[i].short)
 	}
-	size, dropped := len(head)+len(rest(len(s.entries))), 0
 	var b strings.Builder
-	var shorts string // after the full ones, as one list
+	full, skipped := make([]bool, len(s.entries)), 0 // the short forms of the skipped ones
+	for i, e := range s.entries {
+		keep := skipped + later[i+1]
+		if s.lines > 0 {
+			keep = min(keep, room/s.lines)
+		}
+		if size+b.Len()+len(e.full)+keep <= room {
+			b.WriteString(e.full)
+			full[i] = true
+		} else {
+			skipped += len(e.short)
+		}
+	}
+	dropped := 0
 	for i, e := range s.entries {
 		switch {
-		case size+b.Len()+len(shorts)+len(e.full)+short[i+1] <= room:
-			b.WriteString(e.full)
-		case e.short != "" && size+b.Len()+len(shorts)+len(e.short) <= room:
-			shorts += e.short
+		case full[i]:
+		case e.short != "" && size+b.Len()+len(e.short) <= room:
+			b.WriteString(e.short)
 		default:
 			dropped++
 		}
 	}
-	b.WriteString(shorts)
 	if b.Len() == 0 && len(s.entries) > 0 || size > room {
 		return "", false
 	}
-	return strings.TrimRight(head+b.String()+rest(dropped), "\n") + "\n", true
+	return strings.TrimRight(head+b.String()+s.rest(dropped), "\n") + "\n", true
 }
 
 // demote moves the headings of a note below the heading of its file.
