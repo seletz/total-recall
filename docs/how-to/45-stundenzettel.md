@@ -156,7 +156,7 @@ Nach dem Update auf v1.13.0 holt derselbe Befehl die Nachrichten über `hc` nach
 
 ```console
 $ total-recall reindex --actors --dry-run
-reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be set, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.606s)
+reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be cleared, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.606s)
 ```
 
 In demselben Archiv sank die von `stats --worktime` geschätzte Arbeitszeit über vier Tage danach von 23h17m auf 12h54m, die Spanne von `stats --workday` von 47h15m auf 44h07m.

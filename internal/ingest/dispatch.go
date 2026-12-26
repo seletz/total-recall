@@ -32,12 +32,24 @@ func dispatchIndex(ctx context.Context, d Deps, from, to time.Time) (*dispatch.I
 // sentByAnother reports whether the human message m was typed in by another
 // session: its text is the argument of a recent tool call of another session
 // (Sent), or it is the session's first prompt and the session was started
-// and handed its prompt by another session (Spawned).
-func sentByAnother(ix *dispatch.Index, m store.UserMessage) bool {
+// and handed its prompt by another session (Spawned). The ingest and reindex
+// --actors both decide with it, from stored data that no later record changes:
+// the branch is the one of the message's own raw line where the adapter a
+// knows it (harness.Brancher).
+func sentByAnother(ix *dispatch.Index, a harness.Adapter, m store.UserMessage) bool {
 	if ix.Sent(m.SessionID, m.TS, m.Text) {
 		return true
 	}
-	return !m.EarlierPrompt && ix.Spawned(m.SessionID, m.TS, m.GitBranch, m.Cwd)
+	if m.EarlierPrompt {
+		return false
+	}
+	branch := m.GitBranch
+	if br, ok := a.(harness.Brancher); ok {
+		if b, known := br.Branch(toEvent(m)); known {
+			branch = b
+		}
+	}
+	return ix.Spawned(m.SessionID, m.TS, branch, m.Cwd)
 }
 
 // fullToolInput returns the argument text of a tool call: the stored text,
@@ -99,7 +111,7 @@ func MarkDispatched(ctx context.Context, d Deps, from, to time.Time) (int, error
 			if m.Actor != model.ActorHuman {
 				return nil
 			}
-			if sentByAnother(ix, m) {
+			if sentByAnother(ix, a, m) {
 				changes = append(changes, store.ActorChange{ID: m.ID, Actor: model.ActorAutomation})
 			}
 			return nil

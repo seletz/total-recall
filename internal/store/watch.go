@@ -106,6 +106,9 @@ func (s *Store) Reopen() error {
 	if !s.readOnly {
 		return errors.New("store: reopen: store is not read-only")
 	}
+	if s.scoped {
+		return errors.New("store: reopen: store is restricted to a scope")
+	}
 	db, v, fi, err := openReadOnly(s.path)
 	if err != nil {
 		return err

@@ -36,6 +36,78 @@ Die Seite **setup** der [TUI](../reference/30-tui.md#setup) hat dafür die Zeile
 
 Prüfen in Claude Code: `/mcp` listet den Server `total-recall` mit seinen Tools.
 
+## Je Kundenprojekt einbinden { #festlegen }
+
+Ohne Einschränkung liest jede Session mit dem Server das ganze Archiv, also auch die Sessions anderer Kunden. Mit `--project` oder `--tenant` ist der Server auf ein Projekt oder einen [Mandanten](../reference/20-konfiguration.md#tenant) festgelegt:
+
+| Option | Der Server zeigt |
+|---|---|
+| `--project NAME` | nur dieses Projekt: Name wie in `stats --by project`, Pfad oder Remote-URL. Es muss **genau ein** Projekt treffen |
+| `--tenant NAME` | nur die Sessions dieses Mandanten |
+| beide | die Sessions des Projekts, die dem Mandanten gehören |
+
+Im Verzeichnis des Projekts eintragen. `--scope local` gilt nur dort und hat Vorrang vor einem gleichnamigen Eintrag im User-Scope:
+
+```sh
+cd ~/src/kompass
+total-recall mcp print --command --project kompass
+```
+
+```text
+claude mcp add --scope local total-recall -- total-recall mcp --project kompass
+```
+
+Ohne `--command` kommt der Eintrag für die `.mcp.json` des Projekts:
+
+```sh
+total-recall mcp print --project kompass
+```
+
+```json
+{
+  "mcpServers": {
+    "total-recall": {
+      "type": "stdio",
+      "command": "total-recall",
+      "args": [
+        "mcp",
+        "--project",
+        "kompass"
+      ]
+    }
+  }
+}
+```
+
+In anderen Harnesses gehören `mcp --project kompass` bzw. `mcp --tenant acme` an die Stelle, an der sonst `mcp` steht.
+
+**Was die Einschränkung bewirkt:**
+
+- **Jedes Tool** sieht nur den erlaubten Ausschnitt, auch `memory` und `status`. Zahlen und Summen gelten für den Ausschnitt; die Arbeitszeit eines Projekts allein kann höher sein als sein Anteil an der Arbeitszeit über alle Projekte.
+- **Ein anderes Projekt oder ein anderer Mandant ist ein Fehler**, keine leere Liste. Das gilt für die Argumente `project`, `repo` und `tenant`; eine Session außerhalb ist `not_found`. Gegen das Demo-Archiv, mit `--project kompass`, für `search` mit `{"query": "sensor", "project": "wetterwarte"}`:
+
+    ```json
+    {"error":{"kind":"usage","message":"this server is locked to project \"kompass\": argument \"project\" \"wetterwarte\" is outside it"}}
+    ```
+
+- **Beim Start** bricht der Server ab, wenn das Projekt oder der Mandant unbekannt ist oder der Name auf mehrere Projekte passt:
+
+    ```text
+    total-recall: no project matches "gibtsnicht"
+    ```
+
+    Ein Projekt ohne eine einzige archivierte Session ist ebenfalls unbekannt. Wird ein Name erst später mehrdeutig, schlagen die Aufrufe fehl, statt zwei Projekte zu mischen.
+
+- **Gedächtnis mit `--tenant`:** Das Projekt-Gedächtnis hat noch keinen eigenen Mandanten. Gezeigt wird es nur für Projekte, deren Sessions **alle** dem Mandanten gehören. Gibt es in einem Projekt auch nur eine Session eines anderen Mandanten, eine ungeklärte oder keine, fehlt sein Gedächtnis ganz.
+- **`status`** zählt nur den Ausschnitt und zeigt keine Fehler aus dem Log, denn die nennen Pfade aller Projekte. Pfade, Größe und Backups des Archivs bleiben sichtbar.
+
+**Was sie nicht bewirkt:**
+
+- Ein Agent mit Shell kann weiterhin `total-recall search` aufrufen und sieht dann alles. Die Einschränkung gilt nur für den MCP-Server; wer trennen muss, erlaubt dem Agenten die CLI nicht und gibt ihm den [Skill](50-agenten-anbinden.md) nicht.
+- Texte erlaubter Sessions bleiben, wie sie sind. Wird darin ein anderer Kunde erwähnt, steht er im Ergebnis.
+
+In der TUI gibt es dafür keinen Schalter: Die Seite [setup](../reference/30-tui.md#setup) prüft, ob ein Eintrag da ist, und kopiert nur den ohne Einschränkung.
+
 ## Die Tools
 
 Alle Tools sind schreibgeschützt und geben das JSON des gleichnamigen Befehls zurück, so wie `--json` es ausgibt ([Befehle](../reference/10-befehle.md)). Die Parameter sind die Flags des Befehls, `by_session` ist `--by-session`.
@@ -131,4 +203,4 @@ Ein fehlgeschlagener Aufruf trägt `isError: true` und das Fehlerobjekt der CLI 
 
 ## Datenschutz
 
-Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness. Mit dem Server kann **jede** Session, in der er eingetragen ist, das ganze Archiv lesen, auch Sessions aus anderen Repositories. Das ist der Zweck, aber gut zu wissen: Willst du das für ein Repository nicht, trag den Server nicht im User-Scope, sondern nur in den `.mcp.json` der Projekte ein, in denen du ihn willst. Mehr dazu in [Datenschutz](../explanation/datenschutz.md#mcp).
+Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness. Mit dem Server kann **jede** Session, in der er eingetragen ist, das ganze Archiv lesen, auch Sessions aus anderen Repositories. Das ist der Zweck, aber gut zu wissen: Willst du das für ein Repository nicht, [leg den Server dort auf das Projekt oder den Mandanten fest](#festlegen) oder trag ihn nur in den `.mcp.json` der Projekte ein, in denen du ihn willst. Mehr dazu in [Datenschutz](../explanation/datenschutz.md#mcp).
