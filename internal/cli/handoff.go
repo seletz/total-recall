@@ -220,6 +220,9 @@ same parts uncut.`,
 		if len(args) == 1 {
 			opts.Project = args[0]
 		}
+		if opts.Project == "" && e.lock != nil {
+			opts.Project = e.lock.project
+		}
 		if opts.Project == "" {
 			if opts.Dir, err = e.app.Getwd(); err != nil {
 				return err

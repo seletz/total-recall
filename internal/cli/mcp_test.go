@@ -78,7 +78,7 @@ func TestMCPHandshakeAndTools(t *testing.T) {
 			t.Errorf("tool %v: %v", tool["name"], tool)
 		}
 	}
-	if got, want := strings.Join(names, " "), "search sessions show stats memory status timeline"; got != want {
+	if got, want := strings.Join(names, " "), "search sessions show stats memory status timeline handoff"; got != want {
 		t.Errorf("tools = %s, want %s (stable interface: only append)", got, want)
 	}
 }

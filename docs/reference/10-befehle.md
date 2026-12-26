@@ -748,6 +748,8 @@ total-recall: more than one project matches "te": fahrtenbuch, wetterwarte
 {"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
 ```
 
+**Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
+
 **In der TUI** gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)). Ihre Teile stehen dort im Reiter [`5 memory`](30-tui.md#memory) (die Notizen) und in der Suche mit dem Typ `session`.
 
 ## `tenant` { #tenant }
@@ -2432,7 +2434,7 @@ total-recall mcp print --harness vibe        # für crush, opencode oder vibe
 total-recall mcp print --binary "$(command -v total-recall)"
 ```
 
-Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory` und `status`. Jedes führt den gleichnamigen Befehl mit `--json` aus; Ausgabe und [Fehlerobjekt](#ausgabe) sind die der CLI. Ein Ergebnis ist bei jedem Tool auf 32 KiB begrenzt, ohne dass etwas fehlt: Ist die CLI-Ausgabe größer, kommt sie in **Seiten**. Der erste Inhalt ist eine vollständige Seite (gültiges CLI-JSON mit ganzen Einträgen der Seitenliste, alle Summen und übrigen Felder auf jeder Seite), ein zweiter nennt `page` und `next.cursor`. Das Tool mit denselben Argumenten und `cursor` holt die nächste Seite ([Seiten](../how-to/55-mcp-anbinden.md#seiten)). Jeder Aufruf öffnet das Archiv neu und schreibgeschützt. Die persistenten Optionen `--config`, `--db` und `--tz` gelten auch für die Tools.
+Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory`, `status`, `timeline` und `handoff`. Jedes führt den gleichnamigen Befehl mit `--json` aus ([`handoff`](#handoff) liefert Markdown, JSON nur mit `json: true` und dann [ohne Seiten](../how-to/55-mcp-anbinden.md#handoff)); Ausgabe und [Fehlerobjekt](#ausgabe) sind die der CLI. Ein Ergebnis ist bei jedem Tool auf 32 KiB begrenzt, ohne dass etwas fehlt: Ist die CLI-Ausgabe größer, kommt sie in **Seiten**. Der erste Inhalt ist eine vollständige Seite (gültiges CLI-JSON mit ganzen Einträgen der Seitenliste, alle Summen und übrigen Felder auf jeder Seite), ein zweiter nennt `page` und `next.cursor`. Das Tool mit denselben Argumenten und `cursor` holt die nächste Seite ([Seiten](../how-to/55-mcp-anbinden.md#seiten)). Jeder Aufruf öffnet das Archiv neu und schreibgeschützt. Die persistenten Optionen `--config`, `--db` und `--tz` gelten auch für die Tools.
 
 | `mcp` | Bedeutung |
 |---|---|
