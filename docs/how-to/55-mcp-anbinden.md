@@ -6,7 +6,7 @@ icon: lucide/plug
 
 Neben der CLI bietet `total-recall` einen lokalen **MCP-Server** an. Der Agent ruft das Archiv dann über Tools auf (`search`, `show`, …) statt über Shell-Befehle. Die Tools liefern dieselben JSON-Daten wie die CLI.
 
-Der Server läuft **nur lesend** und **nur lokal**: Claude Code startet `total-recall mcp` beim Beginn der Session als Unterprozess und spricht über stdin/stdout mit ihm (Transport stdio). Es gibt keinen Port und keinen Daemon; mit der Session endet der Prozess.
+Der Server läuft **nur lesend** und **nur lokal**: Claude Code (ebenso [Crush, OpenCode und Vibe](#andere-harnesses)) startet `total-recall mcp` beim Beginn der Session als Unterprozess und spricht über stdin/stdout mit ihm (Transport stdio). Es gibt keinen Port und keinen Daemon; mit der Session endet der Prozess.
 
 ## Eintragen
 
@@ -35,6 +35,129 @@ Startet Claude Code mit einem anderen `PATH` als deine Shell, nimm den absoluten
 Die Seite **setup** der [TUI](../reference/30-tui.md#setup) hat dafür die Zeile `mcp`. Sie liest den Schlüssel `mcpServers` aus `~/.claude.json` (bzw. `$CLAUDE_CONFIG_DIR/.claude.json`) und aus der `.mcp.json` des Verzeichnisses, in dem die TUI läuft, und prüft, dass der Eintrag auf ein vorhandenes `total-recall` zeigt. Alles andere in diesen Dateien wird weder gelesen noch angezeigt, und sie werden nie geschrieben. Ist die Zeile markiert, zeigt die Seite den Befehl und den JSON-Eintrag, ++c++ kopiert den Befehl.
 
 Prüfen in Claude Code: `/mcp` listet den Server `total-recall` mit seinen Tools.
+
+## Crush, OpenCode und Mistral Vibe { #andere-harnesses }
+
+`mcp print --harness crush|opencode|vibe` gibt den Eintrag in der Form aus, die die jeweilige Harness erwartet; mit `--command` statt dessen die Zeile, die ihn einträgt. Geschrieben wird nichts, auch hier trägst du selbst ein. Die Formate sind an den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/01-mcps.md), [OpenCode](https://opencode.ai/docs/mcp-servers/) und [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli/mcp-servers) geprüft, nicht mit laufenden Harnesses ausprobiert.
+
+=== "Crush"
+
+    Die Zeile gehört in die Shell-Konfiguration `~/.config/crush/crushrc`, sie ist kein Befehl deiner Shell:
+
+    ```sh
+    total-recall mcp print --harness crush --command
+    ```
+
+    ```sh
+    mcp add total-recall --command total-recall --args mcp
+    ```
+
+    Wer mit `crush.json` arbeitet, fügt den Block dort ein (`~/.config/crush/crush.json` oder die des Projekts):
+
+    ```sh
+    total-recall mcp print --harness crush
+    ```
+
+    ```json
+    {
+      "mcp": {
+        "total-recall": {
+          "type": "stdio",
+          "command": "total-recall",
+          "args": [
+            "mcp"
+          ]
+        }
+      }
+    }
+    ```
+
+=== "OpenCode"
+
+    ```sh
+    total-recall mcp print --harness opencode --command
+    ```
+
+    ```sh
+    opencode mcp add total-recall --global -- total-recall mcp
+    ```
+
+    Ohne `--global` trägt OpenCode den Server in die Konfiguration des Projekts ein. Der Block für `~/.config/opencode/opencode.json` (oder die `opencode.json` des Projekts) in der Form von OpenCode 2, unter `mcp.servers`:
+
+    ```sh
+    total-recall mcp print --harness opencode
+    ```
+
+    ```json
+    {
+      "mcp": {
+        "servers": {
+          "total-recall": {
+            "type": "local",
+            "command": [
+              "total-recall",
+              "mcp"
+            ]
+          }
+        }
+      }
+    }
+    ```
+
+=== "Vibe"
+
+    ```sh
+    total-recall mcp print --harness vibe --command
+    ```
+
+    ```sh
+    vibe mcp add total-recall --transport stdio --command total-recall --arg mcp
+    ```
+
+    Der Befehl schreibt in die `config.toml` des Benutzers (`~/.vibe`, bzw. `$VIBE_HOME`). Von Hand:
+
+    ```sh
+    total-recall mcp print --harness vibe
+    ```
+
+    ```toml
+    [[mcp_servers]]
+    name = "total-recall"
+    transport = "stdio"
+    command = "total-recall"
+    args = ["mcp"]
+    ```
+
+Für den absoluten Pfad und die Optionen `--config`, `--db` und `--tz` gilt dasselbe wie oben. Den Skill, der dem Agenten erklärt, wann er die Tools nimmt, legst du nach `~/.agents/skills`: [Als Skill installieren](50-agenten-anbinden.md#als-skill-installieren).
+
+### Prüfen
+
+Ist eine der drei Harnesses eingeschaltet (`[harness.crush]`, `[harness.opencode]`, `[harness.vibe]`), hat [`doctor --setup`](../reference/10-befehle.md#doctor-setup) dafür die Zeile `mcp crush`, `mcp opencode` bzw. `mcp vibe`. Ohne Eintrag ist sie ein Hinweis (`warn`), kein Fehler:
+
+```sh
+total-recall doctor --setup | grep mcp
+```
+
+```text
+mcp         ok     ~/.claude.json: total-recall mcp
+mcp vibe    warn   not registered with Vibe (optional); c copies the vibe mcp add command
+```
+
+Gelesen werden nur die Server-Einträge dieser Dateien: für Crush `crush.json` und `crushrc` im Konfigurationsverzeichnis sowie `crush.json`, `.crush.json`, `crushrc` und `.crushrc` im Arbeitsverzeichnis; für OpenCode `opencode.json(c)` in `~/.config/opencode`, im Arbeitsverzeichnis und in dessen `.opencode`; für Vibe `config.toml` und `config.d/*.toml` je Home sowie `.vibe/config.toml` im Arbeitsverzeichnis. Übergeordnete Verzeichnisse werden nicht durchsucht.
+
+**In der TUI:** Ansicht **4 config**, Seite **setup** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`). ++down++ oder ein Klick markiert die Zeile; darunter stehen die Zeile zum Eintragen und der Block für die Konfigurationsdatei, ++c++ kopiert die Zeile.
+
+![Config, Seite setup mit Crush: die Zeile mcp crush ist markiert; darunter die Zeile für die crushrc und der Block für crush.json](../assets/screenshots/config-setup-mcp-crush.png)
+
+*Crush: `mcp crush` markiert, darunter die Zeile für die `crushrc` und der Block für `crush.json`*
+
+![Config, Seite setup mit OpenCode: die Zeile mcp opencode ist markiert; darunter der Befehl und der Block für opencode.json](../assets/screenshots/config-setup-mcp-opencode.png)
+
+*OpenCode: Befehl und Block für `opencode.json`*
+
+![Config, Seite setup mit Vibe: die Zeile mcp vibe ist markiert; darunter der Befehl und der Block für ~/.vibe/config.toml](../assets/screenshots/config-setup-mcp-vibe.png)
+
+*Vibe: Befehl und Block für `config.toml`*
 
 ## Die Tools
 

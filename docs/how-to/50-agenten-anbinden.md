@@ -39,7 +39,18 @@ mkdir -p ~/.claude/skills/total-recall
 total-recall llm --skill > ~/.claude/skills/total-recall/SKILL.md
 ```
 
-Nach einem Update von `total-recall` den Befehl wiederholen.
+Crush, OpenCode und Mistral Vibe lesen Skills aus `~/.agents/skills`, eine Datei genügt also für alle drei:
+
+```sh
+mkdir -p ~/.agents/skills/total-recall
+total-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md
+```
+
+Crush und OpenCode lesen auch `~/.claude/skills`; wer den Skill schon für Claude Code abgelegt hat, braucht den zweiten Ort nur für Vibe. Claude Code liest `~/.agents/skills` nicht. Die Orte stammen aus den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/03-skills.md), [OpenCode](https://opencode.ai/docs/skills/) und [Vibe](https://docs.mistral.ai/vibe/code/cli/skills).
+
+Die TUI hat für den Skill keine Ansicht: `llm --skill` und das Ablegen der Datei gibt es nur auf der Kommandozeile.
+
+Nach einem Update von `total-recall` die Befehle wiederholen.
 
 Alternativ reicht ein Hinweis in der `CLAUDE.md`: „Für Fragen zu früheren Sessions: `total-recall llm --skill` lesen.“
 

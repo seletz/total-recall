@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+### Neu
+
+- **MCP-Server für Crush, OpenCode und Vibe** ([#587](https://github.com/seletz/total-recall/issues/587)): [`mcp print --harness crush|opencode|vibe`](10-befehle.md#mcp) gibt den Eintrag in der Form der jeweiligen Harness aus, mit `--command` die Zeile, die ihn einträgt. [`doctor --setup`](10-befehle.md#doctor-setup) und die Seite [setup](30-tui.md#setup) der TUI prüfen den Eintrag bei eingeschalteter Harness (`mcp crush`, `mcp opencode`, `mcp vibe`) und zeigen ihn zum Kopieren; geschrieben wird nichts. Der Skill lässt sich für alle drei nach [`~/.agents/skills`](../how-to/50-agenten-anbinden.md#als-skill-installieren) legen. Anleitung: [Archiv per MCP anbinden](../how-to/55-mcp-anbinden.md#andere-harnesses).
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.

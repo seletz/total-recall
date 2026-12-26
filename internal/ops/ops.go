@@ -264,5 +264,5 @@ func ClaudeMCPConfig(binary string) map[string]any {
 // ClaudeMCPAddCommand returns the `claude mcp add` command line that
 // registers the server for the user.
 func ClaudeMCPAddCommand(binary string) string {
-	return "claude mcp add --scope user " + MCPServerName + " -- " + binary + " mcp"
+	return "claude mcp add --scope user " + MCPServerName + " -- " + shellWord(binary) + " mcp"
 }

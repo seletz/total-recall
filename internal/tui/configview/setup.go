@@ -137,8 +137,9 @@ func (p setupPage) key(m *Model, msg tea.KeyPressMsg) (page, tea.Cmd) {
 		return p.selectRow(m)
 	case key.Matches(msg, m.keys.Copy):
 		if p.onMCP() {
-			p.notice, p.bad = "claude mcp add command copied to the clipboard", false
-			return p, tea.SetClipboard(ops.ClaudeMCPAddCommand("total-recall") + "\n")
+			c := p.checks[p.row]
+			p.notice, p.bad = c.CommandName+" copied to the clipboard", false
+			return p, tea.SetClipboard(c.Command + "\n")
 		}
 		c := p.block()
 		p.notice, p.bad = "hook block copied to the clipboard", false
