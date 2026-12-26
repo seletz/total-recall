@@ -339,6 +339,11 @@ func TestTenants(t *testing.T) {
 	if _, err := Collect(ctx, st, Options{Project: "kompass"}); !errors.Is(err, ErrTenants) || !strings.Contains(err.Error(), "acme, globex") {
 		t.Fatalf("mixed tenants: err = %v", err)
 	}
+	var te *TenantsError
+	_, err := Collect(ctx, st, Options{Project: "kompass"})
+	if !errors.As(err, &te) || te.Project != "kompass" || !slices.Equal(te.Names, []string{"acme", "globex"}) || te.Without != 0 {
+		t.Fatalf("tenants of the error = %+v", te)
+	}
 	h := collect(t, st, Options{Tenant: "acme"})
 	if h.Memory.LeftOut != LeftOutTenants || len(h.Memory.Notes) != 0 {
 		t.Errorf("memory = %+v", h.Memory)

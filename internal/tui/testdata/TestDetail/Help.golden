@@ -15,8 +15,8 @@
            │ f/pgdn/space page down      y   copy id             4 config      ^c  quit │
            │ u/^u         ½ page up      v   view attachments    5 memory               │
            │ d/^d         ½ page down    M   memory              R reload               │
-           │ g/home       top            esc back                                       │
-           │ G/end        bottom                                                        │
+           │ g/home       top            h   handoff                                    │
+           │ G/end        bottom         esc back                                       │
            │                                                                            │
            │ esc or ? closes this help                                                  │
            ╰────────────────────────────────────────────────────────────────────────────╯

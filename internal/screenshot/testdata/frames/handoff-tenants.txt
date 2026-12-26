@@ -1,0 +1,36 @@
+ total-recall          updated 10:00:00            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Handoff: wetterwarte
+ tenant: -   notes about you: off   harness: -
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ The sessions of this project belong to several tenants: globex, privat.
+ T chooses one (or a click on tenant:). The overview then has only its sessions.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ c/y copy • s save • C harness • T tenant • u notes about you • ↑/↓ scroll • esc back • 2 stats • ? help • q quit

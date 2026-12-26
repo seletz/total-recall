@@ -1,0 +1,36 @@
+ total-recall          updated 10:00:00            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+                      ╭─────────────────────────────────────────────────────────────────────────╮
+                      │ keys: handoff                                                           │
+                      │                                                                         │
+                      │ ↑/k          up           c/y copy               1 search      ?   help │
+                      │ ↓/j          down         s   save               2 stats       esc back │
+                      │ b/pgup       page up      C   harness            3 activity    q   quit │
+                      │ f/pgdn/space page down    w   copy lines         4 config      ^c  quit │
+                      │ g/home       top          T   tenant             5 memory               │
+                      │ G/end        bottom       u   notes about you    R reload               │
+                      │                           esc back                                      │
+                      │                                                                         │
+                      │ esc or ? closes this help                                               │
+                      ╰─────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ esc back • q quit

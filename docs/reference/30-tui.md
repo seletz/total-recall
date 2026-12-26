@@ -365,7 +365,7 @@ Die Funktionen mit **Taste** sind bewusst so: Sie sind Zugriffe, die ein Mensch 
 
 ### Fußzeile { #fusszeile }
 
-Die Fußzeile zeigt **zuerst die Aktionen der Ansicht**, in der Reihenfolge ihrer Wichtigkeit, danach die globalen Tasten (`1 search • 2 stats • 3 activity • ? help • q quit`). Reicht die Breite nicht, fallen zuerst die Tab-Tasten `3 activity`, `1 search` und `2 stats` weg (die Tabs in der Kopfzeile sind klickbar), `? help` und `q quit` bleiben; erst wenn auch das nicht passt, zeigt `…` den abgeschnittenen Rest an. In der Statistik stehen `e metric` und `h heatmap` hinter den Gruppen für Periode, Dimension und Zeitfenster. Die Beschreibungen sind kurz gehalten (`T tools`, `y copy id`, `M memory`), damit die Zeile bei 100 Spalten reicht: In der Session stehen bei 100 Spalten `M memory` und `esc back` vor den globalen Tasten. Hat ein Eingabefeld den Fokus, steht dort nur noch `ctrl+c quit`.
+Die Fußzeile zeigt **zuerst die Aktionen der Ansicht**, in der Reihenfolge ihrer Wichtigkeit, danach die globalen Tasten (`1 search • 2 stats • 3 activity • ? help • q quit`). Reicht die Breite nicht, fallen zuerst die Tab-Tasten `3 activity`, `1 search` und `2 stats` weg (die Tabs in der Kopfzeile sind klickbar), `? help` und `q quit` bleiben. Reicht auch das nicht, gibt die Ansicht Hinweise ab, deren Tasten man ohnehin kennt und die weiter gelten: in der Session `↑/↓ scroll` und `n/N next/prev hit`, in der Übergabe `↑/↓ scroll` und `u notes about you` (die Kopfzeile schaltet die Notizen per Klick). So bleiben `? help` und `q quit` bei 100 Spalten stehen; erst wenn auch das nicht passt, zeigt `…` den abgeschnittenen Rest an. In der Statistik stehen `e metric` und `h heatmap` hinter den Gruppen für Periode, Dimension und Zeitfenster. Die Beschreibungen sind kurz gehalten (`T tools`, `y copy id`, `M memory`), damit die Zeile bei 100 Spalten reicht: In der Session stehen bei 100 Spalten `M memory` und `esc back` vor den globalen Tasten. Hat ein Eingabefeld den Fokus, steht dort nur noch `ctrl+c quit`.
 
 ### Leere Zustände { #leere-zustaende }
 
@@ -448,6 +448,86 @@ Der Viewer hat drei Seiten; ++esc++ geht immer eine Seite zurück, von den Datei
 *Verlauf einer gelöschten Memory-Datei: die Löschung steht als eigene Version oben*
 
 Der Zeitpunkt einer Version ist die Änderungszeit der Datei, bei einer Löschung der Zeitpunkt des Scans, der sie vermisst hat. Gesehen wird nur, was ab dem ersten Lauf nach [Migration 8](../explanation/design.md#memory) archiviert wurde; frühere Stände gibt es nicht. Der Zeitpunkt in der Zeitleiste ist der der Version. Blättern im Text mit `b`/`f` (++pgup++/++pgdn++) oder dem Mausrad über der rechten Spalte, die Markierung mit ++up++/++down++ oder dem Mausrad über der Liste.
+
+## Übergabe { #handoff }
+
+Die Ansicht **Übergabe** zeigt die Übersicht **eines** Projekts für den nächsten Agenten: genau das Markdown von [`total-recall handoff`](10-befehle.md#handoff), lesbar dargestellt, mit Kopieren und Sichern. Anleitung: [Projekt übergeben](../how-to/57-projekt-uebergeben.md), je Harness: [Claude Code](../how-to/58-uebergabe-claude-code.md), [Crush](../how-to/58-uebergabe-crush.md), [OpenCode](../how-to/58-uebergabe-opencode.md), [Vibe](../how-to/58-uebergabe-vibe.md).
+
+**Öffnen.** `h` im Session-Detail (Projekt der Session) oder im Reiter [`5 memory`](#memory-reiter) (markiertes Projekt); mit der Maus ein Klick auf `h handoff` in der Fußzeile. Ist der Reiter nach Mandant gefiltert, übernimmt die Ansicht den Mandanten. ++esc++ führt zurück, `1` bis `5` schließen die Ebene. Ein Projekt ohne Gedächtnis erreichst du über eine seiner Sessions.
+
+![Die Übersicht von wetterwarte, aus dem Reiter memory geöffnet: oben Größe, Mandant, Notizen über die Person und Ziel-Harness](../assets/screenshots/handoff.png)
+
+*Die Übersicht von wetterwarte, aus dem Reiter memory geöffnet: oben Größe, Mandant, Notizen über die Person und Ziel-Harness*
+
+![Dieselbe Ansicht aus einer Session: die Kopfzeile zeigt den Weg](../assets/screenshots/handoff-session.png)
+
+*Dieselbe Ansicht aus einer Session: die Kopfzeile zeigt den Weg*
+
+**Lesen.** Scrollen mit ++up++/++down++ (`k`/`j`), ++pgup++/++pgdn++, `g`/`G` oder dem Mausrad. Kopiert und gesichert wird immer das unveränderte Markdown, mit derselben Grenze von 16384 Bytes und derselben zweiten Maskierung wie beim Befehl.
+
+![Ende der Übersicht (G)](../assets/screenshots/handoff-end.png)
+
+*Ende der Übersicht (G)*
+
+**Kopieren und Sichern.** `c` (oder `y`) legt die Übersicht in die Zwischenablage (über OSC 52, das Terminal muss es erlauben). `s` sichert sie wie [`handoff --save`](10-befehle.md#handoff-save): `handoff/<projekt>/AGENTS.md` neben dem Archiv, Datei `0600`, Ordner `0700`, mit Mandanten-Wahl `<projekt>@<mandant>`. Es gelten dieselben Sperren: in einem Git-Repository nur, wenn die Datei ignoriert ist, und nur eine frühere Übersicht wird ersetzt. Sonst steht `not saved: …` mit dem Grund darunter.
+
+![Mit c kopiert](../assets/screenshots/handoff-copied.png)
+
+*Mit c kopiert*
+
+![Mit s gesichert: darunter der Pfad](../assets/screenshots/handoff-saved.png)
+
+*Mit s gesichert: darunter der Pfad*
+
+**Ziel-Harness.** `C` (oder Klick auf `harness:`) schaltet weiter: keine → `crush` → `opencode` → `vibe` → `claude`. Nach dem Sichern stehen darunter die Zeilen zum Einbinden wie bei `--harness`; das Home-Verzeichnis ist als `~` gekürzt. `w` kopiert die Zeilen allein, mit vollem Pfad. total-recall schreibt sie in keine Datei.
+
+![Ziel gewählt, noch nicht gesichert](../assets/screenshots/handoff-harness-unsaved.png)
+
+*Ziel gewählt, noch nicht gesichert*
+
+![Ziel Crush, gesichert](../assets/screenshots/handoff-crush.png)
+
+*Ziel Crush, gesichert*
+
+![Ziel OpenCode](../assets/screenshots/handoff-opencode.png)
+
+*Ziel OpenCode*
+
+![Ziel Vibe](../assets/screenshots/handoff-vibe.png)
+
+*Ziel Vibe*
+
+![Ziel Claude Code](../assets/screenshots/handoff-claude.png)
+
+*Ziel Claude Code*
+
+![Mit w die Zeilen kopiert](../assets/screenshots/handoff-lines-copied.png)
+
+*Mit w die Zeilen kopiert*
+
+**Mandanten und Notizen über die Person.** `u` (oder Klick auf `notes about you:`) nimmt Gedächtnis-Dateien vom Typ `user` mit (`--include-user`). Gehören die Sessions mehreren [Mandanten](#mandanten), gibt es ohne Wahl keine Übersicht: `T` (oder Klick auf `tenant:`) schaltet die Mandanten durch (`--tenant`); das Gedächtnis bleibt dann weg.
+
+![Mit u: notes about you: on](../assets/screenshots/handoff-user.png)
+
+*Mit u: notes about you: on*
+
+![Mehrere Mandanten: zuerst wählen](../assets/screenshots/handoff-tenants.png)
+
+*Mehrere Mandanten: zuerst wählen*
+
+![Ein Mandant gewählt: nur seine Sessions](../assets/screenshots/handoff-tenant.png)
+
+*Ein Mandant gewählt: nur seine Sessions*
+
+![Hilfe der Übergabe (?)](../assets/screenshots/handoff-help.png)
+
+*Hilfe der Übergabe (?)*
+
+![Bei 80×24](../assets/screenshots/handoff-narrow.png)
+
+*Bei 80×24*
+
+**Nur im Befehl:** `--out`, `--sessions`, `--max-bytes` und `--json`.
 
 ## Anhänge { #anhaenge }
 
@@ -740,7 +820,8 @@ total-recall memory --tenant globex
 
 ```text
 PROJECT      PATH                        FILE        CHANGED           SIZE   VERSIONS  TENANT
-wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  91 B   1         globex
+wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  155 B  1         globex
+wetterwarte  /home/mara/src/wetterwarte  about-mara.md2026-10-10 19:30  224 B  1         globex
 wetterwarte  /home/mara/src/wetterwarte  sensors.md  2026-10-14 18:00  323 B  1         globex
 ```
 
@@ -1170,11 +1251,12 @@ Im Repo-Filter: ++enter++ (`search_open`) oder ++tab++ (`search_focus`) übernim
 | `y` | `session_copy` | Session-ID kopieren |
 | `v` | `session_attach` | Anhänge der Session ansehen (nur in einer Session mit Anhängen) |
 | `M` | `session_memory` | Gedächtnis des Projekts der Session öffnen |
+| `h` | `session_handoff` | [Übergabe](#handoff) des Projekts der Session öffnen |
 | ++esc++ | `global_back` | zurück zur Suche |
 
 ### Memory
 
-Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_down`) und ++pgup++/++pgdn++ (`memory_page_up`, `memory_page_down`) bewegen die Markierung, ++enter++ (`memory_open`) öffnet das Gedächtnis des Projekts, `T` (`memory_tenant`) schaltet den Filter Mandant weiter: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)). Im Viewer:
+Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_down`) und ++pgup++/++pgdn++ (`memory_page_up`, `memory_page_down`) bewegen die Markierung, ++enter++ (`memory_open`) öffnet das Gedächtnis des Projekts, `T` (`memory_tenant`) schaltet den Filter Mandant weiter: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)), `h` (`memory_handoff`) öffnet die [Übergabe](#handoff) des Projekts. Im Viewer:
 
 | Taste | Aktion | Wirkung |
 |---|---|---|
@@ -1185,6 +1267,21 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `t` | `memory_timeline` | Zeitleiste des Projekts |
 | `b` / ++pgup++, `f` / ++pgdn++ / ++space++ | `memory_page_up`, `memory_page_down` | den Text blättern |
 | ++esc++ | `global_back` | eine Seite zurück, von den Dateien zu dem, woher man kam (Projektliste, Suche oder Session) |
+
+### Übergabe
+
+| Taste | Aktion | Wirkung |
+|---|---|---|
+| ++up++ / `k`, ++down++ / `j` | `handoff_up`, `handoff_down` | eine Zeile |
+| `b` / ++pgup++, `f` / ++pgdn++ / ++space++ | `handoff_page_up`, `handoff_page_down` | eine Seite |
+| `g` / ++home++, `G` / ++end++ | `handoff_top`, `handoff_bottom` | Anfang / Ende |
+| `c` / `y` | `handoff_copy` | Übersicht kopieren |
+| `s` | `handoff_save` | neben dem Archiv sichern |
+| `C` | `handoff_harness` | Ziel-Harness weiterschalten |
+| `w` | `handoff_lines` | Zeilen der Harness kopieren (nach dem Sichern) |
+| `T` | `handoff_tenant` | Mandant wählen |
+| `u` | `handoff_user` | Notizen über die Person ein/aus |
+| ++esc++ | `global_back` | zurück zur Session oder zum Reiter |
 
 ### Anhänge
 
@@ -1262,7 +1359,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 
 ### Tastenbelegung anpassen { #tastenbelegung-anpassen }
 
-Im Abschnitt `[keys]` der [Konfiguration](20-konfiguration.md#keys) steht je Aktion eine Taste oder eine Liste von Tasten. Nur genannte Aktionen ändern sich, alle anderen behalten die Standardbelegung aus den Tabellen oben. Die Aktionsnamen tragen die Ansicht als Präfix (`global_`, `search_`, `session_`, `memory_`, `attach_`, `stats_`, `activity_`, `day_`, `config_`). Auf der Seite [Settings](#settings) der Ansicht Config steht jede Aktion als `keys.<aktion>`; eine dort geänderte Belegung gilt sofort in allen Ansichten, in der Fußzeile und in der Hilfe.
+Im Abschnitt `[keys]` der [Konfiguration](20-konfiguration.md#keys) steht je Aktion eine Taste oder eine Liste von Tasten. Nur genannte Aktionen ändern sich, alle anderen behalten die Standardbelegung aus den Tabellen oben. Die Aktionsnamen tragen die Ansicht als Präfix (`global_`, `search_`, `session_`, `memory_`, `attach_`, `stats_`, `activity_`, `day_`, `config_`, `handoff_`). Auf der Seite [Settings](#settings) der Ansicht Config steht jede Aktion als `keys.<aktion>`; eine dort geänderte Belegung gilt sofort in allen Ansichten, in der Fußzeile und in der Hilfe.
 
 ```toml
 [keys]
@@ -1285,6 +1382,16 @@ activity_later = ">"
 ```text
 config: [keys] "e" is bound to both stats_days and stats_metric
 ```
+
+**Neue Standardtasten** (seit v1.20.0, die Aktionen der [Übergabe](#handoff): `session_handoff`, `memory_handoff`, `handoff_*`) machen eine bestehende `[keys]`-Tabelle nie ungültig: Liegt eine davon auf einer Taste, die du selbst vergeben hast, gewinnt deine Belegung. Die neue Aktion verliert diese Taste; bleibt ihr keine, nennt die Fußzeile und die Hilfe sie mit `click` (etwa `click handoff`), und ein Klick darauf löst sie aus. `doctor` nennt das als Hinweis, ohne Befund:
+
+```console
+$ total-recall doctor
+keys (hint, no finding):
+  keys.session_handoff has no key h: it is your keys.session_memory; set keys.session_handoff, or click it in the TUI
+```
+
+Mit eigener Belegung, etwa `session_handoff = "H"`, ist sie wieder per Taste erreichbar. `config show` zeigt die wirksamen Tasten.
 
 `total-recall config show` listet jede Aktion als `keys.<aktion>` mit ihrer wirksamen Belegung und der Herkunft (`default` oder `file`).
 

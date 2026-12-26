@@ -276,9 +276,9 @@ sessions                 955
 events                   22054
 sources                  947
 raw                      1.7 MiB in 22054 events, compressed 4.2x (estimated from 2000 rows)
-blobs                    24 blobs, 5.4 KiB (4.3 KiB stored): 19 attachments 3.6 KiB, 5 files 735 B
+blobs                    25 blobs, 5.7 KiB (4.5 KiB stored): 20 attachments 3.8 KiB, 5 files 735 B
 meta records             0.0 MiB in 25 records
-memory                   11 files in 8 projects (1 deleted), 18 versions, 3.2 KiB (2.5 KiB stored)
+memory                   12 files in 8 projects (1 deleted), 19 versions, 3.5 KiB (2.7 KiB stored)
 last ingest (claude)     2026-11-02 10:00  (25d17h ago)
 last ingest (claude-ai)  2026-11-02 10:00  (25d17h ago)
 last ingest (cowork)     2026-11-02 10:00  (25d17h ago)
@@ -517,7 +517,8 @@ kompass (.claude)          /home/mara/src/kompass                 release-proces
 kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1         acme
 kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1         acme
 kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1         acme
-wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1         globex
+wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  155 B  1         globex
+wetterwarte                /home/mara/src/wetterwarte             about-mara.md       2026-10-10 19:30  224 B  1         globex
 wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1         globex
 ```
 
@@ -529,7 +530,8 @@ total-recall memory --tenant globex
 
 ```text
 PROJECT      PATH                        FILE        CHANGED           SIZE   VERSIONS  TENANT
-wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  91 B   1         globex
+wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  155 B  1         globex
+wetterwarte  /home/mara/src/wetterwarte  about-mara.md2026-10-10 19:30  224 B  1         globex
 wetterwarte  /home/mara/src/wetterwarte  sensors.md  2026-10-14 18:00  323 B  1         globex
 ```
 
@@ -591,7 +593,8 @@ kompass (.claude)          /home/mara/src/kompass                 release-proces
 kompass (arbeit)           /home/mara/src/kompass                 MEMORY.md           2026-11-01 17:05  70 B   1         acme
 kompass (arbeit)           /home/mara/src/kompass                 review.md           2026-11-01 17:00  238 B  1         acme
 kompass                    /home/mara/src/kompass__worktrees/gpx  MEMORY.md           2026-10-30 11:20  85 B   1         acme
-wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  91 B   1         globex
+wetterwarte                /home/mara/src/wetterwarte             MEMORY.md           2026-10-14 18:05  155 B  1         globex
+wetterwarte                /home/mara/src/wetterwarte             about-mara.md       2026-10-10 19:30  224 B  1         globex
 wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1         globex
 ```
 
@@ -656,7 +659,7 @@ Sessions that end with a question of the agent or an unanswered message. Derived
 
 ## Project memory
 
-Notes the former agent kept, newest version. They reflect what was true at their date. Not included: 1 index that only lists the files.
+Notes the former agent kept, newest version. They reflect what was true at their date. Not included: 1 file of type user (notes about the person), 1 index that only lists the files.
 
 ### sensors.md (project, 2026-10-14)
 
@@ -812,8 +815,10 @@ match = ["https://git.invalid/mara/wetterwarte"]
 **JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; `other_tenant` = mit `--tenant` ausgelassene Dateien, deren Gedächtnis nicht diesem Mandanten gehört, nicht in `files`; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
 
 ```json
-{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0,"other_tenant":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
+{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":3,"user_files":1,"index_only":1,"duplicates":0,"other_tenant":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
 ```
+
+**In der TUI** zeigt, kopiert und sichert die Ansicht [Übergabe](30-tui.md#handoff) (`h`) dieselbe Übersicht; `--out`, `--sessions`, `--max-bytes` und `--json` gibt es nur im Befehl.
 
 **Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
 
@@ -2299,6 +2304,8 @@ Gehört eines der Projekte schon zu einer Definition, ist der Block diese Defini
 **Hinweis auf iCloud.** Liegt das Backup-Verzeichnis (`[backup] dir`) in einer iCloud-/File-Provider-Domain, wird jedes Backup mitsynchronisiert, bei einem großen Archiv mehrere hundert MiB pro Tag. `doctor` sagt das dann, mit einem Vorschlag für ein Verzeichnis außerhalb (`~/Library/Application Support/total-recall/backups`). Erkannt wird es unter macOS am Attribut `com.apple.file-provider-domain-id` auf dem Verzeichnis oder einem Elternverzeichnis, auf anderen Systemen nie. Auch dieser Hinweis ist kein Befund: Der Exit-Code bleibt 0. Im Text steht er auf stdout, mit `--json` auf stderr und als Feld `backup_hint` in jedem Bericht (`dir`, `domain_dir`, `hint`; `null` ohne Hinweis); `--days 0` schaltet ihn nicht ab.
 
 **Hinweis zur Login-Registry.** Einträge der [Registry](20-konfiguration.md#account-registry), die übersprungen wurden (kein lesbares `dir`, keine IDs) oder deren Login von mehreren Einträgen beansprucht wird, ohne dass `"pick": false` entscheidet, meldet `doctor` unter „account registry“; mit `--json` auf stderr und als Feld `account_hints` (Liste von Texten, `[]` ohne) in jedem Bericht. Auch das ist kein Befund. Die übrigen Befehle schweigen darüber. Der Standardpfad bleibt `~/Documents/total-recall`.
+
+**Hinweis auf Tasten.** Nimmt eine eigene Belegung in [`[keys]`](30-tui.md#tastenbelegung-anpassen) einer neueren Aktion ihre Standardtaste, nennt `doctor` das unter „keys“; mit `--json` auf stderr und als Feld `key_hints` (Liste von Texten, `[]` ohne) in jedem Bericht. Kein Befund, der Exit-Code bleibt 0.
 
 **Hinweis auf verlinkte Quellen.** Stehen Transkripte noch unter einem verlinkten Pfad im Archiv (aus der Zeit vor v1.17.1), nennt `doctor` ihre Zahl und den Befehl, der sie [zusammenführt](#merge-linked-sources). Kein Befund, der Exit-Code bleibt 0. Mit `--json` steht die Zahl als `linked_sources` in jedem Bericht (0 ohne), der Text auf stderr.
 

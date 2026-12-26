@@ -56,6 +56,13 @@ type OpenMemory struct {
 // memory: the view shows Text in its status line.
 type Notice struct{ Text string }
 
+// OpenHandoff is sent by the view when the user asks for the handoff of the
+// project of the session; the fields are those of OpenMemory.
+type OpenHandoff struct {
+	Key, Remote string
+	Dir         bool
+}
+
 // Back is sent by the view when the user presses esc; the app returns to
 // the previous view.
 type Back struct{}
@@ -184,6 +191,10 @@ func (m Model) ShortHelp() []key.Binding {
 	return m.keys.ShortHelp(len(m.attachedEvents) > 0)
 }
 
+// Droppable names the footer hints that give way in a narrow window:
+// scrolling and the hit keys, which work as in every pager.
+func (m Model) Droppable() []key.Binding { return []key.Binding{m.keys.Scroll, m.keys.Hit} }
+
 // FullHelp implements help.KeyMap.
 func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
 
@@ -234,6 +245,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.attach()
 	case key.Matches(msg, m.keys.Memory):
 		return m.memory()
+	case key.Matches(msg, m.keys.Handoff):
+		return m.handoff()
 	case key.Matches(msg, m.keys.Tools):
 		m.all = !m.all
 		m.refresh.on = false // a reload in flight is superseded
@@ -422,6 +435,18 @@ func (m Model) memory() (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, func() tea.Msg { return o }
+}
+
+// handoff emits OpenHandoff for the project of the session.
+func (m Model) handoff() (tea.Model, tea.Cmd) {
+	n, cmd := m.memory()
+	if cmd == nil {
+		return n, nil
+	}
+	return m, func() tea.Msg {
+		o := cmd().(OpenMemory)
+		return OpenHandoff{Key: o.Key, Remote: o.Remote, Dir: o.Dir}
+	}
 }
 
 // attach emits OpenAttachments for the attachments of the session, marked at

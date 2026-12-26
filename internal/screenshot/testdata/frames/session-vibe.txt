@@ -33,4 +33,4 @@ ok      kompass/nav    0.214s
 ── 2026-08-07 17:06:01  agent
 Der Kurs rechnet jetzt die Missweisung ein, die Tabelle hat einen Wert je Breitengrad. Alles läuft durch.
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • esc back • 1 search • 2 stats • ? help • q quit
+ ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • h handoff • esc back • 2 stats • ? help • q quit

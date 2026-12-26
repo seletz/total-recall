@@ -5,7 +5,7 @@ icon: lucide/arrow-right-left
 # Spike: Übergabe an eine andere Harness
 
 !!! note "Teilweise umgesetzt"
-    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)) sowie `--save`, `--out` und `--harness` ([#585](https://github.com/seletz/total-recall/issues/585)). Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
+    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)) sowie `--save`, `--out` und `--harness` ([#585](https://github.com/seletz/total-recall/issues/585)) und die [Ansicht in der TUI](../reference/30-tui.md#handoff) mit Anleitungen je Harness ([#591](https://github.com/seletz/total-recall/issues/591)). Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
 
 Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Mistral Vibe weiter. Der neue Agent soll wissen, was der alte wusste: das Projekt-Gedächtnis und die Historie.
 
@@ -299,7 +299,7 @@ Noch nicht angelegt, in dieser Reihenfolge.
 6. **`stats --tools --path` für Crush und OpenCode** (erledigt mit v1.19.0, [#582](https://github.com/seletz/total-recall/issues/582)). Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`.
 7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Umgesetzt mit [#589](https://github.com/seletz/total-recall/issues/589) (Schema v18). Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
 8. **Zuordnung über Harnesses hinweg absichern** (erledigt mit [#590](https://github.com/seletz/total-recall/issues/590)). Hinweis, wenn dieselbe Remote-URL unter mehreren Projekten steht, mit fertiger Regel; gelöschte Worktrees von Vibe auflösen.
-9. **Übergabe in der TUI und Anleitung.** Ansicht der Übersicht mit Kopieren und Sichern, How-to je Zielharness mit Screenshots.
+9. **Übergabe in der TUI und Anleitung** (erledigt mit [#591](https://github.com/seletz/total-recall/issues/591)). Ansicht der Übersicht mit Kopieren und Sichern, How-to je Zielharness mit Screenshots.
 
 [^crush-context]: Crush, [Global context files](https://github.com/charmbracelet/crush/blob/main/docs/advanced/03-global-context.md), Abschnitt „Project Context Files“.
 [^crush-prompt]: Crush, [`internal/agent/prompt/prompt.go`](https://github.com/charmbracelet/crush/blob/main/internal/agent/prompt/prompt.go), `processFile` und `processContextPath`.

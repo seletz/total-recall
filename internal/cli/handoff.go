@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/handoff"
-	"github.com/seletz/total-recall/internal/redact"
 )
 
 // HandoffJSON is the output of `handoff --json`: the parts of the
@@ -196,17 +194,13 @@ func handoffError(err error) error {
 	return err
 }
 
-// outputRedactor masks texts of the archive again on the way out, with the
-// rules of the configuration as they are now; nil when masking is off.
+// outputRedactor is handoff.Redactor with the configuration.
 func outputRedactor(cfg *config.Config) (func(string) string, error) {
-	if !cfg.Redact.Enabled {
-		return nil, nil
-	}
-	r, err := redact.New(redact.Options{ExtraPatterns: cfg.Redact.ExtraPatterns, Allow: cfg.Redact.Allow})
+	r, err := handoff.Redactor(cfg.Redact.Enabled, cfg.Redact.ExtraPatterns, cfg.Redact.Allow)
 	if err != nil {
 		return nil, errKind(ErrKindConfig, err)
 	}
-	return r.Text, nil
+	return r, nil
 }
 
 func (e *env) handoffCmd() *cobra.Command {
@@ -261,12 +255,12 @@ same parts uncut.`,
 			return usagef("--out needs a file name")
 		case toFile && o.format.IsJSON():
 			return usagef("--save and --out write the Markdown, not JSON")
-		case harness != "" && !slices.Contains(handoffHarnesses, harness):
-			return usagef("--harness must be one of %s", strings.Join(handoffHarnesses, ", "))
+		case harness != "" && !slices.Contains(handoff.Harnesses, harness):
+			return usagef("--harness must be one of %s", strings.Join(handoff.Harnesses, ", "))
 		case harness != "" && !toFile:
 			return usagef("--harness needs --save or --out")
-		case harness == "vibe" && outFile != "" && filepath.Base(outFile) != handoffFile:
-			return usagef("--harness vibe: Vibe reads the file only under the name %s", handoffFile)
+		case harness == "vibe" && outFile != "" && filepath.Base(outFile) != handoff.FileName:
+			return usagef("--harness vibe: Vibe reads the file only under the name %s", handoff.FileName)
 		}
 		cfg, err := e.loadConfig()
 		if err != nil {
@@ -310,39 +304,35 @@ same parts uncut.`,
 			_, err = io.WriteString(o.w, doc)
 			return err
 		}
-		tenantDir := ""
-		if h.TenantChosen {
-			tenantDir = h.Tenant
-		}
-		file := outFile
-		if save {
-			file = filepath.Join(filepath.Dir(cfg.DB), "handoff", handoffDirName(h.Project, tenantDir), handoffFile)
-		}
-		if !filepath.IsAbs(file) {
+		abs := func(p string) (string, error) {
+			if filepath.IsAbs(p) {
+				return p, nil
+			}
 			wd, err := e.app.Getwd()
-			if err != nil {
+			return filepath.Join(wd, p), err
+		}
+		var file string
+		if save {
+			var db string
+			if db, err = abs(cfg.DB); err != nil {
 				return err
 			}
-			file = filepath.Join(wd, file)
-		}
-		if err := checkHandoffTarget(cmd.Context(), file); err != nil {
-			return err
-		}
-		if err := writeHandoff(file, doc); err != nil {
-			return err
-		}
-		if save {
-			// The folders may be older than this run, with other rights.
-			for _, dir := range []string{filepath.Dir(file), filepath.Dir(filepath.Dir(file))} {
-				if err := os.Chmod(dir, 0o700); err != nil {
-					return err
-				}
+			file, err = handoff.Save(cmd.Context(), db, h, doc)
+		} else if file, err = abs(outFile); err == nil {
+			if err = handoff.CheckTarget(cmd.Context(), file); err == nil {
+				err = handoff.Write(file, doc)
 			}
+		}
+		if errors.Is(err, handoff.ErrTarget) {
+			return usage(err)
+		}
+		if err != nil {
+			return err
 		}
 		if _, err := fmt.Fprintln(o.w, file); err != nil || harness == "" {
 			return err
 		}
-		_, err = fmt.Fprintf(o.w, "\n%s", handoffWiring(harness, file))
+		_, err = fmt.Fprintf(o.w, "\n%s", handoff.Wiring(harness, file))
 		return err
 	})
 	of.register(c)

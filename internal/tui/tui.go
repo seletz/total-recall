@@ -17,7 +17,8 @@
 // and the attachment view (package attview) a third, opened from an event
 // with images or documents in the search or in the session. The day view
 // (package dayview) is a fourth, opened from the activity view by a click
-// or enter on a day; a session opened from it returns to it.
+// or enter on a day; a session opened from it returns to it. The handoff
+// view (package handoffview) is opened from the session and the memory tab.
 //
 // Reloading: every Options.Reload the app asks the store whether anything
 // changed (store.Poll, one PRAGMA, no queries otherwise). When it did, the
@@ -36,10 +37,12 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/dayreport"
+	"github.com/seletz/total-recall/internal/handoff"
 	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tui/activity"
@@ -47,6 +50,7 @@ import (
 	"github.com/seletz/total-recall/internal/tui/chart"
 	"github.com/seletz/total-recall/internal/tui/configview"
 	"github.com/seletz/total-recall/internal/tui/dayview"
+	"github.com/seletz/total-recall/internal/tui/handoffview"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/memtab"
 	"github.com/seletz/total-recall/internal/tui/memview"
@@ -215,6 +219,13 @@ type Focused interface {
 	Focused() bool
 }
 
+// droppable is implemented by views whose footer holds more than a narrow
+// window takes: the hints it can do without, the first to go first. Their
+// keys work and the help lists them.
+type droppable interface {
+	Droppable() []key.Binding
+}
+
 // New builds the app for opts.
 func New(opts Options) (App, error) {
 	opts.defaults()
@@ -267,8 +278,8 @@ func New(opts Options) (App, error) {
 	}
 	attach := attview.New(attview.Options{Loader: attLoader, Location: opts.Location, External: &attview.SystemViewer{}, Keys: opts.Keys, Images: opts.Images})
 	a := App{opts: opts, views: views, active: active, detail: detail, memory: memview.New(memLoader, opts.Location, opts.Keys), attach: attach,
-		keys: newKeyMap(opts.Keys), th: theme.New(true), stale: make([]bool, len(views)+4), updated: opts.Now(),
-		day: dayview.New(dayOptions(opts, colors)), colors: colors, tenants: tenants, harnesses: harnesses}
+		keys: newKeyMap(opts.Keys), th: theme.New(true), stale: make([]bool, len(views)+5), updated: opts.Now(),
+		day: dayview.New(dayOptions(opts, colors)), handoff: handoffview.New(handoffOptions(opts, opts.Config)), colors: colors, tenants: tenants, harnesses: harnesses}
 	if opts.Store != nil {
 		// The baseline of the change check is taken before the views load
 		// for the first time, so nothing written in between is missed.
@@ -305,6 +316,19 @@ func memtabOptions(opts Options) memtab.Options {
 		mo.Source = opts.Store
 	}
 	return mo
+}
+
+// handoffOptions is what the handoff view gets from the app options and the
+// configuration. Without a configuration the default rules mask the texts.
+func handoffOptions(opts Options, cfg *config.Config) handoffview.Options {
+	ho := handoffview.Options{Source: opts.Store, Resolver: opts.Projects, Home: opts.Home, Location: opts.Location, Keys: opts.Keys}
+	if cfg == nil {
+		ho.Redact, ho.RedactErr = handoff.Redactor(true, nil, nil)
+		return ho
+	}
+	ho.DB = cfg.DB
+	ho.Redact, ho.RedactErr = handoff.Redactor(cfg.Redact.Enabled, cfg.Redact.ExtraPatterns, cfg.Redact.Allow)
+	return ho
 }
 
 // searchOptions is what the search view gets from the app options. A nil

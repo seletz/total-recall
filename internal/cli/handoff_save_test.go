@@ -81,31 +81,6 @@ func TestHandoffSave(t *testing.T) {
 	}
 }
 
-func TestHandoffDirName(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct{ project, tenant, want string }{
-		{"kompass", "", "kompass"},
-		{"kompass", "acme", "kompass@acme"},
-		{"mein projekt", "", "mein projekt"},
-	} {
-		if got := handoffDirName(tt.project, tt.tenant); got != tt.want {
-			t.Errorf("%q %q: %q, want %q", tt.project, tt.tenant, got, tt.want)
-		}
-	}
-	// Names that are no single, visible file name stay below handoff/ and apart.
-	seen := map[string]string{}
-	for _, p := range []string{"a/b", `a\b`, "a_b", "..", ".", ".hidden", "../../etc"} {
-		got := handoffDirName(p, "")
-		if got == "" || strings.ContainsAny(got, `/\`) || strings.HasPrefix(got, ".") {
-			t.Errorf("%q: unsafe name %q", p, got)
-		}
-		if o, ok := seen[got]; ok {
-			t.Errorf("%q and %q share %q", p, o, got)
-		}
-		seen[got] = p
-	}
-}
-
 func gitRun(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=mara", "-c", "user.email=mara@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)

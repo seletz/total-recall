@@ -1,4 +1,4 @@
-package cli
+package handoff
 
 import (
 	"context"
@@ -16,24 +16,89 @@ import (
 	"unicode"
 
 	"github.com/seletz/total-recall/internal/gitinfo"
+	"github.com/seletz/total-recall/internal/redact"
 )
 
-// handoffFile is the name of the file --save writes. Vibe reads it from a
+// ErrTarget: a handoff is not written to the path; the message says why.
+var ErrTarget = errors.New("the handoff is not written there")
+
+type targetError string
+
+func (e targetError) Error() string        { return string(e) }
+func (e targetError) Is(target error) bool { return target == ErrTarget }
+
+func targetf(format string, args ...any) error { return targetError(fmt.Sprintf(format, args...)) }
+
+// Redactor masks texts of the archive again on the way out, with the rules
+// of the configuration as they are now; nil when masking is off.
+func Redactor(enabled bool, extraPatterns, allow []string) (func(string) string, error) {
+	if !enabled {
+		return nil, nil
+	}
+	r, err := redact.New(redact.Options{ExtraPatterns: extraPatterns, Allow: allow})
+	if err != nil {
+		return nil, err
+	}
+	return r.Text, nil
+}
+
+// SavePath is the file Save writes: handoff/<project>/AGENTS.md next to the
+// archive db, for a chosen tenant handoff/<project>@<tenant>/.
+func SavePath(db string, h *Handoff) string {
+	tenant := ""
+	if h.TenantChosen {
+		tenant = h.Tenant
+	}
+	return filepath.Join(filepath.Dir(db), "handoff", DirName(h.Project, tenant), FileName)
+}
+
+// Save writes doc to SavePath, which must be absolute, under the rules of
+// CheckTarget, with mode 0600 and folders of mode 0700, and returns the path.
+func Save(ctx context.Context, db string, h *Handoff, doc string) (string, error) {
+	file := SavePath(db, h)
+	if err := CheckTarget(ctx, file); err != nil {
+		return "", err
+	}
+	if err := Write(file, doc); err != nil {
+		return "", err
+	}
+	// The folders may be older than this run, with other rights.
+	for _, dir := range []string{filepath.Dir(file), filepath.Dir(filepath.Dir(file))} {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return "", err
+		}
+	}
+	return file, nil
+}
+
+// WiringLines are the lines of Wiring alone, as they go into the file or
+// the shell of the harness.
+func WiringLines(harness, file string) string {
+	var b strings.Builder
+	for _, l := range strings.Split(Wiring(harness, file), "\n") {
+		if rest, ok := strings.CutPrefix(l, "    "); ok {
+			b.WriteString(rest + "\n")
+		}
+	}
+	return b.String()
+}
+
+// FileName is the name of the file Save writes. Vibe reads it from a
 // directory added with --add-dir only under this name.
-const handoffFile = "AGENTS.md"
+const FileName = "AGENTS.md"
 
-// handoffMark starts every handoff document; a file that starts otherwise
+// mark starts every handoff document; a file that starts otherwise
 // is somebody else's and is not replaced.
-const handoffMark = "# Handoff: "
+const mark = "# Handoff: "
 
-// handoffHarnesses are the values of --harness.
-var handoffHarnesses = []string{"crush", "opencode", "vibe", "claude"}
+// Harnesses are the targets Wiring knows, the values of --harness.
+var Harnesses = []string{"crush", "opencode", "vibe", "claude"}
 
-// handoffDirName is the folder of a project below handoff/. A chosen tenant
+// DirName is the folder of a project below handoff/. A chosen tenant
 // has a folder of its own, so that the file of one tenant never turns into
 // the one of another. A name that is no plain file name is made one, with a
 // hash that keeps different names apart.
-func handoffDirName(project, tenant string) string {
+func DirName(project, tenant string) string {
 	clean := func(s string) string {
 		out := strings.Map(func(r rune) rune {
 			if r == '/' || r == '\\' || r == '@' || r == ':' || unicode.IsControl(r) {
@@ -59,10 +124,10 @@ func handoffDirName(project, tenant string) string {
 	return clean(project) + "@" + clean(tenant)
 }
 
-// checkHandoffTarget refuses a path a handoff must not be written to: in a
+// CheckTarget refuses a path a handoff must not be written to: in a
 // git repository a file git does not ignore there, and anywhere a file that
 // is not an earlier handoff. path is absolute; nothing is changed.
-func checkHandoffTarget(ctx context.Context, path string) error {
+func CheckTarget(ctx context.Context, path string) error {
 	if err := checkIgnored(ctx, path); err != nil {
 		return err
 	}
@@ -74,20 +139,20 @@ func checkHandoffTarget(ctx context.Context, path string) error {
 		return err
 	}
 	if !fi.Mode().IsRegular() {
-		return usagef("%s is not a regular file", path)
+		return targetf("%s is not a regular file", path)
 	}
 	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	head := make([]byte, len(handoffMark))
+	head := make([]byte, len(mark))
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return err
 	}
-	if n > 0 && string(head[:n]) != handoffMark {
-		return usagef("%s exists and is not a handoff; it is not replaced", path)
+	if n > 0 && string(head[:n]) != mark {
+		return targetf("%s exists and is not a handoff; it is not replaced", path)
 	}
 	return nil
 }
@@ -116,7 +181,7 @@ func checkIgnored(ctx context.Context, path string) error {
 	if err != nil {
 		for d := dir; ; d = filepath.Dir(d) {
 			if _, serr := os.Lstat(filepath.Join(d, ".git")); serr == nil {
-				return usagef("%s is in a git repository, and git cannot tell whether it is ignored: %v", path, err)
+				return targetf("%s is in a git repository, and git cannot tell whether it is ignored: %v", path, err)
 			}
 			if filepath.Dir(d) == d {
 				return nil
@@ -124,15 +189,15 @@ func checkIgnored(ctx context.Context, path string) error {
 		}
 	}
 	if inside != "true" {
-		return usagef("%s is inside the git directory of a repository", path)
+		return targetf("%s is inside the git directory of a repository", path)
 	}
 	_, err = gitAt(ctx, dir, "check-ignore", "-q", "--", filepath.Join(dir, rest))
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 1 {
-		return usagef("%s is in a git repository that does not ignore it; the handoff quotes sessions and must not be committed", path)
+		return targetf("%s is in a git repository that does not ignore it; the handoff quotes sessions and must not be committed", path)
 	}
 	if err != nil {
-		return usagef("%s: git check-ignore: %v", path, err)
+		return targetf("%s: git check-ignore: %v", path, err)
 	}
 	return nil
 }
@@ -150,8 +215,8 @@ func gitAt(ctx context.Context, dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// writeHandoff puts doc at path with mode 0600, in one step.
-func writeHandoff(path, doc string) (err error) {
+// Write puts doc at path with mode 0600, in one step.
+func Write(path, doc string) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -171,9 +236,9 @@ func writeHandoff(path, doc string) (err error) {
 	return os.Rename(f.Name(), path)
 }
 
-// handoffWiring are the lines that make a harness read the file. They are
+// Wiring are the lines that make a harness read the file. They are
 // printed, never written: total-recall changes no file of a harness.
-func handoffWiring(harness, file string) string {
+func Wiring(harness, file string) string {
 	quoted := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	switch harness {
 	case "crush":
