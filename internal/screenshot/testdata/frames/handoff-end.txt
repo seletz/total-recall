@@ -1,0 +1,36 @@
+ total-recall          updated 10:00:00            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Handoff: wetterwarte                                                                               4609 of 16384 bytes
+ tenant: globex   notes about you: off   harness: -
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ In the latest 10 sessions, subagents included.
+
+ • 8× sensor/dewpoint_test.go
+ • 8× web/chart.go
+ • 1× cmd/export.go
+ • 1× grafana/wetter.json
+ • 1× sensor/rain.go
+
+ Commands run most (2 of 2)
+
+ In the latest 10 sessions, subagents included.
+
+ • 14× curl -s localhost:8080/api/latest
+ • 9× go test ./...
+
+ Branches and references
+
+ In the latest 10 sessions, subagents included.
+
+ • Branches: main
+ • Issues and pull requests named: #239, mara/wetterwarte#238
+
+ Read on
+
+ The archive answers follow-up questions; add --json to parse the output:
+
+ • total-recall show crush:c4a1c003-0003-4000-8000-000000000003 reads a session, total-recall show ID any other.
+ • total-recall search WORDS --project wetterwarte finds messages, total-recall search WORDS --project wetterwarte --
+ type memory notes.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ c/y copy • s save • C harness • u notes about you • ↑/↓ scroll • esc back • 1 search • 2 stats • ? help • q quit

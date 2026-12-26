@@ -33,4 +33,4 @@ Drei Etappen von 14, 17 und 19 km. Am dritten Tag lohnt der frühe Start, Alpirs
 
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • esc back • 1 search • 2 stats • ? help • q quit
+ ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • h handoff • esc back • 2 stats • ? help • q quit

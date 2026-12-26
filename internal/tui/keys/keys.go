@@ -35,6 +35,7 @@ const (
 	Activity Context = "activity"
 	Day      Context = "day"
 	Config   Context = "config"
+	Handoff  Context = "handoff"
 )
 
 // Action is one key-bound action.
@@ -46,7 +47,18 @@ type Action struct {
 	Keys []string
 	// Help is the description in the footer and the help overlay.
 	Help string
+	// Yields marks a default added after [keys] tables existed: where one
+	// of its keys is taken by a key the user set, the user's wins and the
+	// action loses that key instead of a conflict (see Resolve, Yielded).
+	Yields bool
 }
+
+// Yield is a default key an action lost to a key the user set.
+type Yield struct{ Action, Key, TakenBy string }
+
+// unbound marks the key of an action without one: no keyboard sends it, a
+// click on the footer hint does (see Binding and Press).
+const unbound = "unbound:"
 
 // Action names: the keys of the [keys] table, prefixed with their context.
 const (
@@ -102,6 +114,7 @@ const (
 	SessionCopy     = "session_copy"
 	SessionAttach   = "session_attach"
 	SessionMemory   = "session_memory"
+	SessionHandoff  = "session_handoff"
 
 	MemoryUp       = "memory_up"
 	MemoryDown     = "memory_down"
@@ -112,6 +125,20 @@ const (
 	MemoryBase     = "memory_base"
 	MemoryTimeline = "memory_timeline"
 	MemoryTenant   = "memory_tenant"
+	MemoryHandoff  = "memory_handoff"
+
+	HandoffUp       = "handoff_up"
+	HandoffDown     = "handoff_down"
+	HandoffPageUp   = "handoff_page_up"
+	HandoffPageDown = "handoff_page_down"
+	HandoffTop      = "handoff_top"
+	HandoffBottom   = "handoff_bottom"
+	HandoffCopy     = "handoff_copy"
+	HandoffSave     = "handoff_save"
+	HandoffHarness  = "handoff_harness"
+	HandoffLines    = "handoff_lines"
+	HandoffTenant   = "handoff_tenant"
+	HandoffUser     = "handoff_user"
 
 	AttachPrev     = "attach_prev"
 	AttachNext     = "attach_next"
@@ -187,137 +214,152 @@ const (
 
 // Actions is the catalogue, in the order of the docs and of `config show`.
 var Actions = []Action{
-	{GlobalSearch, Global, []string{"1"}, "search"},
-	{GlobalStats, Global, []string{"2"}, "stats"},
-	{GlobalActivity, Global, []string{"3"}, "activity"},
-	{GlobalHelp, Global, []string{"?"}, "help"},
-	{GlobalBack, Global, []string{"esc"}, "back"},
-	{GlobalQuit, Global, []string{"q"}, "quit"},
-	{GlobalReload, Global, []string{"R"}, "reload"},
-	{GlobalConfig, Global, []string{"4"}, "config"},
-	{GlobalMemory, Global, []string{"5"}, "memory"},
+	{GlobalSearch, Global, []string{"1"}, "search", false},
+	{GlobalStats, Global, []string{"2"}, "stats", false},
+	{GlobalActivity, Global, []string{"3"}, "activity", false},
+	{GlobalHelp, Global, []string{"?"}, "help", false},
+	{GlobalBack, Global, []string{"esc"}, "back", false},
+	{GlobalQuit, Global, []string{"q"}, "quit", false},
+	{GlobalReload, Global, []string{"R"}, "reload", false},
+	{GlobalConfig, Global, []string{"4"}, "config", false},
+	{GlobalMemory, Global, []string{"5"}, "memory", false},
 
-	{SearchFocus, Search, []string{"tab", "shift+tab"}, "input ↔ list"},
-	{SearchOpen, Search, []string{"enter"}, "open"},
-	{SearchUp, Search, []string{"up", "k"}, "up"},
-	{SearchDown, Search, []string{"down", "j"}, "down"},
-	{SearchActor, Search, []string{"a"}, "actor"},
-	{SearchTime, Search, []string{"t"}, "time"},
-	{SearchRepo, Search, []string{"r"}, "repo"},
-	{SearchRaw, Search, []string{"ctrl+r"}, "raw fts"},
-	{SearchTypeEvent, Search, []string{"e"}, "events"},
-	{SearchTypeSession, Search, []string{"s"}, "sessions"},
-	{SearchTypeMemory, Search, []string{"m"}, "memory"},
-	{SearchTypeInput, Search, []string{"u"}, "your input"},
-	{SearchTypeAnswer, Search, []string{"g"}, "answers"},
-	{SearchTypeToolCall, Search, []string{"c"}, "tool calls"},
-	{SearchTypeToolResult, Search, []string{"o"}, "tool results"},
-	{SearchTypeImage, Search, []string{"I"}, "images"},
-	{SearchTypeDocument, Search, []string{"D"}, "documents"},
-	{SearchTypeFile, Search, []string{"f"}, "files"},
-	{SearchPin, Search, []string{"p"}, "pin project of hit"},
-	{SearchProject, Search, []string{"P"}, "choose project"},
-	{SearchAttach, Search, []string{"v"}, "view attachments"},
-	{SearchHasAttach, Search, []string{"i"}, "attached"},
-	{SearchHost, Search, []string{"H"}, "host (pool archive)"},
-	{SearchTenant, Search, []string{"T"}, "tenant"},
-	{SearchHarness, Search, []string{"C"}, "harness filter"},
+	{SearchFocus, Search, []string{"tab", "shift+tab"}, "input ↔ list", false},
+	{SearchOpen, Search, []string{"enter"}, "open", false},
+	{SearchUp, Search, []string{"up", "k"}, "up", false},
+	{SearchDown, Search, []string{"down", "j"}, "down", false},
+	{SearchActor, Search, []string{"a"}, "actor", false},
+	{SearchTime, Search, []string{"t"}, "time", false},
+	{SearchRepo, Search, []string{"r"}, "repo", false},
+	{SearchRaw, Search, []string{"ctrl+r"}, "raw fts", false},
+	{SearchTypeEvent, Search, []string{"e"}, "events", false},
+	{SearchTypeSession, Search, []string{"s"}, "sessions", false},
+	{SearchTypeMemory, Search, []string{"m"}, "memory", false},
+	{SearchTypeInput, Search, []string{"u"}, "your input", false},
+	{SearchTypeAnswer, Search, []string{"g"}, "answers", false},
+	{SearchTypeToolCall, Search, []string{"c"}, "tool calls", false},
+	{SearchTypeToolResult, Search, []string{"o"}, "tool results", false},
+	{SearchTypeImage, Search, []string{"I"}, "images", false},
+	{SearchTypeDocument, Search, []string{"D"}, "documents", false},
+	{SearchTypeFile, Search, []string{"f"}, "files", false},
+	{SearchPin, Search, []string{"p"}, "pin project of hit", false},
+	{SearchProject, Search, []string{"P"}, "choose project", false},
+	{SearchAttach, Search, []string{"v"}, "view attachments", false},
+	{SearchHasAttach, Search, []string{"i"}, "attached", false},
+	{SearchHost, Search, []string{"H"}, "host (pool archive)", false},
+	{SearchTenant, Search, []string{"T"}, "tenant", false},
+	{SearchHarness, Search, []string{"C"}, "harness filter", false},
 
-	{SessionUp, Session, []string{"up", "k"}, "up"},
-	{SessionDown, Session, []string{"down", "j"}, "down"},
-	{SessionPageUp, Session, []string{"b", "pgup"}, "page up"},
-	{SessionPageDown, Session, []string{"f", "pgdown", "space"}, "page down"},
-	{SessionHalfUp, Session, []string{"u", "ctrl+u"}, "½ page up"},
-	{SessionHalfDown, Session, []string{"d", "ctrl+d"}, "½ page down"},
-	{SessionTop, Session, []string{"g", "home"}, "top"},
-	{SessionBottom, Session, []string{"G", "end"}, "bottom"},
-	{SessionNext, Session, []string{"n"}, "next hit"},
-	{SessionPrev, Session, []string{"N"}, "previous hit"},
-	{SessionTools, Session, []string{"T"}, "tools"},
-	{SessionCopy, Session, []string{"y"}, "copy id"},
-	{SessionAttach, Session, []string{"v"}, "view attachments"},
-	{SessionMemory, Session, []string{"M"}, "memory"},
+	{SessionUp, Session, []string{"up", "k"}, "up", false},
+	{SessionDown, Session, []string{"down", "j"}, "down", false},
+	{SessionPageUp, Session, []string{"b", "pgup"}, "page up", false},
+	{SessionPageDown, Session, []string{"f", "pgdown", "space"}, "page down", false},
+	{SessionHalfUp, Session, []string{"u", "ctrl+u"}, "½ page up", false},
+	{SessionHalfDown, Session, []string{"d", "ctrl+d"}, "½ page down", false},
+	{SessionTop, Session, []string{"g", "home"}, "top", false},
+	{SessionBottom, Session, []string{"G", "end"}, "bottom", false},
+	{SessionNext, Session, []string{"n"}, "next hit", false},
+	{SessionPrev, Session, []string{"N"}, "previous hit", false},
+	{SessionTools, Session, []string{"T"}, "tools", false},
+	{SessionCopy, Session, []string{"y"}, "copy id", false},
+	{SessionAttach, Session, []string{"v"}, "view attachments", false},
+	{SessionMemory, Session, []string{"M"}, "memory", false},
+	{SessionHandoff, Session, []string{"h"}, "handoff", true},
 
-	{MemoryUp, Memory, []string{"up", "k"}, "up"},
-	{MemoryDown, Memory, []string{"down", "j"}, "down"},
-	{MemoryOpen, Memory, []string{"enter"}, "history of file"},
-	{MemoryPageUp, Memory, []string{"b", "pgup"}, "page up"},
-	{MemoryPageDown, Memory, []string{"f", "pgdown", "space"}, "page down"},
-	{MemoryDiff, Memory, []string{"d"}, "diff"},
-	{MemoryBase, Memory, []string{"c"}, "compare"},
-	{MemoryTimeline, Memory, []string{"t"}, "timeline"},
-	{MemoryTenant, Memory, []string{"T"}, "tenant (list)"},
+	{MemoryUp, Memory, []string{"up", "k"}, "up", false},
+	{MemoryDown, Memory, []string{"down", "j"}, "down", false},
+	{MemoryOpen, Memory, []string{"enter"}, "history of file", false},
+	{MemoryPageUp, Memory, []string{"b", "pgup"}, "page up", false},
+	{MemoryPageDown, Memory, []string{"f", "pgdown", "space"}, "page down", false},
+	{MemoryDiff, Memory, []string{"d"}, "diff", false},
+	{MemoryBase, Memory, []string{"c"}, "compare", false},
+	{MemoryTimeline, Memory, []string{"t"}, "timeline", false},
+	{MemoryTenant, Memory, []string{"T"}, "tenant (list)", false},
+	{MemoryHandoff, Memory, []string{"h"}, "handoff (list)", true},
 
-	{AttachPrev, Attach, []string{"left", "p"}, "previous attachment"},
-	{AttachNext, Attach, []string{"right", "n"}, "next attachment"},
-	{AttachUp, Attach, []string{"up", "k"}, "scroll up"},
-	{AttachDown, Attach, []string{"down", "j"}, "scroll down"},
-	{AttachPageUp, Attach, []string{"b", "pgup"}, "page up"},
-	{AttachPageDown, Attach, []string{"f", "pgdown", "space"}, "page down"},
-	{AttachOpen, Attach, []string{"o", "enter"}, "open externally"},
+	{AttachPrev, Attach, []string{"left", "p"}, "previous attachment", false},
+	{AttachNext, Attach, []string{"right", "n"}, "next attachment", false},
+	{AttachUp, Attach, []string{"up", "k"}, "scroll up", false},
+	{AttachDown, Attach, []string{"down", "j"}, "scroll down", false},
+	{AttachPageUp, Attach, []string{"b", "pgup"}, "page up", false},
+	{AttachPageDown, Attach, []string{"f", "pgdown", "space"}, "page down", false},
+	{AttachOpen, Attach, []string{"o", "enter"}, "open externally", false},
 
-	{StatsDays, Stats, []string{"d"}, "days"},
-	{StatsWeeks, Stats, []string{"w"}, "weeks"},
-	{StatsMonths, Stats, []string{"m"}, "months"},
-	{StatsProject, Stats, []string{"p"}, "by project"},
-	{StatsAgent, Stats, []string{"a"}, "by agent"},
-	{StatsDirectory, Stats, []string{"v"}, "by directory"},
-	{StatsEarlier, Stats, []string{"left", ",", "["}, "earlier"},
-	{StatsLater, Stats, []string{"right", ".", "]"}, "later"},
-	{StatsZoomOut, Stats, []string{"-"}, "zoom out"},
-	{StatsZoomIn, Stats, []string{"+", "="}, "zoom in"},
-	{StatsMetric, Stats, []string{"e"}, "metric"},
-	{StatsHeatmap, Stats, []string{"h"}, "heatmap"},
-	{StatsGraphics, Stats, []string{"g"}, "graphics"},
-	{StatsHost, Stats, []string{"o"}, "by host (pool archive)"},
-	{StatsTenant, Stats, []string{"t"}, "by tenant"},
-	{StatsTenantSel, Stats, []string{"T"}, "tenant filter"},
-	{StatsHarness, Stats, []string{"C"}, "harness filter"},
+	{StatsDays, Stats, []string{"d"}, "days", false},
+	{StatsWeeks, Stats, []string{"w"}, "weeks", false},
+	{StatsMonths, Stats, []string{"m"}, "months", false},
+	{StatsProject, Stats, []string{"p"}, "by project", false},
+	{StatsAgent, Stats, []string{"a"}, "by agent", false},
+	{StatsDirectory, Stats, []string{"v"}, "by directory", false},
+	{StatsEarlier, Stats, []string{"left", ",", "["}, "earlier", false},
+	{StatsLater, Stats, []string{"right", ".", "]"}, "later", false},
+	{StatsZoomOut, Stats, []string{"-"}, "zoom out", false},
+	{StatsZoomIn, Stats, []string{"+", "="}, "zoom in", false},
+	{StatsMetric, Stats, []string{"e"}, "metric", false},
+	{StatsHeatmap, Stats, []string{"h"}, "heatmap", false},
+	{StatsGraphics, Stats, []string{"g"}, "graphics", false},
+	{StatsHost, Stats, []string{"o"}, "by host (pool archive)", false},
+	{StatsTenant, Stats, []string{"t"}, "by tenant", false},
+	{StatsTenantSel, Stats, []string{"T"}, "tenant filter", false},
+	{StatsHarness, Stats, []string{"C"}, "harness filter", false},
 
-	{ActivityDay, Activity, []string{"d"}, "one day"},
-	{ActivityWeek, Activity, []string{"w"}, "one week"},
-	{ActivityMonth, Activity, []string{"m"}, "one month"},
-	{ActivityEarlier, Activity, []string{"left", ",", "["}, "earlier"},
-	{ActivityLater, Activity, []string{"right", ".", "]"}, "later"},
-	{ActivityCurrent, Activity, []string{"c"}, "this day/week/month"},
-	{ActivityLast, Activity, []string{"l"}, "last day/week/month"},
-	{ActivityHuman, Activity, []string{"h"}, "human/all events"},
-	{ActivityFigures, Activity, []string{"s"}, "summary figures"},
-	{ActivityProjects, Activity, []string{"p"}, "by project"},
-	{ActivityOrder, Activity, []string{"o"}, "newest top/bottom"},
-	{ActivityUp, Activity, []string{"up", "k"}, "row above (scroll)"},
-	{ActivityDown, Activity, []string{"down", "j"}, "row below (scroll)"},
-	{ActivitySelUp, Activity, []string{"K", "shift+up"}, "select day above"},
-	{ActivitySelDown, Activity, []string{"J", "shift+down"}, "select day below"},
-	{ActivityOpen, Activity, []string{"enter"}, "open day"},
-	{ActivityHost, Activity, []string{"H"}, "host (pool archive)"},
-	{ActivityTenant, Activity, []string{"T"}, "tenant"},
-	{ActivityHarness, Activity, []string{"C"}, "harness filter"},
+	{ActivityDay, Activity, []string{"d"}, "one day", false},
+	{ActivityWeek, Activity, []string{"w"}, "one week", false},
+	{ActivityMonth, Activity, []string{"m"}, "one month", false},
+	{ActivityEarlier, Activity, []string{"left", ",", "["}, "earlier", false},
+	{ActivityLater, Activity, []string{"right", ".", "]"}, "later", false},
+	{ActivityCurrent, Activity, []string{"c"}, "this day/week/month", false},
+	{ActivityLast, Activity, []string{"l"}, "last day/week/month", false},
+	{ActivityHuman, Activity, []string{"h"}, "human/all events", false},
+	{ActivityFigures, Activity, []string{"s"}, "summary figures", false},
+	{ActivityProjects, Activity, []string{"p"}, "by project", false},
+	{ActivityOrder, Activity, []string{"o"}, "newest top/bottom", false},
+	{ActivityUp, Activity, []string{"up", "k"}, "row above (scroll)", false},
+	{ActivityDown, Activity, []string{"down", "j"}, "row below (scroll)", false},
+	{ActivitySelUp, Activity, []string{"K", "shift+up"}, "select day above", false},
+	{ActivitySelDown, Activity, []string{"J", "shift+down"}, "select day below", false},
+	{ActivityOpen, Activity, []string{"enter"}, "open day", false},
+	{ActivityHost, Activity, []string{"H"}, "host (pool archive)", false},
+	{ActivityTenant, Activity, []string{"T"}, "tenant", false},
+	{ActivityHarness, Activity, []string{"C"}, "harness filter", false},
 
-	{DayUp, Day, []string{"up", "k"}, "up"},
-	{DayDown, Day, []string{"down", "j"}, "down"},
-	{DayPrev, Day, []string{"left", ",", "["}, "previous day"},
-	{DayNext, Day, []string{"right", ".", "]"}, "next day"},
-	{DayOpen, Day, []string{"enter"}, "open session"},
-	{DayToggle, Day, []string{"space"}, "sessions"},
-	{DayHuman, Day, []string{"h"}, "human/all events"},
+	{DayUp, Day, []string{"up", "k"}, "up", false},
+	{DayDown, Day, []string{"down", "j"}, "down", false},
+	{DayPrev, Day, []string{"left", ",", "["}, "previous day", false},
+	{DayNext, Day, []string{"right", ".", "]"}, "next day", false},
+	{DayOpen, Day, []string{"enter"}, "open session", false},
+	{DayToggle, Day, []string{"space"}, "sessions", false},
+	{DayHuman, Day, []string{"h"}, "human/all events", false},
 
-	{ConfigNext, Config, []string{"tab", "right"}, "next page"},
-	{ConfigPrev, Config, []string{"shift+tab", "left"}, "previous page"},
-	{ConfigUp, Config, []string{"up", "k"}, "up"},
-	{ConfigDown, Config, []string{"down", "j"}, "down"},
-	{ConfigTop, Config, []string{"g", "home"}, "top of the list"},
-	{ConfigBottom, Config, []string{"G", "end"}, "bottom of the list"},
-	{ConfigSelect, Config, []string{"enter"}, "edit / run"},
-	{ConfigDefault, Config, []string{"d"}, "reset to default"},
-	{ConfigConfirm, Config, []string{"y"}, "confirm"},
-	{ConfigCopy, Config, []string{"c"}, "copy hook or MCP block"},
-	{ConfigEditor, Config, []string{"E"}, "open config in $EDITOR"},
-	{ConfigAdd, Config, []string{"a"}, "add"},
-	{ConfigRemove, Config, []string{"x"}, "remove"},
-	{ConfigMoveUp, Config, []string{"K"}, "move up"},
-	{ConfigMoveDn, Config, []string{"J"}, "move down"},
-	{ConfigPattern, Config, []string{"m"}, "add as pattern"},
+	{ConfigNext, Config, []string{"tab", "right"}, "next page", false},
+	{ConfigPrev, Config, []string{"shift+tab", "left"}, "previous page", false},
+	{ConfigUp, Config, []string{"up", "k"}, "up", false},
+	{ConfigDown, Config, []string{"down", "j"}, "down", false},
+	{ConfigTop, Config, []string{"g", "home"}, "top of the list", false},
+	{ConfigBottom, Config, []string{"G", "end"}, "bottom of the list", false},
+	{ConfigSelect, Config, []string{"enter"}, "edit / run", false},
+	{ConfigDefault, Config, []string{"d"}, "reset to default", false},
+	{ConfigConfirm, Config, []string{"y"}, "confirm", false},
+	{ConfigCopy, Config, []string{"c"}, "copy hook or MCP block", false},
+	{ConfigEditor, Config, []string{"E"}, "open config in $EDITOR", false},
+	{ConfigAdd, Config, []string{"a"}, "add", false},
+	{ConfigRemove, Config, []string{"x"}, "remove", false},
+	{ConfigMoveUp, Config, []string{"K"}, "move up", false},
+	{ConfigMoveDn, Config, []string{"J"}, "move down", false},
+	{ConfigPattern, Config, []string{"m"}, "add as pattern", false},
+
+	{HandoffUp, Handoff, []string{"up", "k"}, "up", true},
+	{HandoffDown, Handoff, []string{"down", "j"}, "down", true},
+	{HandoffPageUp, Handoff, []string{"b", "pgup"}, "page up", true},
+	{HandoffPageDown, Handoff, []string{"f", "pgdown", "space"}, "page down", true},
+	{HandoffTop, Handoff, []string{"g", "home"}, "top", true},
+	{HandoffBottom, Handoff, []string{"G", "end"}, "bottom", true},
+	{HandoffCopy, Handoff, []string{"c", "y"}, "copy", true},
+	{HandoffSave, Handoff, []string{"s"}, "save", true},
+	{HandoffHarness, Handoff, []string{"C"}, "harness", true},
+	{HandoffLines, Handoff, []string{"w"}, "copy lines", true},
+	{HandoffTenant, Handoff, []string{"T"}, "tenant", true},
+	{HandoffUser, Handoff, []string{"u"}, "notes about you", true},
 }
 
 // ForceQuit is the fixed binding that quits in every state, even while a
@@ -325,7 +367,7 @@ var Actions = []Action{
 var ForceQuit = key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp(Display("ctrl+c"), "quit"))
 
 // Contexts lists the contexts in catalogue order.
-var Contexts = []Context{Global, Search, Session, Memory, Attach, Stats, Activity, Day, Config}
+var Contexts = []Context{Global, Search, Session, Memory, Attach, Stats, Activity, Day, Config, Handoff}
 
 // ByContext groups the catalogue by context, keeping the order.
 func ByContext() map[Context][]Action {
@@ -393,7 +435,37 @@ func Resolve(overrides map[string][]string) (Map, error) {
 		}
 		m[name] = ks
 	}
+	for _, y := range Yielded(overrides) {
+		m[y.Action] = slices.DeleteFunc(m[y.Action], func(k string) bool { return k == y.Key })
+	}
 	return m, m.conflicts()
+}
+
+// Yielded lists the default keys the overrides take from actions that
+// yield, in catalogue order. An override that does not parse takes nothing;
+// Resolve reports it.
+func Yielded(overrides map[string][]string) []Yield {
+	var out []Yield
+	for _, a := range Actions {
+		if _, own := overrides[a.Name]; own || !a.Yields {
+			continue
+		}
+		for _, k := range a.Keys {
+			for _, other := range Actions {
+				if other.Context != a.Context && other.Context != Global {
+					continue
+				}
+				if slices.ContainsFunc(overrides[other.Name], func(r string) bool {
+					p, err := ParseKey(r)
+					return err == nil && p == k
+				}) {
+					out = append(out, Yield{a.Name, k, other.Name})
+					break
+				}
+			}
+		}
+	}
+	return out
 }
 
 // conflicts reports the first key that is bound twice within a context or
@@ -445,7 +517,12 @@ func (m Map) Keys(action string) []string {
 }
 
 // First returns the first key of an action, the one named in footer groups.
-func (m Map) First(action string) string { return m.Keys(action)[0] }
+func (m Map) First(action string) string {
+	if ks := m.Keys(action); len(ks) > 0 {
+		return ks[0]
+	}
+	return ""
+}
 
 // Binding returns the bubbles binding of an action: all its keys, the help
 // text from the catalogue with the keys as the user sees them.
@@ -455,6 +532,9 @@ func (m Map) Binding(action string) key.Binding {
 		panic("keys: unknown action " + action)
 	}
 	ks := m.Keys(action)
+	if len(ks) == 0 {
+		return key.NewBinding(key.WithKeys(unbound+action), key.WithHelp("click", a.Help))
+	}
 	shown := make([]string, len(ks))
 	for i, k := range ks {
 		shown[i] = Display(k)
@@ -467,6 +547,9 @@ func (m Map) Binding(action string) key.Binding {
 func (m Map) Group(help string, actions ...string) key.Binding {
 	var ks, shown []string
 	for _, action := range actions {
+		if m.First(action) == "" {
+			continue
+		}
 		ks = append(ks, m.Keys(action)...)
 		shown = append(shown, Display(m.First(action)))
 	}
@@ -604,6 +687,11 @@ var codes = map[string]rune{
 // character. An unknown name yields a press that matches nothing.
 func Press(name string) tea.KeyPressMsg {
 	var k tea.KeyPressMsg
+	if strings.HasPrefix(name, unbound) {
+		// Text is what String returns, which is what key.Matches compares.
+		k.Code, k.Text = tea.KeyExtended, name
+		return k
+	}
 	rest := name
 	for {
 		if r, ok := strings.CutPrefix(rest, "ctrl+"); ok {
@@ -642,6 +730,9 @@ func Press(name string) tea.KeyPressMsg {
 // group. The help text lists the display names (see Display) joined by
 // slashes; a key the text does not name is left out.
 func Shown(b key.Binding) []string {
+	if ks := b.Keys(); len(ks) == 1 && strings.HasPrefix(ks[0], unbound) {
+		return ks
+	}
 	var out []string
 	rest := b.Help().Key
 	for _, k := range b.Keys() {

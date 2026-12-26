@@ -33,4 +33,4 @@ Edited sensor/rain.go
 !go test ./sensor/...
 ok      wetterwarte/sensor    0.412s
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • esc back • 1 search • 2 stats • ? help • q quit
+ ↑/↓ scroll • n/N next/prev hit • T tools • y copy id • M memory • h handoff • esc back • 2 stats • ? help • q quit

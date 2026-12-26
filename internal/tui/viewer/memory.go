@@ -145,3 +145,10 @@ func markdown(env Env, text string, w int) (lines []string, first int) {
 func inline(s string) string {
 	return codeRe.ReplaceAllString(boldRe.ReplaceAllString(s, "$1"), "$1")
 }
+
+// Markdown is text readable in a terminal of width w, as the memory viewer
+// shows a file.
+func Markdown(env Env, text string, w int) []string {
+	lines, _ := markdown(env, text, w)
+	return lines
+}

@@ -1544,15 +1544,20 @@ func colorError(s string, err error) string {
 	return fmt.Sprintf("color %q: want a colour", s)
 }
 
-// KeyMap resolves the [keys] table against the defaults and validates it:
-// unknown actions, bad key names and conflicts are errors (see package
-// keys). Commands that do not use the key bindings never see them.
-func (c *Config) KeyMap() (keys.Map, error) {
+// KeyOverrides is the [keys] table as package keys takes it.
+func (c *Config) KeyOverrides() map[string][]string {
 	overrides := make(map[string][]string, len(c.Keys))
 	for name, l := range c.Keys {
 		overrides[name] = l
 	}
-	m, err := keys.Resolve(overrides)
+	return overrides
+}
+
+// KeyMap resolves the [keys] table against the defaults and validates it:
+// unknown actions, bad key names and conflicts are errors (see package
+// keys). Commands that do not use the key bindings never see them.
+func (c *Config) KeyMap() (keys.Map, error) {
+	m, err := keys.Resolve(c.KeyOverrides())
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
@@ -1620,9 +1625,13 @@ func (c *Config) Entries() []Entry {
 	for _, k := range fields {
 		out = append(out, Entry{Key: k.key, Value: k.format(c), Origin: c.Origin(k.key)})
 	}
+	effective, err := c.KeyMap()
 	for _, a := range keys.Actions {
 		k := "keys." + a.Name
 		ks := a.Keys
+		if err == nil {
+			ks = effective.Keys(a.Name)
+		}
 		if l, ok := c.Keys[a.Name]; ok {
 			ks = l
 		}

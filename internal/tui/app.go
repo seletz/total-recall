@@ -21,6 +21,7 @@ import (
 	"github.com/seletz/total-recall/internal/tui/chart"
 	"github.com/seletz/total-recall/internal/tui/configview"
 	"github.com/seletz/total-recall/internal/tui/dayview"
+	"github.com/seletz/total-recall/internal/tui/handoffview"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/memview"
 	"github.com/seletz/total-recall/internal/tui/search"
@@ -70,6 +71,11 @@ type App struct {
 	attach           attview.Model
 	showAttach       bool
 	attachFromDetail bool
+	// handoff is the handoff view, a layer like the detail, opened from the
+	// detail (handoffFromDetail, which Back returns to) or the memory tab.
+	handoff           handoffview.Model
+	showHandoff       bool
+	handoffFromDetail bool
 	// day is the day view, a layer like the detail, opened from the
 	// activity view. A session opened from it is shown in the detail
 	// (detailFromDay), and Back returns to the day.
@@ -106,11 +112,11 @@ type App struct {
 // Init starts every view, asks the terminal for its background colour (the
 // answer reaches every view through Update) and starts the reload cycle.
 func (a App) Init() tea.Cmd {
-	cmds := make([]tea.Cmd, 0, len(a.views)+4)
+	cmds := make([]tea.Cmd, 0, len(a.views)+5)
 	for _, v := range a.views {
 		cmds = append(cmds, v.Init())
 	}
-	return tea.Batch(append(cmds, a.detail.Init(), a.memory.Init(), a.attach.Init(), a.day.Init(), tea.RequestBackgroundColor, a.tick())...)
+	return tea.Batch(append(cmds, a.detail.Init(), a.memory.Init(), a.attach.Init(), a.day.Init(), a.handoff.Init(), tea.RequestBackgroundColor, a.tick())...)
 }
 
 // tick schedules the next change check, or nothing when the reload is off
@@ -169,7 +175,7 @@ func (a App) reopened(msg reopenMsg) (tea.Model, tea.Cmd) {
 // reload loads the view on screen again and marks every other one stale;
 // the header shows the time.
 func (a *App) reload() tea.Cmd {
-	a.stale = make([]bool, len(a.views)+4)
+	a.stale = make([]bool, len(a.views)+5)
 	for i := range a.stale {
 		a.stale[i] = true
 	}
@@ -252,6 +258,12 @@ func (a App) setHarnesses(names []string) (tea.Model, tea.Cmd) {
 // reloadCurrent reloads the view on screen (the detail while it is shown)
 // and clears its stale mark.
 func (a *App) reloadCurrent() tea.Cmd {
+	if a.showHandoff {
+		a.setStale(len(a.views)+4, false)
+		m, cmd := a.handoff.Reload()
+		a.handoff = m.(handoffview.Model)
+		return cmd
+	}
 	if a.showAttach {
 		a.setStale(len(a.views)+2, false)
 		m, cmd := a.attach.Reload()
@@ -300,6 +312,7 @@ func (a *App) show(i int) tea.Cmd {
 		leave = a.attach.Leave()
 	}
 	a.active, a.showDetail, a.showMemory, a.showAttach, a.showDay, a.detailFromDay, a.memFromDetail = i, false, false, false, false, false, false
+	a.showHandoff, a.handoffFromDetail = false, false
 	if !a.stale[i] {
 		return leave
 	}
@@ -346,6 +359,20 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.showMemory, a.showDetail = true, false
 		a.setStale(len(a.views)+1, false) // Open loads afresh
 		return a.updateMemory(msg)
+	case session.OpenHandoff:
+		return a.openProjectHandoff(msg)
+	case handoffview.Open:
+		return a.openHandoff(msg, false)
+	case handoffview.Back:
+		a.showHandoff = false
+		if a.handoffFromDetail {
+			a.handoffFromDetail, a.showDetail = false, true
+			if a.stale[len(a.views)] {
+				return a, a.reloadCurrent() // the detail went stale underneath
+			}
+			return a, nil
+		}
+		return a, a.show(a.active)
 	case session.OpenMemory:
 		return a.openProjectMemory(msg)
 	case session.OpenAttachments:
@@ -475,6 +502,7 @@ func (a App) configChanged(msg configview.Changed) (tea.Model, tea.Cmd) {
 	_, cmd := a.broadcastModel(msg)
 	cmds := []tea.Cmd{cmd, a.setProjects(cfg), a.setWork(cfg), a.setDay(cfg)}
 	a.setKeys(cfg)
+	cmds = append(cmds, a.setHandoff(cfg))
 	if wasOff && a.opts.Reload > 0 {
 		cmds = append(cmds, a.tick())
 	}
@@ -565,6 +593,20 @@ func (a *App) setDay(cfg *config.Config) tea.Cmd {
 	return cmd
 }
 
+// setHandoff hands the redaction rules and what setProjects and setKeys
+// took over to the handoff view.
+func (a *App) setHandoff(cfg *config.Config) tea.Cmd {
+	o := handoffOptions(a.opts, cfg)
+	if a.opts.Config != nil {
+		// The file goes next to the archive that is open (--db), whatever
+		// the configuration names now.
+		o.DB = a.opts.Config.DB
+	}
+	m, cmd := a.handoff.SetOptions(o)
+	a.handoff = m.(handoffview.Model)
+	return cmd
+}
+
 // keysView is a view that takes over changed key bindings itself.
 type keysView interface {
 	SetKeys(keys.Map) tea.Model
@@ -589,6 +631,7 @@ func (a *App) setKeys(cfg *config.Config) {
 	a.memory = a.memory.SetKeys(km).(memview.Model)
 	a.attach = a.attach.SetKeys(km).(attview.Model)
 	a.day = a.day.SetKeys(km).(dayview.Model)
+	a.handoff = a.handoff.SetKeys(km).(handoffview.Model)
 }
 
 // openProjectMemory opens the memory of the project of the session in the
@@ -678,6 +721,9 @@ func (a App) mouse(msg tea.MouseMsg, shift func(y int) tea.Msg) (tea.Model, tea.
 // current is the view that owns the body: the detail while it is shown,
 // else the active view.
 func (a App) current() View {
+	if a.showHandoff {
+		return a.handoff
+	}
 	if a.showAttach {
 		return a.attach
 	}
@@ -695,6 +741,9 @@ func (a App) current() View {
 
 // forward passes msg to the current view only.
 func (a App) forward(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if a.showHandoff {
+		return a.updateHandoff(msg)
+	}
 	if a.showAttach {
 		return a.updateAttach(msg)
 	}
@@ -733,6 +782,35 @@ func (a App) updateMemory(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
+// updateHandoff passes msg to the handoff view.
+func (a App) updateHandoff(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m, cmd := a.handoff.Update(msg)
+	a.handoff = m.(handoffview.Model)
+	return a, cmd
+}
+
+// openHandoff shows the handoff view above the view it was opened from.
+func (a App) openHandoff(o handoffview.Open, fromDetail bool) (tea.Model, tea.Cmd) {
+	a.showHandoff, a.handoffFromDetail = true, fromDetail
+	a.showDetail, a.showMemory, a.showDay = false, false, false
+	a.setStale(len(a.views)+4, false) // Open loads afresh
+	return a.updateHandoff(o)
+}
+
+// openProjectHandoff opens the handoff of the project of the session in the
+// detail.
+func (a App) openProjectHandoff(o session.OpenHandoff) (tea.Model, tea.Cmd) {
+	if a.opts.Store == nil {
+		return a.updateDetail(session.Notice{Text: "no database"})
+	}
+	cat, err := project.LoadCatalog(context.Background(), a.opts.Store, a.opts.Projects, a.opts.Home)
+	if err != nil {
+		return a.updateDetail(session.Notice{Text: "handoff: " + err.Error()})
+	}
+	name := cat.Name(store.ProjectRef{Key: o.Key, Dir: o.Dir, Remote: o.Remote})
+	return a.openHandoff(handoffview.Open{Project: name}, true)
+}
+
 // updateAttach passes msg to the attachment view.
 func (a App) updateAttach(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m, cmd := a.attach.Update(msg)
@@ -742,7 +820,7 @@ func (a App) updateAttach(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // broadcast passes msg to every view, the detail and the layers.
 func (a *App) broadcast(msg tea.Msg) tea.Cmd {
-	cmds := make([]tea.Cmd, len(a.views)+4)
+	cmds := make([]tea.Cmd, len(a.views)+5)
 	for i, v := range a.views {
 		m, cmd := v.Update(msg)
 		a.views = a.replace(i, m)
@@ -756,6 +834,8 @@ func (a *App) broadcast(msg tea.Msg) tea.Cmd {
 	a.attach, cmds[len(a.views)+2] = m.(attview.Model), cmd
 	m, cmd = a.day.Update(msg)
 	a.day, cmds[len(a.views)+3] = m.(dayview.Model), cmd
+	m, cmd = a.handoff.Update(msg)
+	a.handoff, cmds[len(a.views)+4] = m.(handoffview.Model), cmd
 	return tea.Batch(cmds...)
 }
 
@@ -883,6 +963,10 @@ func (a App) tabsFor(short bool) []string {
 		}
 		t := a.th.Active.Render("[" + itoa(i+1) + " " + v.Title() + "]")
 		switch {
+		case a.showHandoff && a.handoffFromDetail:
+			t += a.th.AccentText.Render(" › " + a.detail.Title() + " › " + a.handoff.Title())
+		case a.showHandoff && a.handoff.Crumb() != "":
+			t += a.th.AccentText.Render(" › " + a.handoff.Crumb())
 		case a.showAttach && a.attachFromDetail:
 			t += a.th.AccentText.Render(" › " + a.detail.Title() + " › " + a.attach.Title())
 		case a.showAttach:
@@ -964,7 +1048,12 @@ func (a App) footer() (string, []hint) {
 		bindings = append(view, bindings...)
 		// The tab keys 1/2/3 are the first to go when the line is too
 		// long: the tabs in the header are clickable, help and quit stay.
-		for _, tab := range []key.Binding{a.keys.Activity, a.keys.Search, a.keys.Stats} {
+		least := []key.Binding{a.keys.Activity, a.keys.Search, a.keys.Stats}
+		// Then what the view can do without.
+		if d, ok := a.current().(droppable); ok {
+			least = append(least, d.Droppable()...)
+		}
+		for _, tab := range least {
 			if a.footerWidth(bindings) <= a.width-1 {
 				break
 			}
