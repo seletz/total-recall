@@ -317,6 +317,7 @@ event: 2 of 3 hits, --limit 0 for all
 | `i` | nur mit Anhang | `off` → `any` → `image` → `document` → `off`; aktiv steht `attach: …` in der Eingabezeile. Siehe [Anhänge finden](#anhaenge-finden) |
 | `t` | Zeitraum (Zeit des Events) | `all` → `7d` → `30d` → `90d` → `all` |
 | `T` | Mandant | `*` (alle) → jeder Mandant des Archivs → `*`; steht als `tenant: …` in der Eingabezeile, nur auf einem [Archiv mit Mandanten](#mandanten) |
+| `C` | Harness | `*` (alle) → jede Harness des Archivs → `*`; steht als `harness: …` in der Eingabezeile, nur bei mehreren Harnesses ([Harness-Filter](#harness-filter)) |
 | `r` | Repo | Teilstring von Remote-URL, Git-Root oder Arbeitsverzeichnis. Öffnet ein Eingabefeld in der Statuszeile: ++enter++ oder ++tab++ übernimmt, ++esc++ verwirft. Leer löscht den Filter |
 | ++ctrl+r++ | Rohsyntax | FTS5-Syntax unverändert durchreichen (`AND`, `OR`, `NOT`, `"Phrase"`, `präfix*`), wie `search --raw`. Geht auch aus der Eingabe |
 
@@ -343,6 +344,7 @@ Was die TUI kann, ist auf oberster Ebene sichtbar und mit der Maus erreichbar; d
 | Suche | Filter Anhang, Rohsyntax | Element: `attach: …` und `raw` in der Eingabezeile, solange sie an sind; Fußzeile (`i`, `^r`) |
 | Suche | Projekt pinnen, Projekt wählen | Element: `project:` und `✕` in der Linie |
 | Suche | Treffer öffnen, Fokus wechseln | Element: Treffer und Vorschau; Fußzeile (`enter`, `tab/esc`) |
+| Suche, Statistik, Aktivität | Filter Harness (`C`) | Element: `harness:` mit seinem Wert, nur bei [mehreren Harnesses](#harness-filter) |
 | Session | Treffer, Tools, ID kopieren, Anhänge, Gedächtnis, zurück | Fußzeile: `n/N`, `T`, `y`, `v`, `M`, `esc` |
 | Session | Anfang, Ende, halbe Seiten (`g`, `G`, `u`, `d`) | Taste; Blättern auch mit dem Mausrad |
 | Memory | Projekt öffnen | Element: Zeile im Reiter; Fußzeile `enter` |
@@ -498,7 +500,7 @@ Zu jedem Anhang gehört der Kopf (Typ, Größe, Position unter den Anhängen, di
 
 *Statistik: gestapeltes Chart je Tag und Projekt, Kacheln mit Kennzahlen, Tabelle; kompass (blau), wetterwarte (violett) und fahrtenbuch (türkis) tragen ihre Farbe aus `[[project]]`, die übrigen Projekte die freien Reihenfarben*
 
-- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis; auf einem Archiv mit [Mandanten](#mandanten) auch `t` Mandant, dazu der Filter `tenant:`), der aktive Wert in Klammern. Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`, `vibe main`, `vibe subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md), [OpenCode](../how-to/26-opencode-anbinden.md) oder [Vibe](../how-to/29-vibe-anbinden.md#6-auswerten) als eigene Reihe da.
+- **Umschalter** oben: Periode (`d` Tage, `w` Wochen, `m` Monate) und Dimension (`p` Projekt, `a` Agent, `v` Verzeichnis; auf einem Archiv mit [Mandanten](#mandanten) auch `t` Mandant, dazu der Filter `tenant:`), der aktive Wert in Klammern. Bei mehreren Harnesses dazu der Filter [`harness:`](#harness-filter). Rechts der gezeigte Zeitraum. Die Dimension Agent trennt je Harness Hauptsessions und Subagenten (`claude main`, `claude subagent`, `crush main`, `crush subagent`, `opencode main`, `opencode subagent`, `vibe main`, `vibe subagent`); so steht jede weitere Harness wie [Crush](../how-to/25-crush-anbinden.md), [OpenCode](../how-to/26-opencode-anbinden.md) oder [Vibe](../how-to/29-vibe-anbinden.md#6-auswerten) als eigene Reihe da.
 
 ![Statistik je Agent: Hauptsessions und Subagenten je Harness, claude, crush und opencode getrennt](../assets/screenshots/stats-agent.png)
 
@@ -777,6 +779,101 @@ DATE        DAY  FIRST  LAST   SPAN   DIFF    HOLIDAY
 total: 4 days with activity, 4h44m · target 32h00m (4 workdays × 8h00m) · balance -27h16m · 1 holiday
 ```
 
+## Harness-Filter { #harness-filter }
+
+Stehen im Archiv Sessions mehrerer Harnesses (Claude Code, [Crush](../how-to/25-crush-anbinden.md), [OpenCode](../how-to/26-opencode-anbinden.md), [Cowork](../how-to/27-cowork-einlesen.md), [Vibe](../how-to/29-vibe-anbinden.md), [claude.ai](../how-to/28-claude-ai-export.md)), filtern Suche, Statistik und Aktivität nach einer davon (seit v1.20.0). Mit nur einer Harness erscheint der Filter nicht; kommt die zweite dazu, erscheint er mit dem nächsten [Neuladen](#neuladen).
+
+**Bedienung.** `C` oder ein Klick auf den Filter `harness:` schaltet weiter: `*` (alle) → jede Harness des Archivs, alphabetisch (`claude`, `claude-ai`, `cowork`, `crush`, `opencode`, `vibe`) → `*`. In der Suche gilt die Taste in der Trefferliste (in der Eingabe wäre `C` Suchtext), ein Klick geht auch aus der Eingabe. Jede Ansicht hat ihren eigenen Filter; er wirkt zusammen mit den Filtern [Mandant](#mandanten) und [Host](#hosts). Ist die Zeile von Statistik oder Aktivität zu schmal, erscheint `harness: *` nicht (die Taste wirkt trotzdem); eine gewählte Harness steht immer da und zusätzlich in der Statuszeile (`· harness crush`). Die Taste ist über [`[keys]`](#tastenbelegung-anpassen) änderbar (`search_harness`, `stats_harness`, `activity_harness`).
+
+**Suche.** Der Filter gilt für alle Typen, auch für `memory`.
+
+![Suche mit Harness-Filter auf crush](../assets/screenshots/search-harness.png)
+
+*Suche mit Harness-Filter (`C` oder Klick auf `harness`): nur Treffer in Sessions von Crush*
+
+Auf der Kommandozeile [`search --harness`](10-befehle.md#search) (ebenso [`sessions --harness`](10-befehle.md#sessions)), Demo-Archiv:
+
+```sh
+total-recall search Regensensor --harness crush --limit 2
+```
+
+```text
+2026-10-27 20:10  Regensensor kalibrieren  mara/wetterwarte  crush:c4a1a001-0001-4000-8000-000000000001  [human]
+    Der [Regensensor] auf dem Dach meldet bei Sonne 0,2 mm. Kalibriere den Nullpunkt.
+2026-10-30 21:02  Grafana-Panel für Niederschlag  mara/wetterwarte  crush:c4a1c003-0003-4000-8000-000000000003  [agent]
+    Das Panel ist drin; der [Regensensor] vom Dach steht jetzt bei 0,0 mm, wenn es…
+```
+
+**Statistik.** Chart, Tabelle, Kacheln und Heatmap zählen nur die Sessions der Harness, in jeder Dimension. Die Harnesses zusammen ergeben die Zahlen ohne Filter.
+
+![Statistik gefiltert auf crush](../assets/screenshots/stats-harness.png)
+
+*Statistik gefiltert auf Crush (`C` oder Klick auf den Wert von `harness:`)*
+
+Auf der Kommandozeile [`stats --harness`](10-befehle.md#stats-period), dieselben Zahlen wie die Kacheln:
+
+```sh
+total-recall stats --period month --by project --harness crush --since 2026-10-05 --until 2026-11-01
+```
+
+```text
+PERIOD   KEY          SESSIONS  HUMAN  AGENT
+2026-10  wetterwarte  4         6      15
+total    wetterwarte  4         6      15
+total    *            4         6      15
+```
+
+**Aktivität und Tagesansicht.** Die Tage zeigen nur die Events der Sessions dieser Harness: erste und letzte Aktivität, Spanne, Woche und Kennzahlen.
+
+![Aktivität gefiltert auf crush](../assets/screenshots/activity-harness.png)
+
+*Aktivität gefiltert auf Crush (`C` oder Klick auf `harness:`)*
+
+++enter++ auf einem Tag öffnet die [Tagesansicht](#tagesansicht) mit diesem Filter; die Titelzeile nennt ihn. Blöcke, Projekte, Kategorien und die gebuchte Zeit zählen nur die Sessions der Harness. Die Zeit wird erst gefiltert und dann gerechnet (wie beim Mandanten), Lücken zu Nachrichten in anderen Harnesses zählen nicht; die Zeiten je Harness ergeben darum nicht die Zeit ohne Filter.
+
+![Tagesansicht mit Harness-Filter](../assets/screenshots/day-harness.png)
+
+*Tagesansicht mit dem Filter der Aktivität: nur die Sessions von Crush*
+
+Auf der Kommandozeile liefern [`stats --workday --harness`](10-befehle.md#stats-workday) und [`stats --worktime --harness`](10-befehle.md#stats-worktime) dieselben Zahlen:
+
+```sh
+total-recall stats --workday --harness crush --since 2026-10-26 --until 2026-11-01
+```
+
+```text
+2026-10-26 04:00 – 2026-11-02 03:59 (Europe/Berlin, day starts 04:00, human events of harness crush only)
+core hours 09:00-17:00, target 8h00m per workday, holidays Baden-Württemberg
+
+DATE        DAY  FIRST  LAST   SPAN  DIFF    HOLIDAY
+2026-10-26  Mon  -      -      -     -       -
+2026-10-27  Tue  20:10  20:15  5m    -7h54m  -
+2026-10-28  Wed  -      -      -     -       -
+2026-10-29  Thu  21:20  21:30  10m   -7h50m  -
+2026-10-30  Fri  21:00  21:00  0s    -8h00m  -
+2026-10-31  Sat  -      -      -     -       -
+2026-11-01  Sun  -      -      -     -       Allerheiligen
+
+total: 3 days with activity, 15m · target 40h00m (5 workdays × 8h00m) · balance -39h44m · 1 holiday
+```
+
+```sh
+total-recall stats --worktime --harness crush --since 2026-10-27 --until 2026-10-27
+```
+
+```text
+2026-10-27 04:00 – 2026-10-28 03:59 (Europe/Berlin, day starts 04:00, human events of harness crush only)
+gaps up to 20m count in full, longer ones 3m · rounded up to 15m per category and day · holidays Baden-Württemberg
+a lower bound: meetings and work without an agent leave no messages
+
+DATE        DAY  CATEGORY     RAW  ROUNDED  HOLIDAY
+2026-10-27  Tue  wetterwarte  8m   15m      -
+
+CATEGORY     RAW  ROUNDED  DAYS
+wetterwarte  8m   15m      1
+total        8m   15m      1
+```
+
 ## Config { #config }
 
 Die vierte Ansicht (`4`, `total-recall tui config`) bündelt, was sonst `status`, `doctor`, `config show`, `backup`, `maintenance`, `reindex` und `hooks print` erledigen, auf sechs Seiten: **status**, **settings**, **projects**, **tenants**, **actions** und **setup**; ist der Live-Abgleich eines Pools in Gebrauch, kommt als siebte **pool** dazu ([Pool](#pool)). Die Seiten wechseln mit ++tab++ / ++shift+tab++ (ebenso ++right++ / ++left++) oder einem Klick auf den Namen in der Umschaltzeile; rechts in dieser Zeile steht die Config-Datei. Auf jeder Seite bewegen ++up++/++down++ (`k`/`j`) und das Mausrad die Markierung, ein Klick auf eine Zeile markiert sie. Die Fußzeile zeigt die Tasten der aktiven Seite.
@@ -1026,6 +1123,7 @@ Die Standardbelegung ist für ein deutsches Mac-Layout gewählt: Keine Aktion h�
 | `i` | `search_has_attachment` | Suchtext | Filter „nur mit Anhang“: aus → jeder Anhang → Bild → Dokument |
 | `H` | `search_host` | Suchtext | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 | `T` | `search_tenant` | Suchtext | Filter Mandant: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
+| `C` | `search_harness` | Suchtext | Filter Harness: alle → jede Harness ([Harness-Filter](#harness-filter)) |
 | `e`, `u`, `g`, `c`, `o`, `I`, `D`, `f`, `s`, `m` | `search_type_event`, `search_type_input`, `search_type_answer`, `search_type_tool_call`, `search_type_tool_result`, `search_type_image`, `search_type_document`, `search_type_file`, `search_type_session`, `search_type_memory` | Suchtext | Typ `event`, `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory` ein/aus |
 | `p`, `P` | `search_pin`, `search_project` | Suchtext | Projekt des markierten Treffers pinnen oder den Pin aufheben; Liste der Projekte öffnen |
 | `v` | `search_attach` | Suchtext | Anhänge des markierten Events ansehen (nur bei einem Treffer mit Anhang) |
@@ -1086,6 +1184,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `o` | `stats_host` | Dimension Host (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 | `t` | `stats_tenant` | Dimension Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
 | `T` | `stats_tenant_filter` | Filter Mandant: alle → jeder Mandant (nur auf einem [Archiv mit Mandanten](#mandanten)) |
+| `C` | `stats_harness` | Filter Harness: alle → jede Harness ([Harness-Filter](#harness-filter)) |
 
 ### Aktivität
 
@@ -1101,6 +1200,7 @@ Reiter (Liste der Projekte): ++up++ / `k`, ++down++ / `j` (`memory_up`, `memory_
 | `o` | `activity_order` | neuester Tag unten ↔ oben |
 | `H` | `activity_host` | Filter Host: alle → jeder Host des Pools (nur auf einem [Archiv mehrerer Hosts](#hosts)) |
 | `T` | `activity_tenant` | Filter Mandant: alle → jeder Mandant; die Tagesansicht übernimmt ihn (nur auf einem [Archiv mit Mandanten](#mandanten)) |
+| `C` | `activity_harness` | Filter Harness: alle → jede Harness; die Tagesansicht übernimmt ihn ([Harness-Filter](#harness-filter)) |
 | `K` / `J`, ++shift+up++ / ++shift+down++ | `activity_select_up`, `activity_select_down` | den gewählten Tag (`▸`) nach oben / unten bewegen |
 | ++enter++ | `activity_open` | die [Tagesansicht](#tagesansicht) des gewählten Tages öffnen (ein Klick auf die Zeile tut dasselbe) |
 | ++up++ / `k`, ++down++ / `j` | `activity_up`, `activity_down` | die Zeile darüber / darunter: erst durch die Zeilen der Periode scrollen, dann die Periode um einen Tag rücken (mit dem neuesten Tag unten ist ++up++ zurück, ++down++ vor; oben umgekehrt) |

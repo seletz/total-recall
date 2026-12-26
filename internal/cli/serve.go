@@ -175,7 +175,7 @@ func serveOptions(cfg *config.Config, st *store.Store, logf func(string, ...any)
 		Account:  func(acc, org string) string { return accounts.Resolve(acc, org).Name },
 		Projects: serve.CatalogProjects(st, projects),
 		Worktime: func(ctx context.Context, tenant string, since, until time.Time) (worktime.Report, worktime.Settings, error) {
-			wt, err := ops.Worktime(ctx, st, cfg, since, until, tenant)
+			wt, err := ops.Worktime(ctx, st, cfg, since, until, tenant, "")
 			return wt.Report, wt.Settings, err
 		},
 		Logf: logf}, nil
