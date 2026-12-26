@@ -49,7 +49,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ### Geändert
 
-- **Für Mitwirkende: kürzerer CI-Lauf** ([#622](https://github.com/seletz/total-recall/issues/622)). `mise run test:race` und die CI lassen das Paket `internal/screenshot` ohne Race-Detector laufen; mit ihm dauerte es in der CI rund 13 Minuten und lief ins Zeitlimit. Am Programm ändert sich nichts.
+- **Für Mitwirkende: kürzerer CI-Lauf** ([#622](https://github.com/seletz/total-recall/issues/622)). `mise run test:race` und die CI lassen das Paket `internal/screenshot` ohne Race-Detector laufen; mit ihm dauerte es in der CI rund 13 Minuten und lief ins Zeitlimit. `internal/store` testet die CI in einem eigenen Job. Am Programm ändert sich nichts.
 - `reindex --actors` meldet gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Eingabearten getrennt; bisher zählte `set` auch die entfernten.
 
 ### Behoben

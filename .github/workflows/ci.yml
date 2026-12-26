@@ -67,13 +67,14 @@ jobs:
         run: scripts/charts-check.sh -db build/demo.db
 
       - name: go test
-        # Same command as `mise run test:race`: the race detector for every
-        # package but internal/screenshot, which runs without it. The build
-        # stays static.
+        # Same script as `mise run test:race`: the race detector for every
+        # package but internal/screenshot, which runs without it, and
+        # internal/store, which the job test-store runs. The build stays
+        # static.
         env:
           TOTAL_RECALL_DEMO_DB: ${{ github.workspace }}/build/demo.db
           TOTAL_RECALL_DEMO_POOL: ${{ github.workspace }}/build/demo-pool
-        run: scripts/test-race.sh
+        run: scripts/test-race.sh rest
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9.3.0
@@ -105,6 +106,33 @@ jobs:
           # (CI step "Check the tool versions") fails when the two drift.
           version: v2.20.3
           args: check
+
+  # The race tests of internal/store, the largest package, beside the job
+  # test so that neither comes near the timeout.
+  test-store:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build the demo archive and the demo pool
+        # As in the job test.
+        run: |
+          go run ./tools/demo -out build/demo.db
+          go run ./tools/demo -pool build/demo-pool
+
+      - name: go test
+        env:
+          TOTAL_RECALL_DEMO_DB: ${{ github.workspace }}/build/demo.db
+          TOTAL_RECALL_DEMO_POOL: ${{ github.workspace }}/build/demo-pool
+        run: scripts/test-race.sh store
 
   # Same commands as `mise run sbom:check`: a snapshot release into dist/
   # (nothing is published) and the check of its SBOMs. The release workflow
