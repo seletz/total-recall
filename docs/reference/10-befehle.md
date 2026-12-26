@@ -2232,6 +2232,8 @@ Startet den lesenden MCP-Server auf stdin/stdout. Claude Code startet ihn als Un
 
 ```sh
 total-recall mcp
+total-recall mcp --project kompass           # nur dieses Projekt
+total-recall mcp --tenant acme               # nur dieser Mandant
 total-recall mcp print                       # der Eintrag als JSON
 total-recall mcp print --command             # die Zeile `claude mcp add …`
 total-recall mcp print --binary "$(command -v total-recall)"
@@ -2239,11 +2241,19 @@ total-recall mcp print --binary "$(command -v total-recall)"
 
 Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory` und `status`. Jedes führt den gleichnamigen Befehl mit `--json` aus; Ausgabe und [Fehlerobjekt](#ausgabe) sind die der CLI. Ein Ergebnis ist bei jedem Tool auf 32 KiB begrenzt, ohne dass etwas fehlt: Ist die CLI-Ausgabe größer, kommt sie in **Seiten**. Der erste Inhalt ist eine vollständige Seite (gültiges CLI-JSON mit ganzen Einträgen der Seitenliste, alle Summen und übrigen Felder auf jeder Seite), ein zweiter nennt `page` und `next.cursor`. Das Tool mit denselben Argumenten und `cursor` holt die nächste Seite ([Seiten](../how-to/55-mcp-anbinden.md#seiten)). Jeder Aufruf öffnet das Archiv neu und schreibgeschützt. Die persistenten Optionen `--config`, `--db` und `--tz` gelten auch für die Tools.
 
+| `mcp` | Bedeutung |
+|---|---|
+| `--project NAME` | der Server sieht nur dieses Projekt (Name, Pfad oder Remote-URL; genau eines) |
+| `--tenant NAME` | der Server sieht nur die Sessions dieses Mandanten |
+
+Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist ein Fehler. Was die Einschränkung umfasst: [Je Kundenprojekt einbinden](../how-to/55-mcp-anbinden.md#festlegen).
+
 | `mcp print` | Bedeutung |
 |---|---|
 | `--harness NAME` | derzeit nur `claude` (Default) |
 | `--binary BEFEHL` | Befehl im Eintrag, Default `total-recall` |
 | `--command` | statt des JSON die Zeile `claude mcp add --scope user total-recall -- BEFEHL mcp` |
+| `--project NAME`, `--tenant NAME` | Eintrag für einen festgelegten Server; `--command` nimmt dann `--scope local` |
 
 `mcp print` schreibt nichts in die Einstellungen von Claude Code.
 

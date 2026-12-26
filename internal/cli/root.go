@@ -198,6 +198,10 @@ type env struct {
 	// schemaOutdated is set by openRead when the archive has an older
 	// schema than this binary: query errors then carry the migrate hint.
 	schemaOutdated bool
+	// lock restricts every read to a project or tenant (mcp --project,
+	// --tenant); scopeApplied records that openRead did so.
+	lock         *mcpLock
+	scopeApplied bool
 }
 
 // loadConfig loads the effective configuration with the global flags. Its

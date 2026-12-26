@@ -6,6 +6,10 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+- **MCP-Server auf Projekt oder Mandant festlegen** ([#588](https://github.com/seletz/total-recall/issues/588)). `total-recall mcp --project NAME` oder `--tenant NAME` schränkt jedes Tool ein, auch `memory` und `status`; ein anderes Projekt oder ein anderer Mandant ist ein Fehler, keine leere Liste. `mcp print` nimmt dieselben Optionen. Bei `--tenant` erscheint Projekt-Gedächtnis nur für Projekte, deren Sessions alle diesem Mandanten gehören. Anleitung: [Je Kundenprojekt einbinden](../how-to/55-mcp-anbinden.md#festlegen).
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.

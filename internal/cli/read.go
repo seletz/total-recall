@@ -349,9 +349,12 @@ Lines about transcripts that did not exist yet never count as errors.`,
 			out.ErrorsWindow = statusErrorWindowLabel
 			out.ErrorsSince = NullString(isoTime(since))
 		}
-		all, err := logfile.ReadErrors(cfg.LogPath())
-		if err != nil {
-			return err
+		// The log names files of every project: a locked server shows none.
+		var all []logfile.Error
+		if e.lock == nil {
+			if all, err = logfile.ReadErrors(cfg.LogPath()); err != nil {
+				return err
+			}
 		}
 		recent, older := logfile.SplitErrors(all, since)
 		out.RecentErrorsTotal, out.OlderErrors = len(recent), older
