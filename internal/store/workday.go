@@ -40,6 +40,8 @@ type WorkdayFilter struct {
 	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant;
 	// schema v16); empty does not filter.
 	Tenant string
+	// Harness keeps the sessions of this harness (see SessionFilter.Harness).
+	Harness string
 }
 
 // Holidays names public holidays; *holiday.Calendar implements it.
@@ -270,6 +272,10 @@ func (s *Store) Workday(ctx context.Context, f WorkdayFilter) ([]Workday, error)
 		}
 		cond = append(cond, "session_id IN (SELECT id FROM sessions WHERE tenant = ?)")
 		args = append(args, f.Tenant)
+	}
+	if f.Harness != "" {
+		cond = append(cond, "session_id IN (SELECT id FROM sessions WHERE harness = ?)")
+		args = append(args, f.Harness)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT ts, actor, session_id FROM events WHERE `+strings.Join(cond, " AND "), args...)
 	if err != nil {

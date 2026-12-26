@@ -18,6 +18,9 @@ type HumanEventsFilter struct {
 	// sessions alone: the gaps to messages of other tenants' sessions do
 	// not count for it.
 	Tenant string
+	// Harness keeps the events of the sessions of this harness, computed
+	// like Tenant from its sessions alone; "" keeps all.
+	Harness string
 }
 
 // HumanEvent is one own message (actor human) with its session and
@@ -47,6 +50,10 @@ func (s *Store) HumanEvents(ctx context.Context, f HumanEventsFilter) ([]HumanEv
 		}
 		cond = append(cond, "e.session_id IN (SELECT id FROM sessions WHERE tenant = ?)")
 		args = append(args, f.Tenant)
+	}
+	if f.Harness != "" {
+		cond = append(cond, "e.session_id IN (SELECT id FROM sessions WHERE harness = ?)")
+		args = append(args, f.Harness)
 	}
 	if !f.Since.IsZero() {
 		cond = append(cond, "e.ts >= ?")

@@ -86,6 +86,7 @@ const (
 	SearchHasAttach      = "search_has_attachment"
 	SearchHost           = "search_host"
 	SearchTenant         = "search_tenant"
+	SearchHarness        = "search_harness"
 
 	SessionUp       = "session_up"
 	SessionDown     = "session_down"
@@ -135,6 +136,7 @@ const (
 	StatsHost      = "stats_host"
 	StatsTenant    = "stats_tenant"
 	StatsTenantSel = "stats_tenant_filter"
+	StatsHarness   = "stats_harness"
 
 	ActivityDay      = "activity_day"
 	ActivityWeek     = "activity_week"
@@ -154,6 +156,7 @@ const (
 	ActivityOpen     = "activity_open"
 	ActivityHost     = "activity_host"
 	ActivityTenant   = "activity_tenant"
+	ActivityHarness  = "activity_harness"
 
 	DayUp     = "day_up"
 	DayDown   = "day_down"
@@ -217,6 +220,7 @@ var Actions = []Action{
 	{SearchHasAttach, Search, []string{"i"}, "attached"},
 	{SearchHost, Search, []string{"H"}, "host (pool archive)"},
 	{SearchTenant, Search, []string{"T"}, "tenant"},
+	{SearchHarness, Search, []string{"C"}, "harness filter"},
 
 	{SessionUp, Session, []string{"up", "k"}, "up"},
 	{SessionDown, Session, []string{"down", "j"}, "down"},
@@ -266,6 +270,7 @@ var Actions = []Action{
 	{StatsHost, Stats, []string{"o"}, "by host (pool archive)"},
 	{StatsTenant, Stats, []string{"t"}, "by tenant"},
 	{StatsTenantSel, Stats, []string{"T"}, "tenant filter"},
+	{StatsHarness, Stats, []string{"C"}, "harness filter"},
 
 	{ActivityDay, Activity, []string{"d"}, "one day"},
 	{ActivityWeek, Activity, []string{"w"}, "one week"},
@@ -285,6 +290,7 @@ var Actions = []Action{
 	{ActivityOpen, Activity, []string{"enter"}, "open day"},
 	{ActivityHost, Activity, []string{"H"}, "host (pool archive)"},
 	{ActivityTenant, Activity, []string{"T"}, "tenant"},
+	{ActivityHarness, Activity, []string{"C"}, "harness filter"},
 
 	{DayUp, Day, []string{"up", "k"}, "up"},
 	{DayDown, Day, []string{"down", "j"}, "down"},

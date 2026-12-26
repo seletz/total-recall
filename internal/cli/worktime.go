@@ -23,7 +23,10 @@ type WorktimeJSON struct {
 	Until NullString `json:"until"`
 	// Tenant is the tenant whose sessions were counted (--tenant), null
 	// for all sessions.
-	Tenant   NullString `json:"tenant"`
+	Tenant NullString `json:"tenant"`
+	// Harness is the harness whose sessions were counted (--harness), null
+	// for all (since v1.20.0).
+	Harness  NullString `json:"harness"`
 	Timezone string     `json:"timezone"`
 	DayStart string     `json:"day_start"` // HH:MM, activity before it counts for the previous day
 	// MaxGapSeconds is the longest gap between two own messages that
@@ -138,11 +141,12 @@ type worktimeReport struct {
 	sessions     bool // text output lists sessions and projects per cell
 	summary      bool // text output adds refs and booking text per cell
 	tenant       string
+	harness      string
 }
 
 // runWorktime is stats --worktime: the working time per day and category
 // estimated from the gaps between the user's own messages.
-func (e *env) runWorktime(cmd *cobra.Command, cfg *config.Config, o *output, rng, month, sinceArg, untilArg, tenant string, sessions, summary bool) error {
+func (e *env) runWorktime(cmd *cobra.Command, cfg *config.Config, o *output, rng, month, sinceArg, untilArg, tenant, harness string, sessions, summary bool) error {
 	loc := cfg.Location()
 	if _, err := cfg.WorktimeSettings(); err != nil {
 		return errKind(ErrKindConfig, err)
@@ -159,14 +163,14 @@ func (e *env) runWorktime(cmd *cobra.Command, cfg *config.Config, o *output, rng
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	wt, err := ops.Worktime(cmd.Context(), st, cfg, since, until, tenant)
+	wt, err := ops.Worktime(cmd.Context(), st, cfg, since, until, tenant, harness)
 	if err != nil {
 		return err
 	}
 	settings := wt.Settings
 	r := worktimeReport{
 		rep: wt.Report, since: since, until: until, loc: loc, tz: cfg.Timezone, dayStart: cfg.DayStart,
-		settings: settings, region: wt.Region, sessions: sessions, summary: summary, tenant: tenant,
+		settings: settings, region: wt.Region, sessions: sessions, summary: summary, tenant: tenant, harness: harness,
 	}
 	if o.format.IsJSON() {
 		return o.object(r.json())
@@ -212,7 +216,7 @@ func refStrings(refs []worktime.Ref) []string {
 func (r worktimeReport) json() WorktimeJSON {
 	s := r.settings
 	out := WorktimeJSON{
-		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Tenant: NullString(r.tenant), Timezone: r.tz, DayStart: r.dayStart,
+		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Tenant: NullString(r.tenant), Harness: NullString(r.harness), Timezone: r.tz, DayStart: r.dayStart,
 		MaxGapSeconds: seconds(s.MaxGap), MinCreditSeconds: seconds(s.MinCredit), GridSeconds: seconds(s.Grid),
 		Rounding: s.Rounding.String(), RoundingScope: s.Scope.String(), SummaryMaxChars: s.SummaryMaxChars, HolidayRegion: r.region,
 		Days: make([]WorktimeDayJSON, 0, len(r.rep.Days)), Categories: make([]WorktimeCategoryTotalJSON, 0, len(r.rep.Categories)),
@@ -268,8 +272,8 @@ func (r worktimeReport) text(w io.Writer) error {
 	}
 	s := r.settings
 	only := "human events only"
-	if r.tenant != "" {
-		only = "human events of tenant " + r.tenant + " only"
+	if of := scopeOf(r.tenant, r.harness); of != "" {
+		only = "human events of " + of + " only"
 	}
 	_, _ = fmt.Fprintf(w, "%s (%s, day starts %s, %s)\n", rng, r.loc, r.dayStart, only)
 	rounding := "no rounding"
