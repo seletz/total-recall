@@ -18,6 +18,8 @@ func TestSyncPoolSumEqualsParts(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the demo pool")
 	}
+	// The longest test of the package: it must not hold up the others.
+	t.Parallel()
 	ctx := context.Background()
 	pool := fixturedb.DemoPool(t)
 	loc, err := time.LoadLocation("Europe/Berlin")

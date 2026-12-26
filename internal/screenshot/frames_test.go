@@ -85,8 +85,9 @@ var (
 )
 
 // frames renders every shot against the demo archive, once for the whole
-// package: a render costs about 40 s under the race detector and the tests
-// only read the frames.
+// package: the tests only read the frames. The race detector makes a render
+// more than ten times slower, so CI runs this package without it
+// (scripts/test-race.sh).
 func frames(t *testing.T) []Frame {
 	t.Helper()
 	framesOnce.Do(func() {
