@@ -319,6 +319,8 @@ var Shots = []Shot{
 		Caption: "Config, Seite setup mit OpenCode: die Zeile mcp opencode ist markiert; darunter der Befehl opencode mcp add und der Eintrag für die Konfigurationsdatei (c kopiert den Befehl)"},
 	{Name: "config-setup-mcp-vibe", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j"}, Vibe: true,
 		Caption: "Config, Seite setup mit Vibe: die Zeile mcp vibe ist markiert; darunter der Befehl vibe mcp add und der Eintrag für die Konfigurationsdatei (c kopiert den Befehl)"},
+	{Name: "config-setup-skill", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j"}, Vibe: true,
+		Caption: "Config, Seite setup mit Vibe: die Zeile skill meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)"},
 	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Cowork: true,
 		Caption: "Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben; eine Zeile für Hooks gibt es nicht, Cowork kennt keine"},
 	{Name: "config-setup-accounts", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Accounts: true,

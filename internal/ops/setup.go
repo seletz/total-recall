@@ -24,9 +24,9 @@ type Check struct {
 	// OK is a tick, Warn a hint on an OK line; neither is a failure.
 	OK, Warn bool
 	Text     string
-	// MCP marks a line about an MCP entry. Command is the line that
-	// registers the server (the TUI copies it with c), CommandName what
-	// the TUI calls it.
+	// MCP marks a line about an MCP entry. Command, when set, is what c
+	// copies instead of the block (the line that registers the server, the
+	// commands that install the skill), CommandName what the TUI calls it.
 	MCP                  bool
 	Command, CommandName string
 	// Fix, when set, names what FixFn does; the caller asks before
@@ -210,6 +210,7 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 	// MCP server
 	out = append(out, claudeMCPCheck(opts))
 	out = append(out, harnessMCPChecks(opts)...)
+	out = append(out, skillChecks(opts)...)
 
 	// binary
 	c = Check{Name: "binary"}

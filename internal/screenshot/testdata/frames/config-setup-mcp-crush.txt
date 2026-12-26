@@ -8,6 +8,7 @@
   hooks crush × ~/.config/crush/crushrc lacks TurnEnd, SessionEnd; add the hook lines (c copies them)
   mcp         √ ~/.claude.json: total-recall mcp
 ▸ mcp crush   ! not registered with Crush (optional); c copies the mcp add line for crushrc
+  skill       ! ~/.agents/skills/total-recall/SKILL.md not found (optional); c copies the commands to install it
   binary      √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
   backups     √ ~/Documents/total-recall exists, last backup 7h00m ago
   transcripts √ ~/.claude/projects
@@ -29,7 +30,6 @@
        }
      }
    }
-
 
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

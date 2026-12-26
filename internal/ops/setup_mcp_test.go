@@ -139,3 +139,52 @@ func TestSetupChecksMCPOnlyEnabled(t *testing.T) {
 		t.Errorf("claude = %+v", c)
 	}
 }
+
+// TestSetupChecksSkill: with Crush, OpenCode or Vibe enabled, one line says
+// whether the skill is in ~/.agents/skills; only the file's presence counts.
+func TestSetupChecksSkill(t *testing.T) {
+	const install = "mkdir -p ~/.agents/skills/total-recall\ntotal-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md"
+	tests := []struct {
+		name                        string
+		crush, opencode, vibe, file bool
+		wantLine, warn              bool
+		text                        string
+	}{
+		{name: "none enabled", file: true},
+		{name: "crush missing", crush: true, wantLine: true, warn: true, text: "~/.agents/skills/total-recall/SKILL.md not found (optional); c copies the commands to install it"},
+		{name: "opencode present", opencode: true, file: true, wantLine: true, text: "~/.agents/skills/total-recall/SKILL.md"},
+		{name: "vibe present", vibe: true, file: true, wantLine: true, text: "~/.agents/skills/total-recall/SKILL.md"},
+		{name: "all, one line", crush: true, opencode: true, vibe: true, wantLine: true, warn: true, text: "not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env, home := setupEnv(t)
+			env.Config.Harness.Crush.Enabled = tt.crush
+			env.Config.Harness.OpenCode.Enabled = tt.opencode
+			env.Config.Harness.Vibe.Enabled = tt.vibe
+			env.Config.Harness.Vibe.Homes = []string{filepath.Join(home, ".vibe")}
+			if tt.file {
+				write(t, filepath.Join(home, ".agents", "skills", "total-recall", "SKILL.md"), "any text")
+			}
+			n := 0
+			var c Check
+			for _, x := range SetupChecks(env, time.Now()) {
+				if x.Name == "skill" {
+					n, c = n+1, x
+				}
+			}
+			if !tt.wantLine {
+				if n != 0 {
+					t.Errorf("line shown: %+v", c)
+				}
+				return
+			}
+			if n != 1 || !c.OK || c.Warn != tt.warn || !strings.Contains(c.Text, tt.text) {
+				t.Errorf("%d lines, %+v", n, c)
+			}
+			if c.Block != install || c.Command != install || c.CommandName != "skill install commands" || c.MCP || c.Fix != "" {
+				t.Errorf("block = %+v", c)
+			}
+		})
+	}
+}

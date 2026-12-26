@@ -3,7 +3,9 @@ package ops
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -426,4 +428,29 @@ func harnessMCPChecks(opts SetupEnv) []Check {
 		add("vibe", "vibe mcp add command", "Vibe", filepath.Join(cfg.Harness.Vibe.Homes[0], "config.toml"), files)
 	}
 	return out
+}
+
+// skillChecks is the line "skill": whether the total-recall skill is in
+// ~/.agents/skills, where Crush, OpenCode and Vibe all read it; shown when
+// one of them is enabled. Only the presence of the file counts, and the
+// skill is optional: without it the line is a warning.
+func skillChecks(opts SetupEnv) []Check {
+	h := opts.Config.Harness
+	if !h.Crush.Enabled && !h.OpenCode.Enabled && !h.Vibe.Enabled {
+		return nil
+	}
+	const dir = "~/.agents/skills/total-recall"
+	const install = "mkdir -p " + dir + "\ntotal-recall llm --skill > " + dir + "/SKILL.md"
+	c := Check{Name: "skill", OK: true, Command: install, CommandName: "skill install commands",
+		Block: install, BlockTitle: "install the skill for Crush, OpenCode and Vibe"}
+	path := filepath.Join(opts.Home, ".agents", "skills", "total-recall", "SKILL.md")
+	switch fi, err := os.Stat(path); {
+	case err == nil && fi.Mode().IsRegular():
+		c.Text = tildeHome(path, opts.Home)
+	case err == nil || errors.Is(err, fs.ErrNotExist):
+		c.Warn, c.Text = true, tildeHome(path, opts.Home)+" not found (optional); c copies the commands to install it"
+	default:
+		c.Warn, c.Text = true, tildeHome(path, opts.Home)+": "+err.Error()
+	}
+	return []Check{c}
 }

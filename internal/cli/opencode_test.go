@@ -142,7 +142,7 @@ func TestDoctorSetupOpenCode(t *testing.T) {
 			names = append(names, c.Name)
 			by[c.Name] = c
 		}
-		if strings.Join(names, ",") != "config,hooks,plugin opencode,mcp,mcp opencode,binary,backups,transcripts,data opencode,archive" {
+		if strings.Join(names, ",") != "config,hooks,plugin opencode,mcp,mcp opencode,skill,binary,backups,transcripts,data opencode,archive" {
 			t.Fatalf("checks = %v", names)
 		}
 		return by

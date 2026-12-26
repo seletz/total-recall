@@ -127,7 +127,7 @@ func TestDoctorSetupCrush(t *testing.T) {
 		names = append(names, c.Name)
 		by[c.Name] = c
 	}
-	if strings.Join(names, ",") != "config,hooks,hooks crush,mcp,mcp crush,binary,backups,transcripts,data crush,archive" {
+	if strings.Join(names, ",") != "config,hooks,hooks crush,mcp,mcp crush,skill,binary,backups,transcripts,data crush,archive" {
 		t.Fatalf("checks = %v", names)
 	}
 	if h := by["hooks crush"]; !h.OK || h.Text != "~/.config/crush/crush.json: SessionStart, TurnEnd, SessionEnd" {

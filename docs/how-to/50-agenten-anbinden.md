@@ -48,7 +48,21 @@ total-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md
 
 Crush und OpenCode lesen auch `~/.claude/skills`; wer den Skill schon für Claude Code abgelegt hat, braucht den zweiten Ort nur für Vibe. Claude Code liest `~/.agents/skills` nicht. Die Orte stammen aus den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/03-skills.md), [OpenCode](https://opencode.ai/docs/skills/) und [Vibe](https://docs.mistral.ai/vibe/code/cli/skills).
 
-Die TUI hat für den Skill keine Ansicht: `llm --skill` und das Ablegen der Datei gibt es nur auf der Kommandozeile.
+Ist Crush, OpenCode oder Vibe eingeschaltet, prüft [`doctor --setup`](../reference/10-befehle.md#doctor-setup) in der Zeile `skill`, ob die Datei da ist (nur das, nicht ihren Inhalt). Fehlt sie, ist das ein Hinweis, kein Fehler:
+
+```sh
+total-recall doctor --setup | grep skill
+```
+
+```text
+skill       warn   ~/.agents/skills/total-recall/SKILL.md not found (optional); c copies the commands to install it
+```
+
+**In der TUI:** Ansicht **4 config**, Seite **setup** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`). ++down++ oder ein Klick markiert die Zeile `skill`; darunter stehen die zwei Befehle, ++c++ kopiert sie. Ablegen musst du die Datei selbst.
+
+![Config, Seite setup mit Vibe: die Zeile skill meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)](../assets/screenshots/config-setup-skill.png)
+
+*Seite setup: `skill` markiert, darunter die Befehle zum Installieren*
 
 Nach einem Update von `total-recall` die Befehle wiederholen.
 
