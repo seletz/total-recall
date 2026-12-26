@@ -61,6 +61,9 @@ type Session struct {
 	Renamed bool
 	// StartedBy is the session whose agent started this one with a task.
 	StartedBy string
+	// RepositoryRoot is repository_root of meta.json, the main checkout of
+	// the repository; "" leaves it out.
+	RepositoryRoot string
 	// ImportedFrom names the other harness an imported session is from.
 	ImportedFrom string
 	// Start is when the session began, the first entry comes one second
@@ -494,13 +497,17 @@ func (s *Store) writeMeta(t failer, parent any) {
 	if s.session.Renamed {
 		source = "manual"
 	}
-	write(t, filepath.Join(s.Dir(), "meta.json"), encode(t, map[string]any{
+	meta := map[string]any{
 		"session_id": s.session.ID, "parent_session_id": parent, "runtime": "local",
 		"start_time": s.session.Start.UTC().Format(time.RFC3339), "end_time": s.clock.UTC().Format(time.RFC3339),
 		"title": s.session.Title, "title_source": source, "username": "mara", "archived_at": nil, "git_branch": nil, "git_commit": nil,
 		"origin_directory": s.session.Cwd, "environment": map[string]any{"working_directory": s.cwd},
 		"config":      map[string]any{"active_model": "kompass-modell", "model_name": s.session.Model},
-		"token_usage": s.usage(s.calls, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}))
+		"token_usage": s.usage(s.calls, "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens")}
+	if s.session.RepositoryRoot != "" {
+		meta["repository_root"] = s.session.RepositoryRoot
+	}
+	write(t, filepath.Join(s.Dir(), "meta.json"), encode(t, meta))
 }
 
 // collect removes what the newest two generations do not need.

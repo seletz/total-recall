@@ -141,6 +141,9 @@ func (h *Handoff) head(day func(time.Time) string) string {
 		noun = "session"
 	}
 	fmt.Fprintf(&b, "- History: %d %s (%s), %s to %s\n", h.Sessions, noun, strings.Join(hs, ", "), day(h.First), day(h.Last))
+	if h.SameRemote != nil {
+		b.WriteString(h.SameRemote.text())
+	}
 	return b.String()
 }
 

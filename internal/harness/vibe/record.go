@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/seletz/total-recall/internal/blobref"
+	"github.com/seletz/total-recall/internal/gitinfo"
 	"github.com/seletz/total-recall/internal/model"
 )
 
@@ -103,6 +104,11 @@ func (a *Adapter) newReader(path string, st *state, fromStart bool) *reader {
 	r.facts = model.Session{ID: prefixed(r.id), Harness: HarnessName, NativeID: r.id, Model: meta.Config.ModelName,
 		// The first directory: origin_cwd is there only after a /cd.
 		Cwd: cmp.Or(rt.Metadata.OriginCwd, rt.Metadata.Cwd, meta.Environment.WorkingDirectory)}
+	// The path of a worktree of Vibe does not say where its repository is,
+	// and Vibe deletes it; ingest checks the path against what Vibe names.
+	if gitinfo.IsVibeWorktree(r.facts.Cwd) {
+		r.facts.GitRoot = cmp.Or(meta.RepositoryRoot, meta.OriginDirectory)
+	}
 	if r.subagent() {
 		r.facts.ParentID = prefixed(rt.Identity.ParentSessionID)
 	}

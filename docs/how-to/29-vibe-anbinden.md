@@ -273,6 +273,19 @@ not in these sums, sessions with agent events but no tokens per event:
 
 Dasselbe tun `usage` und `tokens` des [Analyse-Tools](../reference/15-analyse.md#ohne-tokens).
 
+## Worktrees von Vibe { #worktrees }
+
+Mit `--worktree` arbeitet Vibe in `~/.vibe/worktrees/<repo>-<hash>/<name>` und löscht den Worktree am Ende, wenn er keine Änderungen enthält. Git weiß dann nichts mehr über den Pfad. `total-recall` ordnet solche Sessions trotzdem dem Hauptrepository zu: `<hash>` sind die ersten zwölf Zeichen der SHA-256-Summe über den Pfad von `<repo>/.git`. Verglichen wird mit den Repositories, die das Archiv kennt (aus Sessions jeder Harness), und mit dem, das Vibe in der Session selbst nennt. Ohne passende Summe wird nicht geraten.
+
+Neue Sessions werden beim Einlesen zugeordnet. Sessions, die schon ohne Zuordnung im Archiv stehen, zieht man einmal nach:
+
+```sh
+total-recall backup
+total-recall ingest --regit
+```
+
+War das Hauptrepository beim Einlesen noch nicht bekannt, hilft derselbe Befehl später. Zu sehen ist das Ergebnis in `total-recall sessions --project <name>` und in der TUI überall unter dem Projekt des Hauptrepositories; eine eigene Ansicht gibt es dafür nicht. Mit `[git] resolve = false` entfällt die Zuordnung.
+
 ## Was anders ist als bei Claude Code
 
 - **Tokens** gibt es nur [je Session](#tokens).

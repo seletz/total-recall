@@ -96,6 +96,8 @@ type Handoff struct {
 	FilesOutside int
 	Branches     []string
 	Refs         []string
+	// SameRemote is set when other projects have the same remote URL.
+	SameRemote *SameRemote
 }
 
 // Count is a name and how often it occurs.
@@ -178,7 +180,7 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 	if o.Tenant != "" && st.Version() < store.MemoryTenantVersion {
 		return nil, fmt.Errorf("%w (a handoff for one tenant needs schema v%d)", store.ErrSchemaOutdated, store.MemoryTenantVersion)
 	}
-	name, scope, err := findProject(ctx, st, o)
+	name, scope, cat, err := findProject(ctx, st, o)
 	if err != nil {
 		return nil, err
 	}
@@ -227,6 +229,9 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 	if err := h.readSessions(ctx, st, all, top[:min(o.Recent, len(top))], o.Redact); err != nil {
 		return nil, err
 	}
+	if h.SameRemote, err = sameRemote(ctx, st, cat, name, h.Tenant, o.Redact); err != nil {
+		return nil, err
+	}
 	if mixed {
 		h.Memory.LeftOut = LeftOutTenants
 		return h, nil
@@ -244,14 +249,14 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 // scope. Catalog.Scope falls back to a substring match and takes a path
 // for one directory of a project; the first would mix projects here, the
 // second hide sessions (and tenants) of the same project.
-func findProject(ctx context.Context, st *store.Store, o Options) (string, *store.ProjectScope, error) {
+func findProject(ctx context.Context, st *store.Store, o Options) (string, *store.ProjectScope, *project.Catalog, error) {
 	cat, err := project.LoadCatalog(ctx, st, o.Resolver, o.Home)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	keys, err := st.ProjectKeys(ctx)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	nameOf := map[string]string{}
 	for _, k := range keys {
@@ -260,15 +265,15 @@ func findProject(ctx context.Context, st *store.Store, o Options) (string, *stor
 	var name string
 	if o.Project == "" {
 		if name = projectOfDir(ctx, cat, nameOf, o.Dir); name == "" {
-			return "", nil, fmt.Errorf("%w the directory %q; name one", ErrNoProject, o.Dir)
+			return "", nil, nil, fmt.Errorf("%w the directory %q; name one", ErrNoProject, o.Dir)
 		}
 	} else {
 		scope, err := cat.Scope(o.Project)
 		if errors.Is(err, project.ErrNoMatch) {
-			return "", nil, fmt.Errorf("%w %q", ErrNoProject, o.Project)
+			return "", nil, nil, fmt.Errorf("%w %q", ErrNoProject, o.Project)
 		}
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
 		names := map[string]bool{}
 		for _, k := range scope.Keys {
@@ -279,18 +284,18 @@ func findProject(ctx context.Context, st *store.Store, o Options) (string, *stor
 		}
 		list := slices.Sorted(maps.Keys(names))
 		if len(list) != 1 {
-			return "", nil, fmt.Errorf("%w %q: %s", ErrAmbiguous, o.Project, strings.Join(list, ", "))
+			return "", nil, nil, fmt.Errorf("%w %q: %s", ErrAmbiguous, o.Project, strings.Join(list, ", "))
 		}
 		name = list[0]
 	}
 	scope, err := cat.Scope(name)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if len(scope.Keys) == 0 {
-		return "", nil, fmt.Errorf("%w: %q has memory but no sessions", ErrNoProject, name)
+		return "", nil, nil, fmt.Errorf("%w: %q has memory but no sessions", ErrNoProject, name)
 	}
-	return name, scope, nil
+	return name, scope, cat, nil
 }
 
 // projectOfDir is the name of the project dir belongs to, "" for none:
