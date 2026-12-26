@@ -53,6 +53,7 @@ type Store struct {
 	now      func() time.Time
 	logf     func(format string, args ...any)
 	readOnly bool
+	scoped   bool // OpenScoped
 	// version is the schema version of the open database; Poll and Reopen
 	// refresh it under watchMu, which also guards the readers.
 	version int

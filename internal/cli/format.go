@@ -131,9 +131,18 @@ func errNoArchive(path string) error {
 // openRead opens the archive read-only and prints a schema warning to stderr.
 // Its errors are of kind db.
 func (e *env) openRead(cfg *config.Config) (*store.Store, error) {
-	st, err := store.OpenReadOnly(cfg.DB, store.WithLocation(cfg.Location()))
+	var st *store.Store
+	var err error
+	if e.lock != nil {
+		st, err = e.openLocked(cfg)
+	} else {
+		st, err = store.OpenReadOnly(cfg.DB, store.WithLocation(cfg.Location()))
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, errNoArchive(cfg.DB)
+	}
+	if k := (kindError{}); errors.As(err, &k) {
+		return nil, err // the lock's own error
 	}
 	if err != nil {
 		return nil, errKind(ErrKindDB, err)

@@ -48,7 +48,7 @@ Das **Projekt-Gedächtnis** der Harness (seit Schema v8, [`memory`](../reference
 
 ## MCP-Server { #mcp }
 
-[`total-recall mcp`](../how-to/55-mcp-anbinden.md) macht das Archiv für Agenten über Tools lesbar. Er öffnet das Archiv schreibgeschützt, hört auf keinem Port und ändert nichts; es gibt kein Tool zum Schreiben und keins für `sql`. Er liefert, was in der Datenbank steht (also maskiert, mit dem Stand von `ingest`), nicht mehr als die CLI. Aber: Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness, und jede Session mit eingetragenem Server kann das **ganze** Archiv durchsuchen, auch Sessions aus anderen Repositories. Wer das für ein Repository nicht will, trägt den Server nur in der `.mcp.json` der Projekte ein, in denen er ihn will, und nicht im User-Scope.
+[`total-recall mcp`](../how-to/55-mcp-anbinden.md) macht das Archiv für Agenten über Tools lesbar. Er öffnet das Archiv schreibgeschützt, hört auf keinem Port und ändert nichts; es gibt kein Tool zum Schreiben und keins für `sql`. Er liefert, was in der Datenbank steht (also maskiert, mit dem Stand von `ingest`), nicht mehr als die CLI. Aber: Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness, und jede Session mit eingetragenem Server kann das **ganze** Archiv durchsuchen, auch Sessions aus anderen Repositories. Wer nach Kunden trennen muss, [legt den Server je Projekt fest](../how-to/55-mcp-anbinden.md#festlegen) (`total-recall mcp --project NAME` oder `--tenant NAME`): Dann sieht jedes Tool nur diesen Ausschnitt. Ein Agent mit Shell erreicht über die CLI trotzdem das ganze Archiv.
 
 ## Übergabe an einen anderen Agenten { #handoff }
 

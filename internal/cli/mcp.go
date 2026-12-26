@@ -186,9 +186,24 @@ func (e *env) runCLI(ctx context.Context, argv []string) (string, bool) {
 		TerminalWidth: func() int { return 0 },
 	}
 	app.defaults()
-	root, _ := newRoot(app)
+	root, child := newRoot(app)
+	child.lock = e.lock
 	root.SetArgs(app.Args)
-	if err := root.ExecuteContext(ctx); err != nil {
+	if e.lock != nil {
+		if err := e.checkLock(ctx, argv); err != nil {
+			writeJSONError(&out, err)
+			return out.String(), true
+		}
+	}
+	err := root.ExecuteContext(ctx)
+	if err == nil && e.lock != nil && !child.scopeApplied {
+		// Fail closed: a command that does not read through openRead has
+		// not been restricted.
+		out.Reset()
+		writeJSONError(&out, e.lock.refuse("the command %q cannot be restricted", argv[0]))
+		return out.String(), true
+	}
+	if err != nil {
 		if out.Len() == 0 {
 			writeJSONError(&out, err)
 		}
@@ -210,6 +225,7 @@ func (e *env) globalArgs(argv []string) []string {
 }
 
 func (e *env) mcpCmd() *cobra.Command {
+	var project, tenantName string
 	c := &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the read-only MCP server on stdio (started by the harness)",
@@ -218,36 +234,63 @@ as a child process; there is no port and no daemon. It offers read-only
 tools (search, sessions, show, stats, memory, status) that return the JSON
 of the CLI commands. A result over 32 KiB comes in pages (cursor argument).
 
+--project and --tenant lock the server: every tool sees only that project
+or the sessions of that tenant, and a call asking for another is an error.
+
 Register it with Claude Code: total-recall mcp print --command`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s := &mcp.Server{Name: ops.MCPServerName, Version: version.Version, Instructions: mcpInstructions,
+			instructions := mcpInstructions
+			lock, err := newMCPLock(cmd, project, tenantName)
+			if err != nil {
+				return err
+			}
+			if lock != nil {
+				e.lock = lock
+				if err := e.checkLockStart(cmd.Context()); err != nil {
+					return err
+				}
+				instructions += " This server is locked to " + lock.String() + ": it shows nothing else, and asking for another project or tenant is an error."
+			}
+			s := &mcp.Server{Name: ops.MCPServerName, Version: version.Version, Instructions: instructions,
 				Tools: mcpTools(), Run: e.runCLI}
 			return s.Serve(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
+	c.Flags().StringVar(&project, "project", "", "lock the server to this project (name, path or remote URL, as in search --project; exactly one)")
+	c.Flags().StringVar(&tenantName, "tenant", "", "lock the server to the sessions of this tenant")
 	var h, binary string
 	var asCommand bool
+	var lockProject, lockTenant string
 	p := &cobra.Command{
 		Use:   "print",
 		Short: "Print the MCP server entry for a harness",
 		Long: `Print the mcpServers block for the harness. For Claude Code, merge it into
 the project's .mcp.json, or register the server for the user with the
-command printed by --command. Nothing is written.`,
+command printed by --command. With --project or --tenant the entry starts a
+locked server, and --command registers it for the current directory only.
+Nothing is written.`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if h != "claude" {
 				return usagef("unknown harness %q (supported: claude)", h)
 			}
-			if asCommand {
-				_, err := fmt.Fprintln(cmd.OutOrStdout(), ops.ClaudeMCPAddCommand(binary))
+			lock, err := newMCPLock(cmd, lockProject, lockTenant)
+			if err != nil {
 				return err
 			}
-			return writeJSON(cmd.OutOrStdout(), ops.ClaudeMCPConfig(binary))
+			args := lock.args()
+			if asCommand {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), ops.ClaudeMCPAddCommand(binary, args...))
+				return err
+			}
+			return writeJSON(cmd.OutOrStdout(), ops.ClaudeMCPConfig(binary, args...))
 		},
 	}
 	p.Flags().StringVar(&h, "harness", "claude", "harness: claude")
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the entry, e.g. an absolute path")
+	p.Flags().StringVar(&lockProject, "project", "", "lock the server to this project")
+	p.Flags().StringVar(&lockTenant, "tenant", "", "lock the server to this tenant")
 	p.Flags().BoolVar(&asCommand, "command", false, "print the `claude mcp add` command line instead of JSON")
 	c.AddCommand(p)
 	return c
