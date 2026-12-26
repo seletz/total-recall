@@ -734,7 +734,7 @@ The archive answers follow-up questions; add `--json` to parse the output:
 total-recall: no project matches "notizen"; 60 sessions in temporary directories (temp_dirs) with it in the path belong to no project
 ```
 
-In der TUI gibt es `handoff` nicht; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
+Die [Übergabe in der TUI](30-tui.md#handoff) hat dieselbe Regel; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
 
 ### Ablegen und einbinden { #handoff-save }
 
@@ -821,8 +821,6 @@ match = ["https://git.invalid/mara/wetterwarte"]
 **In der TUI** zeigt, kopiert und sichert die Ansicht [Übergabe](30-tui.md#handoff) (`h`) dieselbe Übersicht; `--out`, `--sessions`, `--max-bytes` und `--json` gibt es nur im Befehl.
 
 **Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
-
-**In der TUI** gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)). Ihre Teile stehen dort im Reiter [`5 memory`](30-tui.md#memory) (die Notizen) und in der Suche mit dem Typ `session`.
 
 ## `tenant` { #tenant }
 
