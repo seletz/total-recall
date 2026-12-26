@@ -23,31 +23,47 @@ func assignDemoTenants(t *testing.T, path string) store.TenantCounts {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
-	want := store.TenantCounts{Tenants: []store.TenantCount{{Name: "acme"}, {Name: "globex"}}}
-	_, err = st.AssignTenants(context.Background(), store.TenantScope{All: true}, func(in store.TenantInput) store.TenantAssignment {
+	assign := func(in store.TenantInput) store.TenantAssignment {
 		dir := in.GitRoot
 		if dir == "" {
 			dir = in.Cwd
 		}
 		switch {
 		case strings.HasSuffix(dir, "/kompass"):
-			want.Tenants[0].Sessions++
 			return store.TenantAssignment{Tenant: "acme", Source: "rule"}
 		case strings.HasSuffix(dir, "/wetterwarte"):
-			want.Tenants[1].Sessions++
 			return store.TenantAssignment{Tenant: "globex", Source: "rule"}
 		case strings.HasSuffix(dir, "/fahrtenbuch"):
-			want.Review++
 			return store.TenantAssignment{Reason: "ambiguous", Candidates: []string{"acme", "hooli"}}
 		case strings.HasPrefix(dir, "/claude.ai"):
-			want.Review++
 			return store.TenantAssignment{Reason: "no_match"}
 		}
-		want.Unassigned++
 		return store.TenantAssignment{}
-	})
+	}
+	if _, err = st.AssignTenants(context.Background(), store.TenantScope{All: true}, assign); err != nil {
+		t.Fatal(err)
+	}
+	// What the rules say for each session, a subagent by the directory of
+	// the session at the top of its chain.
+	_, rows, err := st.Query(context.Background(), `WITH RECURSIVE top(id, git_root, cwd) AS (
+			SELECT id, git_root, cwd FROM sessions s WHERE NOT EXISTS (SELECT 1 FROM sessions p WHERE p.id = s.parent_id)
+			UNION ALL SELECT c.id, top.git_root, top.cwd FROM top JOIN sessions c ON c.parent_id = top.id
+		) SELECT COALESCE(git_root, ''), COALESCE(cwd, '') FROM top`)
 	if err != nil {
 		t.Fatal(err)
+	}
+	want := store.TenantCounts{Tenants: []store.TenantCount{{Name: "acme"}, {Name: "globex"}}}
+	for _, r := range rows {
+		switch a := assign(store.TenantInput{GitRoot: r[0].(string), Cwd: r[1].(string)}); {
+		case a.Tenant == "acme":
+			want.Tenants[0].Sessions++
+		case a.Tenant == "globex":
+			want.Tenants[1].Sessions++
+		case a.Reason != "":
+			want.Review++
+		default:
+			want.Unassigned++
+		}
 	}
 	if want.Tenants[0].Sessions == 0 || want.Tenants[1].Sessions == 0 || want.Review == 0 || want.Unassigned == 0 {
 		t.Fatalf("the demo archive does not cover every case: %+v", want)

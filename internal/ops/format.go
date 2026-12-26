@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
+	"github.com/seletz/total-recall/internal/store"
 )
 
 // FormatIngest renders the summary line of an ingest run, e.g.
@@ -56,6 +57,16 @@ func FormatToolInput(s ingest.ToolInputSummary) string {
 		out += fmt.Sprintf(", %d undecided (no raw record)", s.Undecided)
 	}
 	return fmt.Sprintf("%s (%s)", out, s.Duration.Round(time.Millisecond))
+}
+
+// FormatInheritTenants renders one summary line, e.g.
+// "reindex --tenants: 210 subagents, 12 changed, 1 manual left alone (38ms)".
+func FormatInheritTenants(s store.InheritStats, dryRun bool, d time.Duration) string {
+	name, verb := "reindex --tenants", "changed"
+	if dryRun {
+		name, verb = name+" (dry run)", "would change"
+	}
+	return fmt.Sprintf("%s: %d subagents, %d %s, %d manual left alone (%s)", name, s.Checked, s.Changed, verb, s.Manual, d.Round(time.Millisecond))
 }
 
 // FormatReclassify renders one summary line, e.g.

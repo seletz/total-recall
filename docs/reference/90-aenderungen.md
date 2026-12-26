@@ -6,6 +6,21 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+!!! note "Upgrade"
+    **Kein neues Schema, kein `migrate` für diese Änderung: Binaries aktualisieren genügt.**
+
+    - **Wer [Mandanten](10-befehle.md#tenant) nutzt**, zieht die Subagenten im Bestand einmal nach ([`reindex --tenants`](10-befehle.md#reindex-tenants)). Erst sichern, dann zählen, dann ändern:
+
+        ```sh
+        total-recall backup
+        total-recall reindex --tenants --dry-run
+        total-recall reindex --tenants
+        ```
+
+- **Subagenten erben den Mandanten der Eltern-Session** ([#599](https://github.com/seletz/total-recall/issues/599)), in jeder Harness, auch wenn sie in einem anderen Verzeichnis laufen; nur eine Zuordnung von Hand am Subagenten geht vor. `tenant set` und `tenant unset` nehmen die Subagenten mit. Siehe [Subagenten](10-befehle.md#tenant-subagents).
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.
