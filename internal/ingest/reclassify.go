@@ -11,14 +11,17 @@ import (
 
 // ReclassifySummary describes a Reclassify run.
 type ReclassifySummary struct {
-	Examined    int            // stored user messages looked at
-	Changed     int            // messages whose actor differs under the current rules (written unless DryRun)
-	InputKinds  int            // messages whose input kind differs under the current rules (written unless DryRun)
-	Dispatched  int            // messages now automation because another session sent the text (part of Changed)
-	Undecided   int            // messages the harness could not decide (no text rule matched, raw record missing)
-	Transitions map[string]int // "<old> -> <new>" → count of changed messages
-	DryRun      bool
-	Duration    time.Duration
+	Examined   int // stored user messages looked at
+	Changed    int // messages whose actor differs under the current rules (written unless DryRun)
+	InputKinds int // messages whose input kind differs under the current rules (written unless DryRun)
+	// InputKindsCleared is the part of InputKinds whose kind is removed: the
+	// message is no longer a human one.
+	InputKindsCleared int
+	Dispatched        int            // messages now automation because another session sent the text (part of Changed)
+	Undecided         int            // messages the harness could not decide (no text rule matched, raw record missing)
+	Transitions       map[string]int // "<old> -> <new>" → count of changed messages
+	DryRun            bool
+	Duration          time.Duration
 }
 
 // Reclassify applies the current actor rules of every adapter that
@@ -70,6 +73,9 @@ func Reclassify(ctx context.Context, d Deps, dryRun bool) (ReclassifySummary, er
 			}
 			if kind != m.InputKind {
 				sum.InputKinds++
+				if kind == "" {
+					sum.InputKindsCleared++
+				}
 			}
 			if actor != m.Actor || kind != m.InputKind {
 				changes = append(changes, store.ActorChange{ID: m.ID, Actor: actor, InputKind: kind})

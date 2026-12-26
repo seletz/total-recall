@@ -8,7 +8,17 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.20.0 (unveröffentlicht)
 
-- **Behoben:** Einlesen und [`reindex --actors`](10-befehle.md) stufen den ersten Prompt eines gestarteten Agenten jetzt gleich ein. Die Spawn-Erkennung nahm den zuletzt gesehenen Branch der Session; wechselte der Agent den Branch, wurde aus `automation` beim nächsten `reindex` `human` oder umgekehrt, und beim Einlesen hing das Ergebnis davon ab, wann das Transkript gelesen wurde. Jetzt zählt der Branch, auf dem der Prompt ankam (Claude Code und Cowork). Wer schon so verschobene Einträge im Archiv hat, sieht sie mit `total-recall reindex --actors --dry-run`. ([#605](https://github.com/seletz/total-recall/issues/605))
+!!! note "Upgrade"
+    **Gespeicherte Akteure einmal nachziehen.** Erst sichern, dann zählen, dann ändern:
+
+    ```sh
+    total-recall backup
+    total-recall reindex --actors --dry-run
+    total-recall reindex --actors
+    ```
+
+- **Behoben:** Einlesen und [`reindex --actors`](10-befehle.md) stufen den ersten Prompt eines gestarteten Agenten jetzt gleich ein. Die Spawn-Erkennung nahm den zuletzt gesehenen Branch der Session; wechselte der Agent den Branch, wurde aus `automation` beim nächsten `reindex` `human` oder umgekehrt, und beim Einlesen hing das Ergebnis davon ab, wann das Transkript gelesen wurde. Jetzt zählt der Branch, auf dem der Prompt ankam (Claude Code und Cowork). ([#605](https://github.com/seletz/total-recall/issues/605))
+- **Geändert:** `reindex --actors` meldet gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Eingabearten getrennt; bisher zählte `set` auch die entfernten.
 
 ## v1.19.0
 

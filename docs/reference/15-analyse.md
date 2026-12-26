@@ -117,7 +117,7 @@ Ausgabe gegen eine Kopie des Demo-Archivs, nachdem eine Regel in [`automation_pr
 
 ```console
 $ total-recall reindex --actors
-reindex --actors: 3303 user messages, 108 changed (human -> automation: 108), 108 input kinds set (47ms)
+reindex --actors: 3303 user messages, 108 changed (human -> automation: 108), 108 input kinds cleared (47ms)
 
 $ total-recall-analytics status
 /home/mara/.local/share/total-recall/analytics.duckdb: 15.3 MiB, 11 views, zone Europe/Berlin
