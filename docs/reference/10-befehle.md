@@ -734,7 +734,7 @@ The archive answers follow-up questions; add `--json` to parse the output:
 total-recall: no project matches "notizen"; 60 sessions in temporary directories (temp_dirs) with it in the path belong to no project
 ```
 
-In der TUI zählt die Seite [projects](30-tui.md#projects) die betroffenen Sessions.
+Die [Übergabe in der TUI](30-tui.md#handoff) hat dieselbe Regel; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
 
 ### Ablegen und einbinden { #handoff-save }
 
