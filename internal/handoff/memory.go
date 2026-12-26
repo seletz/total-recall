@@ -37,7 +37,7 @@ func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, 
 	if err != nil {
 		return err
 	}
-	origins, err := memoryOrigins(ctx, st, files, o.Home)
+	origins, err := memoryOrigins(ctx, st, files, o.Home, o.Redact)
 	if err != nil {
 		return err
 	}
@@ -52,29 +52,50 @@ func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, 
 		if err != nil {
 			return err
 		}
-		n := Note{Path: f.Path, Origin: origins[f.ProjectID], Changed: f.Changed, SHA256: f.SHA256}
+		n := Note{Path: f.Path, Changed: f.Changed, SHA256: f.SHA256}
 		n.Type, n.Description, n.Text = splitNote(text)
+		if o, ok := origins[f.ProjectID]; ok {
+			n.Origins = []Origin{o}
+		}
 		types[key{f.ProjectID, f.Path}] = n.Type
 		notes[i] = n
 	}
 	h.Memory.Files = len(files)
+	// The text is part of the key for an index: which of its lines are
+	// left depends on the files next to it.
+	type content struct{ path, sha, text string }
+	seen := map[content]int{} // index in h.Memory.Notes, -1 for a file only counted
 	for i, n := range notes {
-		if n.Type == typeUser && !o.IncludeUser {
-			h.Memory.User++
-			continue
-		}
 		if n.Path == indexFile {
 			n.Text = looseLines(n.Text, func(path string) (listed, hidden bool) {
 				typ, ok := types[key{files[i].ProjectID, path}]
 				return ok, ok && typ == typeUser && !o.IncludeUser
 			})
-			if n.Text == "" {
-				h.Memory.IndexOnly++
-				continue
+		}
+		c := content{n.Path, n.SHA256, n.Text}
+		if at, ok := seen[c]; ok {
+			h.Memory.Duplicates++
+			if at >= 0 {
+				first := &h.Memory.Notes[at]
+				first.Origins = append(first.Origins, n.Origins...)
+				if n.Changed.After(first.Changed) {
+					first.Changed = n.Changed
+				}
 			}
+			continue
+		}
+		seen[c] = -1
+		if n.Type == typeUser && !o.IncludeUser {
+			h.Memory.User++
+			continue
+		}
+		if n.Path == indexFile && n.Text == "" {
+			h.Memory.IndexOnly++
+			continue
 		}
 		n.Path, n.Type, n.Description = o.Redact(n.Path), o.Redact(n.Type), o.Redact(n.Description)
-		n.Origin, n.Text = o.Redact(n.Origin), strings.TrimSpace(o.Redact(n.Text))
+		n.Text = strings.TrimSpace(o.Redact(n.Text))
+		seen[c] = len(h.Memory.Notes)
 		h.Memory.Notes = append(h.Memory.Notes, n)
 	}
 	rank := func(typ string) int {
@@ -92,7 +113,7 @@ func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, 
 // memoryOrigins names the memory projects of files by ID when there is
 // more than one: the directory, and the account when a project has memory
 // in several projects dirs. Nil for a single one.
-func memoryOrigins(ctx context.Context, st *store.Store, files []store.MemoryFile, home string) (map[int64]string, error) {
+func memoryOrigins(ctx context.Context, st *store.Store, files []store.MemoryFile, home string, redact func(string) string) (map[int64]Origin, error) {
 	used := map[int64]bool{}
 	for _, f := range files {
 		used[f.ProjectID] = true
@@ -105,16 +126,13 @@ func memoryOrigins(ctx context.Context, st *store.Store, files []store.MemoryFil
 		return nil, err
 	}
 	labels := project.RootLabels(ps)
-	out := map[int64]string{}
+	out := map[int64]Origin{}
 	for _, p := range ps {
 		if !used[p.ID] {
 			continue
 		}
 		path, _ := project.MemoryPath(p, home)
-		out[p.ID] = cmp.Or(path, p.Key)
-		if l := labels[p.ID]; l != "" {
-			out[p.ID] += " in " + l
-		}
+		out[p.ID] = Origin{Path: redact(cmp.Or(path, p.Key)), Account: redact(labels[p.ID])}
 	}
 	return out, nil
 }

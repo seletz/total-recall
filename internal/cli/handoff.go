@@ -61,25 +61,35 @@ type HandoffOpenJSON struct {
 
 // HandoffMemoryJSON is the project memory. LeftOut is tenants when the
 // project has sessions of several tenants (Files is 0 then), else null and
-// Files is the sum of Notes, UserFiles and IndexOnly.
+// Files is the sum of Notes, UserFiles, IndexOnly and Duplicates.
 type HandoffMemoryJSON struct {
 	LeftOut   NullString        `json:"left_out"`
 	Files     int               `json:"files"`
 	Notes     []HandoffNoteJSON `json:"notes"`
 	UserFiles int               `json:"user_files"` // of type user, not included
 	IndexOnly int               `json:"index_only"` // indexes that only list the files
+	// Duplicates have the name and content of a file counted before, in
+	// another account or worktree.
+	Duplicates int `json:"duplicates"`
 }
 
-// HandoffNoteJSON is a memory file, newest version. Origin tells the place
+// HandoffNoteJSON is a memory file, newest version. Origins are its places
 // when the project has memory in more than one.
 type HandoffNoteJSON struct {
-	Path        string     `json:"path"`
-	Type        NullString `json:"type"`
-	Description NullString `json:"description"`
-	Origin      NullString `json:"origin"`
-	Changed     string     `json:"changed"`
-	SHA256      string     `json:"sha256"`
-	Text        string     `json:"text"`
+	Path        string              `json:"path"`
+	Type        NullString          `json:"type"`
+	Description NullString          `json:"description"`
+	Origins     []HandoffOriginJSON `json:"origins"`
+	Changed     string              `json:"changed"`
+	SHA256      string              `json:"sha256"`
+	Text        string              `json:"text"`
+}
+
+// HandoffOriginJSON is a place of project memory; Account is null unless
+// the directory has memory in several projects dirs.
+type HandoffOriginJSON struct {
+	Path    string     `json:"path"`
+	Account NullString `json:"account"`
 }
 
 // HandoffSessionJSON is one of the latest sessions with the first typed
@@ -109,7 +119,7 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 	out := HandoffJSON{Project: h.Project, Tenant: NullString(h.Tenant), Directories: append([]string{}, h.Directories...), Remote: NullString(h.Remote),
 		Sessions: h.Sessions, Harnesses: []HandoffHarnessJSON{}, FirstStart: NullString(isoTime(h.First)), LastStart: NullString(isoTime(h.Last)),
 		Window: HandoffWindowJSON(h.Window), Open: []HandoffOpenJSON{},
-		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly},
+		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates},
 		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, FilesOutside: h.FilesOutside, Commands: []HandoffCommandJSON{},
 		Branches: append([]string{}, h.Branches...), Refs: append([]string{}, h.Refs...)}
 	for _, c := range h.Harnesses {
@@ -119,8 +129,12 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 		out.Open = append(out.Open, HandoffOpenJSON{SessionID: x.SessionID, StartedAt: NullString(isoTime(x.Started)), Reason: x.By, Text: x.Text})
 	}
 	for _, n := range h.Memory.Notes {
+		origins := []HandoffOriginJSON{}
+		for _, x := range n.Origins {
+			origins = append(origins, HandoffOriginJSON{Path: x.Path, Account: NullString(x.Account)})
+		}
 		out.Memory.Notes = append(out.Memory.Notes, HandoffNoteJSON{Path: n.Path, Type: NullString(n.Type), Description: NullString(n.Description),
-			Origin: NullString(n.Origin), Changed: isoTime(n.Changed), SHA256: n.SHA256, Text: n.Text})
+			Origins: origins, Changed: isoTime(n.Changed), SHA256: n.SHA256, Text: n.Text})
 	}
 	for _, s := range h.Latest {
 		out.LatestSessions = append(out.LatestSessions, HandoffSessionJSON{ID: s.ID, Harness: s.Harness, Name: s.Name, StartedAt: NullString(isoTime(s.Started)),

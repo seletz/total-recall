@@ -55,8 +55,8 @@ func TestHandoffDemoJSONSums(t *testing.T) {
 			t.Errorf("%s: %d sessions, `sessions` has %d", p, h.Sessions, len(list))
 		}
 		files := decode[[]MemoryFileJSON](t, e.mustRun(t, "memory", "--db", db, "--json", "--project", p))
-		if m := h.Memory; m.Files != len(files) || m.Files != len(m.Notes)+m.UserFiles+m.IndexOnly || m.LeftOut != "" {
-			t.Errorf("%s: memory %d = %d + %d + %d (%q), `memory` has %d", p, m.Files, len(m.Notes), m.UserFiles, m.IndexOnly, m.LeftOut, len(files))
+		if m := h.Memory; m.Files != len(files) || m.Files != len(m.Notes)+m.UserFiles+m.IndexOnly+m.Duplicates || m.LeftOut != "" {
+			t.Errorf("%s: memory %d = %d + %d + %d + %d (%q), `memory` has %d", p, m.Files, len(m.Notes), m.UserFiles, m.IndexOnly, m.Duplicates, m.LeftOut, len(files))
 		}
 	}
 	// Every documented key is there, lists are never null.

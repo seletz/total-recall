@@ -153,8 +153,8 @@ func (h *Handoff) memorySection(day func(time.Time) string) section {
 	}
 	for _, n := range h.Memory.Notes {
 		about := cmp.Or(n.Type, "no type") + ", " + day(n.Changed)
-		if n.Origin != "" {
-			about += ", from " + n.Origin
+		if from := originText(n.Origins); from != "" {
+			about += ", from " + from
 		}
 		s.entries = append(s.entries, entry{
 			full: fmt.Sprintf("### %s (%s)\n\n%s\n\n", n.Path, about, demote(n.Text)),
@@ -177,6 +177,28 @@ func (h *Handoff) memorySection(day func(time.Time) string) section {
 		s.intro += " Not included: " + strings.Join(not, ", ") + "."
 	}
 	return s
+}
+
+// originText names the places of a note, the accounts of one directory
+// together.
+func originText(list []Origin) string {
+	var paths []string
+	accounts := map[string][]string{}
+	for _, o := range list {
+		if _, ok := accounts[o.Path]; !ok {
+			paths = append(paths, o.Path)
+			accounts[o.Path] = nil
+		}
+		if o.Account != "" {
+			accounts[o.Path] = append(accounts[o.Path], o.Account)
+		}
+	}
+	for i, p := range paths {
+		if a := accounts[p]; len(a) > 0 {
+			paths[i] = p + " in " + strings.Join(a, ", ")
+		}
+	}
+	return strings.Join(paths, "; ")
 }
 
 // counted lists the first limit names; the title says how many there are.

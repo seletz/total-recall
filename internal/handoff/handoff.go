@@ -135,7 +135,7 @@ type Session struct {
 const LeftOutTenants = "tenants"
 
 // Memory is the project memory, newest versions. Files is the sum of
-// Notes, User and IndexOnly unless LeftOut says why there is none.
+// Notes, User, IndexOnly and Duplicates unless LeftOut says why there is none.
 type Memory struct {
 	LeftOut string
 	Files   int
@@ -144,17 +144,24 @@ type Memory struct {
 	User int
 	// IndexOnly counts the index files that only list the other files.
 	IndexOnly int
+	// Duplicates counts the files that another place (account, worktree)
+	// has with the same name and content; the others count them once.
+	Duplicates int
 }
 
-// Note is a memory file; Origin is its place when the project has memory
-// in more than one, else "".
+// Note is a memory file; Origins are the places that have it when the
+// project has memory in more than one, else empty. Changed is the latest.
 type Note struct {
 	Path, Type, Description string
-	Origin                  string
+	Origins                 []Origin
 	Changed                 time.Time
 	SHA256                  string
 	Text                    string
 }
+
+// Origin is a place of project memory: the directory, and the account when
+// the directory has memory in several projects dirs, else "".
+type Origin struct{ Path, Account string }
 
 // Collect reads the overview of one project from the archive.
 func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) {

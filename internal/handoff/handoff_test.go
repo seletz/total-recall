@@ -432,7 +432,7 @@ func TestSums(t *testing.T) {
 	if h.Window.Sessions != 2 || len(h.Latest) != 2 {
 		t.Errorf("window %+v, %d listed", h.Window, len(h.Latest))
 	}
-	if m := h.Memory; m.Files != 4 || m.Files != len(m.Notes)+m.User+m.IndexOnly {
+	if m := h.Memory; m.Files != 4 || m.Files != len(m.Notes)+m.User+m.IndexOnly+m.Duplicates {
 		t.Errorf("memory %+v", m)
 	}
 }
@@ -475,5 +475,67 @@ func TestFilesOfWorktrees(t *testing.T) {
 	h.Files = nil
 	if out, _ = h.Markdown(DefaultMaxBytes, time.UTC); !strings.Contains(out, "## Files changed most (0 of 0)") {
 		t.Error("only changes outside: the section is missing")
+	}
+}
+
+// Accounts with a projects dir each often hold the same notes: one with
+// the same name and content appears once and names every account, one with
+// another content stays. The counts still add up to the files.
+func TestSameNotesInTwoAccounts(t *testing.T) {
+	st := archive(t)
+	ctx := context.Background()
+	note := func(path, body string, day int) store.MemoryChange {
+		return store.MemoryChange{Path: path, Size: 1, MTime: t0.AddDate(0, 0, day), Content: []byte(body)}
+	}
+	user := "---\ntype: user\n---\nMara likes tea."
+	for i, account := range []string{"arbeit", "zweit"} {
+		if _, err := st.WriteMemory(ctx, store.MemoryUpdate{Harness: "claude", Key: "acc", Root: "/home/mara/" + account + "/projects", Cwd: root, Changes: []store.MemoryChange{
+			note("MEMORY.md", "# Memory\n\n- [Same](same.md)\n", 0),
+			note("same.md", "The same text.", i),
+			note("own.md", "Text of "+account+".", 0),
+			note("person.md", user, 0),
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := collect(t, st, Options{})
+	per := map[string]int{}
+	for _, n := range h.Memory.Notes {
+		per[n.Path]++
+		if n.Path == "same.md" {
+			if want := []Origin{{root, "arbeit"}, {root, "zweit"}}; !slices.Equal(n.Origins, want) || !n.Changed.Equal(t0.AddDate(0, 0, 1)) {
+				t.Errorf("origins %v, changed %s", n.Origins, n.Changed)
+			}
+		}
+	}
+	if per["same.md"] != 1 || per["own.md"] != 2 {
+		t.Errorf("notes %v", per)
+	}
+	// 4 of archive and 2×4 here: same, index and person are there twice.
+	if m := h.Memory; m.Files != 12 || m.User != 2 || m.IndexOnly != 1 || m.Duplicates != 3 || m.Files != len(m.Notes)+m.User+m.IndexOnly+m.Duplicates {
+		t.Errorf("files %d, notes %d, user %d, index %d, duplicates %d", m.Files, len(m.Notes), m.User, m.IndexOnly, m.Duplicates)
+	}
+	out, err := h.Markdown(DefaultMaxBytes, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out, "The same text.") != 1 || !strings.Contains(out, "same.md (no type, 2026-10-02, from "+root+" in arbeit, zweit)") {
+		t.Errorf("document:\n%s", out)
+	}
+}
+
+func TestOriginText(t *testing.T) {
+	for _, tt := range []struct {
+		in   []Origin
+		want string
+	}{
+		{nil, ""},
+		{[]Origin{{"/r", ""}}, "/r"},
+		{[]Origin{{"/r", ".claude"}, {"/r", "zweit"}}, "/r in .claude, zweit"},
+		{[]Origin{{"/r", "zweit"}, {"/w", ""}, {"/r", "arbeit"}}, "/r in zweit, arbeit; /w"},
+	} {
+		if got := originText(tt.in); got != tt.want {
+			t.Errorf("%v: %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }
