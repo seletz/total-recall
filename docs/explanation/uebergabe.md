@@ -107,7 +107,7 @@ vibe mcp add total-recall --transport stdio --command total-recall --arg mcp
 mcp add total-recall --command total-recall --args mcp      # Zeile in ~/.config/crush/crushrc
 ```
 
-`mcp print` kennt heute nur Claude Code (`--harness claude`); das gehört ergänzt.
+`mcp print` kannte zur Zeit des Spikes nur Claude Code; seit v1.20.0 gibt es `--harness crush|opencode|vibe` ([Anleitung](../how-to/55-mcp-anbinden.md#andere-harnesses), [#587](https://github.com/seletz/total-recall/issues/587)).
 
 ## Was ohne Modell geht
 

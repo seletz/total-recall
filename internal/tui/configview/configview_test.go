@@ -16,6 +16,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/config"
 	"github.com/seletz/total-recall/internal/model"
+	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/pool"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
@@ -967,5 +968,21 @@ func TestUntimed(t *testing.T) {
 				t.Errorf("untimed = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestSetupCopiesMCPCommandOfHarness: c on the line of another harness
+// copies that harness's command.
+func TestSetupCopiesMCPCommandOfHarness(t *testing.T) {
+	p := newSetupPage()
+	command, _ := ops.MCPAddCommand("vibe", "total-recall")
+	p.checks = []ops.Check{{Name: "mcp vibe", MCP: true, Command: command, CommandName: "vibe mcp add command", Block: command}}
+	m := &Model{keys: newKeyMap(nil)}
+	np, cmd := p.key(m, tea.KeyPressMsg{Code: 'c', Text: "c"})
+	if got := np.(setupPage).notice; got != "vibe mcp add command copied to the clipboard" {
+		t.Errorf("notice = %q", got)
+	}
+	if cmd == nil || fmt.Sprint(cmd()) != command+"\n" {
+		t.Errorf("clipboard = %v", cmd)
 	}
 }

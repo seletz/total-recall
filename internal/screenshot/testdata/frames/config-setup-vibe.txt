@@ -7,6 +7,8 @@
   hooks       √ ~/.claude/settings.json: SessionStart, Stop, SubagentStop, SessionEnd
 ▸ hooks vibe  × ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
   mcp         √ ~/.claude.json: total-recall mcp
+  mcp vibe    ! not registered with Vibe (optional); c copies the vibe mcp add command
+  skill       ! not found for Vibe (optional); c copies the commands to install it
   binary      √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
   backups     √ ~/Documents/total-recall exists, last backup 7h00m ago
   transcripts √ ~/.claude/projects
@@ -30,7 +32,5 @@
    name = "total-recall-end"
    type = "session_end"
    command = "total-recall ingest --hook --detach"
-
-   [[hooks]]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  tab page • ↑/↓ move • enter edit / run • c copy hook or MCP block • 1 search • 2 stats • 3 activity • ? help • q quit

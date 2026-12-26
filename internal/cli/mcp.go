@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -256,7 +257,7 @@ that return the JSON of the CLI commands, handoff its Markdown. A result over 32
 --project and --tenant lock the server: every tool sees only that project
 or the sessions of that tenant, and a call asking for another is an error.
 
-Register it with Claude Code: total-recall mcp print --command`,
+Register it with a harness: total-recall mcp print --harness NAME --command`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			instructions := mcpInstructions
@@ -284,33 +285,40 @@ Register it with Claude Code: total-recall mcp print --command`,
 	p := &cobra.Command{
 		Use:   "print",
 		Short: "Print the MCP server entry for a harness",
-		Long: `Print the mcpServers block for the harness. For Claude Code, merge it into
-the project's .mcp.json, or register the server for the user with the
-command printed by --command. With --project or --tenant the entry starts a
-locked server, and --command registers it for the current directory only.
-Nothing is written.`,
+		Long: `Print the entry that registers the server with a harness: for Claude Code
+the mcpServers block of a .mcp.json, for Crush the "mcp" block of
+crush.json, for OpenCode the "mcp.servers" block of opencode.json, for Vibe
+the [[mcp_servers]] table of config.toml. --command prints the line that
+registers it instead: the harness's "mcp add" command, for Crush a line of
+crushrc. With --project or --tenant the entry starts a locked server, and
+--command registers it for the current project only; "vibe mcp add" cannot
+do that, so Vibe takes the block in .vibe/config.toml. Nothing is written.`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if h != "claude" {
-				return usagef("unknown harness %q (supported: claude)", h)
+			if !slices.Contains(ops.MCPHarnesses, h) {
+				return usagef("unknown harness %q (supported: %s)", h, strings.Join(ops.MCPHarnesses, ", "))
 			}
 			lock, err := newMCPLock(cmd, lockProject, lockTenant)
 			if err != nil {
 				return err
 			}
-			args := lock.args()
+			text := ops.MCPBlock
 			if asCommand {
-				_, err := fmt.Fprintln(cmd.OutOrStdout(), ops.ClaudeMCPAddCommand(binary, args...))
-				return err
+				text = ops.MCPAddCommand
 			}
-			return writeJSON(cmd.OutOrStdout(), ops.ClaudeMCPConfig(binary, args...))
+			out, ok := text(h, binary, lock.args()...)
+			if !ok {
+				return usagef("\"vibe mcp add\" writes the user config, which would lock every project: add the block of this command without --command to the project's .vibe/config.toml")
+			}
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), out)
+			return err
 		},
 	}
-	p.Flags().StringVar(&h, "harness", "claude", "harness: claude")
+	p.Flags().StringVar(&h, "harness", "claude", "harness: "+strings.Join(ops.MCPHarnesses, ", "))
 	p.Flags().StringVar(&binary, "binary", "total-recall", "command used in the entry, e.g. an absolute path")
 	p.Flags().StringVar(&lockProject, "project", "", "lock the server to this project")
 	p.Flags().StringVar(&lockTenant, "tenant", "", "lock the server to this tenant")
-	p.Flags().BoolVar(&asCommand, "command", false, "print the `claude mcp add` command line instead of JSON")
+	p.Flags().BoolVar(&asCommand, "command", false, "print the line that registers the server (`claude mcp add` …) instead of the entry")
 	c.AddCommand(p)
 	return c
 }
