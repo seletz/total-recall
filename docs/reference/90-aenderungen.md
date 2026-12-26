@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+### Neu
+
+- **`total-recall handoff`: ein Projekt an den nächsten Agenten übergeben** ([#584](https://github.com/seletz/total-recall/issues/584)): [`handoff [PROJEKT]`](10-befehle.md#handoff) schreibt eine Übersicht als Markdown auf stdout, aus dem Archiv und ohne Modell: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, Dateien, Befehle, Referenzen. Höchstens 16 KiB (`--max-bytes`); was nicht passt, wird gezählt und genannt. `--json` liefert dieselben Teile ungekürzt. Es muss genau ein Projekt sein, bei mehreren Mandanten ist `--tenant` Pflicht. Texte werden noch einmal maskiert, Notizen über die Person kommen nur mit `--include-user` mit. Anleitung: [Projekt übergeben](../how-to/57-projekt-uebergeben.md). In der TUI gibt es die Übersicht noch nicht.
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.
