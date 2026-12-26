@@ -74,6 +74,15 @@ type Reclassifier interface {
 	Reclassify(ev model.Event, subagent bool) (actor model.Actor, ok bool)
 }
 
+// Brancher is implemented by adapters whose raw records carry the branch the
+// harness was on when the record was written. The branch of a session is the
+// last seen one and moves with every switch; the spawn rule of the dispatch
+// recognition needs the one the input arrived on. ok is false when the raw
+// record is missing or unreadable; the session's branch then counts.
+type Brancher interface {
+	Branch(ev model.Event) (branch string, ok bool)
+}
+
 // ToolInputer is implemented by adapters that can recover the whole input of
 // a stored tool call from its raw record, where the event text is cut to a
 // size limit (model.TruncMark). ev carries the event ID and raw record; ok is

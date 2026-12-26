@@ -204,6 +204,16 @@ func (a *Adapter) InputKind(ev model.Event) (model.InputKind, bool) {
 	return inputkind.FromRaw(ev.Text, ev.Raw)
 }
 
+// Branch implements harness.Brancher: the gitBranch of the raw line, "" when
+// the line carries none (no git repository).
+func (a *Adapter) Branch(ev model.Event) (string, bool) {
+	var r rawRecord
+	if ev.Raw == "" || json.Unmarshal([]byte(ev.Raw), &r) != nil {
+		return "", false
+	}
+	return r.GitBranch, true
+}
+
 // ToolInput implements harness.ToolInputer: the whole input of the tool call
 // the event stands for (the block its ID names), from the raw line, in the
 // form the event text has before it is cut.
