@@ -170,7 +170,7 @@ var Shots = []Shot{
 		Keys:    []string{"click:wetterwarte", "h", "G"},
 		Caption: "Ende der Übersicht (G): Dateien, Befehle, Branches und wie der Agent weiterliest"},
 	{Name: "handoff-user", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
-		Keys:    []string{"click:wetterwarte", "h", "u"},
+		Keys:    []string{"click:wetterwarte", "h", "u", "j", "j", "j", "j", "j", "j", "j", "j"},
 		Caption: "Mit u (oder Klick auf notes about you) kommen Gedächtnis-Dateien vom Typ user mit"},
 	{Name: "handoff-copied", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Keys:    []string{"click:wetterwarte", "h", "c"},

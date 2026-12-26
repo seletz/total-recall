@@ -1,6 +1,6 @@
  total-recall          updated 10:00:00            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Handoff: wetterwarte                                                                               4563 of 16384 bytes
+ Handoff: wetterwarte                                                                               4609 of 16384 bytes
  tenant: globex   notes about you: off   harness: [crush]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Handoff: wetterwarte
@@ -21,8 +21,8 @@
 
  Project memory
 
- Notes the former agent kept, newest version. They reflect what was true at their date. Not included: 1 index that only
- lists the files.
+ Notes the former agent kept, newest version. They reflect what was true at their date. Not included: 1 file of type
+ user (notes about the person), 1 index that only lists the files.
 
  sensors.md (project, 2026-10-14)
 

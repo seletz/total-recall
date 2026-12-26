@@ -58,7 +58,19 @@ fix the cause and re-run it.
 		{"MEMORY.md", `# Memory
 
 - [Sensors](sensors.md) — which sensors report what, and how they are smoothed
+- [About Mara](about-mara.md) — how Mara likes to get answers
 `, at(time.October, 14, 18, 5)},
+		// A note about the person, which a handoff leaves out unless asked.
+		{"about-mara.md", `---
+name: about-mara
+description: How Mara likes to get answers
+metadata:
+  type: user
+---
+
+Mara looks after the station alone and often reads on the phone: answer in
+German, keep it short and put the command to copy first.
+`, at(time.October, 10, 19, 30)},
 		{"sensors.md", `---
 name: sensors
 description: Which sensors report what, and how they are smoothed

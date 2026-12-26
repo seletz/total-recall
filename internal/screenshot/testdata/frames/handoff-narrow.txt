@@ -1,6 +1,6 @@
            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
 ────────────────────────────────────────────────────────────────────────────────
- Handoff: wetterwarte                                       4563 of 16384 bytes
+ Handoff: wetterwarte                                       4609 of 16384 bytes
  tenant: globex   notes about you: off   harness: [crush]
 ────────────────────────────────────────────────────────────────────────────────
  Handoff: wetterwarte
@@ -21,4 +21,4 @@
  recall/handoff/wetterwarte/AGENTS.md'
  ~ is your home directory; w copies the lines with the full path
 ────────────────────────────────────────────────────────────────────────────────
- c/y copy • s save • C harness • w copy lines • u notes about you • ↑/↓ scroll …
+ c/y copy • s save • C harness • w copy lines • esc back • ? help • q quit

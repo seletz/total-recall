@@ -1,6 +1,6 @@
  total-recall          updated 10:00:00            1 search   2 stats   3 activity   4 config  [5 memory] › wetterwarte
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Handoff: wetterwarte                                                                               4563 of 16384 bytes
+ Handoff: wetterwarte                                                                               4609 of 16384 bytes
  tenant: globex   notes about you: off   harness: -
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  In the latest 10 sessions, subagents included.

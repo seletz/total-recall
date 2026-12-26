@@ -146,6 +146,10 @@ func (m Model) ShortHelp() []key.Binding {
 	return m.keys.ShortHelp(len(m.choices) > 0, m.Lines() != "")
 }
 
+// Droppable names the footer hints that give way in a narrow window:
+// scrolling, and the notes, which a click on the second head line switches.
+func (m Model) Droppable() []key.Binding { return []key.Binding{m.keys.Scroll, m.keys.User} }
+
 // FullHelp implements help.KeyMap.
 func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
 

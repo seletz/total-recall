@@ -17,6 +17,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/worktime"
 )
 
@@ -42,6 +43,8 @@ stays) names the projects with your own messages in the last --days days
 covers, so a new repository does not go unnoticed until booking time. Each
 check applies only if the table has entries; --days 0 skips the hint.
 
+A key hint names the default keys your [keys] table takes from newer
+actions, which then have no key (field "key_hints" with --json).
 A second hint names a backup directory that lies in an iCloud / file provider
 domain (macOS: the marker on the directory or a parent), where every backup is
 synced; it is the field "backup_hint" with --json (null otherwise).
@@ -148,6 +151,18 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 			}
 			writeSplitRemotes(w, splits)
 		}
+		yielded := keyHints(cfg)
+		if len(yielded) > 0 {
+			w := o.w
+			if o.format.IsJSON() {
+				w = o.errw
+			}
+			_, _ = fmt.Fprintln(w, "keys (hint, no finding):")
+			for _, h := range yielded {
+				_, _ = fmt.Fprintf(w, "  %s\n", h)
+			}
+			_, _ = fmt.Fprintln(w)
+		}
 		accountHints := cfg.AccountWarnings()
 		if len(accountHints) > 0 {
 			w := o.w
@@ -209,7 +224,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		if o.format.IsJSON() {
 			out := make([]DoctorReportJSON, len(reports))
 			for i, r := range reports {
-				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked, SplitRemotes: doctorSplitsJSON(splits)}
+				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked, SplitRemotes: doctorSplitsJSON(splits), KeyHints: yielded}
 			}
 			if err := writeList(o, out); err != nil {
 				return err
@@ -304,6 +319,18 @@ type DoctorReportJSON struct {
 	// SplitRemotes are the remote URLs counted as several projects ([]
 	// without any). No finding either.
 	SplitRemotes []DoctorSplitJSON `json:"split_remotes"`
+	// KeyHints name the default keys that a key of the user's [keys] table
+	// took from a newer action ([] without any). No finding either.
+	KeyHints []string `json:"key_hints"`
+}
+
+// keyHints are the lines of the keys hint.
+func keyHints(cfg *config.Config) []string {
+	out := []string{}
+	for _, y := range keys.Yielded(cfg.KeyOverrides()) {
+		out = append(out, fmt.Sprintf("keys.%s has no key %s: it is your keys.%s; set keys.%s, or click it in the TUI", y.Action, y.Key, y.TakenBy, y.Action))
+	}
+	return out
 }
 
 func nonNil(l []string) []string {

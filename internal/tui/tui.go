@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/seletz/total-recall/internal/config"
@@ -216,6 +217,13 @@ type View interface {
 // "1" neither quits nor switches views.
 type Focused interface {
 	Focused() bool
+}
+
+// droppable is implemented by views whose footer holds more than a narrow
+// window takes: the hints it can do without, the first to go first. Their
+// keys work and the help lists them.
+type droppable interface {
+	Droppable() []key.Binding
 }
 
 // New builds the app for opts.

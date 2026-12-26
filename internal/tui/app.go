@@ -1048,7 +1048,12 @@ func (a App) footer() (string, []hint) {
 		bindings = append(view, bindings...)
 		// The tab keys 1/2/3 are the first to go when the line is too
 		// long: the tabs in the header are clickable, help and quit stay.
-		for _, tab := range []key.Binding{a.keys.Activity, a.keys.Search, a.keys.Stats} {
+		least := []key.Binding{a.keys.Activity, a.keys.Search, a.keys.Stats}
+		// Then what the view can do without.
+		if d, ok := a.current().(droppable); ok {
+			least = append(least, d.Droppable()...)
+		}
+		for _, tab := range least {
 			if a.footerWidth(bindings) <= a.width-1 {
 				break
 			}

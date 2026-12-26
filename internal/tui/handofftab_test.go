@@ -13,6 +13,7 @@ import (
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 	"github.com/seletz/total-recall/internal/tui/configview"
+	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/tuitest"
 )
 
@@ -97,5 +98,63 @@ func TestHandoffKeepsArchivePath(t *testing.T) {
 	m := tuitest.Drive(t, app, append([]tea.Msg{tea.WindowSizeMsg{Width: tuitest.Width, Height: tuitest.Height}, configview.Changed{Config: &changed}}, tuitest.Keys("j", "h", "s")...)...).(App)
 	if files, _ := filepath.Glob(filepath.Join(dir, "handoff", "*", "AGENTS.md")); len(files) != 1 {
 		t.Fatalf("files %v:\n%s", files, ansi.Strip(m.View().Content))
+	}
+}
+
+// A user who has h on something else keeps it; the handoff is then reached
+// by a click on its footer hint.
+func TestHandoffWithoutKey(t *testing.T) {
+	st, _ := fixturedb.Demo(t)
+	km, err := keys.Resolve(map[string][]string{keys.SessionMemory: {"h"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := New(Options{Store: st, Keys: km, Query: demo.CrushQuery, Now: tuitest.Clock, Location: demo.Location})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := tuitest.Drive(t, app, append([]tea.Msg{tea.WindowSizeMsg{Width: tuitest.Width, Height: tuitest.Height}}, tuitest.Keys("tab", "enter")...)...).(App)
+	line, _ := m.footer()
+	f := ansi.Strip(line)
+	i := strings.Index(f, "click handoff")
+	if i < 0 {
+		t.Fatalf("footer %q", f)
+	}
+	m = tuitest.Send(t, m, tea.MouseClickMsg{X: ansi.StringWidth(f[:i]), Y: tuitest.Height - 1, Button: tea.MouseLeft}).(App)
+	if !m.showHandoff {
+		t.Error("click does not open the handoff")
+	}
+}
+
+// At 100 columns the footers of the session and the handoff still name the
+// quit and help keys.
+func TestFooterKeepsQuit(t *testing.T) {
+	st, _ := fixturedb.Demo(t)
+	cfg := &config.Config{DB: filepath.Join(t.TempDir(), "archive.db")}
+	tests := []struct {
+		name string
+		opts Options
+		keys []string
+	}{
+		{"session", Options{Query: demo.CrushQuery}, []string{"tab", "enter"}},
+		{"session with attachments", Options{Query: "image"}, []string{"tab", "enter"}},
+		{"handoff with lines", Options{Start: ViewMemory}, []string{"j", "h", "C", "s"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := tt.opts
+			o.Store, o.Config, o.Now, o.Location = st, cfg, tuitest.Clock, demo.Location
+			app, err := New(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := tuitest.Drive(t, app, append([]tea.Msg{tea.WindowSizeMsg{Width: 100, Height: 30}}, tuitest.Keys(tt.keys...)...)...).(App)
+			line, _ := m.footer()
+			for _, want := range []string{"q quit", "? help", "esc back"} {
+				if f := ansi.Strip(line); !strings.Contains(f, want) || ansi.StringWidth(f) > 100 {
+					t.Errorf("footer %q lacks %q", f, want)
+				}
+			}
+		})
 	}
 }

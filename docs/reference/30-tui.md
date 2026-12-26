@@ -365,7 +365,7 @@ Die Funktionen mit **Taste** sind bewusst so: Sie sind Zugriffe, die ein Mensch 
 
 ### Fußzeile { #fusszeile }
 
-Die Fußzeile zeigt **zuerst die Aktionen der Ansicht**, in der Reihenfolge ihrer Wichtigkeit, danach die globalen Tasten (`1 search • 2 stats • 3 activity • ? help • q quit`). Reicht die Breite nicht, fallen zuerst die Tab-Tasten `3 activity`, `1 search` und `2 stats` weg (die Tabs in der Kopfzeile sind klickbar), `? help` und `q quit` bleiben; erst wenn auch das nicht passt, zeigt `…` den abgeschnittenen Rest an. In der Statistik stehen `e metric` und `h heatmap` hinter den Gruppen für Periode, Dimension und Zeitfenster. Die Beschreibungen sind kurz gehalten (`T tools`, `y copy id`, `M memory`), damit die Zeile bei 100 Spalten reicht: In der Session stehen bei 100 Spalten `M memory` und `esc back` vor den globalen Tasten. Hat ein Eingabefeld den Fokus, steht dort nur noch `ctrl+c quit`.
+Die Fußzeile zeigt **zuerst die Aktionen der Ansicht**, in der Reihenfolge ihrer Wichtigkeit, danach die globalen Tasten (`1 search • 2 stats • 3 activity • ? help • q quit`). Reicht die Breite nicht, fallen zuerst die Tab-Tasten `3 activity`, `1 search` und `2 stats` weg (die Tabs in der Kopfzeile sind klickbar), `? help` und `q quit` bleiben. Reicht auch das nicht, gibt die Ansicht Hinweise ab, deren Tasten man ohnehin kennt und die weiter gelten: in der Session `↑/↓ scroll` und `n/N next/prev hit`, in der Übergabe `↑/↓ scroll` und `u notes about you` (die Kopfzeile schaltet die Notizen per Klick). So bleiben `? help` und `q quit` bei 100 Spalten stehen; erst wenn auch das nicht passt, zeigt `…` den abgeschnittenen Rest an. In der Statistik stehen `e metric` und `h heatmap` hinter den Gruppen für Periode, Dimension und Zeitfenster. Die Beschreibungen sind kurz gehalten (`T tools`, `y copy id`, `M memory`), damit die Zeile bei 100 Spalten reicht: In der Session stehen bei 100 Spalten `M memory` und `esc back` vor den globalen Tasten. Hat ein Eingabefeld den Fokus, steht dort nur noch `ctrl+c quit`.
 
 ### Leere Zustände { #leere-zustaende }
 
@@ -820,7 +820,8 @@ total-recall memory --tenant globex
 
 ```text
 PROJECT      PATH                        FILE        CHANGED           SIZE   VERSIONS  TENANT
-wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  91 B   1         globex
+wetterwarte  /home/mara/src/wetterwarte  MEMORY.md   2026-10-14 18:05  155 B  1         globex
+wetterwarte  /home/mara/src/wetterwarte  about-mara.md2026-10-10 19:30  224 B  1         globex
 wetterwarte  /home/mara/src/wetterwarte  sensors.md  2026-10-14 18:00  323 B  1         globex
 ```
 
@@ -1375,6 +1376,16 @@ activity_later = ">"
 ```text
 config: [keys] "e" is bound to both stats_days and stats_metric
 ```
+
+**Neue Standardtasten** (seit v1.20.0, die Aktionen der [Übergabe](#handoff): `session_handoff`, `memory_handoff`, `handoff_*`) machen eine bestehende `[keys]`-Tabelle nie ungültig: Liegt eine davon auf einer Taste, die du selbst vergeben hast, gewinnt deine Belegung. Die neue Aktion verliert diese Taste; bleibt ihr keine, nennt die Fußzeile und die Hilfe sie mit `click` (etwa `click handoff`), und ein Klick darauf löst sie aus. `doctor` nennt das als Hinweis, ohne Befund:
+
+```console
+$ total-recall doctor
+keys (hint, no finding):
+  keys.session_handoff has no key h: it is your keys.session_memory; set keys.session_handoff, or click it in the TUI
+```
+
+Mit eigener Belegung, etwa `session_handoff = "H"`, ist sie wieder per Taste erreichbar. `config show` zeigt die wirksamen Tasten.
 
 `total-recall config show` listet jede Aktion als `keys.<aktion>` mit ihrer wirksamen Belegung und der Herkunft (`default` oder `file`).
 

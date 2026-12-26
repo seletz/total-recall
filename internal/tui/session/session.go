@@ -191,6 +191,10 @@ func (m Model) ShortHelp() []key.Binding {
 	return m.keys.ShortHelp(len(m.attachedEvents) > 0)
 }
 
+// Droppable names the footer hints that give way in a narrow window:
+// scrolling and the hit keys, which work as in every pager.
+func (m Model) Droppable() []key.Binding { return []key.Binding{m.keys.Scroll, m.keys.Hit} }
+
 // FullHelp implements help.KeyMap.
 func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
 
