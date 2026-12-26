@@ -11,6 +11,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ### Neu
 
 - **Filter nach Harness in der TUI, `stats --harness`** ([#603](https://github.com/seletz/total-recall/issues/603)): Suche, Statistik, Aktivität und Tagesansicht filtern nach einer Harness (`C` oder Klick auf `harness:`), sobald das Archiv Sessions mehrerer hat ([Harness-Filter](30-tui.md#harness-filter)). [`stats`](10-befehle.md#stats-period) nimmt `--harness`, auch mit `--workday` und `--worktime`; deren JSON hat dazu das Feld `harness` (ohne Filter `null`).
+- **Vibe: Speicherformat Minor 12** ([#594](https://github.com/seletz/total-recall/issues/594)): Sessions im [Log-Layout](../explanation/vibe-format.md#log-layout) (`layout: "log"`) werden eingelesen, auch während ein Turn läuft. Bisher wurden sie übersprungen und von `doctor` gemeldet. Das Layout stammt aus dem Quelltext von Vibe 3.2.8, der es liest, aber noch nicht schreibt; geprüft ist es nur an erfundenen Sessions. Sessions im bisherigen Layout lesen sich wie vorher. Kein neues Schema.
 
 ## v1.19.0
 

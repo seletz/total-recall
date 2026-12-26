@@ -1,6 +1,7 @@
 // Package vibestore writes small synthetic session stores in the format of
-// the Mistral Vibe CLI (mistral.vibe.unified-session-store/v1, minor 10, as
-// written by 3.2.7), for tests and the demo archive. The format is described in
+// the Mistral Vibe CLI (mistral.vibe.unified-session-store/v1), for tests and
+// the demo archive: generations (minor 10 and 11, as written by 3.2.7) and the
+// append-only log of minor 12. The format is described in
 // docs/explanation/vibe-format.md. The content is invented; it never contains
 // real session data.
 //
@@ -72,6 +73,10 @@ type Session struct {
 	Call Usage
 	// Gzip writes the chunks compressed, as store_format_minor 11 may.
 	Gzip bool
+	// Log keeps the session as an append-only log (store_format_minor 12):
+	// Publish appends a checkpoint, Append and Advance the records of a
+	// running turn.
+	Log bool
 }
 
 // Usage is what a call of the model used. Input includes Cached.
@@ -89,6 +94,7 @@ type Store struct {
 	sequence int
 	clock    time.Time
 	cwd      string
+	log      logState
 }
 
 // New returns an empty store below saveDir ([session_logging] save_dir).
@@ -104,6 +110,9 @@ func New(saveDir string, s Session) *Store {
 	}
 	return &Store{saveDir: saveDir, session: s, clock: s.Start, cwd: s.Cwd}
 }
+
+// Entry returns the i-th entry of the history, to be changed in place.
+func (s *Store) Entry(i int) Entry { return s.entries[i] }
 
 // Wait lets d pass before the next entry.
 func (s *Store) Wait(d time.Duration) { s.clock = s.clock.Add(d) }
@@ -368,6 +377,10 @@ func (s *Store) Publish(t testing.TB) {
 
 func (s *Store) publish(t failer) {
 	t.Helper()
+	if s.session.Log {
+		s.publishLog(t)
+		return
+	}
 	dir := s.Dir()
 	var lines []byte
 	for i, id := range s.journal {
@@ -382,39 +395,12 @@ func (s *Store) publish(t failer) {
 	next := fmt.Sprintf("%016d.jsonl", s.sequence+1)
 	write(t, filepath.Join(dir, "journal", next), nil)
 
-	chunks := []string{}
-	for part := range slices.Chunk(s.entries, chunkEntries) {
-		b := encode(t, part)
-		digest := sum(b)
-		if s.session.Gzip {
-			write(t, filepath.Join(dir, "chunks", digest+".json.gz"), compress(t, b))
-		} else {
-			write(t, filepath.Join(dir, "chunks", digest+".json"), b)
-		}
-		chunks = append(chunks, digest)
-	}
+	chunks := s.writeChunks(t)
 	generation := fmt.Sprintf("%016d", s.sequence)
 	gen := filepath.Join(dir, "generations", generation)
-	var parent any
-	root := s.session.ID
-	if s.session.Parent != "" {
-		parent, root = s.session.Parent, s.session.Parent
-	}
-	projection := write(t, filepath.Join(gen, "projection-state.json"), encode(t, map[string]any{
-		"session_id": s.session.ID, "snapshot_sequence": s.sequence,
-		"snapshot": map[string]any{"format": "harness.public-session-state/v1", "history": map[string]any{"entries": []any{}},
-			"session": map[string]any{"id": s.session.ID, "parentSessionId": parent, "rootSessionId": root,
-				"createdAt": s.session.Start.UnixMilli(), "updatedAt": s.clock.UnixMilli(),
-				"tokenUsage": s.usage(s.calls, "inputTokens", "cachedInputTokens", "outputTokens", "totalTokens")}}}))
-	depth := 0
-	if s.session.Kind == "subagent" {
-		depth = 1
-	}
-	runtime := write(t, filepath.Join(gen, "runtime-state.json"), encode(t, map[string]any{
-		"session_id": s.session.ID, "snapshot_sequence": s.sequence,
-		"identity": map[string]any{"kind": s.session.Kind, "session_id": s.session.ID, "parent_session_id": parent,
-			"root_session_id": root, "depth": depth},
-		"session_metadata": s.metadata()}))
+	parent, _ := s.parent()
+	projection := write(t, filepath.Join(gen, "projection-state.json"), encode(t, s.projection([]any{})))
+	runtime := write(t, filepath.Join(gen, "runtime-state.json"), encode(t, s.runtime()))
 	checkpoint := write(t, filepath.Join(gen, "checkpoint.json"), encode(t, map[string]any{"checkpoint_version": 1}))
 	manifest := write(t, filepath.Join(gen, "manifest.json"), encode(t, map[string]any{
 		"manifest_version": 1, "session_id": s.session.ID, "generation": generation, "snapshot_sequence": s.sequence,
@@ -433,6 +419,58 @@ func (s *Store) publish(t failer) {
 		s.writeMeta(t, parent)
 	}
 	s.collect(t)
+}
+
+// writeChunks writes the history into the chunk pool and returns the digests.
+func (s *Store) writeChunks(t failer) []string {
+	t.Helper()
+	chunks := []string{}
+	for part := range slices.Chunk(s.entries, chunkEntries) {
+		b := encode(t, part)
+		digest := sum(b)
+		if s.session.Gzip {
+			write(t, filepath.Join(s.Dir(), "chunks", digest+".json.gz"), compress(t, b))
+		} else {
+			write(t, filepath.Join(s.Dir(), "chunks", digest+".json"), b)
+		}
+		chunks = append(chunks, digest)
+	}
+	return chunks
+}
+
+// parent returns the parent session ID, nil without one, and the root's.
+func (s *Store) parent() (parent any, root string) {
+	if s.session.Parent != "" {
+		return s.session.Parent, s.session.Parent
+	}
+	return nil, s.session.ID
+}
+
+// publicState is the public session state with these history entries.
+func (s *Store) publicState(entries any) map[string]any {
+	parent, root := s.parent()
+	return map[string]any{"format": "harness.public-session-state/v1", "history": map[string]any{"entries": entries},
+		"session": map[string]any{"id": s.session.ID, "parentSessionId": parent, "rootSessionId": root,
+			"createdAt": s.session.Start.UnixMilli(), "updatedAt": s.clock.UnixMilli(),
+			"tokenUsage": s.usage(s.calls, "inputTokens", "cachedInputTokens", "outputTokens", "totalTokens")}}
+}
+
+// projection is projection-state.json.
+func (s *Store) projection(entries any) map[string]any {
+	return map[string]any{"session_id": s.session.ID, "snapshot_sequence": s.sequence, "snapshot": s.publicState(entries)}
+}
+
+// runtime is runtime-state.json.
+func (s *Store) runtime() map[string]any {
+	parent, root := s.parent()
+	depth := 0
+	if s.session.Kind == "subagent" {
+		depth = 1
+	}
+	return map[string]any{"session_id": s.session.ID, "snapshot_sequence": s.sequence,
+		"identity": map[string]any{"kind": s.session.Kind, "session_id": s.session.ID, "parent_session_id": parent,
+			"root_session_id": root, "depth": depth},
+		"session_metadata": s.metadata()}
 }
 
 // metadata is session_metadata of runtime-state.json.

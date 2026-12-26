@@ -2058,8 +2058,7 @@ versions (newest first): not stored in the sessions
 
 unknown record types:
   hologram                                1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:hologram-1
-  layout log                              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
-  store_format_minor 12                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+  store_format_minor 13                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
 
 unknown content block types:
   effect.state.status/paused              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:effect-ac710000-0000-5000-8000-000000000001
@@ -2074,7 +2073,7 @@ note: [session_logging] enabled = false in /Users/me/.vibe/config.toml: Vibe sav
 
 | Befund | Bedeutung |
 |---|---|
-| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 11 oder `layout: "log"` ([#594](https://github.com/seletz/total-recall/issues/594)). Solche Sessions werden nicht eingelesen |
+| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 12, ein anderes `layout` als `log` oder ein unbekannter Satz im Log einer Session (`log record …`). Solche Sessions werden nicht eingelesen |
 | unbekannte Content-Block-Typen | ein neuer Block in einer Nachricht (`message/video`) oder ein neuer Wert in einem Feld, das der Adapter auswertet (`effect.state.status/paused`), etwa Rolle und Herkunft einer Nachricht oder die Art eines Tool-Aufrufs |
 | fehlende Felder | Felder, die der Adapter liest, etwa `createdAt` eines Eintrags oder `toolName` eines Aufrufs |
 | kaputte Zeilen | eine Session, deren Dateien kein gültiges JSON sind, unvollständig sind oder einen anderen Typ als erwartet enthalten, oder ein einzelner solcher Eintrag |
