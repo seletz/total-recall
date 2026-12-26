@@ -4,8 +4,8 @@ icon: lucide/arrow-right-left
 ---
 # Spike: Übergabe an eine andere Harness
 
-!!! note "Vorschlag, noch nicht umgesetzt"
-    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Den Befehl `total-recall handoff` gibt es noch nicht. Was hier als Ausgabe steht, stammt aus einem Prototyp (`spikes/handoff`) über dem synthetischen Demo-Archiv.
+!!! note "Teilweise umgesetzt"
+    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)); `--save`, `--out` und `--harness` noch nicht. Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
 
 Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Mistral Vibe weiter. Der neue Agent soll wissen, was der alte wusste: das Projekt-Gedächtnis und die Historie.
 
@@ -273,9 +273,9 @@ Das Gedächtnis selbst wandert nicht zurück: Archiviert wird bisher nur das von
 
 ## Der Prototyp
 
-`spikes/handoff` ist ein eigenes kleines Programm mit Tests, kein Befehl von `total-recall`, und öffnet das Archiv nur lesend. Er hat drei Fragen geklärt: Die Übersicht ist ohne Modell brauchbar, die Obergrenze lässt sich exakt einhalten (der Test prüft Grenzen in 13-Byte-Schritten), und die Laufzeit spielt keine Rolle (unter 0,1 s über dem Demo-Archiv mit 22 026 Events; an einem großen Archiv nicht gemessen).
+`spikes/handoff` war ein eigenes kleines Programm mit Tests; der Befehl `handoff` (Paket `internal/handoff`) hat es ersetzt. Der Prototyp hat drei Fragen geklärt: Die Übersicht ist ohne Modell brauchbar, die Obergrenze lässt sich exakt einhalten (der Test prüft Grenzen in 13-Byte-Schritten), und die Laufzeit spielt keine Rolle (unter 0,1 s über dem Demo-Archiv mit 22 026 Events; an einem großen Archiv nicht gemessen).
 
-Noch nicht enthalten: Konfiguration mit Projektregeln und eigenen Schwärzungsregeln, `--save` und `--out`, JSON, und bei Gedächtnis aus mehreren Konten oder Worktrees die Angabe, woher eine Datei stammt.
+Im Prototyp noch nicht enthalten: Konfiguration mit Projektregeln und eigenen Schwärzungsregeln, `--save` und `--out`, JSON, und bei Gedächtnis aus mehreren Konten oder Worktrees die Angabe, woher eine Datei stammt.
 
 ## Offene Entscheidungen
 

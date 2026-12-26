@@ -40,6 +40,7 @@ type testEnv struct {
 	width                                       int               // App.TerminalWidth; 0 = stdout is no terminal
 	fileProvider                                func(string) bool // App.FileProvider; nil = no domain anywhere
 	hostname                                    string            // App.Hostname; empty means host-a
+	cwd                                         string            // App.Getwd; empty means dir
 	env                                         map[string]string // App.Getenv besides TOTAL_RECALL_CONFIG
 }
 
@@ -89,6 +90,7 @@ func (e *testEnv) run(t *testing.T, stdin string, args ...string) result {
 		Args:     args,
 		Home:     cmp.Or(e.home, e.dir),
 		Hostname: func() (string, error) { return cmp.Or(e.hostname, "host-a"), nil },
+		Getwd:    func() (string, error) { return cmp.Or(e.cwd, e.dir), nil },
 		Getenv: func(k string) string {
 			if k == "TOTAL_RECALL_CONFIG" {
 				return e.configPath
