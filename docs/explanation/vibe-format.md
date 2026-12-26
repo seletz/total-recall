@@ -6,7 +6,7 @@ icon: lucide/flask-conical
 
 Wie die [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) (`vibe`) ihre Sessions speichert und wie das auf das Archiv passt. Ergebnis des Spikes [#573](https://github.com/seletz/total-recall/issues/573), Grundlage für den Adapter (Epic [#572](https://github.com/seletz/total-recall/issues/572)). Der Adapter ist seit v1.19.0 da ([#574](https://github.com/seletz/total-recall/issues/574)); was er daraus macht, steht im [Design](design.md#vibe).
 
-**Stand:** Vibe 3.2.7 (Homebrew), 23. Dezember 2026. Vibe steht unter der Apache License 2.0; hier ist nur das Format beschrieben, kein Code übernommen.
+**Stand:** Vibe 3.2.7 (Homebrew), 23. Dezember 2026; das [Log-Layout](#log-layout) nach dem Quelltext von 3.2.8, 26. Dezember 2026. Vibe steht unter der Apache License 2.0; hier ist nur das Format beschrieben, kein Code übernommen.
 
 **Woher die Angaben kommen.** Aus dem Quelltext des installierten Pakets und aus 15 Sessions, die Vibe 3.2.7 selbst geschrieben hat: mit eigenem `VIBE_HOME`, ohne Login und ohne Modell; ein kleiner lokaler Server gab feste Antworten zurück. Was nur im Quelltext steht und nicht erzeugt wurde, ist mit **(Quelltext)** markiert.
 
@@ -30,6 +30,8 @@ logs/session/
                                    runtime-state.json, checkpoint.json
     chunks/<sha256>.json           Stücke des Verlaufs, nach Inhalt benannt
     journal/<16 Ziffern>.jsonl     Wiederherstellungs-Journal, nur kurz gültig
+    logs/<16 Ziffern>-<32 Hex>.jsonl   statt generations/ und journal/ im Log-Layout
+    documents/                     Dokumente der Checkpoints im Log-Layout
     meta.json                      Titel, Verzeichnisse, Zeiten (fehlt bei Subagenten)
     listing-summary.json, context-breakdown.json, scheduled-loops.json, tool-calls.jsonl, …
   plugins/, active/                nicht lesen (Pakete, Sperren)
@@ -65,9 +67,36 @@ Eine neue Generation entsteht am Ende jedes Turns, dazu bei Eingriffen wie `/cd`
 | Minor | Änderung | Folge für den Adapter |
 |---|---|---|
 | 11 | Chunks mit gzip, `chunks/<sha256>.json.gz` | der Hash gilt weiter für den unkomprimierten Inhalt; gleich mit einbauen |
-| 12 | `CURRENT` hat `layout: "log"` und zeigt auf keine Generation mehr; angehängte Logs `logs/<16 Ziffern>-<log-id>.jsonl`, Dokumente in `documents/` | anderer Leser nötig; bis dahin überspringen und in `doctor` melden |
+| 12 | `CURRENT` kann `layout: "log"` haben und zeigt dann auf keine Generation: die Session ist ein [Log](#log-layout). Ohne `layout` bleibt es eine Generation | beide lesen (seit v1.20.0, [#594](https://github.com/seletz/total-recall/issues/594)) |
 
 Die Version von Vibe selbst steht in **keiner** Datei der Session.
+
+## Log-Layout
+
+Ab Minor 12 kann eine Session ein Log sein, an das nur angehängt wird. **Alles in diesem Abschnitt ist aus dem Quelltext von 3.2.8:** Diese Version liest das Layout, schreibt es aber nicht, es gibt also keine selbst erzeugte Session dazu. Schreibt eine spätere Version es, ist zu prüfen, ob sie sich daran hält.
+
+`CURRENT` wird einmal geschrieben: `store_format`, `store_format_minor` (mindestens 12), `session_id` und `layout: "log"`.
+
+**Logs.** `logs/<erste Sequenz, 16 Ziffern>-<Log-ID, 32 Hex>.jsonl`. Gültig ist das neueste (nach Sequenz, dann ID). Jedes Log beginnt mit einem `log_header` und einem Checkpoint, ältere braucht man also nicht; abgeschlossene dürfen gepackt sein (`.jsonl.gz`) und werden nicht gelesen.
+
+**Sätze.** Eine Zeile ist ein Satz: `type`, `sequence`, `payload`, `recovery_journal_record_version`, `previous_record_sha256` und `record_sha256`.
+
+- Eine Zeile zählt erst mit ihrem Zeilenumbruch.
+- `record_sha256` ist der Hash der Zeile ohne das Feld `,"record_sha256":"…"`. Eine Zeile ohne gültigen Hash ist ein beim Absturz abgebrochener Satz und wird übergangen.
+- Die Sequenz ist lückenlos; eine Lücke ist ein verlorener Satz und damit ein Fehler.
+
+**Lesen.** Vom Ende rückwärts bis zum ersten `checkpoint`. Sein `payload` nennt `projection_state` und `runtime_state` wie das Manifest einer Generation; die Dateien liegen in `documents/`, die Chunks in `chunks/`. Dann die Sätze nach dem Checkpoint in ihrer Reihenfolge anwenden:
+
+| `type` | Wirkung |
+|---|---|
+| `projection_delta` | `payload.delta` ändert den Stand: `append_entry` (`entry`), `replace_entry` (`id`, `entry`; der erste Eintrag mit der ID), `remove_entry` (`id`), `set_history_entries` (`entries`, ersetzt den ganzen Verlauf), `set_envelope` (`state` ohne Verlauf: Zeiten, Summe der Tokens) |
+| `session_relocated` | wie `projection_delta`, dazu `payload.metadata` als neue `session_metadata` |
+| `projection_advanced` | `payload.snapshot` ist der ganze Stand samt Verlauf |
+| `turn`, `action_intent`, `action_result`, `callback_…`, `receipt_…`, `command_reserved`, `core_input`, `process_…` | ändern den Verlauf nicht |
+
+Ein anderer Typ (oder eine andere Operation) kann den Verlauf ändern: Der Adapter liest so eine Session nicht, `doctor` nennt den Typ. Ein Rewind an Ort und Stelle ist ein Checkpoint des zurückgesetzten Stands (`cutoff_sequence`); die Sätze davor bleiben im Log, zählen aber nicht, weil ab dem Checkpoint gelesen wird.
+
+Angenommen ist, dass `meta.json` wie bisher daneben steht.
 
 ## Der Verlauf
 
@@ -218,4 +247,4 @@ command = "total-recall ingest --hook --detach"
 
 ## Fixtures
 
-`internal/testfixture/vibestore` schreibt synthetische Sessions in diesem Format: eine mit Tool-Aufruf, `/cd`, Subagent und Kompaktierung, dazu den Subagenten und einen Fork; `Publish` und `Rewind` schreiben weiter wie Vibe. Das Demo-Archiv baut damit seine Vibe-Sessions (`internal/demo`). Die Dateien werden erzeugt statt eingecheckt, weil ihre Namen Hashes des Inhalts sind. Der Test daneben liest sie genau nach dieser Beschreibung.
+`internal/testfixture/vibestore` schreibt synthetische Sessions in diesem Format: eine mit Tool-Aufruf, `/cd`, Subagent und Kompaktierung, dazu den Subagenten und einen Fork; `Publish` und `Rewind` schreiben weiter wie Vibe. Mit `Session.Log` entsteht das [Log-Layout](#log-layout): `Publish` hängt einen Checkpoint an, `Append` und `Advance` die Sätze eines laufenden Turns. Das Demo-Archiv baut damit seine Vibe-Sessions (`internal/demo`). Die Dateien werden erzeugt statt eingecheckt, weil ihre Namen Hashes des Inhalts sind. Der Test daneben liest sie genau nach dieser Beschreibung.

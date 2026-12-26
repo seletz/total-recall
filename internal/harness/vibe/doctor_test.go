@@ -61,7 +61,7 @@ func TestCheckFormatFindsDrift(t *testing.T) {
 	home := t.TempDir()
 	vibestore.Drift(t, filepath.Join(home, "logs", "session"))
 	r := check(t, home)
-	wantKeys(t, "record types", r.UnknownRecordTypes, "hologram", "layout log", "store_format_minor 12")
+	wantKeys(t, "record types", r.UnknownRecordTypes, "hologram", "store_format_minor 13")
 	wantKeys(t, "block types", r.UnknownBlockTypes, "effect.state.status/paused", "message/video")
 	if f := r.UnknownRecordTypes["hologram"]; f != nil && !strings.HasSuffix(f.Example, vibestore.DriftID+":hologram-1") {
 		t.Errorf("example = %q", f.Example)
