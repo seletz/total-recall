@@ -58,7 +58,21 @@ Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Vibe wei
 
 4. **Nachlesen lassen.** Am Ende der Übersicht stehen die Befehle für Einzelheiten (`show`, `search`). Damit der Agent sie benutzen kann, braucht er die Shell oder den [MCP-Server](55-mcp-anbinden.md).
 
-**Mehrere Kunden in einem Projekt.** Gehören die Sessions mehreren [Mandanten](../reference/10-befehle.md#tenant), verlangt der Befehl `--tenant NAME` und lässt das Gedächtnis weg, weil es keinen Mandanten hat.
+## Der Agent holt sie selbst
+
+Ist der [MCP-Server](55-mcp-anbinden.md) eingetragen, entfallen die Schritte 1 bis 3: Der neue Agent ruft das Tool [`handoff`](55-mcp-anbinden.md#handoff) auf. Der [Skill](50-agenten-anbinden.md) sagt ihm, dass er das zu Beginn in einem unbekannten Projekt tun soll; ohne Skill genügt der Satz „Hol dir mit `handoff` die Übergabe dieses Projekts.“ Du siehst die Übersicht dann nicht vorher.
+
+## `AGENTS.md` vorschlagen lassen
+
+Die Übersicht ist eine Momentaufnahme. Was dauerhaft gilt, gehört in die `AGENTS.md` des Projekts, und die schreibt der Agent, nicht total-recall:
+
+> Schlag mir aus der Übergabe eine `AGENTS.md` vor: nur, was dauerhaft gilt, jeden Punkt am Repository geprüft, keine Zitate. Zeig sie mir, bevor du sie schreibst.
+
+Mit dem Skill kennt der Agent dieses Vorgehen: Regeln aus dem Gedächtnis, Befehle zum Bauen und Testen, Konventionen und Fallstricke; keine offenen Punkte, Session-IDs, Namen oder Geheimnisse. Die Übersicht selbst kommt nie ins Repository.
+
+## Sonderfälle
+
+**Mehrere Kunden in einem Projekt.** Gehören die Sessions mehreren [Mandanten](../reference/10-befehle.md#tenant), verlangt der Befehl `--tenant NAME` und lässt das Gedächtnis weg, denn es kann Notizen über jeden von ihnen enthalten. Auch bei Sessions eines einzigen Mandanten kommt mit `--tenant` nur Gedächtnis mit, das [selbst diesem Mandanten gehört](../reference/10-befehle.md#memory); die übrigen Dateien werden gezählt.
 
 **Zu groß oder zu klein?** `--max-bytes` setzt die Grenze, `--sessions` die Zahl der Sessions. Was fehlt, ist gezählt und mit dem Befehl genannt, der es zeigt.
 

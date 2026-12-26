@@ -136,9 +136,10 @@ func (p setupPage) key(m *Model, msg tea.KeyPressMsg) (page, tea.Cmd) {
 	case key.Matches(msg, m.keys.Select):
 		return p.selectRow(m)
 	case key.Matches(msg, m.keys.Copy):
-		if p.onMCP() {
-			p.notice, p.bad = "claude mcp add command copied to the clipboard", false
-			return p, tea.SetClipboard(ops.ClaudeMCPAddCommand("total-recall") + "\n")
+		if p.hasCommand() {
+			c := p.checks[p.row]
+			p.notice, p.bad = c.CommandName+" copied to the clipboard", false
+			return p, tea.SetClipboard(c.Command + "\n")
 		}
 		c := p.block()
 		p.notice, p.bad = "hook block copied to the clipboard", false
@@ -186,8 +187,9 @@ func (p setupPage) fix(m *Model) (page, tea.Cmd) {
 	}
 }
 
-// onMCP says whether the marked line is the MCP check.
-func (p setupPage) onMCP() bool { return p.row < len(p.checks) && p.checks[p.row].MCP }
+// hasCommand says whether the marked line has a command for c to copy
+// instead of its block.
+func (p setupPage) hasCommand() bool { return p.row < len(p.checks) && p.checks[p.row].Command != "" }
 
 // block is the check whose block the page shows and c copies: the marked
 // line if it has one (the hooks of a harness, the MCP entry), else the
@@ -249,7 +251,7 @@ func (p setupPage) view(m *Model, width, height int) string {
 	case p.notice != "":
 		lines = append(lines, m.line(" "+m.th.Muted.Render(p.notice), width))
 	default:
-		if p.onMCP() {
+		if p.hasCommand() {
 			lines = append(lines, m.line(" "+m.th.Muted.Render(p.block().BlockTitle+"; c copies the command"), width))
 		} else {
 			lines = append(lines, m.line(" "+m.th.Muted.Render(p.block().BlockTitle+"; c copies it, enter offers a fix where there is one"), width))

@@ -66,6 +66,8 @@ type HandoffOpenJSON struct {
 // HandoffMemoryJSON is the project memory. LeftOut is tenants when the
 // project has sessions of several tenants (Files is 0 then), else null and
 // Files is the sum of Notes, UserFiles, IndexOnly and Duplicates.
+// OtherTenant files were left out with --tenant: their memory is not the
+// tenant's.
 type HandoffMemoryJSON struct {
 	LeftOut   NullString        `json:"left_out"`
 	Files     int               `json:"files"`
@@ -74,7 +76,8 @@ type HandoffMemoryJSON struct {
 	IndexOnly int               `json:"index_only"` // indexes that only list the files
 	// Duplicates have the name and content of a file counted before, in
 	// another account or worktree.
-	Duplicates int `json:"duplicates"`
+	Duplicates  int `json:"duplicates"`
+	OtherTenant int `json:"other_tenant"`
 }
 
 // HandoffNoteJSON is a memory file, newest version. Origins are its places
@@ -123,7 +126,7 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 	out := HandoffJSON{Project: h.Project, Tenant: NullString(h.Tenant), Directories: append([]string{}, h.Directories...), Remote: NullString(h.Remote),
 		Sessions: h.Sessions, Harnesses: []HandoffHarnessJSON{}, FirstStart: NullString(isoTime(h.First)), LastStart: NullString(isoTime(h.Last)),
 		Window: HandoffWindowJSON(h.Window), Open: []HandoffOpenJSON{},
-		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates},
+		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates, OtherTenant: h.Memory.OtherTenant},
 		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, FilesOutside: h.FilesOutside, Commands: []HandoffCommandJSON{},
 		Branches: append([]string{}, h.Branches...), Refs: append([]string{}, h.Refs...)}
 	for _, c := range h.Harnesses {
@@ -209,8 +212,9 @@ exactly one project; without it the project of the current directory.
 The document contains quotes from sessions: do not commit it. Every text is
 redacted once more with the current rules of the configuration. Memory files
 of type user (notes about the person) are only counted. When the sessions
-belong to several tenants, --tenant is required and the memory, which has no
-tenant, is left out.
+belong to several tenants, --tenant is required and the memory is left out.
+With --tenant only memory that belongs to that tenant itself is included; the
+other files are counted.
 
 --max-bytes limits the document: entries that do not fit are left out as a
 whole, counted, and named with the command that shows them. --json has the
@@ -246,6 +250,9 @@ same parts uncut.`,
 		opts := handoff.Options{Home: cfg.Home, Tenant: tenant, Recent: sessions, IncludeUser: includeUser}
 		if len(args) == 1 {
 			opts.Project = args[0]
+		}
+		if opts.Project == "" && e.lock != nil {
+			opts.Project = e.lock.project
 		}
 		if opts.Project == "" {
 			if opts.Dir, err = e.app.Getwd(); err != nil {

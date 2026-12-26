@@ -24,8 +24,11 @@ type Check struct {
 	// OK is a tick, Warn a hint on an OK line; neither is a failure.
 	OK, Warn bool
 	Text     string
-	// MCP marks the line about the MCP entry.
-	MCP bool
+	// MCP marks a line about an MCP entry. Command, when set, is what c
+	// copies instead of the block (the line that registers the server, the
+	// commands that install the skill), CommandName what the TUI calls it.
+	MCP                  bool
+	Command, CommandName string
 	// Fix, when set, names what FixFn does; the caller asks before
 	// running it. ReloadConfig says the configuration file changed by it.
 	Fix          string
@@ -205,22 +208,9 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 	out = append(out, setupHarnessChecks(opts, harnessHooks)...)
 
 	// MCP server
-	c = Check{Name: "mcp", MCP: true}
-	files := []string{opts.ClaudeJSON}
-	if opts.ProjectDir != "" {
-		files = append(files, filepath.Join(opts.ProjectDir, ".mcp.json"))
-	}
-	if where, state := mcpIn(files, opts); where != "" {
-		c.OK, c.Text = true, tilde(where)+": total-recall mcp"
-		if state != "" {
-			c.Warn, c.Text = true, c.Text+", "+state
-		}
-	} else {
-		c.Text = "not registered with Claude Code (optional); c copies the claude mcp add command"
-	}
-	mcpJSON := jsonBlock(ClaudeMCPConfig("total-recall"))
-	c.Block, c.BlockTitle = ClaudeMCPAddCommand("total-recall")+"\n\nor in .mcp.json:\n"+mcpJSON, "MCP server entry for Claude Code, nothing is written"
-	out = append(out, c)
+	out = append(out, claudeMCPCheck(opts))
+	out = append(out, harnessMCPChecks(opts)...)
+	out = append(out, skillChecks(opts)...)
 
 	// binary
 	c = Check{Name: "binary"}
@@ -326,45 +316,6 @@ func hooksIn(path string) (map[string]bool, error) {
 		out[ev] = ingest && (ev != "SessionEnd" || backup)
 	}
 	return out, nil
-}
-
-// mcpIn looks for the total-recall entry in the "mcpServers" object of the
-// files, reading nothing else from them. It returns the file that has it and
-// a hint when the entry points to another binary than the one on PATH, or
-// "" for none.
-func mcpIn(files []string, opts SetupEnv) (where, hint string) {
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		var doc struct {
-			MCPServers map[string]struct {
-				Command string   `json:"command"`
-				Args    []string `json:"args"`
-			} `json:"mcpServers"`
-		}
-		if json.Unmarshal(b, &doc) != nil {
-			continue
-		}
-		for _, e := range doc.MCPServers {
-			if len(e.Args) == 0 || e.Args[0] != "mcp" || filepath.Base(e.Command) != "total-recall" {
-				continue
-			}
-			// A bare command resolves through PATH.
-			cmd := e.Command
-			if !strings.ContainsRune(cmd, filepath.Separator) {
-				if cmd, err = opts.LookPath(cmd); err != nil {
-					return f, "command not found on PATH"
-				}
-			}
-			if _, err := os.Stat(cmd); err != nil {
-				return f, "command " + tildeHome(cmd, opts.Home) + " does not exist"
-			}
-			return f, ""
-		}
-	}
-	return "", ""
 }
 
 // sameFile reports whether two paths name the same file.

@@ -148,7 +148,7 @@ func (h *Handoff) memorySection(day func(time.Time) string) section {
 	s := section{title: "Project memory", intro: "Notes the former agent kept, newest version. They reflect what was true at their date."}
 	if h.Memory.LeftOut == LeftOutTenants {
 		s.always = true
-		s.intro = "Left out: the project has sessions of several tenants, and memory has no tenant."
+		s.intro = "Left out: the project has sessions of several tenants."
 		return s
 	}
 	for _, n := range h.Memory.Notes {
@@ -172,6 +172,8 @@ func (h *Handoff) memorySection(day func(time.Time) string) section {
 	}
 	count(h.Memory.User, "file of type user (notes about the person)", "files of type user (notes about the person)")
 	count(h.Memory.IndexOnly, "index that only lists the files", "indexes that only list the files")
+	of := " of memory that does not belong to tenant " + h.Tenant
+	count(h.Memory.OtherTenant, "file"+of, "files"+of)
 	if len(not) > 0 {
 		s.always = true
 		s.intro += " Not included: " + strings.Join(not, ", ") + "."

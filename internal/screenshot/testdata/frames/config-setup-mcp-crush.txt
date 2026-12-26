@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity  [4 config]  5 memory
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ status settings projects tenants actions [setup]                                    ~/.config/total-recall/config.toml
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ CHECK        STATE
+  config      √ ~/.config/total-recall/config.toml loaded
+  hooks       √ ~/.claude/settings.json: SessionStart, Stop, SubagentStop, SessionEnd
+  hooks crush × ~/.config/crush/crushrc lacks TurnEnd, SessionEnd; add the hook lines (c copies them)
+  mcp         √ ~/.claude.json: total-recall mcp
+▸ mcp crush   ! not registered with Crush (optional); c copies the mcp add line for crushrc
+  skill       ! not found for Crush (optional); c copies the commands to install it
+  binary      √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
+  backups     √ ~/Documents/total-recall exists, last backup 7h00m ago
+  transcripts √ ~/.claude/projects
+  data crush  √ ~/.local/share/crush/projects.json: 1 project, 1 database
+  archive     √ ~/.local/share/total-recall/archive.db
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ MCP server entry for Crush, nothing is written; c copies the command
+   mcp add total-recall --command total-recall --args mcp
+
+   or in ~/.config/crush/crush.json:
+   {
+     "mcp": {
+       "total-recall": {
+         "type": "stdio",
+         "command": "total-recall",
+         "args": [
+           "mcp"
+         ]
+       }
+     }
+   }
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ tab page • ↑/↓ move • enter edit / run • c copy hook or MCP block • 1 search • 2 stats • 3 activity • ? help • q quit
