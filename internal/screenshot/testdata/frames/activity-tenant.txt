@@ -1,6 +1,6 @@
  total-recall                 updated 12:00:00                   1 search   2 stats  [3 activity]  4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- period: day [week] month  count: all [human]  bars: [hours] projects  tenant: [acme]           2026-06-01 – 2026-06-07
+ period: day [week] month  count: all [human]  bars: [hours] projects  tenant: [acme]  harness: *              2026-W23
  week: 4h44m in 4 days · target 32h00m (4 workdays × 8h00m) · balance -27h16m · Thu 04 Fronleichnam
  day ↓           first  last          span     diff  04         08         12         16         20         00
  Fri 2026-05-15  -      -                -        -  ·············│─────────────────────│······························

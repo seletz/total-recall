@@ -20,7 +20,9 @@ const (
 	StoreFormat = "mistral.vibe.unified-session-store/v1"
 	// MaxStoreFormatMinor is the newest store_format_minor it reads. 11
 	// adds gzip chunks; 12 may keep the session in append-only logs.
-	MaxStoreFormatMinor = 11
+	MaxStoreFormatMinor = 12
+
+	layoutLog = "log"
 
 	currentFile = "CURRENT"
 	// maxChunkBytes bounds what a compressed chunk may inflate to.
@@ -33,11 +35,18 @@ const (
 // errFormat is the error of a session in a format the adapter cannot read.
 var errFormat = errors.New("unknown store format")
 
-// formatError is errFormat with the CURRENT that says so.
-type formatError struct{ cur currentDoc }
+// formatError is errFormat with the CURRENT that says so, or with the type
+// of a log record the adapter does not know.
+type formatError struct {
+	cur    currentDoc
+	record string
+}
 
 func (e formatError) Error() string {
-	return fmt.Sprintf("%v %s, minor %d", errFormat, e.cur.Format, e.cur.Minor)
+	if e.record != "" {
+		return fmt.Sprintf("%v: log record %s", errFormat, e.record)
+	}
+	return fmt.Sprintf("%v %s, minor %d, layout %q", errFormat, e.cur.Format, e.cur.Minor, e.cur.Layout)
 }
 
 func (e formatError) Unwrap() error { return errFormat }
@@ -115,15 +124,27 @@ type tokenUsage struct {
 }
 
 type projectionDoc struct {
-	Snapshot struct {
-		History struct {
-			Entries []entry `json:"entries"`
-		} `json:"history"`
-		Session struct {
-			UpdatedAt  int64       `json:"updatedAt"`
-			TokenUsage *tokenUsage `json:"tokenUsage"`
-		} `json:"session"`
-	} `json:"snapshot"`
+	Snapshot publicState `json:"snapshot"`
+}
+
+// publicState is the public session state: the history and what is known of
+// the session.
+type publicState struct {
+	History struct {
+		Entries []entry `json:"entries"`
+	} `json:"history"`
+	Session struct {
+		UpdatedAt  int64       `json:"updatedAt"`
+		TokenUsage *tokenUsage `json:"tokenUsage"`
+	} `json:"session"`
+}
+
+// sessionMetadata is session_metadata of the runtime state.
+type sessionMetadata struct {
+	Cwd            string          `json:"cwd"`
+	OriginCwd      string          `json:"origin_cwd"`
+	StartedBy      string          `json:"started_by_session_id"`
+	ExternalImport json.RawMessage `json:"external_import"`
 }
 
 type runtimeDoc struct {
@@ -133,12 +154,7 @@ type runtimeDoc struct {
 		RootSessionID   string `json:"root_session_id"`
 		Depth           int    `json:"depth"`
 	} `json:"identity"`
-	Metadata struct {
-		Cwd            string          `json:"cwd"`
-		OriginCwd      string          `json:"origin_cwd"`
-		StartedBy      string          `json:"started_by_session_id"`
-		ExternalImport json.RawMessage `json:"external_import"`
-	} `json:"session_metadata"`
+	Metadata sessionMetadata `json:"session_metadata"`
 }
 
 type metaDoc struct {
@@ -204,11 +220,12 @@ type currentDoc struct {
 	Generation string `json:"generation"`
 }
 
-// load reads the current generation of the session in dir. Vibe removes
-// all but the newest two generations while it goes on, so a file may
-// vanish under the reader; load then starts over with the generation that
-// is current by then. A session without CURRENT is fs.ErrNotExist; a
-// generation that stays incomplete is another error.
+// load reads the current state of the session in dir: a generation or, with
+// layout "log", the newest checkpoint of the newest log and the records after
+// it. Vibe removes what it no longer needs while it goes on, so a file may
+// vanish under the reader; load then starts over with what is current by
+// then. A session without CURRENT is fs.ErrNotExist; a state that stays
+// incomplete is another error.
 func (a *Adapter) load(ctx context.Context, dir string, cursor int64) (*state, error) {
 	tried := ""
 	for range maxAttempts {
@@ -219,57 +236,86 @@ func (a *Adapter) load(ctx context.Context, dir string, cursor int64) (*state, e
 		if err := a.readJSON(filepath.Join(dir, currentFile), &cur); err != nil {
 			return nil, err
 		}
-		if cur.Format != StoreFormat || cur.Minor > MaxStoreFormatMinor || cur.Layout == "log" || cur.Generation == "" {
-			return nil, formatError{cur}
+		if cur.Format != StoreFormat || cur.Minor > MaxStoreFormatMinor ||
+			cur.Layout != layoutLog && (cur.Layout != "" || cur.Generation == "") {
+			return nil, formatError{cur: cur}
 		}
-		st, err := a.loadGeneration(ctx, dir, cur.Generation, cursor)
+		var st *state
+		var err error
+		what := "generation " + cur.Generation
+		if cur.Layout == layoutLog {
+			var log string
+			log, err = newestLog(dir)
+			what = "log " + filepath.Base(log)
+			if err == nil {
+				st, err = a.loadLog(ctx, dir, log, cursor)
+			}
+		} else {
+			st, err = a.loadGeneration(ctx, dir, cur.Generation, cursor)
+		}
 		switch {
 		case err == nil:
 			return st, nil
 		case !errors.Is(err, fs.ErrNotExist):
 			return nil, err
-		case cur.Generation == tried:
+		case what == tried:
 			// Not wrapped: ingest takes ErrNotExist for "no session yet".
-			return nil, fmt.Errorf("vibe: %s: generation %s is incomplete: %v", dir, tried, err)
+			return nil, fmt.Errorf("vibe: %s: %s is incomplete: %v", dir, tried, err)
 		}
-		tried = cur.Generation
+		tried = what
 	}
 	return nil, fmt.Errorf("vibe: %s: rewritten %d times while it was read", dir, maxAttempts)
+}
+
+// document is a file of a generation or of a checkpoint, as they name it.
+type document struct {
+	Path   string   `json:"path"`
+	Chunks []string `json:"chunks"`
 }
 
 func (a *Adapter) loadGeneration(ctx context.Context, dir, generation string, cursor int64) (*state, error) {
 	gen := filepath.Join(dir, "generations", filepath.Base(generation))
 	var manifest struct {
-		Projection struct {
-			Path   string   `json:"path"`
-			Chunks []string `json:"chunks"`
-		} `json:"projection_state"`
-		Runtime struct {
-			Path string `json:"path"`
-		} `json:"runtime_state"`
+		Projection document `json:"projection_state"`
+		Runtime    document `json:"runtime_state"`
 	}
 	if err := a.readJSON(filepath.Join(gen, "manifest.json"), &manifest); err != nil {
 		return nil, err
 	}
+	st, err := a.readDocuments(gen, manifest.Projection, manifest.Runtime)
+	if err != nil {
+		return nil, err
+	}
+	return st, a.finish(ctx, dir, st, manifest.Projection.Chunks, cursor)
+}
+
+// readDocuments reads the two documents of a state that lie in docs.
+func (a *Adapter) readDocuments(docs string, projection, runtime document) (*state, error) {
 	st := &state{}
-	if err := a.readJSON(filepath.Join(gen, filepath.Base(manifest.Projection.Path)), &st.projection); err != nil {
+	if err := a.readJSON(filepath.Join(docs, filepath.Base(projection.Path)), &st.projection); err != nil {
 		return nil, err
 	}
-	if err := a.readJSON(filepath.Join(gen, filepath.Base(manifest.Runtime.Path)), &st.runtime); err != nil {
+	if err := a.readJSON(filepath.Join(docs, filepath.Base(runtime.Path)), &st.runtime); err != nil {
 		return nil, err
 	}
+	return st, nil
+}
+
+// finish completes st, whose projection holds the entries that follow those in
+// chunks, with the chunks the cursor asks for and meta.json.
+func (a *Adapter) finish(ctx context.Context, dir string, st *state, chunks []string, cursor int64) error {
 	// From the end: the creation time rises along the history, so nothing
 	// before a chunk with an entry read long ago is new.
 	parts := [][]entry{st.projection.Snapshot.History.Entries}
-	for _, digest := range slices.Backward(manifest.Projection.Chunks) {
+	for _, digest := range slices.Backward(chunks) {
 		if slices.ContainsFunc(parts[len(parts)-1], func(e entry) bool {
 			return e.Type != typeNotice && e.CreatedAt < cursor-1
 		}) {
 			// Except for the summary of all before a message: it takes the
 			// first place, dated just before that message.
-			first, err := a.readChunk(dir, filepath.Base(manifest.Projection.Chunks[0]))
+			first, err := a.readChunk(dir, filepath.Base(chunks[0]))
 			if err != nil {
-				return nil, err
+				return err
 			}
 			if len(first) > 0 && first[0].summary() {
 				parts = append(parts, first[:1])
@@ -277,11 +323,11 @@ func (a *Adapter) loadGeneration(ctx context.Context, dir, generation string, cu
 			break
 		}
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
 		chunk, err := a.readChunk(dir, filepath.Base(digest))
 		if err != nil {
-			return nil, err
+			return err
 		}
 		parts = append(parts, chunk)
 	}
@@ -289,9 +335,9 @@ func (a *Adapter) loadGeneration(ctx context.Context, dir, generation string, cu
 	st.entries = slices.Concat(parts...)
 	// A subagent has no meta.json.
 	if err := a.readJSON(filepath.Join(dir, "meta.json"), &st.meta); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return err
 	}
-	return st, nil
+	return nil
 }
 
 func (a *Adapter) readJSON(path string, v any) error {

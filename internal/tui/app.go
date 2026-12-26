@@ -94,6 +94,9 @@ type App struct {
 	// tenants are the tenants of the archive's sessions the views offer;
 	// read again on every reload (see tenantsMsg).
 	tenants []string
+	// harnesses are the harnesses of the archive's sessions, read like
+	// the tenants.
+	harnesses []string
 	// busy is set while an action of the config view writes to the
 	// archive: the checks pause, so a maintenance run is not disturbed by
 	// a reader, and everything reloads when the action is done.
@@ -171,7 +174,7 @@ func (a *App) reload() tea.Cmd {
 		a.stale[i] = true
 	}
 	a.updated = a.opts.Now()
-	return tea.Batch(a.reloadCurrent(), a.readTenants())
+	return tea.Batch(a.reloadCurrent(), a.readTenants(), a.readHarnesses())
 }
 
 // tenantsMsg is the answer of readTenants: the tenants of the archive's
@@ -204,6 +207,41 @@ func (a App) setTenants(names []string) (tea.Model, tea.Cmd) {
 	for i, v := range a.views {
 		if tv, ok := v.(tenantsView); ok {
 			m, cmd := tv.SetTenants(names)
+			a.views = a.replace(i, m)
+			cmds = append(cmds, cmd)
+		}
+	}
+	return a, tea.Batch(cmds...)
+}
+
+// harnessesMsg is the answer of readHarnesses.
+type harnessesMsg struct{ names []string }
+
+// harnessesView is a view with a harness filter (stats, search, activity).
+type harnessesView interface {
+	SetHarnesses([]string) (tea.Model, tea.Cmd)
+}
+
+// readHarnesses reads the harnesses again, so a newly ingested one shows
+// in the filters without a restart.
+func (a *App) readHarnesses() tea.Cmd {
+	st := a.opts.Store
+	if st == nil {
+		return nil
+	}
+	return func() tea.Msg { return harnessesMsg{names: archiveHarnesses(st)} }
+}
+
+// setHarnesses hands changed harnesses to the views that filter by them.
+func (a App) setHarnesses(names []string) (tea.Model, tea.Cmd) {
+	if slices.Equal(names, a.harnesses) {
+		return a, nil
+	}
+	a.harnesses = names
+	var cmds []tea.Cmd
+	for i, v := range a.views {
+		if hv, ok := v.(harnessesView); ok {
+			m, cmd := hv.SetHarnesses(names)
 			a.views = a.replace(i, m)
 			cmds = append(cmds, cmd)
 		}
@@ -357,6 +395,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a.reopened(msg)
 	case tenantsMsg:
 		return a.setTenants(msg.names)
+	case harnessesMsg:
+		return a.setHarnesses(msg.names)
 	case tea.BackgroundColorMsg:
 		a.th = theme.New(msg.IsDark())
 		return a, a.broadcast(msg)

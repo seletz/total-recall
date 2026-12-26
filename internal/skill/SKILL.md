@@ -108,7 +108,7 @@ LIMIT 50"
 | `search` | `query` (required unless `has_attachment` is set or the type is `image` or `document`), `cursor`, `type`, `tool` (with `tool_call`), `project`, `actor`, `session`, `since`, `until`, `repo`, `harness`, `account`, `account_group`, `host`, `tenant`, `by_session`, `order`, `raw`, `has_attachment` (`any`, `image` or `document`; without `query` it lists the newest events with attachments), `limit` (default 20, at most 200; per type) |
 | `sessions` | `cursor`, `since`, `until`, `repo`, `harness`, `name`, `account`, `account_group`, `host`, `tenant`, `project`, `has_attachment` (`any`, `image` or `document`), `actor` (with `has_attachment`: whose event carries it), `subagents`, `limit` (default 50, at most 500) |
 | `show` | `session*`, `cursor`, `since`, `until`, `from_event`, `offset`, `all`, `limit` (default 200, at most 1000) |
-| `stats` | `cursor`, `month`, `since`, `until`, `period`, `by`, `account_group`, `host`, `tenant`, `top`, `tools`, `path`, `path_in`, `day`, `workday`, `blocks`, `worktime`, `sessions`, `summary`, `range`, `all_events` |
+| `stats` | `cursor`, `month`, `since`, `until`, `period`, `by`, `account_group`, `host`, `tenant`, `harness`, `top`, `tools`, `path`, `path_in`, `day`, `workday`, `blocks`, `worktime`, `sessions`, `summary`, `range`, `all_events` |
 | `memory` | `cursor`, `project`, `tenant`, `at`, `history`, `timeline` (not with `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
 | `status` | none |
 | `timeline` | `cursor`, `since`, `until`, `project`, `repo`, `host`, `tenant`, `actor` (default `human`, or `all`; with `all=true` and no `actor`: `all`), `all`, `text_width` (default 160), `fields` (default `event_id,ts_local,session_id,project,actor,input_kind,kind,text,text_truncated`; `all` for every key; a name given twice counts once, empty means the default; fewer keys mean fewer pages: for an overview of a whole day use `fields: "ts_local,actor,text"` with `text_width: 80`), `limit` (leave out for all; large windows come in pages) |
@@ -161,6 +161,8 @@ Subagents are separate sessions with `parent_id` set and a native id like `agent
 A resumed session is a new session: `continued_in` of the old one holds the full id of the new one (the new one may not be archived yet), and `sessions --json` derives `continued_from` the other way round. Follow the chain with `show` to read a piece of work that spans several sessions. `account_id` and `organization_id` say which harness account the session ran on; one account can belong to several organizations (a single and a team subscription), so a login is the pair. `sessions --account NAME|ID` filters by it, `stats --by account` groups by it, and the accounts can be named and put into groups (`[[account]]`, `[accounts]` or a login registry): `--account-group G` filters `sessions`, `search` and `stats`, `stats --by account-group` groups by it. In a central archive of a pool (live sync), `--host H` keeps the sessions of one host in `sessions`, `search`, `timeline` and `stats`, `stats --by host` groups by host, and `show` names the host of a session that came from another host; the hosts sum to the total. Subagent sessions count with the login of their parent. `unknown` is a session without any login, i.e. archived before the harness wrote the record. Archives written before schema v4 get both after `total-recall ingest --all --reread`.
 
 A session can belong to a tenant (the user's client or `privat`; `[[tenant]]` rules and the `tenant` of `[[account]]` assign it, schema v16). `sessions --tenant NAME`, `search --tenant NAME`, `memory --tenant NAME` (project memory, schema v18) and `stats --tenant NAME` keep one tenant (also with `--workday` and `--worktime`: that tenant's days and working time alone), `stats --by tenant` splits by it (`(review)`: sessions on the review list, `(none)`: not assigned; the keys add up to the whole). `total-recall tenant list` shows the tenants with their sessions, `tenant review` the sessions on the review list with reason and candidates. Do not assign tenants (`tenant set`) unless the user asks: it writes to the archive.
+
+`stats --harness NAME` keeps the sessions of one harness (`claude`, `crush`, `opencode`, `vibe`, ...), like `sessions --harness` and `search --harness`; not with `--tools` or `--day` (since v1.20.0).
 
 ### Computed fields of `sessions --json`
 
@@ -751,6 +753,7 @@ One object per memory file whose current content matches, best first.
 | `day_start` | `HH:MM`; activity before it counts for the previous day |
 | `human_only` | whether only the user's own messages were counted |
 | `tenant` | with `--tenant`: the tenant whose sessions were counted, else `null` |
+| `harness` | with `--harness`: the harness whose sessions were counted, else `null` (since v1.20.0) |
 | `work_hours` | configured core hours |
 | `target_seconds` | daily target |
 | `holiday_region` | region of the public holidays |
@@ -839,6 +842,7 @@ Working time per day and category, estimated from the gaps between the user's ow
 | `since` | start of the range (UTC) |
 | `until` | end of the range (UTC) |
 | `tenant` | with `--tenant NAME`: the tenant whose sessions alone were counted (their own timeline, gaps to other tenants' messages do not count); `null` for all sessions |
+| `harness` | with `--harness NAME`: the harness whose sessions alone were counted (their own timeline); `null` for all (since v1.20.0) |
 | `timezone` | |
 | `day_start` | `HH:MM`; activity before it counts for the previous day |
 | `max_gap_seconds` | longest gap that counts in full |

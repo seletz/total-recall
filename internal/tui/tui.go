@@ -242,8 +242,10 @@ func New(opts Options) (App, error) {
 	// tenant as filter (and the stats as dimension).
 	tenants := archiveTenants(opts.Store)
 	so.Tenants, ao.Tenants = tenants, tenants
+	harnesses := archiveHarnesses(opts.Store)
+	so.Harnesses, ao.Harnesses = harnesses, harnesses
 	sro := searchOptions(opts)
-	sro.Hosts, sro.Tenants = hosts, tenants
+	sro.Hosts, sro.Tenants, sro.Harnesses = hosts, tenants, harnesses
 	views := []View{search.New(sro), stats.New(so), activity.New(ao), configview.New(configOptions(opts, colors)), memtab.New(memtabOptions(opts))}
 	active := -1
 	for i, v := range views {
@@ -266,7 +268,7 @@ func New(opts Options) (App, error) {
 	attach := attview.New(attview.Options{Loader: attLoader, Location: opts.Location, External: &attview.SystemViewer{}, Keys: opts.Keys, Images: opts.Images})
 	a := App{opts: opts, views: views, active: active, detail: detail, memory: memview.New(memLoader, opts.Location, opts.Keys), attach: attach,
 		keys: newKeyMap(opts.Keys), th: theme.New(true), stale: make([]bool, len(views)+4), updated: opts.Now(),
-		day: dayview.New(dayOptions(opts, colors)), colors: colors, tenants: tenants}
+		day: dayview.New(dayOptions(opts, colors)), colors: colors, tenants: tenants, harnesses: harnesses}
 	if opts.Store != nil {
 		// The baseline of the change check is taken before the views load
 		// for the first time, so nothing written in between is missed.
@@ -361,6 +363,19 @@ func archiveTenants(st *store.Store) []string {
 	var out []string
 	for _, t := range c.Tenants {
 		out = append(out, t.Name)
+	}
+	return out
+}
+
+// archiveHarnesses are the harnesses of the archive's sessions, sorted;
+// nil without a store or on an error.
+func archiveHarnesses(st *store.Store) []string {
+	if st == nil {
+		return nil
+	}
+	out, err := st.Harnesses(context.Background())
+	if err != nil {
+		return nil
 	}
 	return out
 }
