@@ -38,6 +38,8 @@ Danach `total-recall config show`: Die Zeile `project` zeigt die wirksamen Defin
 
 Worktrees liegen unter einem anderen Pfad, haben aber denselben Git-Root und dieselbe Remote-URL. Ein Muster auf die Remote-URL trifft deshalb jeden Checkout des Repositories, auch auf einem zweiten Rechner mit anderem Home-Verzeichnis; das ist das Muster, das die TUI vorschlägt. Wer lieber nach Pfad geht, nimmt ein Muster mit `*` auf das Verzeichnis, etwa `~/src/kompass*` für `~/src/kompass` und `~/src/kompass__worktrees/gpx`. Sessions von Subagenten zählen immer zur Eltern-Session und brauchen kein eigenes Muster.
 
+Zwei Klone desselben Repositories an verschiedenen Orten zählen ohne Regel als zwei Projekte. [`doctor`](../reference/10-befehle.md#doctor) und [`handoff`](../reference/10-befehle.md#handoff) weisen darauf hin und nennen die fertige Regel zum Einfügen. In der TUI gibt es den Hinweis nicht; die Seite **projects** legt dieselbe Regel an.
+
 ## Überschneidungen
 
 Die erste passende Definition in Dateireihenfolge gewinnt. Das ist gewollt: Eine spezielle Definition steht oben, eine allgemeine unten.
