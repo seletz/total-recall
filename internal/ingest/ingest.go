@@ -149,6 +149,7 @@ type runner struct {
 	sessions map[string]bool
 	dirs     map[string]store.DirInfo // per-run cwd cache (also negative results)
 	written  *store.WrittenRows       // rows written so far, with RewriteRaw
+	vibe     map[string]store.DirInfo // per-run cache of vibeDir
 	sum      Summary
 	lo, hi   time.Time // the time range of the events written so far
 	err      error     // the failure of the current file's add, if any
@@ -174,7 +175,7 @@ func newRun(d Deps) *runner {
 	if d.Logf == nil {
 		d.Logf = func(string, ...any) {}
 	}
-	r := &runner{deps: d, sessions: map[string]bool{}, dirs: map[string]store.DirInfo{}}
+	r := &runner{deps: d, sessions: map[string]bool{}, dirs: map[string]store.DirInfo{}, vibe: map[string]store.DirInfo{}}
 	if d.RewriteRaw {
 		r.written = store.NewWrittenRows()
 	}
@@ -463,8 +464,14 @@ func (r *runner) add(ctx context.Context, rec model.Record, sessions *[]model.Se
 	s := rec.Session
 	if s.ID != "" {
 		r.mark(s.ID)
+		// A git root an adapter names is only a hint for vibeDir.
+		hint := s.GitRoot
+		s.GitRoot = ""
 		if s.Cwd != "" && r.deps.ResolveGit {
 			d, err := r.dir(ctx, s.Cwd)
+			if err == nil {
+				d, err = r.vibeDir(ctx, s.Cwd, hint, d)
+			}
 			if err != nil {
 				r.err = err
 				return 0
@@ -634,6 +641,9 @@ func Regit(ctx context.Context, d Deps) (RegitSummary, error) {
 			}
 		default:
 			r.deps.Logf("regit: git info for %s: %v", cwd, gerr)
+		}
+		if di, err = r.vibeDir(ctx, cwd, "", di); err != nil {
+			return sum, err
 		}
 		if di.GitRoot == "" {
 			continue

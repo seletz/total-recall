@@ -48,6 +48,9 @@ synced; it is the field "backup_hint" with --json (null otherwise).
 A third hint counts the sources recorded under a linked path of a transcript
 (maintenance --merge-linked-sources merges them); field "linked_sources" with
 --json.
+A further hint names every remote URL whose sessions are counted as several
+projects (two clones in different places) with the [[project]] block that
+joins them; nothing is merged by itself (field "split_remotes" with --json).
 With --json the hint is the field "hints" of every report, apart from the
 findings: project, key, missing ("project" and/or "category") and
 last_active.
@@ -134,6 +137,17 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 				writeSetupHints(w, hints, days)
 			}
 		}
+		splits, err := splitRemotes(cmd.Context(), cfg)
+		if err != nil {
+			return err
+		}
+		if len(splits) > 0 {
+			w := o.w
+			if o.format.IsJSON() {
+				w = o.errw
+			}
+			writeSplitRemotes(w, splits)
+		}
 		accountHints := cfg.AccountWarnings()
 		if len(accountHints) > 0 {
 			w := o.w
@@ -195,7 +209,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		if o.format.IsJSON() {
 			out := make([]DoctorReportJSON, len(reports))
 			for i, r := range reports {
-				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked}
+				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked, SplitRemotes: doctorSplitsJSON(splits)}
 			}
 			if err := writeList(o, out); err != nil {
 				return err
@@ -287,6 +301,9 @@ type DoctorReportJSON struct {
 	// maintenance --merge-linked-sources would merge (since v1.18.0). No
 	// finding either.
 	LinkedSources int `json:"linked_sources"`
+	// SplitRemotes are the remote URLs counted as several projects ([]
+	// without any). No finding either.
+	SplitRemotes []DoctorSplitJSON `json:"split_remotes"`
 }
 
 func nonNil(l []string) []string {

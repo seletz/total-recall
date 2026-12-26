@@ -688,6 +688,7 @@ The parts of the Markdown, redacted and uncut. `harnesses[].sessions` add up to 
 | `commands` | shell commands, `command` and `count`, highest first |
 | `branches` | git branches |
 | `refs` | issues and PRs named in titles and messages |
+| `same_remote` | `null`, else the same remote URL is also counted as other projects, whose sessions are not in the overview: `remote`, `others` (`project`, `sessions`), `rule` (the `[[project]]` block for the configuration that makes them one; propose it, do not write it) and `extends` (name of the definition whose block `rule` replaces, `null` for a new one) |
 
 #### `status --json`
 

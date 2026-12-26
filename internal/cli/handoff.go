@@ -39,6 +39,25 @@ type HandoffJSON struct {
 	Commands       []HandoffCommandJSON `json:"commands"`      // by count, highest first
 	Branches       []string             `json:"branches"`
 	Refs           []string             `json:"refs"`
+	// SameRemote is set when the remote URL of the project is counted
+	// under other projects too, else null.
+	SameRemote *HandoffSameRemoteJSON `json:"same_remote"`
+}
+
+// HandoffSameRemoteJSON names the other projects with the remote URL of the
+// project, whose history is not part of the overview, and the [[project]]
+// block that joins them (it replaces that of Extends, else it is added).
+type HandoffSameRemoteJSON struct {
+	Remote  string             `json:"remote"`
+	Others  []HandoffOtherJSON `json:"others"`
+	Extends NullString         `json:"extends"`
+	Rule    string             `json:"rule"`
+}
+
+// HandoffOtherJSON counts the sessions of one of them.
+type HandoffOtherJSON struct {
+	Project  string `json:"project"`
+	Sessions int    `json:"sessions"`
 }
 
 // HandoffHarnessJSON counts the sessions of one harness.
@@ -129,6 +148,12 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates, OtherTenant: h.Memory.OtherTenant},
 		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, FilesOutside: h.FilesOutside, Commands: []HandoffCommandJSON{},
 		Branches: append([]string{}, h.Branches...), Refs: append([]string{}, h.Refs...)}
+	if s := h.SameRemote; s != nil {
+		out.SameRemote = &HandoffSameRemoteJSON{Remote: s.Remote, Others: []HandoffOtherJSON{}, Extends: NullString(s.Extends), Rule: s.Rule}
+		for _, c := range s.Others {
+			out.SameRemote.Others = append(out.SameRemote.Others, HandoffOtherJSON{c.Name, c.Count})
+		}
+	}
 	for _, c := range h.Harnesses {
 		out.Harnesses = append(out.Harnesses, HandoffHarnessJSON{c.Name, c.Count})
 	}

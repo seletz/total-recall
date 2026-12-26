@@ -74,6 +74,8 @@ Mit dem Skill kennt der Agent dieses Vorgehen: Regeln aus dem Gedächtnis, Befeh
 
 **Mehrere Kunden in einem Projekt.** Gehören die Sessions mehreren [Mandanten](../reference/10-befehle.md#tenant), verlangt der Befehl `--tenant NAME` und lässt das Gedächtnis weg, denn es kann Notizen über jeden von ihnen enthalten. Auch bei Sessions eines einzigen Mandanten kommt mit `--tenant` nur Gedächtnis mit, das [selbst diesem Mandanten gehört](../reference/10-befehle.md#memory); die übrigen Dateien werden gezählt.
 
+**Zweiter Klon?** Nennt der Kopf `Same remote, not part of this overview`, liegen Sessions desselben Repositories unter einem anderen Projekt. Die Regel darunter gehört in die [Konfiguration](67-projekte-definieren.md); danach enthält die Übersicht beide ([Beispiel](../reference/10-befehle.md#handoff)).
+
 **Zu groß oder zu klein?** `--max-bytes` setzt die Grenze, `--sessions` die Zahl der Sessions. Was fehlt, ist gezählt und mit dem Befehl genannt, der es zeigt.
 
 In der TUI gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)); das Gedächtnis eines Projekts zeigt dort der Reiter [`5 memory`](../reference/30-tui.md#memory).
