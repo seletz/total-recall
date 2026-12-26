@@ -10,6 +10,10 @@ Ein Archiv enthält die Sessions mehrerer Auftraggeber: die eines Kunden, die ei
 
 Ein Projekt (`[[project]]`) ist nur ein Name für Pfade; die Statistik rechnet ihn bei jeder Abfrage neu aus. Ein Mandant dagegen steht in der Session (Spalten `tenant` und `tenant_source`, seit Schema v16). Das hat zwei Gründe. Erstens muss ein Leser erfahren, dass eine Session **nicht mehr** seine ist: Das geht nur, wenn das Archiv weiß, wem sie vorher gehörte. Zweitens darf eine Zuordnung von Hand (`tenant set`, Seite Tenants der TUI) nicht verloren gehen, wenn sich die Regeln ändern. Darum gilt der Vorrang `manual` vor `rule` vor `account`, und eine Neuberechnung fasst eine Zuordnung von Hand nie an.
 
+## Subagenten gehören zur Eltern-Session
+
+Ein Subagent arbeitet an dem Auftrag, den ihm seine Eltern-Session gegeben hat, auch wenn er in einem anderen Verzeichnis läuft. Darum hat er immer ihren Mandanten ([#599](https://github.com/seletz/total-recall/issues/599)): Sonst läge ein Teil einer Arbeit beim einen Kunden und der Rest beim anderen, und ein Leser sähe Sessions, deren Auftrag er nicht kennt. Nur eine Zuordnung von Hand am Subagenten geht vor. Die Vererbung wird wie jede Zuordnung gespeichert: Wechselt die Eltern-Session den Mandanten, wechseln die Subagenten im selben Schritt, mit Austrittsvermerk beim alten Mandanten und neuer Revision der Zuordnung beim neuen. Die Befehle stehen unter [`tenant`](../reference/10-befehle.md#tenant-subagents).
+
 ## Prüfliste statt Standard
 
 Passen Regeln verschiedener Mandanten oder passt gar nichts, bekommt die Session **keinen** Mandanten, sondern kommt mit Grund (`ambiguous`, `no_match`) und Kandidaten auf die Prüfliste. Einen Standard-Mandanten gibt es nicht: Eine Session, die still beim falschen Kunden landet, fällt beim Abrechnen nicht auf; eine auf der Prüfliste schon. Der Leser legt sie in seine eigene Quarantäne, bis jemand sie im Archiv zuordnet. Die API ordnet nichts zu, sie bleibt lesend.

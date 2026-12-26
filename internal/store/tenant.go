@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 // TenantAssignment is the tenant of a session as package tenant resolves
@@ -98,11 +100,18 @@ func (s *Store) AssignTenants(ctx context.Context, scope TenantScope, assign fun
 	var st TenantStats
 	err := s.inWriteTx(ctx, func(tx *sql.Tx) error {
 		// Two indexed lookups (changed_rev, and the partial index of the
-		// unassigned sessions) instead of one OR, which would scan the
-		// table on every hook.
+		// unassigned sessions) instead of one OR or UNION, which would
+		// scan the table on every hook. A changed or new parent reaches
+		// its subagents, which did not change themselves, through the
+		// recursive part.
 		where := `s.tenant_source IS NOT 'manual' AND s.id IN (
-			SELECT id FROM sessions WHERE changed_rev > ?
-			UNION SELECT id FROM sessions WHERE tenant IS NULL AND tenant_review IS NULL AND host = '')`
+			WITH RECURSIVE seed(id) AS MATERIALIZED (
+				SELECT id FROM sessions WHERE changed_rev > ?
+				UNION ALL SELECT id FROM sessions WHERE tenant IS NULL AND tenant_review IS NULL AND host = ''
+			), scope(id) AS (
+				SELECT id FROM seed
+				UNION SELECT c.id FROM scope JOIN sessions c ON c.parent_id = scope.id
+			) SELECT id FROM scope)`
 		args := []any{scope.Since}
 		if scope.All {
 			where, args = "s.tenant_source IS NOT 'manual'", nil
@@ -111,67 +120,78 @@ func (s *Store) AssignTenants(ctx context.Context, scope TenantScope, assign fun
 			}
 		}
 		acc, org := ownerExprs("p")
-		rows, err := tx.QueryContext(ctx, `SELECT s.id, COALESCE(s.git_root, ''), COALESCE(s.cwd, ''), COALESCE(s.git_remote_url, ''),
-				`+acc+`, `+org+`,
-				COALESCE(s.tenant, ''), COALESCE(s.tenant_source, ''), COALESCE(s.tenant_review, ''), COALESCE(s.tenant_candidates, '')
-			FROM sessions s LEFT JOIN sessions p ON p.id = s.parent_id
+		rows, err := tx.QueryContext(ctx, `SELECT s.id, COALESCE(p.id, ''), COALESCE(s.git_root, ''), COALESCE(s.cwd, ''), COALESCE(s.git_remote_url, ''),
+				`+acc+`, `+org+`, `+stateCols("s")+`, `+stateCols("p")+`
+			FROM sessions s LEFT JOIN sessions p ON p.id = s.parent_id AND p.host = s.host
 			WHERE s.host = '' AND `+where+` ORDER BY s.id`, args...)
 		if err != nil {
 			return fmt.Errorf("store: tenants: %w", err)
 		}
-		type change struct {
-			id                  string
-			name, src, rev, cnd any
-		}
-		var changes []change
+		members := map[string]*tenantMember{}
+		inputs := map[string]TenantInput{}
 		for rows.Next() {
 			var in TenantInput
-			var cur [4]string
-			if err := rows.Scan(&in.ID, &in.GitRoot, &in.Cwd, &in.GitRemoteURL, &in.AccountID, &in.OrganizationID, &cur[0], &cur[1], &cur[2], &cur[3]); err != nil {
+			m := &tenantMember{}
+			if err := rows.Scan(&in.ID, &m.parentID, &in.GitRoot, &in.Cwd, &in.GitRemoteURL, &in.AccountID, &in.OrganizationID,
+				&m.cur.tenant, &m.cur.source, &m.cur.review, &m.cur.candidates,
+				&m.parent.tenant, &m.parent.source, &m.parent.review, &m.parent.candidates); err != nil {
 				_ = rows.Close()
 				return fmt.Errorf("store: tenants: %w", err)
 			}
 			st.Checked++
-			r := assign(in)
-			cand := ""
-			if len(r.Candidates) > 0 {
-				b, _ := json.Marshal(r.Candidates)
-				cand = string(b)
-			}
-			if cur == [4]string{r.Tenant, r.Source, r.Reason, cand} {
-				continue
-			}
-			changes = append(changes, change{in.ID, nullStr(r.Tenant), nullStr(r.Source), nullStr(r.Reason), nullStr(cand)})
+			m.id = in.ID
+			members[in.ID], inputs[in.ID] = m, in
 		}
 		_ = rows.Close()
 		if err := rows.Err(); err != nil {
 			return fmt.Errorf("store: tenants: %w", err)
 		}
-		for _, c := range changes {
-			if _, err := tx.ExecContext(ctx, `UPDATE sessions SET tenant = ?, tenant_source = ?, tenant_review = ?, tenant_candidates = ? WHERE id = ?`,
-				c.name, c.src, c.rev, c.cnd, c.id); err != nil {
-				return fmt.Errorf("store: tenant of %s: %w", c.id, err)
+		next := inheritTenants(members, func(id string) tenantState {
+			r := assign(inputs[id])
+			cand := ""
+			if len(r.Candidates) > 0 {
+				b, _ := json.Marshal(r.Candidates)
+				cand = string(b)
 			}
+			return tenantState{r.Tenant, r.Source, r.Reason, cand}
+		})
+		for _, id := range slices.Sorted(maps.Keys(members)) {
+			if next[id] == members[id].cur {
+				continue
+			}
+			if err := writeTenant(ctx, tx, id, next[id]); err != nil {
+				return err
+			}
+			st.Changed++
 		}
-		st.Changed = len(changes)
 		return nil
 	})
 	return st, err
 }
 
 // SetTenant assigns the session to the tenant by hand (tenant_source
-// manual): no ingest or recompute changes it until UnsetTenant. An unknown
-// session is ErrNotFound. The caller checks the name (tenant.ValidName);
-// the column refuses an invalid one as well.
+// manual): no ingest or recompute changes it until UnsetTenant. Its
+// subagents follow at once, unless assigned by hand themselves. An
+// unknown session is ErrNotFound. The caller checks the name
+// (tenant.ValidName); the column refuses an invalid one as well.
 func (s *Store) SetTenant(ctx context.Context, id, name string) error {
 	return s.setTenant(ctx, id, `UPDATE sessions SET tenant = ?, tenant_source = 'manual', tenant_review = NULL, tenant_candidates = NULL WHERE id = ?`, name, id)
 }
 
-// UnsetTenant drops the manual assignment of the session: it is unassigned
-// until the next AssignTenants resolves it (the caller runs it right
-// away). A session without a manual assignment is left as it is.
+// UnsetTenant drops the manual assignment of the session. A subagent
+// takes its parent's tenant again; any other session is unassigned until
+// the next AssignTenants resolves it (the caller runs it right away), and
+// its subagents with it. A session without a manual assignment is left as
+// it is.
 func (s *Store) UnsetTenant(ctx context.Context, id string) error {
-	return s.setTenant(ctx, id, `UPDATE sessions SET tenant = NULL, tenant_source = NULL, tenant_review = NULL, tenant_candidates = NULL
+	// The parent's columns, its manual source as rule (inherited); all
+	// NULL without a parent or with one not assigned.
+	const parent = `FROM sessions p WHERE p.id = sessions.parent_id AND p.host = sessions.host`
+	return s.setTenant(ctx, id, `UPDATE sessions SET
+		tenant = (SELECT p.tenant `+parent+`),
+		tenant_source = (SELECT CASE p.tenant_source WHEN 'manual' THEN 'rule' ELSE p.tenant_source END `+parent+`),
+		tenant_review = (SELECT p.tenant_review `+parent+`),
+		tenant_candidates = (SELECT p.tenant_candidates `+parent+`)
 		WHERE id = ? AND tenant_source = 'manual'`, id)
 }
 
@@ -184,10 +204,19 @@ func (s *Store) setTenant(ctx context.Context, id, q string, args ...any) error 
 		if n == 0 {
 			return ErrNotFound
 		}
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		res, err := tx.ExecContext(ctx, q, args...)
+		if err != nil {
 			return fmt.Errorf("store: tenant of %s: %w", id, err)
 		}
-		return nil
+		if changed, err := res.RowsAffected(); err != nil || changed == 0 {
+			return err
+		}
+		var t tenantState
+		if err := tx.QueryRowContext(ctx, "SELECT "+stateCols("s")+" FROM sessions s WHERE s.id = ?", id).
+			Scan(&t.tenant, &t.source, &t.review, &t.candidates); err != nil {
+			return fmt.Errorf("store: tenant of %s: %w", id, err)
+		}
+		return propagateTenant(ctx, tx, id, t, map[string]bool{})
 	})
 }
 

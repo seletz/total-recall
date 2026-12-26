@@ -295,7 +295,7 @@ Das Objekt `session` enthält keine Nachrichten und keine Rohzeilen. Ein unbekan
 | `id`, `harness`, `parent_id` | ID der Session, Harness, bei einem Subagenten die Eltern-Session |
 | `title` | der Titel wie in [`sessions`](10-befehle.md#sessions) (eigener Name, sonst KI-Titel, sonst Agent-Name) |
 | `account` | das Login: sein Name aus der [Konfiguration](20-konfiguration.md#account), sonst `<account_id>/<organization_id>`; ein Subagent hat das seiner Eltern-Session; `null` ohne Login |
-| `tenant`, `tenant_source` | Mandant und Herkunft (`rule`, `account`, `manual`) |
+| `tenant`, `tenant_source` | Mandant und Herkunft (`rule`, `account`, `manual`); ein [Subagent](10-befehle.md#tenant-subagents) hat den Mandanten seiner Eltern-Session |
 | `review_reason`, `review_candidates` | auf der Prüfliste der Grund (`ambiguous`, `no_match`) und bei `ambiguous` die Kandidaten |
 | `project` | der Projektname wie bei [`stats --by project --json`](10-befehle.md#stats-period) (ein Verzeichnis ohne Repository als voller Pfad) |
 | `project_key` | die Identität des Projekts: der Name der [`[[project]]`](20-konfiguration.md#project)-Regel, die passt, sonst `repo_path`. Eine Regel über mehrere Roots ist ein Projekt, wie bei `stats --by project` |
