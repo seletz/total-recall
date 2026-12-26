@@ -48,14 +48,22 @@ total-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md
 
 Crush und OpenCode lesen auch `~/.claude/skills`; wer den Skill schon für Claude Code abgelegt hat, braucht den zweiten Ort nur für Vibe. Claude Code liest `~/.agents/skills` nicht. Die Orte stammen aus den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/03-skills.md), [OpenCode](https://opencode.ai/docs/skills/) und [Vibe](https://docs.mistral.ai/vibe/code/cli/skills).
 
-Ist Crush, OpenCode oder Vibe eingeschaltet, prüft [`doctor --setup`](../reference/10-befehle.md#doctor-setup) in der Zeile `skill`, ob die Datei da ist (nur das, nicht ihren Inhalt). Fehlt sie, ist das ein Hinweis, kein Fehler:
+Ist Crush, OpenCode oder Vibe eingeschaltet, prüft [`doctor --setup`](../reference/10-befehle.md#doctor-setup) in der Zeile `skill`, ob jede dieser Harnesses die Datei an einem ihrer Orte findet (nur, ob sie da ist, nicht ihren Inhalt):
+
+| Harness | Orte, die zählen |
+|---|---|
+| Crush | `~/.agents/skills`, `~/.claude/skills`, `~/.config/agents/skills`, `~/.config/crush/skills`; ist `CRUSH_SKILLS_DIR` gesetzt, nur dieses |
+| OpenCode | `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills` |
+| Vibe | `~/.agents/skills`, `skills` je Vibe-Home (`~/.vibe/skills`) |
+
+Statt `~/.config` gilt `$XDG_CONFIG_HOME`, wenn gesetzt. Skills im Projekt und zusätzliche Pfade aus der Konfiguration einer Harness zählen nicht. Die Zeile nennt den gefundenen Pfad. Findet eine Harness den Skill nicht, nennt sie diese; das ist ein Hinweis, kein Fehler:
 
 ```sh
 total-recall doctor --setup | grep skill
 ```
 
 ```text
-skill       warn   ~/.agents/skills/total-recall/SKILL.md not found (optional); c copies the commands to install it
+skill       warn   ~/.claude/skills/total-recall/SKILL.md (Crush, OpenCode); not found for Vibe (optional); c copies the commands to install it
 ```
 
 **In der TUI:** Ansicht **4 config**, Seite **setup** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`). ++down++ oder ein Klick markiert die Zeile `skill`; darunter stehen die zwei Befehle, ++c++ kopiert sie. Ablegen musst du die Datei selbst.

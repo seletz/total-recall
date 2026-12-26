@@ -3,9 +3,7 @@ package ops
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -430,27 +428,80 @@ func harnessMCPChecks(opts SetupEnv) []Check {
 	return out
 }
 
-// skillChecks is the line "skill": whether the total-recall skill is in
-// ~/.agents/skills, where Crush, OpenCode and Vibe all read it; shown when
-// one of them is enabled. Only the presence of the file counts, and the
-// skill is optional: without it the line is a warning.
+// skillChecks is the line "skill": for each enabled harness of Crush,
+// OpenCode and Vibe whether it finds the total-recall skill in one of the
+// user directories its documentation names. Only the presence of the file
+// counts, and the skill is optional: a harness without it makes the line a
+// warning.
 func skillChecks(opts SetupEnv) []Check {
 	h := opts.Config.Harness
-	if !h.Crush.Enabled && !h.OpenCode.Enabled && !h.Vibe.Enabled {
+	config := opts.Getenv("XDG_CONFIG_HOME")
+	if config == "" {
+		config = filepath.Join(opts.Home, ".config")
+	}
+	agents := filepath.Join(opts.Home, ".agents", "skills")
+	claudeSkills := filepath.Join(opts.Home, ".claude", "skills")
+	type reader struct {
+		name string
+		dirs []string
+	}
+	var readers []reader
+	if h.Crush.Enabled {
+		dirs := []string{agents, claudeSkills, filepath.Join(config, "agents", "skills"), filepath.Join(config, "crush", "skills")}
+		// CRUSH_SKILLS_DIR replaces all of Crush's global directories.
+		if d := opts.Getenv("CRUSH_SKILLS_DIR"); d != "" {
+			dirs = []string{d}
+		}
+		readers = append(readers, reader{"Crush", dirs})
+	}
+	if h.OpenCode.Enabled {
+		readers = append(readers, reader{"OpenCode", []string{agents, claudeSkills, filepath.Join(config, "opencode", "skills")}})
+	}
+	if h.Vibe.Enabled {
+		dirs := []string{agents}
+		for _, home := range h.Vibe.Homes {
+			dirs = append(dirs, filepath.Join(home, "skills"))
+		}
+		readers = append(readers, reader{"Vibe", dirs})
+	}
+	if len(readers) == 0 {
 		return nil
 	}
+
+	var paths, missing []string
+	found := map[string][]string{} // path to the harnesses that find it there
+	for _, r := range readers {
+		i := slices.IndexFunc(r.dirs, func(d string) bool {
+			fi, err := os.Stat(filepath.Join(d, "total-recall", "SKILL.md"))
+			return err == nil && fi.Mode().IsRegular()
+		})
+		if i < 0 {
+			missing = append(missing, r.name)
+			continue
+		}
+		path := tildeHome(filepath.Join(r.dirs[i], "total-recall", "SKILL.md"), opts.Home)
+		if found[path] == nil {
+			paths = append(paths, path)
+		}
+		found[path] = append(found[path], r.name)
+	}
+	// Who reads which path only matters when they differ or one has none.
+	if len(paths) > 1 || len(missing) > 0 {
+		for i, p := range paths {
+			paths[i] = p + " (" + strings.Join(found[p], ", ") + ")"
+		}
+	}
+
 	const dir = "~/.agents/skills/total-recall"
 	const install = "mkdir -p " + dir + "\ntotal-recall llm --skill > " + dir + "/SKILL.md"
-	c := Check{Name: "skill", OK: true, Command: install, CommandName: "skill install commands",
+	c := Check{Name: "skill", OK: true, Text: strings.Join(paths, ", "), Command: install, CommandName: "skill install commands",
 		Block: install, BlockTitle: "install the skill for Crush, OpenCode and Vibe"}
-	path := filepath.Join(opts.Home, ".agents", "skills", "total-recall", "SKILL.md")
-	switch fi, err := os.Stat(path); {
-	case err == nil && fi.Mode().IsRegular():
-		c.Text = tildeHome(path, opts.Home)
-	case err == nil || errors.Is(err, fs.ErrNotExist):
-		c.Warn, c.Text = true, tildeHome(path, opts.Home)+" not found (optional); c copies the commands to install it"
-	default:
-		c.Warn, c.Text = true, tildeHome(path, opts.Home)+": "+err.Error()
+	if len(missing) > 0 {
+		text := "not found for " + strings.Join(missing, ", ") + " (optional); c copies the commands to install it"
+		if c.Text != "" {
+			text = c.Text + "; " + text
+		}
+		c.Warn, c.Text = true, text
 	}
 	return []Check{c}
 }

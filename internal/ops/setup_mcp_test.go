@@ -141,30 +141,62 @@ func TestSetupChecksMCPOnlyEnabled(t *testing.T) {
 }
 
 // TestSetupChecksSkill: with Crush, OpenCode or Vibe enabled, one line says
-// whether the skill is in ~/.agents/skills; only the file's presence counts.
+// for each of them whether it finds the skill in one of the places its
+// documentation names; only the file's presence counts.
 func TestSetupChecksSkill(t *testing.T) {
 	const install = "mkdir -p ~/.agents/skills/total-recall\ntotal-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md"
+	const hint = " (optional); c copies the commands to install it"
+	const (
+		agents   = ".agents/skills/total-recall/SKILL.md"
+		claude   = ".claude/skills/total-recall/SKILL.md"
+		xdgAg    = ".config/agents/skills/total-recall/SKILL.md"
+		crushOwn = ".config/crush/skills/total-recall/SKILL.md"
+		ocOwn    = ".config/opencode/skills/total-recall/SKILL.md"
+		vibeOwn  = ".vibe/skills/total-recall/SKILL.md"
+	)
 	tests := []struct {
-		name                        string
-		crush, opencode, vibe, file bool
-		wantLine, warn              bool
-		text                        string
+		name                  string
+		crush, opencode, vibe bool
+		env                   map[string]string
+		files                 []string
+		warn                  bool
+		text                  string // "" is no line
 	}{
-		{name: "none enabled", file: true},
-		{name: "crush missing", crush: true, wantLine: true, warn: true, text: "~/.agents/skills/total-recall/SKILL.md not found (optional); c copies the commands to install it"},
-		{name: "opencode present", opencode: true, file: true, wantLine: true, text: "~/.agents/skills/total-recall/SKILL.md"},
-		{name: "vibe present", vibe: true, file: true, wantLine: true, text: "~/.agents/skills/total-recall/SKILL.md"},
-		{name: "all, one line", crush: true, opencode: true, vibe: true, wantLine: true, warn: true, text: "not found"},
+		{name: "none enabled", files: []string{agents}},
+		{name: "all missing", crush: true, opencode: true, vibe: true, warn: true, text: "not found for Crush, OpenCode, Vibe" + hint},
+		{name: "agents serves all", crush: true, opencode: true, vibe: true, files: []string{agents}, text: "~/" + agents},
+		{name: "claude serves Crush and OpenCode", crush: true, opencode: true, files: []string{claude}, text: "~/" + claude},
+		{name: "claude does not serve Vibe", crush: true, opencode: true, vibe: true, files: []string{claude}, warn: true,
+			text: "~/" + claude + " (Crush, OpenCode); not found for Vibe" + hint},
+		{name: "different places", crush: true, vibe: true, files: []string{claude, vibeOwn},
+			text: "~/" + claude + " (Crush), ~/" + vibeOwn + " (Vibe)"},
+		{name: "crush own", crush: true, files: []string{crushOwn}, text: "~/" + crushOwn},
+		{name: "crush xdg agents", crush: true, files: []string{xdgAg}, text: "~/" + xdgAg},
+		{name: "opencode own", opencode: true, files: []string{ocOwn}, text: "~/" + ocOwn},
+		{name: "opencode does not read crush's", opencode: true, files: []string{crushOwn}, warn: true, text: "not found for OpenCode" + hint},
+		{name: "vibe own", vibe: true, files: []string{vibeOwn}, text: "~/" + vibeOwn},
+		{name: "XDG_CONFIG_HOME", opencode: true, env: map[string]string{"XDG_CONFIG_HOME": "xdg"},
+			files: []string{"xdg/opencode/skills/total-recall/SKILL.md"}, text: "~/xdg/opencode/skills/total-recall/SKILL.md"},
+		{name: "CRUSH_SKILLS_DIR replaces the others", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"},
+			files: []string{agents}, warn: true, text: "not found for Crush" + hint},
+		{name: "CRUSH_SKILLS_DIR", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"},
+			files: []string{"mine/total-recall/SKILL.md"}, text: "~/mine/total-recall/SKILL.md"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			env, home := setupEnv(t)
+			env.Getenv = func(k string) string {
+				if v := tt.env[k]; v != "" {
+					return filepath.Join(home, v)
+				}
+				return ""
+			}
 			env.Config.Harness.Crush.Enabled = tt.crush
 			env.Config.Harness.OpenCode.Enabled = tt.opencode
 			env.Config.Harness.Vibe.Enabled = tt.vibe
 			env.Config.Harness.Vibe.Homes = []string{filepath.Join(home, ".vibe")}
-			if tt.file {
-				write(t, filepath.Join(home, ".agents", "skills", "total-recall", "SKILL.md"), "any text")
+			for _, f := range tt.files {
+				write(t, filepath.Join(home, filepath.FromSlash(f)), "any text")
 			}
 			n := 0
 			var c Check
@@ -173,14 +205,14 @@ func TestSetupChecksSkill(t *testing.T) {
 					n, c = n+1, x
 				}
 			}
-			if !tt.wantLine {
+			if tt.text == "" {
 				if n != 0 {
 					t.Errorf("line shown: %+v", c)
 				}
 				return
 			}
-			if n != 1 || !c.OK || c.Warn != tt.warn || !strings.Contains(c.Text, tt.text) {
-				t.Errorf("%d lines, %+v", n, c)
+			if n != 1 || !c.OK || c.Warn != tt.warn || c.Text != tt.text {
+				t.Errorf("%d lines, ok %v warn %v %q, want %q", n, c.OK, c.Warn, c.Text, tt.text)
 			}
 			if c.Block != install || c.Command != install || c.CommandName != "skill install commands" || c.MCP || c.Fix != "" {
 				t.Errorf("block = %+v", c)
