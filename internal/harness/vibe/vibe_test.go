@@ -649,8 +649,9 @@ func TestBrokenStore(t *testing.T) {
 // A store format the adapter cannot read is left for a later version.
 func TestNewerStoreFormat(t *testing.T) {
 	for _, change := range []map[string]any{
-		{"store_format_minor": 12, "layout": "log"},
-		{"store_format_minor": 12},
+		{"store_format_minor": 13, "layout": "log"},
+		{"store_format_minor": 13},
+		{"store_format_minor": 12, "layout": "tree"},
 		{"store_format": "mistral.vibe.unified-session-store/v2"},
 	} {
 		home := t.TempDir()
@@ -840,12 +841,27 @@ func TestReadOnly(t *testing.T) {
 }
 
 func TestConformance(t *testing.T) {
+	for name, log := range map[string]bool{"generations": false, "log": true} {
+		t.Run(name, func(t *testing.T) { conformance(t, log) })
+	}
+}
+
+// conformance runs the contract of a cursor source over sessions of one
+// layout. In a log a turn goes on as journal records without a checkpoint.
+func conformance(t *testing.T, log bool) {
 	stores := map[string]*vibestore.Store{}
 	open := map[string]vibestore.Entry{}
+	write := func(t testing.TB, s *vibestore.Store) {
+		if log {
+			s.Append(t)
+		} else {
+			s.Publish(t)
+		}
+	}
 	harnesstest.RunCursor(t, func(dir string) harness.Adapter { return adapter(dir) }, harnesstest.CursorFixture{
 		Build: func(t testing.TB, dir string) {
 			vibestore.Demo(t, saveDir(t, dir))
-			s := solo(t, dir, nil)
+			s := solo(t, dir, func(x *vibestore.Session) { x.Log = log })
 			s.Turn("Lies die Karte", "Gelesen.")
 			s.Publish(t)
 			stores[dir] = s
@@ -857,13 +873,13 @@ func TestConformance(t *testing.T) {
 			e["generationStatus"], e["state"] = "in_progress", map[string]any{"status": "running"}
 			open[dir] = e
 			s.Shell("date", "heute")
-			s.Publish(t)
+			write(t, s)
 		},
 		Finish: func(t testing.TB, dir string) {
 			e := open[dir]
 			e["generationStatus"], e["state"] = "completed", map[string]any{"status": "completed", "outputText": "sonnig"}
 			e["updatedAt"] = e["updatedAt"].(int64) + 5000
-			stores[dir].Publish(t)
+			write(t, stores[dir])
 		},
 	})
 }

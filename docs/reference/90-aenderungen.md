@@ -20,6 +20,7 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
         ```
 
 - **Subagenten erben den Mandanten der Eltern-Session** ([#599](https://github.com/seletz/total-recall/issues/599)), in jeder Harness, auch wenn sie in einem anderen Verzeichnis laufen; nur eine Zuordnung von Hand am Subagenten geht vor. `tenant set` und `tenant unset` nehmen die Subagenten mit. Siehe [Subagenten](10-befehle.md#tenant-subagents).
+- **Vibe: Speicherformat Minor 12** ([#594](https://github.com/seletz/total-recall/issues/594)): Sessions im [Log-Layout](../explanation/vibe-format.md#log-layout) (`layout: "log"`) werden eingelesen, auch während ein Turn läuft. Bisher wurden sie übersprungen und von `doctor` gemeldet. Das Layout stammt aus dem Quelltext von Vibe 3.2.8, der es liest, aber noch nicht schreibt; geprüft ist es nur an erfundenen Sessions. Sessions im bisherigen Layout lesen sich wie vorher. Kein neues Schema.
 
 ## v1.19.0
 

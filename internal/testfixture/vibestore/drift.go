@@ -11,8 +11,8 @@ import (
 const (
 	// DriftID holds entries no reader knows.
 	DriftID = "0c0a5500-0000-4000-8000-00000000d001"
-	// LogID is in a store format newer than any known one.
-	LogID = "0c0a5500-0000-4000-8000-00000000d002"
+	// NewerID is in a store format newer than any known one.
+	NewerID = "0c0a5500-0000-4000-8000-00000000d002"
 	// TargetID ran on the experimental "target" runtime.
 	TargetID = "0c0a5500-0000-4000-8000-00000000d003"
 	// ImportID holds nothing but messages imported from another tool.
@@ -21,7 +21,7 @@ const (
 
 // Drift writes what a later Vibe might, and what a reader leaves out, below
 // saveDir: DriftID with an unknown entry type, content block and tool state;
-// LogID as store_format_minor 12 with layout "log"; TargetID of the other
+// NewerID as store_format_minor 13; TargetID of the other
 // runtime; ImportID; and a session of the old format.
 func Drift(t testing.TB, saveDir string) {
 	t.Helper()
@@ -34,10 +34,10 @@ func Drift(t testing.TB, saveDir string) {
 	drift.Tool("file_system.bash", map[string]any{"command": "peile"}, "")["state"] = map[string]any{"status": "paused"}
 	drift.Publish(t)
 
-	log := New(saveDir, Session{ID: LogID, Kind: "root", Cwd: cwd})
-	log.Turn("Und weiter?", "Weiter.")
-	log.Publish(t)
-	SetCurrent(t, log.Dir(), map[string]any{"store_format_minor": 12, "layout": "log", "generation": nil})
+	newer := New(saveDir, Session{ID: NewerID, Kind: "root", Cwd: cwd})
+	newer.Turn("Und weiter?", "Weiter.")
+	newer.Publish(t)
+	SetCurrent(t, newer.Dir(), map[string]any{"store_format_minor": LogMinor + 1})
 
 	target := filepath.Join(saveDir, "unified", TargetID)
 	write(t, filepath.Join(target, "meta.json"), encode(t, map[string]any{"session_id": TargetID, "runtime": "target"}))
