@@ -52,7 +52,7 @@ Das **Projekt-Gedächtnis** der Harness (seit Schema v8, [`memory`](../reference
 
 ## Übergabe an einen anderen Agenten { #handoff }
 
-[`total-recall handoff`](../reference/10-befehle.md#handoff) fasst ein Projekt für den nächsten Agenten zusammen, mit Zitaten aus Sessions und den Notizen des alten. Wer sie weitergibt, gibt sie auch dem Modellanbieter der neuen Harness. Der Befehl schreibt nur auf stdout und maskiert jeden Text noch einmal mit den heutigen Regeln; die Grenzen unten gelten weiter. Notizen über die Person (Typ `user`) zählt er nur, bis man sie mit `--include-user` verlangt. Gehören die Sessions eines Projekts mehreren Mandanten, verlangt er `--tenant` und lässt das Gedächtnis weg. Die Übersicht gehört nicht ins Repository; verhindern kann total-recall das bei einer Umleitung nicht, der Kopf der Übersicht sagt es.
+[`total-recall handoff`](../reference/10-befehle.md#handoff) fasst ein Projekt für den nächsten Agenten zusammen, mit Zitaten aus Sessions und den Notizen des alten. Wer sie weitergibt, gibt sie auch dem Modellanbieter der neuen Harness. Der Befehl schreibt nur auf stdout und maskiert jeden Text noch einmal mit den heutigen Regeln; die Grenzen unten gelten weiter. Notizen über die Person (Typ `user`) zählt er nur, bis man sie mit `--include-user` verlangt. Gehören die Sessions eines Projekts mehreren Mandanten, verlangt er `--tenant` und lässt das Gedächtnis weg. Mit `--tenant` gibt er auch sonst nur Gedächtnis aus, das selbst diesem Mandanten gehört. Die Übersicht gehört nicht ins Repository; verhindern kann total-recall das bei einer Umleitung nicht, der Kopf der Übersicht sagt es.
 
 ## Maskierung von Geheimnissen
 
