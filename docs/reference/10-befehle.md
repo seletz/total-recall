@@ -2436,7 +2436,7 @@ Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory` und 
 | `mcp` | Bedeutung |
 |---|---|
 | `--project NAME` | der Server sieht nur dieses Projekt (Name, Pfad oder Remote-URL; genau eines) |
-| `--tenant NAME` | der Server sieht nur die Sessions dieses Mandanten |
+| `--tenant NAME` | der Server sieht nur die Sessions dieses Mandanten und das [Gedächtnis](#memory), das ihm selbst gehört und dessen Projekt nur Sessions von ihm hat. Braucht Schema v18, gegen ein älteres Archiv startet er nicht |
 
 Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist ein Fehler. Was die Einschränkung umfasst: [Je Kundenprojekt einbinden](../how-to/55-mcp-anbinden.md#festlegen).
 
