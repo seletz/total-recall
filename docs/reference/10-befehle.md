@@ -193,7 +193,7 @@ total-recall reindex --tenants            # Subagenten den Mandanten ihrer Elter
 
 Ohne `--actors`, `--tool-input` und `--tenants` bricht der Befehl ab; mehrere zusammen laufen nacheinander.
 
-`--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Zahl steht als `input kinds set` in der Ausgabe, wenn sie nicht 0 ist.
+`--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Ausgabe zählt gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Werte getrennt, jeweils nur, wenn die Zahl nicht 0 ist.
 
 `--actors` erkennt auch Eingaben, die ein Koordinator mit einem Befehl in die Session eines Workers getippt hat (`herdr agent prompt`, `tmux send-keys`, `hc send`): Sie werden `automation`, wenn eine andere Session sie kurz vorher als Argument eines Tool-Aufrufs verschickt hat ([`prompt_window`, `prompt_commands`](20-konfiguration.md#harnessclaudeactors)). Dazu gehört die erste Eingabe eines Workers, den ein Koordinator gestartet und dessen Auftrag er aus einer Datei oder Variablen geschickt hat ([`spawn_commands`](20-konfiguration.md#harnessclaudeactors)). Die Zahl steht in der Ausgabe als `of them were typed in by another session`; sie ist ein Teil der geänderten Nachrichten.
 
@@ -201,10 +201,10 @@ Ausgabe auf der Kopie eines Archivs, das vor v1.13.0 eingelesen wurde (Nachricht
 
 ```console
 $ total-recall reindex --actors --dry-run
-reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be set, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.365s)
+reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be cleared, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.365s)
 
 $ total-recall reindex --actors
-reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, human -> peer: 880), 901 input kinds set, 2 of them were typed in by another session, 35 undecided (no raw record) (2.598s)
+reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, human -> peer: 880), 901 input kinds cleared, 2 of them were typed in by another session, 35 undecided (no raw record) (2.598s)
 ```
 
 - Die Textregeln (Präfixe, Kopfzeilen eingefügter Blöcke) laufen über den gespeicherten Text; die Flags des Records (`origin.kind`, `isMeta`, geplante Prompts) kommen aus `raw`. Fehlt `raw` (`ingest.store_raw = false` oder Zeile größer als `ingest.raw_max_bytes`) und trifft keine Textregel, bleibt der Actor stehen; die Zahl steht als `undecided` in der Ausgabe.

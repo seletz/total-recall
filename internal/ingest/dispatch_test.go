@@ -194,6 +194,13 @@ func TestReclassifySpawned(t *testing.T) {
 	if sum.Dispatched != 2 || sum.Changed != 2 || sum.Transitions["human -> automation"] != 2 {
 		t.Errorf("run: %+v", sum)
 	}
+	// The input kind exists for human messages only: both lose theirs.
+	if sum.InputKinds != 2 || sum.InputKindsCleared != 2 {
+		t.Errorf("input kinds: %d, %d cleared, want 2, 2", sum.InputKinds, sum.InputKindsCleared)
+	}
+	if n := e.count(t, "SELECT count(*) FROM events WHERE actor = 'automation' AND input_kind IS NOT NULL"); n != 0 {
+		t.Errorf("%d automation messages keep an input kind", n)
+	}
 	again, err := Reclassify(ctx, e.deps, false)
 	if err != nil || again.Changed != 0 {
 		t.Errorf("second run: %+v, %v", again, err)

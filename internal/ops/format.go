@@ -94,12 +94,15 @@ func FormatReclassify(s ingest.ReclassifySummary) string {
 		}
 		fmt.Fprintf(&b, " (%s)", strings.Join(parts, ", "))
 	}
-	if s.InputKinds > 0 {
-		if s.DryRun {
-			fmt.Fprintf(&b, ", %d input kinds would be set", s.InputKinds)
-		} else {
-			fmt.Fprintf(&b, ", %d input kinds set", s.InputKinds)
-		}
+	would := ""
+	if s.DryRun {
+		would = "would be "
+	}
+	if set := s.InputKinds - s.InputKindsCleared; set > 0 {
+		fmt.Fprintf(&b, ", %d input kinds %sset", set, would)
+	}
+	if s.InputKindsCleared > 0 {
+		fmt.Fprintf(&b, ", %d input kinds %scleared", s.InputKindsCleared, would)
 	}
 	if s.Dispatched > 0 {
 		verb := "were"
