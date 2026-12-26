@@ -1,6 +1,6 @@
  total-recall                 updated 10:00:00                  [1 search]  2 stats   3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- > goreleaser cask                                                           actor: all  since: all  repo: *  tenant: *
+ > goreleaser cask                                               actor: all  since: all  repo: *  tenant: *  harness: *
 ─ [e event] u input g answer c tool_call o tool_result I image D document f file s session m memory ────────────────────
 ───────────────────────────────────────────────────────────┬─ project: all ─────────────────────────────────────────────
 ▸2026-10-31 22:14  Release v0.3.0                     human│ Release v0.3.0

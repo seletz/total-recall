@@ -190,7 +190,7 @@ Der Subagent bestätigt es: höchstens 0,2 Grad Abweichung an zehn Standorten.
 
 `peer` ist hier die Antwort des Subagenten, `human (bash)` ein Befehl, den mara in Vibe mit `!` ausgeführt hat. Tool-Aufrufe und ihre Ergebnisse kommen mit `--all` dazu.
 
-**In der TUI.** In der Ansicht **1 search** (++1++) den Suchbegriff tippen; die Treffer aus Vibe stehen in derselben Liste, rechts die Vorschau mit der ID `vibe:…`. ++up++/++down++ oder ein Klick wählen einen Treffer. Einen Filter nach Harness hat die TUI nicht; das kann nur `--harness` auf der Kommandozeile.
+**In der TUI.** In der Ansicht **1 search** (++1++) den Suchbegriff tippen; die Treffer aus Vibe stehen in derselben Liste, rechts die Vorschau mit der ID `vibe:…`. ++up++/++down++ oder ein Klick wählen einen Treffer. Nur die Treffer aus Vibe zeigt der [Harness-Filter](../reference/30-tui.md#harness-filter) wie `--harness vibe`: in der Trefferliste `C` drücken oder auf `harness:` klicken, bis `harness: vibe` dasteht.
 
 ![Suche über alle Harnesses: Treffer in Sessions von Vibe, die Vorschau mit der ID vibe:](../assets/screenshots/search-vibe.png)
 

@@ -6,6 +6,12 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+### Neu
+
+- **Filter nach Harness in der TUI, `stats --harness`** ([#603](https://github.com/seletz/total-recall/issues/603)): Suche, Statistik, Aktivität und Tagesansicht filtern nach einer Harness (`C` oder Klick auf `harness:`), sobald das Archiv Sessions mehrerer hat ([Harness-Filter](30-tui.md#harness-filter)). [`stats`](10-befehle.md#stats-period) nimmt `--harness`, auch mit `--workday` und `--worktime`; deren JSON hat dazu das Feld `harness` (ohne Filter `null`).
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.
