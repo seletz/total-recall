@@ -625,7 +625,7 @@ wetterwarte                /home/mara/src/wetterwarte             sensors.md    
 
 ## `handoff` { #handoff }
 
-Schreibt eine Übersicht über **ein** Projekt als Markdown, für einen Agenten, der es übernimmt, auch in einer anderen Harness: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, meistgeänderte Dateien, häufigste Befehle, Branches und genannte Issues. Alles kommt aus dem Archiv, **ohne Modell**; geschrieben wird nur auf stdout. Anleitung: [Projekt an einen anderen Agenten übergeben](../how-to/57-projekt-uebergeben.md), Hintergrund: [Übergabe an eine andere Harness](../explanation/uebergabe.md).
+Schreibt eine Übersicht über **ein** Projekt als Markdown, für einen Agenten, der es übernimmt, auch in einer anderen Harness: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, meistgeänderte Dateien, häufigste Befehle, Branches und genannte Issues. Alles kommt aus dem Archiv, **ohne Modell**; die Ausgabe geht auf stdout, mit [`--save` oder `--out`](#handoff-save) in eine Datei. Anleitung: [Projekt an einen anderen Agenten übergeben](../how-to/57-projekt-uebergeben.md), Hintergrund: [Übergabe an eine andere Harness](../explanation/uebergabe.md).
 
 ```sh
 total-recall handoff                               # das Projekt des aktuellen Verzeichnisses
@@ -633,6 +633,8 @@ total-recall handoff wetterwarte --sessions 5      # ein Projekt, die letzten 5 
 total-recall handoff kompass --max-bytes 3500      # kleiner
 total-recall handoff kompass --tenant acme         # nur die Sessions eines Mandanten
 total-recall handoff kompass --json                # dieselben Teile strukturiert, ungekürzt
+total-recall handoff wetterwarte --save            # in eine Datei neben dem Archiv
+total-recall handoff wetterwarte --save --harness crush   # dazu die Zeilen zum Einbinden
 ```
 
 `total-recall handoff wetterwarte --sessions 5` im Demo-Archiv:
@@ -718,7 +720,49 @@ The archive answers follow-up questions; add `--json` to parse the output:
 | `--sessions N` | so viele der letzten Sessions betrachten (Vorgabe 10); Dateien, Befehle, Branches und Referenzen kommen aus ihnen und ihren Subagenten |
 | `--max-bytes N` | Obergrenze des Markdowns in Bytes (Vorgabe 16384); reicht sie nicht einmal für Kopf und Fuß, ist das ein Fehler `usage`, der die Mindestgröße nennt. Nicht zusammen mit JSON |
 | `--include-user` | auch Gedächtnis-Dateien vom Typ `user` (Notizen über die Person); sonst werden sie nur gezählt |
-| `--format`, `--json` | wie bei den [lesenden Befehlen](#ausgabe); `table` ist hier das Markdown |
+| `--format`, `--json` | wie bei den [lesenden Befehlen](#ausgabe); `table` ist hier das Markdown. JSON nicht zusammen mit `--save` oder `--out` |
+| `--save` | schreibt nach `handoff/<projekt>/AGENTS.md` neben dem Archiv ([Ablegen](#handoff-save)) |
+| `--out DATEI` | schreibt in diese Datei; nicht zusammen mit `--save` |
+| `--harness NAME` | nur mit `--save` oder `--out`: nennt die Zeilen, mit denen `crush`, `opencode`, `vibe` oder `claude` die Datei liest |
+
+### Ablegen und einbinden { #handoff-save }
+
+`--save` und `--out` schreiben das Markdown statt auf stdout in eine Datei mit den Rechten `0600` und nennen nur deren Pfad. `--save` legt sie neben dem Archiv ab, in Ordnern mit `0700`, unter macOS also in `~/Library/Application Support/total-recall/handoff/<projekt>/AGENTS.md`. Mit `--tenant` ist der Ordner `<projekt>@<mandant>`, damit aus der Datei eines Mandanten nie die eines anderen wird. Ein Projektname, der kein gewöhnlicher Dateiname ist (etwa mit `/`), wird umgeschrieben und bekommt eine Prüfsumme. Ein weiterer Lauf ersetzt die Datei.
+
+```console
+$ total-recall --db ~/demo/archive.db handoff wetterwarte --save
+/home/mara/demo/handoff/wetterwarte/AGENTS.md
+```
+
+Zwei Regeln schützen beide Schalter, ohne Schalter zum Übergehen (Fehler `usage`, nichts geschrieben):
+
+- **In einem Git-Repository** wird nur geschrieben, wenn Git die Datei dort ignoriert. Eingecheckte Dateien, Worktrees und Verweise ins Repository zählen mit; lässt sich Git nicht fragen, wird abgelehnt.
+- **Eine vorhandene Datei** wird nur ersetzt, wenn sie leer oder selbst eine Übersicht ist (beginnt mit `# Handoff: `). Ordner und symbolische Links werden nicht überschrieben.
+
+```console
+$ total-recall handoff wetterwarte --out uebergabe.md
+total-recall: /home/mara/src/wetterwarte/uebergabe.md is in a git repository that does not ignore it; the handoff quotes sessions and must not be committed
+```
+
+`--harness` gibt danach die passenden Zeilen aus. **total-recall schreibt sie nicht**, in keine Datei einer Harness.
+
+```console
+$ total-recall --db ~/demo/archive.db handoff wetterwarte --save --harness crush
+/home/mara/demo/handoff/wetterwarte/AGENTS.md
+
+Crush: add this line to .crushrc in the project (not the global one, the file would reach every project):
+
+    option context-path '/home/mara/demo/handoff/wetterwarte/AGENTS.md'
+```
+
+| `--harness` | Wohin | Zeile |
+|---|---|---|
+| `crush` | `.crushrc` im Projekt | `option context-path 'PFAD'` |
+| `opencode` | `opencode.json` im Projekt | `"instructions": ["PFAD"]` |
+| `vibe` | Aufruf | `vibe --add-dir 'ORDNER'`; die Datei muss `AGENTS.md` heißen, ein anderer Name in `--out` ist ein Fehler |
+| `claude` | `CLAUDE.local.md` im Projekt | `@PFAD`, Leerzeichen als `\ `. Claude Code fragt einmal, ob es die Datei außerhalb des Projekts laden darf; ohne Zustimmung lässt es sie still weg, auch bei `claude -p` |
+
+Geprüft ist, dass die Datei in der ersten Anfrage der Harness steht (Crush 1.2.1, OpenCode 2.5.1, Vibe 3.2.8, Claude Code 2.1.358).
 
 Trifft die Angabe mehrere Projekte:
 
