@@ -4,6 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -181,7 +185,8 @@ func (e *env) handoffCmd() *cobra.Command {
 	var of outputFlags
 	var tenant string
 	var maxBytes, sessions int
-	var includeUser bool
+	var includeUser, save bool
+	var outFile, harness string
 	c := &cobra.Command{
 		Use:   "handoff [PROJECT]",
 		Short: "Overview of a project for the next agent: memory, latest sessions, open questions, files, commands",
@@ -190,6 +195,13 @@ project over, also one of another harness: the project memory, the latest
 sessions with what was asked and answered last, what may be open, the files
 changed and commands run most, branches and references. It is made from the
 archive alone, without a model, and goes to stdout.
+
+--save writes it to handoff/<project>/AGENTS.md next to the archive instead
+(with --tenant: handoff/<project>@<tenant>/), --out FILE to that file; both
+with mode 0600, and they print the path. In a git repository a file is only
+written when git ignores it; there is no switch to override that. A file
+that is not an earlier handoff is not replaced. --harness then prints the
+lines that make that harness read the file; it writes none of them.
 
 PROJECT is a name, path or remote URL, or a part of one, and must match
 exactly one project; without it the project of the current directory.
@@ -211,6 +223,21 @@ same parts uncut.`,
 		}
 		if o.format.IsJSON() && cmd.Flags().Changed("max-bytes") {
 			return usagef("--max-bytes limits the Markdown; JSON is never cut")
+		}
+		toFile := save || cmd.Flags().Changed("out")
+		switch {
+		case save && cmd.Flags().Changed("out"):
+			return usagef("--save and --out exclude each other")
+		case cmd.Flags().Changed("out") && outFile == "":
+			return usagef("--out needs a file name")
+		case toFile && o.format.IsJSON():
+			return usagef("--save and --out write the Markdown, not JSON")
+		case harness != "" && !slices.Contains(handoffHarnesses, harness):
+			return usagef("--harness must be one of %s", strings.Join(handoffHarnesses, ", "))
+		case harness != "" && !toFile:
+			return usagef("--harness needs --save or --out")
+		case harness == "vibe" && outFile != "" && filepath.Base(outFile) != handoffFile:
+			return usagef("--harness vibe: Vibe reads the file only under the name %s", handoffFile)
 		}
 		cfg, err := e.loadConfig()
 		if err != nil {
@@ -247,7 +274,43 @@ same parts uncut.`,
 		if err != nil {
 			return handoffError(err)
 		}
-		_, err = io.WriteString(o.w, doc)
+		if !toFile {
+			_, err = io.WriteString(o.w, doc)
+			return err
+		}
+		tenantDir := ""
+		if h.TenantChosen {
+			tenantDir = h.Tenant
+		}
+		file := outFile
+		if save {
+			file = filepath.Join(filepath.Dir(cfg.DB), "handoff", handoffDirName(h.Project, tenantDir), handoffFile)
+		}
+		if !filepath.IsAbs(file) {
+			wd, err := e.app.Getwd()
+			if err != nil {
+				return err
+			}
+			file = filepath.Join(wd, file)
+		}
+		if err := checkHandoffTarget(cmd.Context(), file); err != nil {
+			return err
+		}
+		if err := writeHandoff(file, doc); err != nil {
+			return err
+		}
+		if save {
+			// The folders may be older than this run, with other rights.
+			for _, dir := range []string{filepath.Dir(file), filepath.Dir(filepath.Dir(file))} {
+				if err := os.Chmod(dir, 0o700); err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := fmt.Fprintln(o.w, file); err != nil || harness == "" {
+			return err
+		}
+		_, err = fmt.Fprintf(o.w, "\n%s", handoffWiring(harness, file))
 		return err
 	})
 	of.register(c)
@@ -256,5 +319,8 @@ same parts uncut.`,
 	f.IntVar(&sessions, "sessions", handoff.DefaultRecent, "how many of the latest sessions to look at")
 	f.IntVar(&maxBytes, "max-bytes", handoff.DefaultMaxBytes, "upper limit of the Markdown in bytes")
 	f.BoolVar(&includeUser, "include-user", false, "include memory files of type user (notes about the person)")
+	f.BoolVar(&save, "save", false, "write to handoff/<project>/AGENTS.md next to the archive and print the path")
+	f.StringVar(&outFile, "out", "", "write to this file and print the path; in a git repository only if git ignores it")
+	f.StringVar(&harness, "harness", "", "with --save or --out: print the lines that make crush, opencode, vibe or claude read the file")
 	return c
 }
