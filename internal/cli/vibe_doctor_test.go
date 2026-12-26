@@ -41,7 +41,7 @@ func TestVibeDoctor(t *testing.T) {
 		{"clean", func(t *testing.T, dir string) { vibestore.Demo(t, dir) }, 0,
 			[]string{"harness vibe: 3 sources", "no unknown record types", "note: [session_logging] enabled = false in "}},
 		{"drift", func(t *testing.T, dir string) { vibestore.Drift(t, dir) }, 2,
-			[]string{"hologram", "layout log", "message/video", "effect.state.status/paused",
+			[]string{"hologram", "store_format_minor 13", "message/video", "effect.state.status/paused",
 				"skipped: 1 old format, 1 imported only, 1 target runtime, 1 newer store format",
 				`findings: the adapter may need an update (see docs: Befehle, "doctor")`}},
 	}
