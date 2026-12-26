@@ -1088,6 +1088,7 @@ total    *       187       597    2077
 | `--account-group G` | nur die Logins dieser Gruppe, in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
 | `--host H` | nur die Sessions dieses Hosts eines Pools (wie bei [`sessions`](#sessions)), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); nicht mit `--tools`, `--workday`, `--worktime` oder `--day` |
 | `--tenant NAME` | nur die Sessions dieses [Mandanten](#tenant), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); mit [`--worktime`](#stats-worktime) die Arbeitszeit dieses Mandanten allein, mit [`--workday`](#stats-workday) seine Tage allein; nicht mit `--tools` oder `--day` (seit v1.17.0) |
+| `--harness NAME` | nur die Sessions dieser Harness (`claude`, `claude-ai`, `cowork`, `crush`, `opencode`, `vibe`), in den drei Tabellen wie in der Zeitreihe (auch `--tokens`); mit [`--worktime`](#stats-worktime) die Arbeitszeit dieser Harness allein, mit [`--workday`](#stats-workday) ihre Tage allein; nicht mit `--tools` oder `--day`. Die Harnesses zusammen ergeben die Zahlen ohne Filter (nicht bei `--worktime`, siehe dort). In der TUI der [Harness-Filter](30-tui.md#harness-filter) (seit v1.20.0) |
 | `--top N` | nur mit `--by`: die N größten Schlüssel über den ganzen Zeitraum, der Rest je Periode als `other` (immer zuletzt). Default 0 = alle |
 
 Die Textausgabe ist ein Langformat ohne Kopfzeilen über der Tabelle, damit sie sich mit `sort`, `awk` oder `column` weiterverarbeiten lässt. Mit `--by` erscheint je Periode nur, was Aktivität hat; Schlüssel sind nach Gesamtvolumen sortiert, `other` zuletzt. Den Schluss bilden Zeilen mit der Periode `total`: ohne `--by` eine für den Zeitraum, mit `--by` eine je Schlüssel und eine über alle Schlüssel (KEY `*`).
@@ -1206,6 +1207,7 @@ total: 6 days with activity, 56h40m · target 40h00m (5 workdays × 8h00m) · ba
 | `--blocks` | je Tag die **Aktivitätsblöcke** statt nur erster und letzter Aktivität, siehe unten. Nur mit `--workday` |
 | `--projects` | je Tag und im Zeitraum die gezählten Events **je Projekt**, siehe unten. Nur mit `--workday` |
 | `--tenant NAME` | nur die Events in Sessions dieses [Mandanten](#tenant) (seit v1.17.0), auch mit `--blocks` und `--projects`: erste und letzte Aktivität, Spanne und Blöcke des Mandanten allein, wie die [Aktivität der TUI](30-tui.md#mandanten) mit Mandanten-Filter. Die Kopfzeile sagt `human events of tenant NAME only`, JSON hat `tenant` (ohne `--tenant` `null`) |
+| `--harness NAME` | nur die Events in Sessions dieser Harness (seit v1.20.0); die Kopfzeile sagt `events of harness NAME`, JSON hat `harness` (ohne `--harness` `null`) |
 
 **Tagesgrenze.** Ein Tag beginnt um `day_start` aus der [Konfiguration](20-konfiguration.md#day_start), Standard 04:00 Ortszeit. Aktivität davor zählt zum Vortag und steht als `01:30 (+1)` in der Spalte; deshalb beginnt auch der Zeitraum um 04:00. `today` kurz nach Mitternacht ist noch der Vortag. Die Spanne ist die verstrichene Zeit, auch über eine Zeitumstellung hinweg. Alle Tage des Zeitraums erscheinen, Tage ohne Aktivität mit `-`.
 
@@ -1375,6 +1377,7 @@ total        16h42m  18h15m   5
 | `--sessions` | in der Textausgabe je Tag und Kategorie die Sessions mit Titel (Vorlage für Buchungstexte) und, bei mehr als einem Projekt je Kategorie, die Projekte; Tage ohne Aktivität entfallen dort. JSON enthält beides immer |
 | `--summary` | in der Textausgabe je Tag und Kategorie die Zeile `refs:` mit den Issue- und PR-Referenzen je Projekt und `text:` mit einem Vorschlag für den Buchungstext (siehe unten); kombinierbar mit `--sessions`, Tage ohne Aktivität entfallen. JSON enthält `refs` und `text` immer |
 | `--tenant NAME` | nur die eigenen Nachrichten in Sessions dieses [Mandanten](#tenant) (seit v1.17.0): eine eigene Zeitlinie, Lücken zu Nachrichten anderer Mandanten zählen nicht. Darum ist die Zeit je Mandant [nicht additiv](../explanation/mandanten-leser.md#die-zeit-je-mandant-ist-nicht-additiv): Die Mandanten zusammen ergeben nicht die Zeit ohne Filter. Die Kopfzeile sagt `human events of tenant NAME only`, JSON hat `tenant`. Dieselbe Rechnung liefert die Web-API unter [`/v1/worktime`](17-web-api.md#worktime) |
+| `--harness NAME` | nur die eigenen Nachrichten in Sessions dieser Harness (seit v1.20.0), eine eigene Zeitlinie wie mit `--tenant`: Die Zeiten je Harness ergeben zusammen nicht die Zeit ohne Filter. JSON hat `harness` |
 
 ```text
 2026-10-26 Mon: 3h43m raw, 4h00m rounded
@@ -2055,8 +2058,7 @@ versions (newest first): not stored in the sessions
 
 unknown record types:
   hologram                                1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:hologram-1
-  layout log                              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
-  store_format_minor 12                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
+  store_format_minor 13                   1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d002/CURRENT
 
 unknown content block types:
   effect.state.status/paused              1  first: /Users/me/.vibe/logs/session/unified/0c0a5500-0000-4000-8000-00000000d001:effect-ac710000-0000-5000-8000-000000000001
@@ -2071,7 +2073,7 @@ note: [session_logging] enabled = false in /Users/me/.vibe/config.toml: Vibe sav
 
 | Befund | Bedeutung |
 |---|---|
-| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 11 oder `layout: "log"` ([#594](https://github.com/seletz/total-recall/issues/594)). Solche Sessions werden nicht eingelesen |
+| unbekannte Record-Typen | ein neuer Typ von Eintrag (er wird als Meta-Record aufbewahrt) oder ein Speicherformat, das der Adapter nicht liest: ein anderes `store_format`, `store_format_minor` über 12, ein anderes `layout` als `log` oder ein unbekannter Satz im Log einer Session (`log record …`). Solche Sessions werden nicht eingelesen |
 | unbekannte Content-Block-Typen | ein neuer Block in einer Nachricht (`message/video`) oder ein neuer Wert in einem Feld, das der Adapter auswertet (`effect.state.status/paused`), etwa Rolle und Herkunft einer Nachricht oder die Art eines Tool-Aufrufs |
 | fehlende Felder | Felder, die der Adapter liest, etwa `createdAt` eines Eintrags oder `toolName` eines Aufrufs |
 | kaputte Zeilen | eine Session, deren Dateien kein gültiges JSON sind, unvollständig sind oder einen anderen Typ als erwartet enthalten, oder ein einzelner solcher Eintrag |

@@ -110,6 +110,7 @@ func scopeCalls(own string) map[string][]map[string]any {
 		"show":     {{"session": own, "all": true}},
 		"stats": {
 			window(map[string]any{}),
+			window(map[string]any{"harness": "claude"}),
 			window(map[string]any{"by": "project", "period": "month"}),
 			window(map[string]any{"tools": true, "by": "project"}),
 			window(map[string]any{"tools": true, "by": "repo"}),

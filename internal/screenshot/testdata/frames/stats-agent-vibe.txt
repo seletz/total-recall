@@ -1,6 +1,6 @@
  total-recall                 updated 12:00:00                   1 search  [2 stats]  3 activity   4 config   5 memory
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- period: [day] week month  by: project [agent] directory tenant  heatmap  tenant: *              2026-07-13 – 2026-08-09
+ period: [day] week month  by: project [agent] directory tenant  heatmap  tenant: *  harness: *  2026-07-13 – 2026-08-09
  ▎2 386 human+agent  ▎532 human  ▎1 854 agent  ▎42 peer  ▎171 sessions  ▎24/28 days active
  human+agent
  172 ┤▆▆▆                                 ███

@@ -35,6 +35,8 @@ type workdayReport struct {
 	// tenant is the tenant whose sessions were counted (--tenant), "" for
 	// all sessions.
 	tenant string
+	// harness is the harness of --harness, "" for every session.
+	harness string
 }
 
 // Range names of stats --workday --range.
@@ -51,6 +53,9 @@ type WorkdayJSON struct {
 	// Tenant is the tenant whose sessions were counted (--tenant), null
 	// for all sessions.
 	Tenant NullString `json:"tenant"`
+	// Harness is the harness whose sessions were counted (--harness), null
+	// for all (since v1.20.0).
+	Harness NullString `json:"harness"`
 	// WorkHours are the core hours ("09:00-17:00") and TargetSeconds the
 	// daily target on workdays the days are measured against.
 	WorkHours     string `json:"work_hours"`
@@ -206,7 +211,7 @@ func isDate(s string) bool {
 // json converts the report to its JSON form.
 func (r workdayReport) json() WorkdayJSON {
 	out := WorkdayJSON{
-		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Timezone: r.tz, DayStart: r.dayStart, HumanOnly: r.humanOnly, Tenant: NullString(r.tenant),
+		Since: NullString(isoTime(r.since)), Until: NullString(isoTime(r.until)), Timezone: r.tz, DayStart: r.dayStart, HumanOnly: r.humanOnly, Tenant: NullString(r.tenant), Harness: NullString(r.harness),
 		WorkHours: r.hours, TargetSeconds: int(r.work.Target.Seconds()), HolidayRegion: r.region,
 		Days: make([]WorkdayDayJSON, 0, len(r.days)),
 	}
@@ -329,8 +334,8 @@ func (r workdayReport) table(w io.Writer) error {
 	if r.humanOnly {
 		counted = "human events only"
 	}
-	if r.tenant != "" {
-		counted = strings.Replace(counted, " events", " events of tenant "+r.tenant, 1)
+	if of := scopeOf(r.tenant, r.harness); of != "" {
+		counted = strings.Replace(counted, " events", " events of "+of, 1)
 		if !r.humanOnly {
 			counted += " only"
 		}
@@ -417,4 +422,17 @@ func plural(n int, noun string) string {
 		return "1 " + noun
 	}
 	return strconv.Itoa(n) + " " + noun + "s"
+}
+
+// scopeOf names the tenant and harness a report was restricted to, for its
+// header; "" without either.
+func scopeOf(tenant, harness string) string {
+	var out []string
+	if tenant != "" {
+		out = append(out, "tenant "+tenant)
+	}
+	if harness != "" {
+		out = append(out, "harness "+harness)
+	}
+	return strings.Join(out, " and ")
 }
