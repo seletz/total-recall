@@ -40,6 +40,7 @@ type catalogMemory struct {
 	p    store.MemoryProject
 	ref  store.ProjectRef
 	name string
+	temp bool
 }
 
 func memoryRef(p store.MemoryProject) store.ProjectRef {
@@ -95,8 +96,14 @@ func LoadCatalog(ctx context.Context, st Source, res Resolver, home string) (*Ca
 	}
 	for i := range c.mem {
 		c.mem[i].name = c.mem[i].p.Key
-		if c.mem[i].ref.Key != "" {
-			c.mem[i].name = c.Name(c.mem[i].ref)
+		if ref := c.mem[i].ref; ref.Key != "" {
+			if res.Key(ref.Key, ref.Dir, ref.Remote) == "" {
+				// Memory of a temp directory: listed under its native
+				// key, but no project.
+				c.mem[i].ref, c.mem[i].temp = store.ProjectRef{}, true
+			} else {
+				c.mem[i].name = c.Name(ref)
+			}
 		}
 	}
 	return c, nil
@@ -108,6 +115,9 @@ func (c *Catalog) Name(r store.ProjectRef) string {
 		return ""
 	}
 	m := c.res.Key(r.Key, r.Dir, r.Remote)
+	if m == "" {
+		return ""
+	}
 	if n, ok := c.names[m]; ok {
 		return n
 	}
@@ -132,11 +142,17 @@ func (c *Catalog) Scope(ref string) (*store.ProjectScope, error) {
 		sc := &store.ProjectScope{Keys: []string{}, MemoryProjectIDs: []int64{}}
 		keys := map[string]bool{}
 		for _, k := range c.keys {
+			if k.name == "" {
+				continue // a temp directory is no project
+			}
 			if match(k.name) || match(k.ref.Key) || match(k.ref.Remote) {
 				keys[k.ref.Key] = true
 			}
 		}
 		for _, m := range c.mem {
+			if m.temp {
+				continue
+			}
 			if match(m.name) || match(m.p.Key) || match(m.p.Cwd) || match(m.p.GitRoot) || match(m.p.GitRemoteURL) {
 				sc.MemoryProjectIDs = append(sc.MemoryProjectIDs, m.p.ID)
 				if m.ref.Key != "" {
@@ -274,7 +290,9 @@ func (c *Catalog) Entries() []Entry {
 		add(k.name)
 	}
 	for _, m := range c.mem {
-		add(m.name)
+		if !m.temp {
+			add(m.name)
+		}
 	}
 	return out
 }
@@ -286,6 +304,9 @@ func (c *Catalog) Entries() []Entry {
 func (c *Catalog) ScopeOf(ref store.ProjectRef, memoryID int64) (string, *store.ProjectScope) {
 	sc := &store.ProjectScope{Keys: []string{}, MemoryProjectIDs: []int64{}}
 	name := c.Name(ref)
+	if ref.Key != "" && c.res.Key(ref.Key, ref.Dir, ref.Remote) == "" {
+		ref = store.ProjectRef{}
+	}
 	if ref.Key != "" {
 		sc.Keys = append(sc.Keys, ref.Key)
 	}

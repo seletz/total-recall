@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/seletz/total-recall/internal/model"
 	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
 )
@@ -313,5 +314,16 @@ func TestChangesProjectKey(t *testing.T) {
 		if got := seen[root]; got != want {
 			t.Errorf("%s = %+v, want %+v", root, got, want)
 		}
+	}
+}
+
+// A session of a temp directory has no project: the names are null, the
+// path stays.
+func TestSessionNoProject(t *testing.T) {
+	s := &Server{}
+	out := s.session(store.SessionInfo{Session: model.Session{ID: "claude:t", Cwd: "/tmp/x"}},
+		func(store.ProjectRef) (string, string) { return "", "" })
+	if out.Project != nil || out.ProjectKey != nil || out.ProjectSource != nil || out.RepoPath == nil {
+		t.Errorf("session = %+v", out)
 	}
 }
