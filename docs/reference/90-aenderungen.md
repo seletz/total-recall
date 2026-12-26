@@ -8,11 +8,39 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.20.0 (unveröffentlicht)
 
+!!! note "Upgrade"
+    **Kein neues Schema, kein `migrate` für diese Änderung: Binaries aktualisieren genügt.**
+
+    - **Wer [Mandanten](10-befehle.md#tenant) nutzt**, zieht die Subagenten im Bestand einmal nach ([`reindex --tenants`](10-befehle.md#reindex-tenants)). Erst sichern, dann zählen, dann ändern:
+
+        ```sh
+        total-recall backup
+        total-recall reindex --tenants --dry-run
+        total-recall reindex --tenants
+        ```
+    **Gespeicherte Akteure einmal nachziehen.** Erst sichern, dann zählen, dann ändern:
+
+    ```sh
+    total-recall backup
+    total-recall reindex --actors --dry-run
+    total-recall reindex --actors
+    ```
+
 ### Neu
 
 - **MCP-Server auf Projekt oder Mandant festlegen** ([#588](https://github.com/seletz/total-recall/issues/588)). `total-recall mcp --project NAME` oder `--tenant NAME` schränkt jedes Tool ein, auch `memory` und `status`; ein anderes Projekt oder ein anderer Mandant ist ein Fehler, keine leere Liste. `mcp print` nimmt dieselben Optionen. Bei `--tenant` erscheint Projekt-Gedächtnis nur für Projekte, deren Sessions alle diesem Mandanten gehören. Anleitung: [Je Kundenprojekt einbinden](../how-to/55-mcp-anbinden.md#festlegen).
+- **`total-recall handoff`: ein Projekt an den nächsten Agenten übergeben** ([#584](https://github.com/seletz/total-recall/issues/584)): [`handoff [PROJEKT]`](10-befehle.md#handoff) schreibt eine Übersicht als Markdown auf stdout, aus dem Archiv und ohne Modell: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, Dateien, Befehle, Referenzen. Höchstens 16 KiB (`--max-bytes`); was nicht passt, wird gezählt und genannt. `--json` liefert dieselben Teile ungekürzt. Es muss genau ein Projekt sein, bei mehreren Mandanten ist `--tenant` Pflicht. Texte werden noch einmal maskiert, Notizen über die Person kommen nur mit `--include-user` mit. Anleitung: [Projekt übergeben](../how-to/57-projekt-uebergeben.md). In der TUI gibt es die Übersicht noch nicht.
 - **Filter nach Harness in der TUI, `stats --harness`** ([#603](https://github.com/seletz/total-recall/issues/603)): Suche, Statistik, Aktivität und Tagesansicht filtern nach einer Harness (`C` oder Klick auf `harness:`), sobald das Archiv Sessions mehrerer hat ([Harness-Filter](30-tui.md#harness-filter)). [`stats`](10-befehle.md#stats-period) nimmt `--harness`, auch mit `--workday` und `--worktime`; deren JSON hat dazu das Feld `harness` (ohne Filter `null`).
+- **Subagenten erben den Mandanten der Eltern-Session** ([#599](https://github.com/seletz/total-recall/issues/599)), in jeder Harness, auch wenn sie in einem anderen Verzeichnis laufen; nur eine Zuordnung von Hand am Subagenten geht vor. `tenant set` und `tenant unset` nehmen die Subagenten mit. Siehe [Subagenten](10-befehle.md#tenant-subagents).
 - **Vibe: Speicherformat Minor 12** ([#594](https://github.com/seletz/total-recall/issues/594)): Sessions im [Log-Layout](../explanation/vibe-format.md#log-layout) (`layout: "log"`) werden eingelesen, auch während ein Turn läuft. Bisher wurden sie übersprungen und von `doctor` gemeldet. Das Layout stammt aus dem Quelltext von Vibe 3.2.8, der es liest, aber noch nicht schreibt; geprüft ist es nur an erfundenen Sessions. Sessions im bisherigen Layout lesen sich wie vorher. Kein neues Schema.
+
+### Geändert
+
+- `reindex --actors` meldet gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Eingabearten getrennt; bisher zählte `set` auch die entfernten.
+
+### Behoben
+
+- Einlesen und [`reindex --actors`](10-befehle.md) stufen den ersten Prompt eines gestarteten Agenten jetzt gleich ein. Die Spawn-Erkennung nahm den zuletzt gesehenen Branch der Session; wechselte der Agent den Branch, wurde aus `automation` beim nächsten `reindex` `human` oder umgekehrt, und beim Einlesen hing das Ergebnis davon ab, wann das Transkript gelesen wurde. Jetzt zählt der Branch, auf dem der Prompt ankam (Claude Code und Cowork). ([#605](https://github.com/seletz/total-recall/issues/605))
 
 ## v1.19.0
 

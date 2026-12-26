@@ -50,6 +50,10 @@ Das **Projekt-Gedächtnis** der Harness (seit Schema v8, [`memory`](../reference
 
 [`total-recall mcp`](../how-to/55-mcp-anbinden.md) macht das Archiv für Agenten über Tools lesbar. Er öffnet das Archiv schreibgeschützt, hört auf keinem Port und ändert nichts; es gibt kein Tool zum Schreiben und keins für `sql`. Er liefert, was in der Datenbank steht (also maskiert, mit dem Stand von `ingest`), nicht mehr als die CLI. Aber: Was ein Tool zurückgibt, steht danach im Kontext der Session und geht an den Modellanbieter der Harness, und jede Session mit eingetragenem Server kann das **ganze** Archiv durchsuchen, auch Sessions aus anderen Repositories. Wer nach Kunden trennen muss, [legt den Server je Projekt fest](../how-to/55-mcp-anbinden.md#festlegen) (`total-recall mcp --project NAME` oder `--tenant NAME`): Dann sieht jedes Tool nur diesen Ausschnitt. Ein Agent mit Shell erreicht über die CLI trotzdem das ganze Archiv.
 
+## Übergabe an einen anderen Agenten { #handoff }
+
+[`total-recall handoff`](../reference/10-befehle.md#handoff) fasst ein Projekt für den nächsten Agenten zusammen, mit Zitaten aus Sessions und den Notizen des alten. Wer sie weitergibt, gibt sie auch dem Modellanbieter der neuen Harness. Der Befehl schreibt nur auf stdout und maskiert jeden Text noch einmal mit den heutigen Regeln; die Grenzen unten gelten weiter. Notizen über die Person (Typ `user`) zählt er nur, bis man sie mit `--include-user` verlangt. Gehören die Sessions eines Projekts mehreren Mandanten, verlangt er `--tenant` und lässt das Gedächtnis weg. Die Übersicht gehört nicht ins Repository; verhindern kann total-recall das bei einer Umleitung nicht, der Kopf der Übersicht sagt es.
+
 ## Maskierung von Geheimnissen
 
 Vor dem Schreiben werden `text` und `raw` durchsucht, auch das `raw` der Meta-Records, ihre JSON-Blobs und die Text-Kopien der Datei-Historie sowie der Inhalt der Gedächtnis-Dateien (die Bilder, Dokumente und binären Kopien nicht, siehe oben). Treffer werden ersetzt durch `«redacted:<art>»`. Das betrifft unter anderem:
