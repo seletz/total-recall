@@ -78,3 +78,43 @@ func TestTenantAssignerOff(t *testing.T) {
 		t.Error("bad rule: no error")
 	}
 }
+
+// temp_dirs never changes an assignment: rules match paths and remote
+// URLs as before, and a temp directory never had a configured project
+// that temp_dirs could take away.
+func TestTenantAssignerTempDirs(t *testing.T) {
+	const rules = `
+[[project]]
+name = "lager"
+match = ["/tmp/lager*"]
+[[tenant]]
+name = "acme"
+match = ["/tmp/acme/*", "lager", "https://git.invalid/globex/*"]
+`
+	inputs := []store.TenantInput{
+		{Cwd: "/tmp/acme/x"},
+		{Cwd: "/tmp/lagerhaus"},
+		{GitRoot: "/tmp/clone", GitRemoteURL: "https://git.invalid/globex/kompass"},
+		{Cwd: "/tmp/other"},
+		{},
+	}
+	assign := func(body string) []string {
+		f, err := TenantAssigner(tenantConfig(t, body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, in := range inputs {
+			a := f(in)
+			out = append(out, a.Tenant+"|"+a.Source+"|"+a.Reason)
+		}
+		return out
+	}
+	on, off := assign(rules), assign("temp_dirs = []\n"+rules)
+	if !slices.Equal(on, off) {
+		t.Errorf("with temp_dirs %q, without %q", on, off)
+	}
+	if on[0] == "||" || on[1] == "||" || on[2] == "||" {
+		t.Errorf("rules do not match: %q", on)
+	}
+}

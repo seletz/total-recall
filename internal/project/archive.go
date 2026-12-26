@@ -47,10 +47,12 @@ func (a Archive) Tally(idx []int) (paths, sessions int) {
 }
 
 // Assignment is where the keys of the archive go under a resolver: the key
-// indexes per configured name and the ones no definition matches.
+// indexes per configured name, the ones no definition matches and those
+// in temp directories, which are no project.
 type Assignment struct {
 	ByName    map[string][]int
 	Unmatched []int
+	Temp      []int
 }
 
 // Assign applies r to every key of the archive. Every key ends up in
@@ -59,6 +61,10 @@ func (a Archive) Assign(r Resolver) Assignment {
 	out := Assignment{ByName: map[string][]int{}}
 	for i, k := range a.Keys {
 		name := r.Key(k.Key, k.Dir, k.Remote)
+		if name == "" {
+			out.Temp = append(out.Temp, i)
+			continue
+		}
 		if name == k.Key {
 			out.Unmatched = append(out.Unmatched, i)
 			continue

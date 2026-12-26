@@ -51,6 +51,8 @@ A third hint counts the sources recorded under a linked path of a transcript
 A further hint names every remote URL whose sessions are counted as several
 projects (two clones in different places) with the [[project]] block that
 joins them; nothing is merged by itself (field "split_remotes" with --json).
+A further hint counts the sessions in temporary directories (temp_dirs),
+which belong to no project (field "temporary" with --json).
 With --json the hint is the field "hints" of every report, apart from the
 findings: project, key, missing ("project" and/or "category") and
 last_active.
@@ -137,6 +139,17 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 				writeSetupHints(w, hints, days)
 			}
 		}
+		temp, err := tempHint(cmd.Context(), cfg)
+		if err != nil {
+			return err
+		}
+		if temp.sessions > 0 {
+			w := o.w
+			if o.format.IsJSON() {
+				w = o.errw
+			}
+			writeTempHint(w, temp)
+		}
 		splits, err := splitRemotes(cmd.Context(), cfg)
 		if err != nil {
 			return err
@@ -209,7 +222,7 @@ the TUI would offer. The exit code is 0, whatever the checks say.`,
 		if o.format.IsJSON() {
 			out := make([]DoctorReportJSON, len(reports))
 			for i, r := range reports {
-				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked, SplitRemotes: doctorSplitsJSON(splits)}
+				out[i] = DoctorReportJSON{FormatReport: r, Hints: doctorHintsJSON(hints), BackupHint: syncHint, AccountHints: nonNil(accountHints), SyncFindings: nonNil(sync), LinkedSources: linked, TempDirs: CountJSON{Paths: temp.paths, Sessions: temp.sessions}, SplitRemotes: doctorSplitsJSON(splits)}
 			}
 			if err := writeList(o, out); err != nil {
 				return err
@@ -301,6 +314,9 @@ type DoctorReportJSON struct {
 	// maintenance --merge-linked-sources would merge (since v1.18.0). No
 	// finding either.
 	LinkedSources int `json:"linked_sources"`
+	// TempDirs counts the paths below temp_dirs that are no project, and
+	// their sessions.
+	TempDirs CountJSON `json:"temporary"`
 	// SplitRemotes are the remote URLs counted as several projects ([]
 	// without any). No finding either.
 	SplitRemotes []DoctorSplitJSON `json:"split_remotes"`
@@ -388,6 +404,9 @@ func setupHints(ctx context.Context, cfg *config.Config, now time.Time, days int
 		}
 		seen[ev.Project] = true
 		resolved := res.Key(ev.Project, ev.Dir, ev.RemoteURL)
+		if resolved == "" {
+			continue // no project: nothing to set up
+		}
 		if _, ok := res.Definition(resolved); !ok {
 			noProject[resolved] = true
 		}
@@ -415,6 +434,9 @@ func setupHints(ctx context.Context, cfg *config.Config, now time.Time, days int
 	if checkCategories {
 		rep := worktime.Compute(in, settings, worktime.Options{Location: cfg.Location(), DayStart: cfg.DayStartOffset(), Home: cfg.Home, Projects: res})
 		for _, u := range rep.Uncategorized {
+			if u.Key == "" {
+				continue
+			}
 			get(u.Key).noCategory = true
 		}
 	}

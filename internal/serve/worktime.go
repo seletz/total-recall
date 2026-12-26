@@ -163,7 +163,7 @@ func (s *Server) worktime(r *http.Request) (any, error) {
 				}
 				roots := append([]string{}, p.Roots...)
 				var repo *string
-				if p.Source != worktime.SourceRule {
+				if p.Source == worktime.SourceGitRoot || p.Source == worktime.SourceCwd {
 					roots = []string{p.Key}
 					repo = &roots[0]
 				}

@@ -265,11 +265,27 @@ func findProject(ctx context.Context, st *store.Store, o Options) (string, *stor
 	var name string
 	if o.Project == "" {
 		if name = projectOfDir(ctx, cat, nameOf, o.Dir); name == "" {
+			if o.Resolver.Temp(o.Dir) {
+				return "", nil, nil, fmt.Errorf("%w the directory %q, a temporary directory (temp_dirs); name one", ErrNoProject, o.Dir)
+			}
 			return "", nil, nil, fmt.Errorf("%w the directory %q; name one", ErrNoProject, o.Dir)
 		}
 	} else {
 		scope, err := cat.Scope(o.Project)
 		if errors.Is(err, project.ErrNoMatch) {
+			n := 0
+			for _, k := range keys {
+				if nameOf[k.Key] == "" && strings.Contains(k.Key, o.Project) {
+					n += k.Sessions
+				}
+			}
+			if n > 0 {
+				word := "sessions"
+				if n == 1 {
+					word = "session"
+				}
+				return "", nil, nil, fmt.Errorf("%w %q; %d %s in temporary directories (temp_dirs) with it in the path belong to no project", ErrNoProject, o.Project, n, word)
+			}
 			return "", nil, nil, fmt.Errorf("%w %q", ErrNoProject, o.Project)
 		}
 		if err != nil {

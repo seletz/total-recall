@@ -147,6 +147,30 @@ type Resolver struct {
 	defs   []Definition
 	byName map[string]int
 	home   string
+	temp   []string // temp directories, cleaned
+}
+
+// WithTempDirs returns r with the temp directories: a key at or below one
+// of dirs that no definition matches belongs to no project (Key returns
+// ""). The paths are absolute; "/" and relative ones are ignored.
+func (r Resolver) WithTempDirs(dirs []string) Resolver {
+	r.temp = nil
+	for _, d := range dirs {
+		if d = filepath.Clean(d); filepath.IsAbs(d) && d != "/" {
+			r.temp = append(r.temp, d)
+		}
+	}
+	return r
+}
+
+// Temp reports whether key is at or below a temp directory, whatever the
+// definitions say.
+func (r Resolver) Temp(key string) bool {
+	if !filepath.IsAbs(key) {
+		return false
+	}
+	key = filepath.Clean(key)
+	return slices.ContainsFunc(r.temp, func(d string) bool { return key == d || strings.HasPrefix(key, d+"/") })
 }
 
 // NewResolver builds a resolver from the definitions in file order; the
@@ -170,7 +194,7 @@ func NewResolver(defs []Definition, home string) (Resolver, error) {
 // Equal reports whether both resolvers have the same definitions in the
 // same order (name, description, colour and patterns) and the same home.
 func (r Resolver) Equal(o Resolver) bool {
-	if len(r.defs) != len(o.defs) || r.home != o.home {
+	if len(r.defs) != len(o.defs) || r.home != o.home || !slices.Equal(r.temp, o.temp) {
 		return false
 	}
 	for i, d := range r.defs {
@@ -214,16 +238,22 @@ func (r Resolver) Color(name string) string {
 // of a working directory); without a match the key itself. Keys that are
 // not absolute paths, such as "" or the store's "other", are never
 // mapped. Several keys that map to the same name are thereby merged into
-// one project.
+// one project. A key below a temp directory (WithTempDirs) that no
+// definition matches has no project: the result is "".
 func (r Resolver) Key(key string, dir bool, remote string) string {
-	if len(r.defs) == 0 || !filepath.IsAbs(key) {
+	if !filepath.IsAbs(key) {
 		return key
 	}
-	targets := Targets(key, dir, remote, r.home)
-	for _, d := range r.defs {
-		if d.Matches(targets...) {
-			return d.Name
+	if len(r.defs) > 0 {
+		targets := Targets(key, dir, remote, r.home)
+		for _, d := range r.defs {
+			if d.Matches(targets...) {
+				return d.Name
+			}
 		}
+	}
+	if r.Temp(key) {
+		return ""
 	}
 	return key
 }

@@ -10,7 +10,7 @@ import (
 // APIHash returns the SHA-256 (hex) of everything in the configuration
 // that changes answers of the web API (serve) without a new revision of
 // the archive: the [[project]] definitions (name and patterns, in order:
-// the first match wins), the [[tenant]] rules (in order), the logins
+// the first match wins), temp_dirs, the [[tenant]] rules (in order), the logins
 // ([[account]], [accounts]: names, groups, tenants), the time zone, the
 // day start and the working-time settings of [worktime] (grid, rounding,
 // scope, categories with their patterns, max_gap, min_credit). Colours,
@@ -41,6 +41,7 @@ func (c *Config) APIHash() string {
 	}
 	var doc struct {
 		Projects    []rule            `json:"projects"`
+		TempDirs    []string          `json:"temp_dirs"`
 		Tenants     []rule            `json:"tenants"`
 		Accounts    []account         `json:"accounts"`
 		AccountMap  map[string]string `json:"account_names"`
@@ -53,6 +54,7 @@ func (c *Config) APIHash() string {
 	for _, p := range c.Projects {
 		doc.Projects = append(doc.Projects, rule{p.Name, match(p.Match)})
 	}
+	doc.TempDirs = append([]string{}, c.TempDirs...)
 	doc.Tenants = make([]rule, 0, len(c.Tenants))
 	for _, t := range c.Tenants {
 		doc.Tenants = append(doc.Tenants, rule{t.Name, match(t.Match)})

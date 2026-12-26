@@ -40,6 +40,24 @@ Worktrees liegen unter einem anderen Pfad, haben aber denselben Git-Root und die
 
 Zwei Klone desselben Repositories an verschiedenen Orten zählen ohne Regel als zwei Projekte. [`doctor`](../reference/10-befehle.md#doctor) und [`handoff`](../reference/10-befehle.md#handoff) weisen darauf hin und nennen die fertige Regel zum Einfügen. In der TUI gibt es den Hinweis nicht; die Seite **projects** legt dieselbe Regel an.
 
+## Temporäre Verzeichnisse
+
+Sessions in `/tmp`, `/var/folders` und den anderen [`temp_dirs`](../reference/20-konfiguration.md#temp-dirs) bilden keine eigenen Projekte: Sie stehen in den Auswertungen unter `(no project)`, Subagenten zählen weiter zu ihrer Eltern-Session. Auf der Kommandozeile zeigt [`config projects`](../reference/10-befehle.md#config-projects) sie als `(temporary)`, zum Beispiel auf dem Demo-Archiv mit `temp_dirs = ["/home/mara/notizen"]`:
+
+```text
+/home/mara/notizen          60        (temporary)
+…
+756 sessions in 7 paths; 53 sessions in 3 paths without a project; 60 sessions in 1 temporary paths
+```
+
+In der TUI (`total-recall tui config`, ++tab++ zweimal) steht unten in der Seite Projects die Zeile `TEMPORARY`:
+
+![Seite Projects mit der Zeile TEMPORARY](../assets/screenshots/config-projects-temp.png)
+
+*Seite Projects mit der Zeile `TEMPORARY`*
+
+Soll ein temporäres Verzeichnis doch zu einem Projekt gehören, nimmt man seinen Pfad in dessen `match` auf: Die Definition geht vor.
+
 ## Überschneidungen
 
 Die erste passende Definition in Dateireihenfolge gewinnt. Das ist gewollt: Eine spezielle Definition steht oben, eine allgemeine unten.

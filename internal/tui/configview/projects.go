@@ -39,6 +39,7 @@ const (
 	rowDef prowKind = iota
 	rowHeader
 	rowKey
+	rowNote // a line of text, such as the count of temporary paths
 )
 
 // prow is one row of the list: a definition, a header line or a path of
@@ -170,11 +171,16 @@ func (p projectsPage) build(m *Model) projectsPage {
 	}
 	if p.ar.loaded {
 		r, _ := cfg.PageResolver()
-		if un := p.ar.Assign(r).Unmatched; len(un) > 0 {
+		as := p.ar.Assign(r)
+		if un := as.Unmatched; len(un) > 0 {
 			rows = append(rows, prow{kind: rowHeader}, prow{kind: rowHeader, label: "UNMATCHED"})
 			for _, i := range un {
 				rows = append(rows, prow{kind: rowKey, index: i})
 			}
+		}
+		if len(as.Temp) > 0 {
+			paths, sessions := p.ar.Tally(as.Temp)
+			rows = append(rows, prow{kind: rowHeader}, prow{kind: rowNote, label: fmt.Sprintf("TEMPORARY  %s in %s below temp_dirs: no project", plural(sessions, "session"), plural(paths, "path"))})
 		}
 	}
 	p.rows = rows
@@ -186,7 +192,7 @@ func (p projectsPage) build(m *Model) projectsPage {
 			}
 		}
 	}
-	if p.row < len(p.rows) && p.rows[p.row].kind == rowHeader {
+	if p.row < len(p.rows) && (p.rows[p.row].kind == rowHeader || p.rows[p.row].kind == rowNote) {
 		p.row = p.next(p.row, 1)
 	}
 	return p
@@ -678,7 +684,7 @@ func (p projectsPage) click(m *Model, msg tea.MouseClickMsg) (page, tea.Cmd) {
 		return p.formClick(m, msg), nil
 	}
 	i := p.offset + msg.Y - 1
-	if msg.Y < 1 || i < 0 || i >= len(p.rows) || p.rows[i].kind == rowHeader || p.mode == modePick && p.rows[i].kind != rowDef {
+	if msg.Y < 1 || i < 0 || i >= len(p.rows) || p.rows[i].kind == rowHeader || p.rows[i].kind == rowNote || p.mode == modePick && p.rows[i].kind != rowDef {
 		return p, nil
 	}
 	if i != p.row {
@@ -783,6 +789,9 @@ func (p projectsPage) view(m *Model, width, height int) string {
 		st := newRowStyle(m.th, i == p.row)
 		var line string
 		switch row.kind {
+		case rowNote:
+			lines = append(lines, m.line("   "+m.th.Muted.Render(row.label), width))
+			continue
 		case rowHeader:
 			if row.label == "" {
 				lines = append(lines, "")

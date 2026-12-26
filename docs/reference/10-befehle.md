@@ -725,6 +725,14 @@ The archive answers follow-up questions; add `--json` to parse the output:
 | `--out DATEI` | schreibt in diese Datei; nicht zusammen mit `--save` |
 | `--harness NAME` | nur mit `--save` oder `--out`: nennt die Zeilen, mit denen `crush`, `opencode`, `vibe` oder `claude` die Datei liest |
 
+**Temporäre Verzeichnisse** ([`temp_dirs`](20-konfiguration.md#temp-dirs)) sind kein Projekt: Sie stehen nicht unter den Kandidaten, auch wenn ihr Pfad den Namen enthält. Trifft `PROJEKT` nur solche Verzeichnisse oder ist das aktuelle Verzeichnis eines, sagt die Fehlermeldung das:
+
+```text
+total-recall: no project matches "notizen"; 60 sessions in temporary directories (temp_dirs) with it in the path belong to no project
+```
+
+In der TUI gibt es `handoff` nicht; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
+
 ### Ablegen und einbinden { #handoff-save }
 
 `--save` und `--out` schreiben das Markdown statt auf stdout in eine Datei mit den Rechten `0600` und nennen nur deren Pfad. `--save` legt sie neben dem Archiv ab, in Ordnern mit `0700`, unter macOS also in `~/Library/Application Support/total-recall/handoff/<projekt>/AGENTS.md`. Mit `--tenant` ist der Ordner `<projekt>@<mandant>`, damit aus der Datei eines Mandanten nie die eines anderen wird. Ein Projektname, der kein gewöhnlicher Dateiname ist (etwa mit `/`), wird umgeschrieben und bekommt eine Prüfsumme. Ein weiterer Lauf ersetzt die Datei.
@@ -2266,6 +2274,14 @@ Jede Prüfung gilt nur, wenn die Tabelle Einträge hat: ohne `[[project]]` gibt 
 
 `project` ist der Anzeigename, `key` der Schlüssel des Projekts (wie bei `stats --worktime`), `missing` nennt `project` (kein `[[project]]` passt) und/oder `category` (keine Kategorie deckt es ab), `last_active` die Zeit der letzten eigenen Nachricht (UTC). Ohne Hinweise ist `hints` `[]`.
 
+**Hinweis auf temporäre Verzeichnisse.** Arbeiten Sessions unter [`temp_dirs`](20-konfiguration.md#temp-dirs), nennt `doctor` ihre Zahl (hier auf dem Demo-Archiv mit `temp_dirs = ["/home/mara/notizen"]`):
+
+```text
+hint: 60 sessions in 1 temporary directory belong to no project (temp_dirs; see `total-recall config projects`)
+```
+
+Kein Befund, der Exit-Code bleibt 0. Mit `--json` steht die Zahl in jedem Bericht als `temporary` (`{"paths": 1, "sessions": 60}`, ohne Treffer beide 0), der Text auf stderr. `--days 0` schaltet ihn nicht ab. In der TUI: Config, Seite [projects](30-tui.md#projects), Zeile `TEMPORARY`.
+
 **Hinweis auf gleiche Remote-URL.** Stehen Sessions desselben Repositories (gleiche Remote-URL) unter mehreren Projekten, etwa zwei Klone an verschiedenen Orten, nennt `doctor` sie und die fertige [`[[project]]`](20-konfiguration.md#project)-Regel, die sie zusammenführt. Von selbst wird nichts zusammengeführt. Auf einer Kopie des Demo-Archivs mit einem zweiten Klon von wetterwarte:
 
 ````text
@@ -2637,24 +2653,40 @@ total-recall config projects --preview --name notizen --match '~/notizen' --json
 
 Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.ProjectKeys`, Resolver, Vorschau): die `[[project]]`-Definitionen mit Pfaden und Sessions, die Projektschlüssel des Archivs (Git-Root, sonst Arbeitsverzeichnis) mit dem Projekt, zu dem sie gehören, und die Schlüssel ohne Definition. Gezählt werden Haupt-Sessions mit Arbeitsverzeichnis; Subagent-Sessions gehören zu ihrer Eltern-Session. Das Archiv wird nur gelesen.
 
-**Summe = Teile.** Die `sessions` aller `definitions` plus `unassigned.sessions` ergeben `totals.sessions`, ebenso die `sessions` aller `keys`; für `paths` gilt dasselbe. Ein Test prüft das an der echten `--json`-Ausgabe des Demo-Archivs gegen eine SQL-Zählung.
+**Summe = Teile.** Die `sessions` aller `definitions` plus `unassigned.sessions` plus `temporary.sessions` ergeben `totals.sessions`, ebenso die `sessions` aller `keys`; für `paths` gilt dasselbe. Ein Test prüft das an der echten `--json`-Ausgabe des Demo-Archivs gegen eine SQL-Zählung.
 
 ```json
 {
   "definitions": [{"position": 1, "name": "kompass", "description": "Wanderkarten", "color": "blue", "match": ["~/src/kompass*"], "paths": 1, "sessions": 328}],
   "keys": [{"key": "/home/mara/src/kompass", "name": "kompass", "dir": false, "remote": "https://git.invalid/mara/kompass", "sessions": 328, "last": "2026-10-31T16:42:00.000Z", "project": "kompass"}],
   "unassigned": {"paths": 6, "sessions": 428},
+  "temporary": {"paths": 0, "sessions": 0},
   "totals": {"paths": 7, "sessions": 756},
   "problem": null,
   "preview": null
 }
 ```
 
+**Temporäre Verzeichnisse.** Pfade unter [`temp_dirs`](20-konfiguration.md#temp-dirs), die keine Definition trifft, sind kein Projekt: Sie zählen nicht zu `unassigned`, sondern zu `temporary`, und tragen in `keys` `"temporary": true`. Mit `temp_dirs = ["/home/mara/notizen"]` auf dem Demo-Archiv:
+
+```text
+PATH                        SESSIONS  PROJECT
+/home/mara/src/kompass      328       kompass
+/home/mara/src/wetterwarte  221       wetterwarte
+/home/mara/src/fahrtenbuch  94        fahrtenbuch
+/home/mara/notizen          60        (temporary)
+/home/mara/dotfiles         51        -
+/claude.ai                  1         -
+/claude.ai/Reiseplanung     1         -
+
+756 sessions in 7 paths; 53 sessions in 3 paths without a project; 60 sessions in 1 temporary paths
+```
+
 `keys` sind nach Sessions absteigend sortiert; `name` ist der Name ohne Definition, `project` die zugehörige Definition (`null`: kein Projekt), `remote` und `last` sind `null`, wenn unbekannt. `problem` nennt den ersten Fehler der Definitionsliste (sonst `null`); Definitionen, die nicht bestehen, bleiben bei der Zuordnung draußen. Alle Schlüssel sind immer vorhanden.
 
 **`--preview`** prüft einen Entwurf, ohne zu speichern (`--match` wiederholbar und Pflicht, `--name`, `--description`, `--color` wie bei [`config project add`](#config-project)). Trägt der Entwurf den Namen einer vorhandenen Definition, ersetzt er sie (`replaces`), sonst kommt er ans Ende; die erste passende Definition gewinnt, deshalb nimmt eine frühere ihm Pfade weg. `preview` enthält `definition`, `paths` und `sessions` (was der Entwurf bekäme), `matched_sessions` (alles, was seine Muster treffen), `matches` (je Treffer `key`, `name`, `sessions`, `taken_by` oder `null`) und `text`, die Zeile der TUI („matches 1 path · 328 sessions: kompass“). Auch hier gilt Summe = Teile: Die `sessions` der Treffer ohne `taken_by` sind `sessions`, mit `taken_by` dazu `matched_sessions`. Ohne `--preview` sind die Entwurfs-Flags ein Fehler (`usage`), ein leeres Muster oder eine falsche Farbe `validation`.
 
-**In der TUI.** `config projects` ist die Seite **projects** (`total-recall tui config`, ++tab++ zweimal): oben die Definitionen mit Sessions und Mustern, darunter unter `UNMATCHED` die Pfade ohne Projekt, mit den Zahlen der Ausgabe. `--preview` ist die Vorschau beim Bearbeiten eines Musters: Die Zeile `pattern …` unter der Linie zeigt beim Tippen, welche Pfade und wie viele Sessions es trifft und was eine frühere Definition wegnimmt.
+**In der TUI.** `config projects` ist die Seite **projects** (`total-recall tui config`, ++tab++ zweimal): oben die Definitionen mit Sessions und Mustern, darunter unter `UNMATCHED` die Pfade ohne Projekt und, wenn es welche gibt, die Zeile `TEMPORARY` mit der Zahl der Sessions und Pfade unter `temp_dirs`, mit den Zahlen der Ausgabe. `--preview` ist die Vorschau beim Bearbeiten eines Musters: Die Zeile `pattern …` unter der Linie zeigt beim Tippen, welche Pfade und wie viele Sessions es trifft und was eine frühere Definition wegnimmt.
 
 ![`config projects` in der TUI: Definitionen und Pfade ohne Projekt](../assets/screenshots/config-projects.png)
 
@@ -2663,6 +2695,10 @@ Zeigt, was die Seite Projects der TUI zeigt, mit denselben Funktionen (`store.Pr
 ![`config projects --preview` in der TUI: die Vorschau zeigt beim Tippen, was das Muster trifft](../assets/screenshots/config-projects-pattern.png)
 
 *`config projects --preview` in der TUI: die Vorschau zeigt beim Tippen, was das Muster trifft*
+
+![`config projects` in der TUI mit `temp_dirs`: unten die Zeile TEMPORARY](../assets/screenshots/config-projects-temp.png)
+
+*`config projects` in der TUI mit `temp_dirs`: unten die Zeile `TEMPORARY`*
 
 ## `version` { #version }
 

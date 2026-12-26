@@ -213,6 +213,14 @@ func TestHandoffWorkingDirectory(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
+	// The repository of the test is in a temp directory.
+	cfg, err := os.ReadFile(e.configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(e.configPath, append([]byte("temp_dirs = []\n"), cfg...), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
