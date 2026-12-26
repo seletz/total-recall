@@ -201,9 +201,10 @@ func TestTenantManualAndExits(t *testing.T) {
 		t.Errorf("after unset = %v", got)
 	}
 	// Every exit, in order: s left the review list, a left acme for
-	// privat, then privat when unset (it belonged nowhere until the
-	// assignment put it back into acme).
-	want := []string{"(review) claude:s tenant_changed", "acme claude:a tenant_changed", "privat claude:a tenant_changed"}
+	// privat and its subagent with it, then privat when unset (they
+	// belonged nowhere until the assignment put them back into acme).
+	want := []string{"(review) claude:s tenant_changed", "acme claude:a tenant_changed", "acme claude:a-sub tenant_changed",
+		"privat claude:a tenant_changed", "privat claude:a-sub tenant_changed"}
 	if got := exits(t, s); !slices.Equal(got, want) {
 		t.Errorf("exits = %v, want %v", got, want)
 	}
@@ -219,7 +220,7 @@ func TestTenantManualAndExits(t *testing.T) {
 		t.Errorf("exits = %v, want %v", got, want)
 	}
 	// Each exit has its own revision, above the session's earlier stamps.
-	if n := countRows(t, s, "SELECT count(DISTINCT rev) FROM tenant_exits"); n != 4 {
+	if n := countRows(t, s, "SELECT count(DISTINCT rev) FROM tenant_exits"); n != 6 {
 		t.Errorf("distinct exit revisions = %d", n)
 	}
 }
@@ -290,10 +291,10 @@ func TestTenantPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliver(t, host, central, "host-a", st, 0)
-	if got := exits(t, central); !slices.Equal(got, []string{"acme claude:a tenant_changed"}) {
+	if got := exits(t, central); !slices.Equal(got, []string{"acme claude:a tenant_changed", "acme claude:a-sub tenant_changed"}) {
 		t.Errorf("central exits = %v", got)
 	}
-	if n := countRows(t, central, "SELECT count(*) FROM sessions WHERE id = 'claude:a' AND tenant = 'privat' AND tenant_source = 'manual'"); n != 1 {
+	if n := countRows(t, central, "SELECT count(*) FROM sessions WHERE id LIKE 'claude:a%' AND tenant = 'privat'"); n != 2 {
 		t.Error("central lacks the manual tenant of claude:a")
 	}
 }

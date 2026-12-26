@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -11,12 +12,12 @@ import (
 )
 
 func (e *env) reindexCmd() *cobra.Command {
-	var actors, toolInput, dryRun bool
+	var actors, toolInput, tenants, dryRun bool
 	c := &cobra.Command{
 		Use:   "reindex",
-		Short: "Recompute derived fields of stored events",
-		Long: `Recompute derived fields of events already in the archive, without
-reading the transcripts again.
+		Short: "Recompute derived fields of stored events and sessions",
+		Long: `Recompute derived fields of events and sessions already in the
+archive, without reading the transcripts again.
 
   reindex --actors         apply the current actor rules (built-in and
                            [harness.<name>.actors] in the configuration) to
@@ -25,10 +26,14 @@ reading the transcripts again.
   reindex --tool-input     store the path or command of every Crush tool
                            call instead of the JSON of its arguments, as
                            stats --tools --path expects; idempotent
-  --dry-run                only report how many events would change`,
+  reindex --tenants        give every subagent the tenant of its parent
+                           session (archives written before v1.20.0);
+                           manual assignments stay; idempotent
+  --dry-run                only report how many events or sessions would
+                           change`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !actors && !toolInput {
-				return fmt.Errorf("reindex: give --actors or --tool-input")
+			if !actors && !toolInput && !tenants {
+				return fmt.Errorf("reindex: give --actors, --tool-input or --tenants")
 			}
 			cfg, err := e.loadConfig()
 			if err != nil {
@@ -58,12 +63,21 @@ reading the transcripts again.
 				}
 				_, _ = fmt.Fprintln(e.out(cfg), ops.FormatToolInput(sum))
 			}
+			if tenants {
+				start := time.Now()
+				sum, err := st.InheritTenants(cmd.Context(), dryRun)
+				if err != nil {
+					return err
+				}
+				_, _ = fmt.Fprintln(e.out(cfg), ops.FormatInheritTenants(sum, dryRun, time.Since(start)))
+			}
 			return nil
 		},
 	}
 	f := c.Flags()
 	f.BoolVar(&actors, "actors", false, "reclassify the actor of every stored user message with the current rules")
 	f.BoolVar(&toolInput, "tool-input", false, "recompute the stored argument text of tool calls (Crush)")
+	f.BoolVar(&tenants, "tenants", false, "give every subagent the tenant of its parent session")
 	f.BoolVar(&dryRun, "dry-run", false, "only count what would change, write nothing")
 	return c
 }

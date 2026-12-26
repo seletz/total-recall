@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/total-recall/internal/harness"
 	"github.com/seletz/total-recall/internal/harness/vibe"
 	"github.com/seletz/total-recall/internal/ingest"
+	"github.com/seletz/total-recall/internal/store"
 )
 
 // FormatIngest renders the summary line of an ingest run, e.g.
@@ -58,6 +59,16 @@ func FormatToolInput(s ingest.ToolInputSummary) string {
 	return fmt.Sprintf("%s (%s)", out, s.Duration.Round(time.Millisecond))
 }
 
+// FormatInheritTenants renders one summary line, e.g.
+// "reindex --tenants: 210 subagents, 12 changed, 1 manual left alone (38ms)".
+func FormatInheritTenants(s store.InheritStats, dryRun bool, d time.Duration) string {
+	name, verb := "reindex --tenants", "changed"
+	if dryRun {
+		name, verb = name+" (dry run)", "would change"
+	}
+	return fmt.Sprintf("%s: %d subagents, %d %s, %d manual left alone (%s)", name, s.Checked, s.Changed, verb, s.Manual, d.Round(time.Millisecond))
+}
+
 // FormatReclassify renders one summary line, e.g.
 // "reindex --actors: 1234 user messages, 17 changed (human -> peer: 17), 3 undecided (0.4s)".
 func FormatReclassify(s ingest.ReclassifySummary) string {
@@ -83,12 +94,15 @@ func FormatReclassify(s ingest.ReclassifySummary) string {
 		}
 		fmt.Fprintf(&b, " (%s)", strings.Join(parts, ", "))
 	}
-	if s.InputKinds > 0 {
-		if s.DryRun {
-			fmt.Fprintf(&b, ", %d input kinds would be set", s.InputKinds)
-		} else {
-			fmt.Fprintf(&b, ", %d input kinds set", s.InputKinds)
-		}
+	would := ""
+	if s.DryRun {
+		would = "would be "
+	}
+	if set := s.InputKinds - s.InputKindsCleared; set > 0 {
+		fmt.Fprintf(&b, ", %d input kinds %sset", set, would)
+	}
+	if s.InputKindsCleared > 0 {
+		fmt.Fprintf(&b, ", %d input kinds %scleared", s.InputKindsCleared, would)
 	}
 	if s.Dispatched > 0 {
 		verb := "were"

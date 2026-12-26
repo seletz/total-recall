@@ -175,23 +175,25 @@ In der TUI erscheinen die Chats wie jede Session: in der Suche, im Reiter stats 
 
 ## `reindex` { #reindex }
 
-Bestimmt abgeleitete Felder gespeicherter Events neu, ohne die Transkripte zu lesen.
+Bestimmt abgeleitete Felder gespeicherter Events und Sessions neu, ohne die Transkripte zu lesen.
 
 ```sh
 total-recall reindex --actors --dry-run   # zeigen, was sich ändern würde
 total-recall reindex --actors             # anwenden
 total-recall reindex --tool-input         # Pfad oder Befehl der Tool-Aufrufe von Crush
+total-recall reindex --tenants            # Subagenten den Mandanten ihrer Eltern-Session geben
 ```
 
 | Option | Bedeutung |
 |---|---|
 | `--actors` | den Actor jeder gespeicherten User-Nachricht mit den aktuellen Regeln neu bestimmen (eingebaute Regeln plus [`[harness.claude.actors]`](20-konfiguration.md#harnessclaudeactors)) und die Events aktualisieren, deren Actor sich ändert. Idempotent: ein zweiter Lauf mit denselben Regeln ändert nichts |
 | `--tool-input` | den gespeicherten Argumenttext der Tool-Aufrufe neu bestimmen, siehe [`--tool-input`](#reindex-tool-input). Idempotent |
+| `--tenants` | jedem Subagenten den Mandanten seiner Eltern-Session geben, siehe [`--tenants`](#reindex-tenants). Idempotent |
 | `--dry-run` | nur zählen, nichts schreiben |
 
-Ohne `--actors` und `--tool-input` bricht der Befehl ab; beide zusammen laufen nacheinander.
+Ohne `--actors`, `--tool-input` und `--tenants` bricht der Befehl ab; mehrere zusammen laufen nacheinander.
 
-`--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Zahl steht als `input kinds set` in der Ausgabe, wenn sie nicht 0 ist.
+`--actors` setzt außerdem [`input_kind`](40-schema.md#input_kind) der menschlichen Nachrichten neu (aus Text und `raw`) und lässt ihn bei Nachrichten weg, die nicht mehr `human` sind; die Ausgabe zählt gesetzte (`input kinds set`) und entfernte (`input kinds cleared`) Werte getrennt, jeweils nur, wenn die Zahl nicht 0 ist.
 
 `--actors` erkennt auch Eingaben, die ein Koordinator mit einem Befehl in die Session eines Workers getippt hat (`herdr agent prompt`, `tmux send-keys`, `hc send`): Sie werden `automation`, wenn eine andere Session sie kurz vorher als Argument eines Tool-Aufrufs verschickt hat ([`prompt_window`, `prompt_commands`](20-konfiguration.md#harnessclaudeactors)). Dazu gehört die erste Eingabe eines Workers, den ein Koordinator gestartet und dessen Auftrag er aus einer Datei oder Variablen geschickt hat ([`spawn_commands`](20-konfiguration.md#harnessclaudeactors)). Die Zahl steht in der Ausgabe als `of them were typed in by another session`; sie ist ein Teil der geänderten Nachrichten.
 
@@ -199,14 +201,29 @@ Ausgabe auf der Kopie eines Archivs, das vor v1.13.0 eingelesen wurde (Nachricht
 
 ```console
 $ total-recall reindex --actors --dry-run
-reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be set, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.365s)
+reindex --actors (dry run): 22140 user messages, 901 would change (human -> automation: 21, human -> peer: 880), 901 input kinds would be cleared, 2 of them would be typed in by another session, 35 undecided (no raw record) (2.365s)
 
 $ total-recall reindex --actors
-reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, human -> peer: 880), 901 input kinds set, 2 of them were typed in by another session, 35 undecided (no raw record) (2.598s)
+reindex --actors: 22140 user messages, 901 changed (human -> automation: 21, human -> peer: 880), 901 input kinds cleared, 2 of them were typed in by another session, 35 undecided (no raw record) (2.598s)
 ```
 
 - Die Textregeln (Präfixe, Kopfzeilen eingefügter Blöcke) laufen über den gespeicherten Text; die Flags des Records (`origin.kind`, `isMeta`, geplante Prompts) kommen aus `raw`. Fehlt `raw` (`ingest.store_raw = false` oder Zeile größer als `ingest.raw_max_bytes`) und trifft keine Textregel, bleibt der Actor stehen; die Zahl steht als `undecided` in der Ausgabe.
 - Typischer Anlass: ein Koordinator hat Aufträge in Sessions eingefügt, die als `human` gezählt wurden, siehe [Stundenzettel füllen](../how-to/45-stundenzettel.md#mehrere-agenten).
+
+### Mandanten der Subagenten: `--tenants` { #reindex-tenants }
+
+Seit v1.20.0 hat ein Subagent immer den [Mandanten](#tenant-subagents) seiner Eltern-Session. Archive von davor können Subagenten enthalten, die nach ihrem eigenen Verzeichnis zugeordnet sind; `--tenants` zieht sie nach. Es liest keine Konfiguration und wendet keine Regeln an: Sessions ohne Eltern-Session bleiben, wie sie sind, ebenso Zuordnungen von Hand, Subagenten einer gar nicht zugeordneten Session und Sessions, die ein zentrales Archiv von einem anderen Host bekam (dort läuft der Befehl auf dem Host). [`tenant recompute`](#tenant-recompute) erreicht dasselbe, wendet dabei aber auch die aktuellen Regeln auf alle Sessions an.
+
+Auf einer Kopie des Demo-Archivs, in der die beiden Subagenten einer Session bei `acme` noch bei `globex` stehen:
+
+```console
+$ total-recall reindex --tenants --dry-run
+reindex --tenants (dry run): 199 subagents, 2 would change, 0 manual left alone (1ms)
+$ total-recall reindex --tenants
+reindex --tenants: 199 subagents, 2 changed, 0 manual left alone (1ms)
+```
+
+`subagents` zählt die Subagenten, deren Eltern-Session im Archiv steht, `manual` davon die von Hand zugeordneten. In der TUI gibt es dafür keine Taste; die Zahlen nach dem Lauf zeigt die Seite [Tenants](30-tui.md#tenants).
 
 ### Argumente der Tool-Aufrufe: `--tool-input` { #reindex-tool-input }
 
@@ -725,6 +742,27 @@ total-recall tenant set b7d2f5a8 privat      # von Hand zuordnen
 total-recall tenant unset b7d2f5a8           # zurück an die Regeln
 total-recall tenant recompute                # alle neu zuordnen, nach einer Änderung der Regeln
 ```
+
+### Subagenten { #tenant-subagents }
+
+Ein Subagent (eine Session mit `parent_id`, in jeder Harness) hat **immer den Mandanten seiner Eltern-Session**, auch wenn sein eigenes Verzeichnis oder sein Login zu einem anderen passt (seit v1.20.0). Steht die Eltern-Session auf der Prüfliste, steht er mit demselben Grund dort. Nur eine Zuordnung von Hand auf dem Subagenten selbst geht vor; seine eigenen Subagenten folgen dann ihm. `tenant_source` ist die der Eltern-Session, nach einer Zuordnung von Hand dort `rule` (`manual` steht nur an der Session, die man selbst zugeordnet hat). Fehlt die Eltern-Session im Archiv oder ist sie gar nicht zugeordnet, gelten für den Subagenten die Regeln.
+
+`tenant set` und `tenant unset` auf einer Eltern-Session nehmen ihre Subagenten sofort mit; `tenant unset` auf einem Subagenten gibt ihm wieder den Mandanten der Eltern-Session. Demo-Archiv, eine Session mit zwei Subagenten von Hand bei `privat`:
+
+```console
+$ total-recall tenant set 7d1e02c2 privat
+claude:7d1e02c2-02c2-4000-8000-0000000002c2: privat (manual) (was acme (rule))
+$ total-recall tenant list
+TENANT    SESSIONS  
+acme      414       
+globex    274       
+hooli     0         
+privat    265       
+(review)  2         tenant review lists them
+total     955       
+```
+
+Für ein Archiv von vor v1.20.0: [`reindex --tenants`](#reindex-tenants).
 
 ### `tenant list` { #tenant-list }
 
