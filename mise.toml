@@ -86,10 +86,10 @@ env = { TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db", TOTAL_RECALL_DEM
 run = "go test ./..."
 
 [tasks."test:race"]
-description = "Run all tests with the race detector (needs cgo on linux)"
+description = "Run all tests with the race detector (needs cgo on linux); internal/screenshot runs without it"
 depends = ["demo:db", "demo:pool"]
-env = { CGO_ENABLED = "1", TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db", TOTAL_RECALL_DEMO_POOL = "{{config_root}}/build/demo-pool" }
-run = "go test -race -timeout 20m ./..."
+env = { TOTAL_RECALL_DEMO_DB = "{{config_root}}/build/demo.db", TOTAL_RECALL_DEMO_POOL = "{{config_root}}/build/demo-pool" }
+run = "scripts/test-race.sh"
 
 [tasks.lint]
 description = "Run go vet, golangci-lint, gofmt (all modules) and the check for merge conflict markers"

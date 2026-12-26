@@ -67,12 +67,13 @@ jobs:
         run: scripts/charts-check.sh -db build/demo.db
 
       - name: go test
-        # The race detector needs cgo on linux; the build stays static.
+        # Same command as `mise run test:race`: the race detector for every
+        # package but internal/screenshot, which runs without it. The build
+        # stays static.
         env:
-          CGO_ENABLED: "1"
           TOTAL_RECALL_DEMO_DB: ${{ github.workspace }}/build/demo.db
           TOTAL_RECALL_DEMO_POOL: ${{ github.workspace }}/build/demo-pool
-        run: go test -race -timeout 20m ./...
+        run: scripts/test-race.sh
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9.3.0
