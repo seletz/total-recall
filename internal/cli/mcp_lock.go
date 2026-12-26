@@ -173,8 +173,13 @@ func (e *env) checkLockStart(ctx context.Context) error {
 // session outside is not found by the command itself.
 func (e *env) checkLock(ctx context.Context, argv []string) error {
 	flags := map[string]string{}
-	for _, a := range argv {
+	projectArg := "--project"
+	for i, a := range argv {
 		if a == "--" {
+			// The project of handoff is an argument, not a flag.
+			if argv[0] == "handoff" && i+1 < len(argv) {
+				flags["project"], projectArg = argv[i+1], `argument "project"`
+			}
 			break
 		}
 		if name, v, ok := strings.Cut(strings.TrimPrefix(a, "--"), "="); ok && strings.HasPrefix(a, "--") {
@@ -230,7 +235,7 @@ func (e *env) checkLock(ctx context.Context, argv []string) error {
 			return err
 		}
 		if _, err := selectProjects(mps, projectRef); err != nil {
-			return e.lock.refuse("--project %q is outside it", projectRef)
+			return e.lock.refuse("%s %q is outside it", projectArg, projectRef)
 		}
 	}
 	return nil
