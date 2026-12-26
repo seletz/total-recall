@@ -70,6 +70,9 @@ type Options struct {
 	// Tenants are the tenants of the archive's sessions (schema v16); with
 	// any the list has a tenant filter.
 	Tenants []string
+	// Harnesses are the harnesses of the archive's sessions; with more
+	// than one the list has a harness filter.
+	Harnesses []string
 	// Projects and Resolver name the projects (the pin, the project
 	// column of memory hits); Projects nil means no project list, Home
 	// shortens paths in derived names.
@@ -217,6 +220,7 @@ func New(opts Options) Model {
 	if len(opts.Tenants) > 0 {
 		m.filters.tenants = opts.Tenants
 	}
+	m.filters.harnesses = opts.Harnesses
 	return m
 }
 
@@ -320,6 +324,8 @@ func (m Model) clickFilter(kind string) (tea.Model, tea.Cmd) {
 		m.filters.nextHost()
 	case "tenant":
 		m.filters.nextTenant()
+	case "harness":
+		m.filters.nextHarness()
 	case "raw":
 		m.filters.raw = false
 	case "repo":
@@ -389,6 +395,9 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.refilter()
 		case key.Matches(msg, m.keys.Tenant) && len(m.filters.tenants) > 0:
 			m.filters.nextTenant()
+			return m.refilter()
+		case key.Matches(msg, m.keys.Harness) && len(m.filters.harnesses) > 1:
+			m.filters.nextHarness()
 			return m.refilter()
 		default:
 			for _, t := range searchableTypes() {
@@ -703,6 +712,9 @@ func searchTypes(ctx context.Context, s Searcher, query string, f store.SearchFi
 		if store.Supports(t, store.FilterTenant) {
 			q.Tenant = f.Tenant
 		}
+		if store.Supports(t, store.FilterHarness) {
+			q.Harness = f.Harness
+		}
 		if store.Supports(t, store.FilterActor) {
 			q.Actor = f.Actor
 		}
@@ -943,6 +955,22 @@ func (m Model) SetTenants(names []string) (tea.Model, tea.Cmd) {
 	return m.refilter()
 }
 
+// SetHarnesses replaces the harnesses the filter offers, like
+// SetTenants; with fewer than two there is nothing to filter.
+func (m Model) SetHarnesses(names []string) (tea.Model, tea.Cmd) {
+	f := &m.filters
+	cur := f.harnessName()
+	f.harnesses = names
+	f.harness = 0
+	if len(names) > 1 {
+		f.harness = slices.Index(names, cur) + 1
+	}
+	if cur == "" || f.harness > 0 {
+		return m, nil
+	}
+	return m.refilter()
+}
+
 // filterHelp are the filter keys; the host filter only on a pool archive,
 // the tenant filter only with tenants.
 func (m Model) filterHelp() []key.Binding {
@@ -952,6 +980,9 @@ func (m Model) filterHelp() []key.Binding {
 	}
 	if len(m.filters.tenants) > 0 {
 		h = append(h, m.keys.Tenant)
+	}
+	if len(m.filters.harnesses) > 1 {
+		h = append(h, m.keys.Harness)
 	}
 	return h
 }

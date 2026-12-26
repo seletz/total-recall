@@ -2,6 +2,7 @@
   "since": "2026-01-05T03:00:00.000Z",
   "until": "2026-01-12T03:00:00.000Z",
   "tenant": null,
+  "harness": null,
   "timezone": "Europe/Berlin",
   "day_start": "04:00",
   "max_gap_seconds": 1200,
