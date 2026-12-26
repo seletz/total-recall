@@ -382,7 +382,7 @@ const eventCols = `e.id, e.session_id, e.ts, e.kind, e.role, e.actor, e.text, e.
 
 // eventFrom is the FROM clause eventCols read from: the source path lives
 // in sources since schema v5 (events.source_id).
-const eventFrom = `events e LEFT JOIN sources src ON src.id = e.source_id`
+const eventFrom = `events e ` + sourceJoin
 
 func scanEvent(sc scanner, extra ...any) (model.Event, error) {
 	var e model.Event
@@ -537,7 +537,7 @@ func (s *Store) Search(ctx context.Context, query string, f SearchFilter) ([]Sea
 		repoExpr + `, snippet(events_fts, 0, ?, ?, '…', 16), bm25(events_fts), ` + projectCols + `
 		FROM events_fts
 		JOIN events e ON e.seq = events_fts.rowid
-		LEFT JOIN sources src ON src.id = e.source_id
+		` + sourceJoin + `
 		JOIN sessions s ON s.id = e.session_id
 		LEFT JOIN sessions p ON p.id = s.parent_id
 		WHERE ` + strings.Join(cond, " AND ") + `
