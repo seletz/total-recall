@@ -1,6 +1,6 @@
 # total-recall
 
-`total-recall` archiviert die Sessions von Coding-Agenten (zuerst Claude Code) in einer lokalen SQLite-Datenbank und macht sie durchsuchbar und auswertbar, für Menschen und für Agenten. Claude Code löscht alte Transkripte nach einigen Wochen; `total-recall` liest sie über Hooks laufend ein und hebt sie auf. Es läuft kein Hintergrunddienst, die Datenbank bleibt auf dem eigenen Rechner, Geheimnisse werden vor dem Speichern maskiert.
+`total-recall` archiviert die Sessions von Coding-Agenten (Claude Code, Crush, OpenCode, Mistral Vibe, Cowork und Exporte von claude.ai) in einer lokalen SQLite-Datenbank und macht sie durchsuchbar und auswertbar, für Menschen und für Agenten. Claude Code löscht alte Transkripte nach einigen Wochen; `total-recall` liest sie über Hooks laufend ein und hebt sie auf. Es läuft kein Hintergrunddienst, die Datenbank bleibt auf dem eigenen Rechner, Geheimnisse werden vor dem Speichern maskiert.
 
 ![total-recall tui: Volltextsuche mit Vorschau](docs/assets/screenshots/search.png)
 

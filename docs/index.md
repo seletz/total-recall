@@ -4,7 +4,7 @@ icon: lucide/archive
 ---
 # total-recall
 
-`total-recall` sichert die Sessions deiner Coding-Agenten in einer lokalen SQLite-Datenbank. Zuerst Claude Code, später weitere Harnesses.
+`total-recall` sichert die Sessions deiner Coding-Agenten in einer lokalen SQLite-Datenbank: Claude Code, dazu auf Wunsch [Crush](how-to/25-crush-anbinden.md), [OpenCode](how-to/26-opencode-anbinden.md), [Mistral Vibe](how-to/29-vibe-anbinden.md) und [Cowork](how-to/27-cowork-einlesen.md) sowie [Exporte von claude.ai](how-to/28-claude-ai-export.md).
 
 ![Die TUI: Volltextsuche mit Vorschau](assets/screenshots/search.png)
 
@@ -22,7 +22,7 @@ Claude Code löscht alte Transkripte. Der Schalter dafür heißt `cleanupPeriodD
 
 ## Wie es funktioniert
 
-- **Hooks statt Daemon.** Claude Code ruft `total-recall` über Hooks auf, zum Beispiel am Ende jeder Antwort. Es läuft kein Hintergrunddienst. Warum das so ist: [Einlesen über Hooks](explanation/hooks.md).
+- **Hooks statt Daemon.** Die Harness ruft `total-recall` über Hooks auf, zum Beispiel am Ende jeder Antwort. Es läuft kein Hintergrunddienst. Warum das so ist: [Einlesen über Hooks](explanation/hooks.md).
 - **Inkrementell.** Jede Datei wird ab der Stelle gelesen, an der der letzte Lauf aufgehört hat.
 - **Nachlesen.** Beim Start einer Session wird alles nachgelesen, was bisher fehlt. So gehen auch Sessions nicht verloren, bei denen ein Hook ausgefallen ist.
 - **Lokal.** Die Datenbank liegt auf deinem Rechner. Geheimnisse werden vor dem Speichern maskiert. Details: [Datenschutz](explanation/datenschutz.md).
@@ -32,7 +32,7 @@ Claude Code löscht alte Transkripte. Der Schalter dafür heißt `cleanupPeriodD
 
 - Es spielt nichts in laufende Sessions zurück.
 - Es gibt keine semantische Suche. Die Volltextsuche nutzt SQLite FTS5.
-- Bisher wird nur Claude Code unterstützt.
+- Es schreibt nie in die Daten einer Harness.
 
 ## Wo anfangen?
 
@@ -81,7 +81,7 @@ Hintergrund und Entscheidungen: die Spezifikation [Design](explanation/design.md
 ## Stand
 
 !!! note "Version 1.2"
-    Alle Befehle auf der Seite [Befehle](reference/10-befehle.md) sind umgesetzt, dazu die Terminal-Oberfläche [`total-recall tui`](reference/30-tui.md) mit vier Ansichten. Unterstützt wird bisher nur Claude Code. Der Quellcode steht unter MIT-Lizenz auf [GitHub](https://github.com/seletz/total-recall); Installation über das Release-Archiv, Homebrew oder den Quellcode: [Installieren](how-to/10-installieren.md). Ein Update auf eine Version mit neuem Datenbankschema migriert nichts von selbst; die Schritte stehen unter [Aktualisieren](how-to/10-installieren.md#aktualisieren). Was sich je Version geändert hat, steht unter [Änderungen](reference/90-aenderungen.md).
+    Alle Befehle auf der Seite [Befehle](reference/10-befehle.md) sind umgesetzt, dazu die Terminal-Oberfläche [`total-recall tui`](reference/30-tui.md) mit vier Ansichten. Der Quellcode steht unter MIT-Lizenz auf [GitHub](https://github.com/seletz/total-recall); Installation über das Release-Archiv, Homebrew oder den Quellcode: [Installieren](how-to/10-installieren.md). Ein Update auf eine Version mit neuem Datenbankschema migriert nichts von selbst; die Schritte stehen unter [Aktualisieren](how-to/10-installieren.md#aktualisieren). Was sich je Version geändert hat, steht unter [Änderungen](reference/90-aenderungen.md).
 
 Die verbindliche Spezifikation steht in [Design (Spezifikation)](explanation/design.md).
 

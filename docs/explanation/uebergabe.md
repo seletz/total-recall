@@ -265,9 +265,9 @@ Gekürzt wird nur in ganzen Einträgen. Eine Gedächtnis-Datei, die nicht passt,
 Vier Lücken sind geblieben:
 
 1. **Zweiter Klon unter anderem Pfad.** Auf einer Kopie des Demo-Archivs lagen die Crush-Sessions unter `~/work/wetterwarte`. Die Statistik zeigte zwei Projekte, `src/wetterwarte` und `work/wetterwarte`, trotz gleicher Remote-URL. Eine Regel `[[project]]` mit der Remote-URL führte sie wieder zusammen (8 Sessions, wie vorher). `handoff` sollte darauf hinweisen, wenn es dieselbe Remote unter einem anderen Schlüssel sieht.
-2. **Worktrees von Vibe** liegen unter `~/.vibe/worktrees/` und werden am Session-Ende gelöscht, wenn sie keine Änderungen enthalten [^vibe-work]. Solange der Worktree besteht, findet Git das Hauptrepository. Wird die Session erst danach zum ersten Mal eingelesen, geht die Zuordnung verloren: Der Ersatzweg in `gitinfo` kennt nur das Muster `<repo>__worktrees`. Das betrifft den Vibe-Adapter ([#572](https://github.com/seletz/total-recall/issues/572)).
+2. **Worktrees von Vibe** liegen unter `~/.vibe/worktrees/` und werden am Session-Ende gelöscht, wenn sie keine Änderungen enthalten [^vibe-work]. Solange der Worktree besteht, findet Git das Hauptrepository. Wird die Session erst danach zum ersten Mal eingelesen, geht die Zuordnung verloren: Der Ersatzweg in `gitinfo` kennt nur das Muster `<repo>__worktrees`. Der Vibe-Adapter aus v1.19.0 ändert daran nichts.
 3. **Vibe** wird seit v1.19.0 eingelesen, wenn [`[harness.vibe]`](../reference/20-konfiguration.md#harness-vibe) eingeschaltet ist (zur Zeit des Spikes noch nicht). Damit geht auch der Rückweg.
-4. **`stats --tools --path` übersieht Crush und OpenCode**, aus zwei Gründen. Die Vorgabe prüft nur Tools mit den Namen von Claude Code (`Edit`), die beiden anderen schreiben sie klein (`edit`): `--path export/pdf.go` findet für OpenCode 0 Aufrufe, mit `--path-in all` 2. Crush legt außerdem nicht den Pfad ab, sondern das JSON der Argumente: `--path sensor/rain.go` findet 0, erst `'*sensor/rain.go*' --path-in all` findet 2. Der Prototyp gleicht beides selbst aus.
+4. **`stats --tools --path` übersah Crush und OpenCode** (zur Zeit des Spikes; seit v1.19.0 behoben, [#582](https://github.com/seletz/total-recall/issues/582)), aus zwei Gründen. Die Vorgabe prüfte nur Tools mit den Namen von Claude Code (`Edit`), die beiden anderen schreiben sie klein (`edit`): `--path export/pdf.go` fand für OpenCode 0 Aufrufe, mit `--path-in all` 2. Crush legte außerdem nicht den Pfad ab, sondern das JSON der Argumente: `--path sensor/rain.go` fand 0, erst `'*sensor/rain.go*' --path-in all` fand 2. Wer Sessions von Crush schon im Archiv hat, zieht sie mit [`reindex --tool-input`](../reference/10-befehle.md#reindex-tool-input) nach.
 
 Das Gedächtnis selbst wandert nicht zurück: Archiviert wird bisher nur das von Claude Code und Cowork. Notizen, die der neue Agent in die `AGENTS.md` schreibt, liegen im Repository und brauchen kein Archiv.
 
@@ -277,7 +277,7 @@ Das Gedächtnis selbst wandert nicht zurück: Archiviert wird bisher nur das von
 
 Noch nicht enthalten: Konfiguration mit Projektregeln und eigenen Schwärzungsregeln, `--save` und `--out`, JSON, und bei Gedächtnis aus mehreren Konten oder Worktrees die Angabe, woher eine Datei stammt.
 
-## Offene Entscheidungen für Stefan
+## Offene Entscheidungen
 
 1. **Beides oder nur das Dokument?** Empfehlung: beides, das MCP-Tool nach dem Befehl.
 2. **Notizen über die Person** (Typ `user`) standardmäßig weglassen? Empfehlung: ja, mit `--include-user`.
@@ -296,9 +296,9 @@ Noch nicht angelegt, in dieser Reihenfolge.
 3. **MCP-Tool `handoff` und Abschnitt im Skill.** Dieselbe Ausgabe über MCP; der Skill sagt, wann man es aufruft (Beginn der Arbeit in einem unbekannten Projekt) und wie man daraus eine `AGENTS.md` vorschlägt.
 4. **`mcp print` und Skill für Crush, OpenCode und Vibe.** `--harness` um die drei erweitern, Skill nach `~/.agents/skills` dokumentieren, Setup-Prüfung in `doctor --setup` und TUI ergänzen.
 5. **MCP-Server auf Projekt oder Mandant festlegen.** `total-recall mcp --project P` oder `--tenant T` schränkt jedes Tool ein, auch `memory`; ein anderer Filter im Aufruf ist ein Fehler, keine leere Liste.
-6. **`stats --tools --path` für Crush und OpenCode.** Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`. Behebt einen Fehler, der heute schon besteht.
+6. **`stats --tools --path` für Crush und OpenCode** (erledigt mit v1.19.0, [#582](https://github.com/seletz/total-recall/issues/582)). Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`.
 7. **Mandant am Projekt-Gedächtnis.** Regeln auf Pfad, Remote und Konto auch auf `memory_projects` anwenden, `memory --tenant`; braucht eine Migration. Danach muss `handoff` das Gedächtnis gemischter Projekte nicht mehr weglassen.
-8. **Zuordnung über Harnesses hinweg absichern.** Hinweis, wenn dieselbe Remote-URL unter mehreren Projekten steht, mit fertiger Regel; gelöschte Worktrees von Vibe auflösen (Teil von [#572](https://github.com/seletz/total-recall/issues/572)).
+8. **Zuordnung über Harnesses hinweg absichern.** Hinweis, wenn dieselbe Remote-URL unter mehreren Projekten steht, mit fertiger Regel; gelöschte Worktrees von Vibe auflösen.
 9. **Übergabe in der TUI und Anleitung.** Ansicht der Übersicht mit Kopieren und Sichern, How-to je Zielharness mit Screenshots.
 
 [^crush-context]: Crush, [Global context files](https://github.com/charmbracelet/crush/blob/main/docs/advanced/03-global-context.md), Abschnitt „Project Context Files“.

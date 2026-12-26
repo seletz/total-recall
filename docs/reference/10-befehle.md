@@ -1168,6 +1168,8 @@ total-recall stats --tools --path '*/internal/store/*' --path-in all   # auch Na
 - **Andere Tools** (nur mit `--path-in all`: `WebFetch`, `Task`, MCP-Tools, …) werden auf ihr erstes bekanntes Feld oder ihr JSON als Ganzes geprüft; ein Glob wie `*pfad*` trifft dort zuverlässiger als ein genauer Pfad.
 - Die Pfade stehen so im Archiv, wie der Agent sie geschrieben hat (maskiert wie jeder Text); es gibt keine Normalisierung zwischen absolut und relativ.
 
+In der TUI gibt es keine Auswertung der Tool-Aufrufe; dort zeigt ++shift+t++ (`T`) die einzelnen Aufrufe in der [Session](30-tui.md).
+
 ### Arbeitszeit: `--workday` { #stats-workday }
 
 Mit `--workday` zeigt `stats` je Tag die **erste und letzte Aktivität**, die Spanne dazwischen und die Differenz zum Tagessoll: ein Notnagel, wenn das Ein- oder Ausstempeln vergessen wurde. Dieselbe Ansicht hat die [TUI](30-tui.md#aktivitat) als Reiter „activity“.

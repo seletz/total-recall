@@ -267,6 +267,7 @@ Vibe speichert Tokens nur als Summe je Session, nicht je Nachricht, und keine Ko
 
 ```text
 not in these sums, sessions with agent events but no tokens per event:
+  claude: 72 sessions
   vibe: 4 sessions (Vibe keeps no tokens per event; show names the sums of the session)
 ```
 

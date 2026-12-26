@@ -8,6 +8,21 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 
 ## v1.19.0 (unveröffentlicht)
 
+Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.
+
+!!! note "Upgrade"
+    **Kein neues Schema, kein `migrate`: Binaries aktualisieren genügt.**
+
+    - **Wer Sessions von Crush im Archiv hat**, zieht die Argumente der Tool-Aufrufe einmal nach ([`reindex --tool-input`](10-befehle.md#reindex-tool-input)); [`[harness.crush]`](20-konfiguration.md#harness-crush) muss eingeschaltet sein. Erst sichern, dann zählen, dann ändern:
+
+        ```sh
+        total-recall backup
+        total-recall reindex --tool-input --dry-run
+        total-recall reindex --tool-input
+        ```
+
+    - **Vibe ist standardmäßig aus.** Wer Vibe nutzt, schaltet es mit `total-recall config set harness.vibe.enabled true` ein und trägt die Hooks ein: [Vibe anbinden](../how-to/29-vibe-anbinden.md).
+
 ### Neu
 
 - **Sessions der Mistral Vibe CLI** ([#574](https://github.com/seletz/total-recall/issues/574)): Mit [`[harness.vibe]`](20-konfiguration.md#harness-vibe) `enabled = true` (Standard: aus) liest `ingest --all` alle Sessions von Vibe mit, Subagenten eingeschlossen, aus `$VIBE_HOME` oder `~/.vibe`; `homes` nennt mehrere Konten, ein eigenes `save_dir` von Vibe wird beachtet. Gelesen wird nur. Vibe speichert Tokens nur als Summe je Session: [`show`](10-befehle.md#show) und der Session-Kopf der TUI zeigen sie, in den Token-Summen von `stats` fehlen diese Sessions. Aufträge an Subagenten zählen nicht als eigene Eingabe. Sessions im alten Format von Vibe und aus anderen Werkzeugen importierte Nachrichten werden ausgelassen.
