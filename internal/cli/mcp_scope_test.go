@@ -97,7 +97,7 @@ match = ["/w/nirgends"]
 
 // scopeCalls are the calls of the leak test per tool: broad ones that
 // return everything the tool can. A tool without an entry fails the test.
-func scopeCalls(own string) map[string][]map[string]any {
+func scopeCalls(own, project string) map[string][]map[string]any {
 	window := func(m map[string]any) map[string]any {
 		m["since"], m["until"] = "2026-10-01", "2026-10-10"
 		return m
@@ -130,6 +130,7 @@ func scopeCalls(own string) map[string][]map[string]any {
 		},
 		"status":   {{}},
 		"timeline": {window(map[string]any{"all": true, "fields": "all"})},
+		"handoff":  {{"project": project}, {"project": project, "json": true, "include_user": true}},
 	}
 }
 
@@ -140,21 +141,22 @@ func TestMCPLockedServerShowsOnlyItsScope(t *testing.T) {
 		name   string
 		flags  []string
 		own    string   // a session inside the scope
+		inside string   // its project
 		see    []string // some of these appear
 		hidden []string // none of these appears anywhere
 	}{
-		{"project", []string{"--project", "kompass"}, sidKompass, []string{"kompassnadel"},
+		{"project", []string{"--project", "kompass"}, sidKompass, "kompass", []string{"kompassnadel"},
 			[]string{"wetter", "fahrt", sidWetter, sidFahrtA, sidFahrtG, "globex"}},
-		{"tenant", []string{"--tenant", "globex"}, sidWetter, []string{"wetterfahne", "fahrtziel"},
+		{"tenant", []string{"--tenant", "globex"}, sidWetter, "wetterwarte", []string{"wetterfahne", "fahrtziel"},
 			// fahrtenbuch has sessions of two tenants: its memory
 			// (fahrtwind, also the text of the acme session) stays hidden.
 			[]string{"kompass", "fahrtwind", sidKompass, sidFahrtA, "acme"}},
-		{"project and tenant", []string{"--project", "fahrtenbuch", "--tenant", "acme"}, sidFahrtA, []string{"fahrtwind"},
+		{"project and tenant", []string{"--project", "fahrtenbuch", "--tenant", "acme"}, sidFahrtA, "fahrtenbuch", []string{"fahrtwind"},
 			[]string{"kompass", "wetter", "fahrtziel", sidFahrtG, "globex"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &mcpSession{t: t, e: e, args: tc.flags}
-			calls := scopeCalls(tc.own)
+			calls := scopeCalls(tc.own, tc.inside)
 			var all strings.Builder
 			for _, tool := range mcpTools() {
 				args, ok := calls[tool.Name]
@@ -213,6 +215,9 @@ func TestMCPLockedServerRefusesOtherScope(t *testing.T) {
 			}
 			if tool.Name == "show" {
 				base["session"] = lock.inside["session"]
+			}
+			if tool.Name == "handoff" {
+				base["project"] = lock.inside["project"]
 			}
 			for _, p := range tool.Params {
 				if _, ok := lock.foreign[p.Name]; !ok {
@@ -378,13 +383,16 @@ func TestMCPTenantLockMemory(t *testing.T) {
 			e := scopeEnv(t)
 			setMemoryTenant(t, e, tc.project, tc.memory)
 			marker := "merkblatt" + tc.project
-			calls := scopeCalls(sidKompass)
+			calls := scopeCalls(sidKompass, "kompass")
 			calls["search"] = append(calls["search"],
 				map[string]any{"query": marker, "type": "memory"},
 				map[string]any{"query": "gemeinsam", "type": "memory", "tenant": "acme"})
 			calls["memory"] = append(calls["memory"],
 				map[string]any{"tenant": "acme"},
 				map[string]any{"project": tc.project})
+			calls["handoff"] = append(calls["handoff"],
+				map[string]any{"project": tc.project},
+				map[string]any{"project": tc.project, "tenant": "acme", "json": true})
 			s := &mcpSession{t: t, e: e, args: []string{"--tenant", "acme"}}
 			seen := map[string]bool{}
 			for _, tool := range mcpTools() {
@@ -401,7 +409,7 @@ func TestMCPTenantLockMemory(t *testing.T) {
 					}
 				}
 			}
-			if tc.shown && (!seen["search"] || !seen["memory"]) {
+			if tc.shown && (!seen["search"] || !seen["memory"] || !seen["handoff"]) {
 				t.Errorf("memory of the tenant is missing: %v", seen)
 			}
 		})
