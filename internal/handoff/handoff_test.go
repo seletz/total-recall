@@ -319,7 +319,7 @@ func TestDefinedProjectIsWhole(t *testing.T) {
 }
 
 // A project whose sessions belong to several tenants needs a choice, and
-// its memory (which has no tenant) stays out.
+// its memory stays out.
 func TestTenants(t *testing.T) {
 	st := archive(t)
 	ctx := context.Background()
@@ -349,7 +349,7 @@ func TestTenants(t *testing.T) {
 			t.Errorf("%q of another or no tenant is in the document", not)
 		}
 	}
-	for _, want := range []string{"2 sessions (claude 2)", "memory has no tenant", "--project kompass --tenant acme"} {
+	for _, want := range []string{"2 sessions (claude 2)", "sessions of several tenants", "--project kompass --tenant acme"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is missing:\n%s", want, out)
 		}
@@ -416,6 +416,67 @@ func TestMemoryOrigin(t *testing.T) {
 	out := build(t, st, Options{})
 	if !strings.Contains(out, "gpx.md (no type, 2026-10-01, from "+wt+")") || !strings.Contains(out, "from "+root+")") {
 		t.Errorf("origin is missing:\n%s", out)
+	}
+}
+
+// With --tenant only memory of the tenant itself is in the document: the
+// sessions of a project say nothing about whose its memory is. What stays
+// out is counted.
+func TestMemoryOfAnotherTenant(t *testing.T) {
+	wt := root + "__worktrees/gpx"
+	for _, tc := range []struct {
+		name           string
+		main, worktree store.TenantAssignment
+		notes, other   int
+	}{
+		{"of the tenant", store.TenantAssignment{Tenant: "acme"}, store.TenantAssignment{Tenant: "acme"}, 4, 0},
+		{"of another tenant", store.TenantAssignment{Tenant: "globex"}, store.TenantAssignment{Tenant: "globex"}, 0, 5},
+		{"on the review list", store.TenantAssignment{Reason: "ambiguous", Candidates: []string{"acme", "globex"}}, store.TenantAssignment{Reason: "no_match"}, 0, 5},
+		{"without a tenant", store.TenantAssignment{}, store.TenantAssignment{}, 0, 5},
+		{"one place of two", store.TenantAssignment{Tenant: "globex"}, store.TenantAssignment{Tenant: "acme"}, 1, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := archive(t)
+			ctx := context.Background()
+			if _, err := st.WriteMemory(ctx, store.MemoryUpdate{Harness: "claude", Key: "wt", Cwd: wt, Changes: []store.MemoryChange{
+				{Path: "gpx.md", Size: 1, MTime: t0, Content: []byte("Tracks have gaps.")}}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.PutDir(ctx, store.DirInfo{Cwd: wt, GitRoot: root, GitRemoteURL: "https://git.invalid/mara/kompass"}); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"claude:s1", "claude:s2", "crush:s3"} {
+				if err := st.SetTenant(ctx, id, "acme"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := st.AssignMemoryTenants(ctx, func(in store.TenantInput) store.TenantAssignment {
+				if in.Cwd == wt {
+					return tc.worktree
+				}
+				return tc.main
+			}); err != nil {
+				t.Fatal(err)
+			}
+			h := collect(t, st, Options{Tenant: "acme"})
+			m := h.Memory
+			if len(m.Notes) != tc.notes || m.OtherTenant != tc.other || m.LeftOut != "" ||
+				m.Files != len(m.Notes)+m.User+m.IndexOnly+m.Duplicates || m.Files+m.OtherTenant != 5 {
+				t.Errorf("memory = %+v", m)
+			}
+			out := build(t, st, Options{Tenant: "acme"})
+			said := strings.Contains(out, "of memory that does not belong to tenant acme")
+			if said != (tc.other > 0) {
+				t.Errorf("left out said = %v:\n%s", said, out)
+			}
+			if tc.main.Tenant != "acme" && strings.Contains(out, "table-driven") {
+				t.Errorf("memory of another tenant:\n%s", out)
+			}
+			// Without --tenant nothing changes.
+			if m := collect(t, st, Options{}).Memory; m.Files != 5 || m.OtherTenant != 0 {
+				t.Errorf("without --tenant: %+v", m)
+			}
+		})
 	}
 }
 

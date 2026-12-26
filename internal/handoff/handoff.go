@@ -131,7 +131,7 @@ type Session struct {
 }
 
 // LeftOutTenants is Memory.LeftOut for a project with sessions of several
-// tenants: memory has no tenant, so nobody can tell whose it is.
+// tenants: its memory may hold notes about any of them.
 const LeftOutTenants = "tenants"
 
 // Memory is the project memory, newest versions. Files is the sum of
@@ -147,6 +147,10 @@ type Memory struct {
 	// Duplicates counts the files that another place (account, worktree)
 	// has with the same name and content; the others count them once.
 	Duplicates int
+	// OtherTenant counts the files left out with Options.Tenant because
+	// their memory is not the tenant's: of another one, on the review list
+	// or without a tenant. They are not in Files.
+	OtherTenant int
 }
 
 // Note is a memory file; Origins are the places that have it when the
@@ -170,6 +174,9 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 	}
 	if o.Redact == nil {
 		o.Redact = func(s string) string { return s }
+	}
+	if o.Tenant != "" && st.Version() < store.MemoryTenantVersion {
+		return nil, fmt.Errorf("%w (a handoff for one tenant needs schema v%d)", store.ErrSchemaOutdated, store.MemoryTenantVersion)
 	}
 	name, scope, err := findProject(ctx, st, o)
 	if err != nil {
@@ -224,7 +231,13 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 		h.Memory.LeftOut = LeftOutTenants
 		return h, nil
 	}
-	return h, h.readMemory(ctx, st, scope.MemoryProjectIDs, o)
+	ids := scope.MemoryProjectIDs
+	if o.Tenant != "" {
+		if ids, h.Memory.OtherTenant, err = tenantMemory(ctx, st, ids, o.Tenant); err != nil {
+			return nil, err
+		}
+	}
+	return h, h.readMemory(ctx, st, ids, o)
 }
 
 // findProject resolves the options to exactly one project and its whole

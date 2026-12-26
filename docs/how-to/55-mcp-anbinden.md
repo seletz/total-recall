@@ -140,7 +140,8 @@ Mit `--harness crush`, `opencode` oder `vibe` geben `--project` und `--tenant` d
 
     Ein Projekt ohne eine einzige archivierte Session ist ebenfalls unbekannt. Wird ein Name erst später mehrdeutig, schlagen die Aufrufe fehl, statt zwei Projekte zu mischen.
 
-- **Gedächtnis mit `--tenant`:** Das Projekt-Gedächtnis hat noch keinen eigenen Mandanten. Gezeigt wird es nur für Projekte, deren Sessions **alle** dem Mandanten gehören. Gibt es in einem Projekt auch nur eine Session eines anderen Mandanten, eine ungeklärte oder keine, fehlt sein Gedächtnis ganz.
+- **Gedächtnis mit `--tenant`:** Gezeigt wird das Gedächtnis eines Projekts nur, wenn **beides** zutrifft: Das [Gedächtnis selbst gehört dem Mandanten](../reference/10-befehle.md#memory) und **alle** Sessions des Projekts gehören ihm. Gedächtnis eines anderen Mandanten, ohne Mandant oder auf der Prüfliste fehlt, ebenso das eines Projekts mit auch nur einer Session eines anderen Mandanten, einer ungeklärten oder keiner. Welchen Mandanten ein Gedächtnis hat, zeigt `total-recall memory` in der Spalte `TENANT`.
+- **Schema mit `--tenant`:** Der Server braucht Schema v18. Gegen ein älteres Archiv startet er nicht, sondern verweist auf `total-recall migrate`. Nach der Migration zeigt er so lange kein Gedächtnis, bis `total-recall tenant recompute` (oder der nächste `ingest --all` oder Hook) es zugeordnet hat.
 - **`status`** zählt nur den Ausschnitt und zeigt keine Fehler aus dem Log, denn die nennen Pfade aller Projekte. Pfade, Größe und Backups des Archivs bleiben sichtbar.
 
 **Was sie nicht bewirkt:**

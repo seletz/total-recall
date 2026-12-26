@@ -681,7 +681,7 @@ The parts of the Markdown, redacted and uncut. `harnesses[].sessions` add up to 
 | `last_start` | start of the latest session (UTC) |
 | `window` | `sessions` and `subagents` looked at for the fields `open`, `latest_sessions`, `files`, `commands`, `branches` and `refs` |
 | `open` | sessions that end waiting for a reply: `session_id`, `started_at`, `reason` (`question` of the agent or `unanswered` message of the user), `text` |
-| `memory` | `left_out` (`tenants` when the project has sessions of several tenants, else `null`), `files`, `notes` (`path`, `type`, `description`, `origins`, `changed`, `sha256`, `text`), `user_files`, `index_only`, `duplicates` |
+| `memory` | `left_out` (`tenants` when the project has sessions of several tenants, else `null`), `files`, `notes` (`path`, `type`, `description`, `origins`, `changed`, `sha256`, `text`), `user_files`, `index_only`, `duplicates`, `other_tenant` (files left out with `--tenant` because their memory is not that tenant's; not in `files`) |
 | `latest_sessions` | `id`, `harness`, `name`, `started_at`, `asked` (first typed message), `last_answer` |
 | `files` | files changed by tool calls, `path` and `count`, highest first |
 | `files_outside` | changes of files outside of the project, not in `files` |

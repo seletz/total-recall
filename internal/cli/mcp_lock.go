@@ -91,6 +91,11 @@ func (l *mcpLock) readScope(ctx context.Context, st *store.Store, cfg *config.Co
 		keys, mem = sc.Keys, sc.MemoryProjectIDs
 	}
 	if l.tenant != "" {
+		// Before the memory has tenants, which memory is the tenant's is
+		// unknown. A read-only open accepts such an archive, so refuse it.
+		if st.Version() < store.MemoryTenantVersion {
+			return none, errKind(ErrKindDB, fmt.Errorf("%w (a server locked to a tenant needs schema v%d)", store.ErrSchemaOutdated, store.MemoryTenantVersion))
+		}
 		if err := l.knownTenant(ctx, st, cfg); err != nil {
 			return none, err
 		}
@@ -100,13 +105,22 @@ func (l *mcpLock) readScope(ctx context.Context, st *store.Store, cfg *config.Co
 		return none, errKind(ErrKindDB, err)
 	}
 	if l.tenant != "" {
-		// Memory has no tenant of its own: only that of a project whose
-		// sessions all belong to the tenant is shown.
+		// Memory is shown when it belongs to the tenant itself and all
+		// sessions of its project do: either alone can name another tenant.
+		// Memory without a tenant or on the review list stays hidden.
+		mps, err := st.MemoryProjects(ctx)
+		if err != nil {
+			return none, errKind(ErrKindDB, err)
+		}
+		own := map[int64]bool{}
+		for _, p := range mps {
+			own[p.ID] = p.Tenant == l.tenant
+		}
 		only, err := st.TenantOnlyKeys(ctx, l.tenant)
 		if err != nil {
 			return none, errKind(ErrKindDB, err)
 		}
-		mem = slices.DeleteFunc(mem, func(id int64) bool { return !slices.Contains(only, cat.MemoryKey(id)) })
+		mem = slices.DeleteFunc(mem, func(id int64) bool { return !own[id] || !slices.Contains(only, cat.MemoryKey(id)) })
 		if l.project != "" && len(sessions) == 0 && len(mem) == 0 {
 			return none, errKind(ErrKindNotFound, fmt.Errorf("project %q has no session of tenant %q", l.project, l.tenant))
 		}

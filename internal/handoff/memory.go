@@ -28,6 +28,26 @@ var (
 // person first, they cost the most when the next agent does not know them.
 var typeOrder = map[string]int{"feedback": 0, "project": 1, "": 2, "reference": 3, typeUser: 4}
 
+// tenantMemory splits the memory projects ids: those whose memory belongs to
+// tenant, and the number of files of the others. The sessions of a project
+// alone say nothing about whose its memory is.
+func tenantMemory(ctx context.Context, st *store.Store, ids []int64, tenant string) (own []int64, others int, err error) {
+	ps, err := st.MemoryProjects(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, p := range ps {
+		switch {
+		case !slices.Contains(ids, p.ID):
+		case p.Tenant == tenant:
+			own = append(own, p.ID)
+		default:
+			others += p.Files
+		}
+	}
+	return own, others, nil
+}
+
 // readMemory fills h.Memory with the current files of the memory projects.
 func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, o Options) error {
 	if len(ids) == 0 {

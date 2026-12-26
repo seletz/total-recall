@@ -57,7 +57,7 @@ Mit dem Skill kennt der Agent dieses Vorgehen: Regeln aus dem Gedächtnis, Befeh
 
 ## Sonderfälle
 
-**Mehrere Kunden in einem Projekt.** Gehören die Sessions mehreren [Mandanten](../reference/10-befehle.md#tenant), verlangt der Befehl `--tenant NAME` und lässt das Gedächtnis weg, weil es keinen Mandanten hat.
+**Mehrere Kunden in einem Projekt.** Gehören die Sessions mehreren [Mandanten](../reference/10-befehle.md#tenant), verlangt der Befehl `--tenant NAME` und lässt das Gedächtnis weg, denn es kann Notizen über jeden von ihnen enthalten. Auch bei Sessions eines einzigen Mandanten kommt mit `--tenant` nur Gedächtnis mit, das [selbst diesem Mandanten gehört](../reference/10-befehle.md#memory); die übrigen Dateien werden gezählt.
 
 **Zu groß oder zu klein?** `--max-bytes` setzt die Grenze, `--sessions` die Zahl der Sessions. Was fehlt, ist gezählt und mit dem Befehl genannt, der es zeigt.
 

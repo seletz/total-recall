@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/version"
 )
 
@@ -69,7 +72,7 @@ func scopeEnv(t *testing.T) *testEnv {
 	}
 	d := time.Date(2026, 10, 2, 8, 0, 0, 0, time.UTC)
 	for _, m := range [][2]string{{"kompass", "kompassnadel"}, {"wetterwarte", "wetterfahne"}, {"fahrtenbuch", "fahrtwind"}} {
-		e.memFile(t, "-w-"+m[0], "MEMORY.md", "gemeinsam memory "+m[1]+"\n", d)
+		e.memFile(t, "-w-"+m[0], "MEMORY.md", "gemeinsam memory "+m[1]+" merkblatt"+m[0]+"\n", d)
 	}
 	appendConfig(t, e, `
 [[tenant]]
@@ -333,5 +336,116 @@ func TestMCPLockErrorKindOnCall(t *testing.T) {
 		if !failed || decode[ErrorJSON](t, out).Error.Kind != tc.kind {
 			t.Errorf("%s: %v %s, want kind %s", tc.project, failed, out, tc.kind)
 		}
+	}
+}
+
+// setMemoryTenant assigns want to the memory of the project in /w/name and
+// leaves the other memory as the rules have it.
+func setMemoryTenant(t *testing.T, e *testEnv, name string, want store.TenantAssignment) {
+	t.Helper()
+	st, err := store.Open(e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.AssignMemoryTenants(t.Context(), func(in store.TenantInput) store.TenantAssignment {
+		switch in.Cwd {
+		case "/w/" + name:
+			return want
+		case "/w/wetterwarte":
+			return store.TenantAssignment{Tenant: "globex", Source: "rule"}
+		}
+		return store.TenantAssignment{Tenant: "acme", Source: "rule"}
+	})
+	if cerr := st.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+}
+
+// TestMCPTenantLockMemory: a server locked to a tenant shows the memory of
+// a project only when the memory itself belongs to the tenant, besides all
+// sessions of the project. Every tool is checked for the text that only the
+// memory has.
+func TestMCPTenantLockMemory(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		project string // whose memory gets the assignment
+		memory  store.TenantAssignment
+		shown   bool
+	}{
+		{"of the tenant", "kompass", store.TenantAssignment{Tenant: "acme", Source: "rule"}, true},
+		{"of another tenant", "kompass", store.TenantAssignment{Tenant: "globex", Source: "rule"}, false},
+		{"on the review list", "kompass", store.TenantAssignment{Reason: "ambiguous", Candidates: []string{"acme", "globex"}}, false},
+		{"without a tenant", "kompass", store.TenantAssignment{}, false},
+		{"of the tenant, sessions of two", "fahrtenbuch", store.TenantAssignment{Tenant: "acme", Source: "rule"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := scopeEnv(t)
+			setMemoryTenant(t, e, tc.project, tc.memory)
+			marker := "merkblatt" + tc.project
+			calls := scopeCalls(sidKompass, "kompass")
+			calls["search"] = append(calls["search"],
+				map[string]any{"query": marker, "type": "memory"},
+				map[string]any{"query": "gemeinsam", "type": "memory", "tenant": "acme"})
+			calls["memory"] = append(calls["memory"],
+				map[string]any{"tenant": "acme"},
+				map[string]any{"project": tc.project})
+			calls["handoff"] = append(calls["handoff"],
+				map[string]any{"project": tc.project},
+				map[string]any{"project": tc.project, "tenant": "acme", "json": true})
+			s := &mcpSession{t: t, e: e, args: []string{"--tenant", "acme"}}
+			seen := map[string]bool{}
+			for _, tool := range mcpTools() {
+				for _, a := range calls[tool.Name] {
+					content, _ := s.call(tool.Name, a)
+					out := strings.Join(content, "\n")
+					// Content has the marker; versions and changes of the
+					// memory have no content but its key.
+					if strings.Contains(out, marker) || strings.Contains(out, `"project_key": "-w-`+tc.project+`"`) {
+						seen[tool.Name] = true
+						if !tc.shown {
+							t.Errorf("%s %v shows the memory: %s", tool.Name, a, out)
+						}
+					}
+				}
+			}
+			if tc.shown && (!seen["search"] || !seen["memory"] || !seen["handoff"]) {
+				t.Errorf("memory of the tenant is missing: %v", seen)
+			}
+		})
+	}
+}
+
+// TestMCPTenantLockOldSchema: before schema v18 the memory has no tenant;
+// a server locked to a tenant does not open such an archive. A project lock
+// does not need it.
+func TestMCPTenantLockOldSchema(t *testing.T) {
+	t.Parallel()
+	e := scopeEnv(t)
+	db, err := sql.Open("sqlite", e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec("UPDATE schema_version SET version = ?", store.MemoryTenantVersion-1)
+	if cerr := db.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+	for _, flags := range [][]string{{"--tenant", "acme"}, {"--tenant", "acme", "--project", "kompass"}} {
+		r := e.run(t, "", append([]string{"mcp"}, flags...)...)
+		if r.code == 0 || !strings.Contains(r.stderr, "migrate") {
+			t.Errorf("%v: start = %+v", flags, r)
+		}
+		// The same for a call, when the archive was swapped under a
+		// running server.
+		ev := &env{app: &App{Home: e.dir, Getenv: configEnv(e), Now: func() time.Time { return e.now }, Stderr: io.Discard},
+			g: &globals{}, lock: &mcpLock{tenant: "acme"}}
+		ev.app.defaults()
+		out, failed := ev.runCLI(t.Context(), []string{"memory", "--json"})
+		if !failed || decode[ErrorJSON](t, out).Error.Kind != ErrKindDB || !strings.Contains(out, "migrate") {
+			t.Errorf("%v: call = %v %s", flags, failed, out)
+		}
+	}
+	if r := e.run(t, "", "mcp", "--project", "kompass"); r.code != 0 {
+		t.Errorf("project lock: %+v", r)
 	}
 }
