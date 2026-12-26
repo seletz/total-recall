@@ -6,6 +6,10 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
+## v1.20.0 (unveröffentlicht)
+
+- **Behoben:** Einlesen und [`reindex --actors`](10-befehle.md) stufen den ersten Prompt eines gestarteten Agenten jetzt gleich ein. Die Spawn-Erkennung nahm den zuletzt gesehenen Branch der Session; wechselte der Agent den Branch, wurde aus `automation` beim nächsten `reindex` `human` oder umgekehrt, und beim Einlesen hing das Ergebnis davon ab, wann das Transkript gelesen wurde. Jetzt zählt der Branch, auf dem der Prompt ankam (Claude Code und Cowork). Wer schon so verschobene Einträge im Archiv hat, sieht sie mit `total-recall reindex --actors --dry-run`. ([#605](https://github.com/seletz/total-recall/issues/605))
+
 ## v1.19.0
 
 Die Mistral Vibe CLI ist eine weitere Harness: einlesen, Hooks, Subagenten und Forks, `doctor`, in Kommandozeile und TUI. Dazu einige Fehlerbehebungen, vor allem `stats --tools --path` für Crush und OpenCode.

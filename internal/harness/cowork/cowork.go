@@ -294,6 +294,11 @@ func (a *Adapter) InputKind(ev model.Event) (model.InputKind, bool) {
 	return a.claude.InputKind(ev)
 }
 
+// Branch implements harness.Brancher with the records of Claude Code.
+func (a *Adapter) Branch(ev model.Event) (string, bool) {
+	return a.claude.Branch(ev)
+}
+
 // ToolInput implements harness.ToolInputer with the rules of Claude Code.
 func (a *Adapter) ToolInput(ev model.Event) (string, bool) {
 	return a.claude.ToolInput(ev)
