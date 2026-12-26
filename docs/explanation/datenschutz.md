@@ -38,6 +38,7 @@ Aus [Vibe](../how-to/29-vibe-anbinden.md) (standardmäßig aus) werden nur die S
 - **Zugangsdaten:** `~/.vibe/.env` mit den API-Schlüsseln wird nie geöffnet. Aus `config.toml` und `config.d` verwendet `total-recall` nur den Abschnitt `[session_logging]` (wo die Sessions liegen), sonst nichts, und die Setup-Prüfung liest `hooks.toml`.
 - **Systemprompt und Einstellungen** (`runtime-state.json`) sowie der **Benutzername** (`meta.json`): Sie stehen in Dateien, die gelesen werden, kommen aber nicht ins Archiv.
 - **Modellkontext** (`checkpoint.json`): Die Datei wird nicht geöffnet.
+- **Arbeitsprotokoll** im [Log-Layout](vibe-format.md#log-layout) (`logs/*.jsonl`): Die Datei wird gelesen, weil der Verlauf darin fortgeschrieben wird. Aus ihren Sätzen kommt nur, was den Verlauf, die Summe der Tokens und die Verzeichnisse ändert; die übrigen (Anfragen an das Modell, Tool-Läufe, Freigaben) kommen nicht ins Archiv.
 
 Ein Test im Quellcode prüft das. Der Benutzername kann trotzdem in Pfaden stehen (`/home/<name>/…`), und was in einer Nachricht oder einer Tool-Ausgabe steht, wird archiviert: Gibt ein Agent eine `.env`-Datei aus, schützt nur die [Maskierung](#maskierung-von-geheimnissen).
 

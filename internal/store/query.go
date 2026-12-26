@@ -704,6 +704,8 @@ type StatsFilter struct {
 	Host string
 	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant).
 	Tenant string
+	// Harness keeps the sessions of this harness (see SessionFilter.Harness).
+	Harness string
 }
 
 // Activity counts sessions (distinct, with at least one human or agent
@@ -788,6 +790,9 @@ func (s *Store) Stats(ctx context.Context, f StatsFilter) (Stats, error) {
 	}
 	if f.Tenant != "" {
 		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
+	}
+	if f.Harness != "" {
+		cond, args = append(cond, "s.harness = ?"), append(args, f.Harness)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+repoExpr+`
 		FROM events e JOIN sessions s ON s.id = e.session_id

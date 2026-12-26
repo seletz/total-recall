@@ -45,6 +45,8 @@ type KeyMap struct {
 	Host key.Binding
 	// Tenant cycles the tenant filter, only with tenants.
 	Tenant key.Binding
+	// Harness cycles the harness filter, only with several harnesses.
+	Harness key.Binding
 	// Confirm and Cancel apply while the repo filter is typed.
 	Confirm key.Binding
 	Cancel  key.Binding
@@ -85,6 +87,7 @@ func newKeyMap(m keys.Map) KeyMap {
 		HasAttach: m.Binding(keys.SearchHasAttach),
 		Host:      m.Binding(keys.SearchHost),
 		Tenant:    m.Binding(keys.SearchTenant),
+		Harness:   m.Binding(keys.SearchHarness),
 
 		Confirm: key.NewBinding(key.WithKeys(slices.Concat(open, focus)...), key.WithHelp(keys.Display(open[0]), "apply")),
 		Cancel:  key.NewBinding(key.WithKeys(back...), key.WithHelp(keys.Display(back[0]), "cancel")),

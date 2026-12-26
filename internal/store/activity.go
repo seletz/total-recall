@@ -153,6 +153,8 @@ type ActivityFilter struct {
 	Host string
 	// Tenant keeps the sessions of this tenant (see SessionFilter.Tenant).
 	Tenant string
+	// Harness keeps the sessions of this harness (see SessionFilter.Harness).
+	Harness string
 }
 
 // ActivityCell is the activity of one dimension value in one period.
@@ -350,6 +352,9 @@ func (s *Store) ActivitySeries(ctx context.Context, f ActivityFilter) (ActivityS
 	if f.Tenant != "" {
 		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
 	}
+	if f.Harness != "" {
+		cond, args = append(cond, "s.harness = ?"), append(args, f.Harness)
+	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts, e.actor, e.session_id, `+s.hostExpr("s")+`, `+s.tenantKeyExpr("s")+`,
 			s.harness, COALESCE(s.parent_id, ''), COALESCE(s.cwd, ''), COALESCE(s.git_root, ''),
 			COALESCE(p.cwd, ''), COALESCE(p.git_root, ''), COALESCE(s.account_id, ''), COALESCE(s.organization_id, ''), COALESCE(p.account_id, ''), COALESCE(p.organization_id, ''),
@@ -538,6 +543,9 @@ func (s *Store) otherActors(ctx context.Context, f ActivityFilter) (peer, automa
 	}
 	if f.Tenant != "" {
 		cond, args = append(cond, "s.tenant = ?"), append(args, f.Tenant)
+	}
+	if f.Harness != "" {
+		cond, args = append(cond, "s.harness = ?"), append(args, f.Harness)
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.actor, COUNT(*)
 		FROM events e JOIN sessions s ON s.id = e.session_id

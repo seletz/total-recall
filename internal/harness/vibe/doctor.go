@@ -51,7 +51,7 @@ func (a *Adapter) CheckFormat(ctx context.Context) (harness.FormatReport, error)
 		var fe formatError
 		switch {
 		case errors.As(err, &fe):
-			c.current(filepath.Join(src, currentFile), fe.cur)
+			c.current(src, fe)
 		case err != nil:
 			r.Malformed.Add(src)
 		default:
@@ -132,21 +132,28 @@ func (c checker) required(typ, field, v, where string) {
 	c.value(typ+"."+field, v, where)
 }
 
-// current reports why the store of a session cannot be read.
-func (c checker) current(where string, cur currentDoc) {
+// current reports why the store of the session in src cannot be read.
+func (c checker) current(src string, fe formatError) {
+	where := filepath.Join(src, currentFile)
 	found := false
 	report := func(key string) {
 		c.unknown(c.r.UnknownRecordTypes, key, where)
 		found = true
 	}
+	if fe.record != "" {
+		where = src
+		report("log record " + fe.record)
+		return
+	}
+	cur := fe.cur
 	if cur.Format != StoreFormat {
 		report("store_format " + cur.Format)
 	}
 	if cur.Minor > MaxStoreFormatMinor {
 		report("store_format_minor " + strconv.Itoa(cur.Minor))
 	}
-	if cur.Layout == "log" {
-		report("layout log")
+	if cur.Layout != "" && cur.Layout != layoutLog {
+		report("layout " + cur.Layout)
 	}
 	if !found {
 		c.missing(currentFile, "generation", where)

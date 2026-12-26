@@ -22,6 +22,8 @@ type KeyMap struct {
 	// Tenant is the tenant dimension, TenantFilter steps the tenant
 	// filter; both only with tenants (see Model.tenants).
 	Tenant, TenantFilter key.Binding
+	// Harness steps the harness filter, only with several harnesses.
+	Harness key.Binding
 	// Footer groups.
 	Period, Dimension, Range key.Binding
 }
@@ -44,6 +46,7 @@ func newKeyMap(m keys.Map) KeyMap {
 		Host:         m.Binding(keys.StatsHost),
 		Tenant:       m.Binding(keys.StatsTenant),
 		TenantFilter: m.Binding(keys.StatsTenantSel),
+		Harness:      m.Binding(keys.StatsHarness),
 		Period:       m.Group("period", keys.StatsDays, keys.StatsWeeks, keys.StatsMonths),
 		Dimension:    m.Group("by", keys.StatsProject, keys.StatsAgent, keys.StatsDirectory),
 		Range:        m.Group("range", keys.StatsEarlier, keys.StatsLater, keys.StatsZoomOut, keys.StatsZoomIn),
