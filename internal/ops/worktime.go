@@ -18,13 +18,14 @@ type WorktimeResult struct {
 }
 
 // Worktime computes the working time of [since, until) (zero: open) the
-// way stats --worktime does: the own messages, with tenant "" all of
-// them, else only those in the tenant's sessions, credited and rounded
+// way stats --worktime does: the own messages, with tenant and harness ""
+// all of them, else only those in the sessions of that tenant and
+// harness, credited and rounded
 // under the configuration's [worktime] settings, days by its time zone
 // and day start, projects by its [[project]] definitions. stats
 // --worktime and the web API (/v1/worktime) both call it, so their
 // numbers are the same.
-func Worktime(ctx context.Context, st *store.Store, cfg *config.Config, since, until time.Time, tenant string) (WorktimeResult, error) {
+func Worktime(ctx context.Context, st *store.Store, cfg *config.Config, since, until time.Time, tenant, harness string) (WorktimeResult, error) {
 	var res WorktimeResult
 	settings, err := cfg.WorktimeSettings()
 	if err != nil {
@@ -34,7 +35,7 @@ func Worktime(ctx context.Context, st *store.Store, cfg *config.Config, since, u
 	if err != nil {
 		return res, err
 	}
-	events, err := st.HumanEvents(ctx, store.HumanEventsFilter{Since: since, Until: until, Tenant: tenant})
+	events, err := st.HumanEvents(ctx, store.HumanEventsFilter{Since: since, Until: until, Tenant: tenant, Harness: harness})
 	if err != nil {
 		return res, err
 	}

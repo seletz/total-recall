@@ -94,6 +94,10 @@ type Options struct {
 	// with any the view has a tenant filter, which the day view takes
 	// over.
 	Tenants []string
+	// Harnesses are the harnesses of the archive's sessions; with more
+	// than one the view has a harness filter, which the day view takes
+	// over.
+	Harnesses []string
 	// Location is the time zone of the days; nil means UTC.
 	Location *time.Location
 	// Now is the clock the initial window contains; nil means time.Now.
@@ -152,17 +156,17 @@ func (o *Options) defaults() {
 }
 
 // dayKey identifies a cached day: its local midnight, the counting mode
-// and the filter (host, tenant) it was counted under.
+// and the filter (host, tenant, harness) it was counted under.
 type dayKey struct {
 	day       int64 // unix seconds of the local midnight
 	humanOnly bool
 	scope     scope
 }
 
-// scope is the filter of the counted sessions: the host of a pool and the
-// tenant, "" for all.
+// scope is the filter of the counted sessions: the host of a pool, the
+// tenant and the harness, "" for all.
 type scope struct {
-	host, tenant string
+	host, tenant, harness string
 }
 
 // margin is the least number of days a query fetches in front of and
@@ -235,6 +239,7 @@ type Model struct {
 	keys      KeyMap
 	host      int  // host filter on a pool archive: 0 all, i opts.Hosts[i-1]
 	tenant    int  // tenant filter: 0 all, i opts.Tenants[i-1]
+	harness   int  // harness filter: 0 all, i opts.Harnesses[i-1]
 	span      span // the days wanted; shown.span once they are at hand
 	humanOnly bool
 	figures   bool     // the summary figures are shown (week and month)
@@ -371,6 +376,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.nextHost()
 	case key.Matches(msg, k.Tenant) && len(m.opts.Tenants) > 0:
 		return m.nextTenant()
+	case key.Matches(msg, k.Harness) && len(m.opts.Harnesses) > 1:
+		return m.nextHarness()
 	case key.Matches(msg, k.Up):
 		return m.up()
 	case key.Matches(msg, k.Down):
@@ -446,8 +453,8 @@ func (m Model) openDay() (tea.Model, tea.Cmd) {
 	if i < 0 {
 		return m, nil
 	}
-	day, human, tenant := m.rows()[i].day.Day, m.humanOnly, m.tenantName()
-	return m, func() tea.Msg { return dayview.Open{Day: day, HumanOnly: human, Tenant: tenant} }
+	day, human, tenant, harness := m.rows()[i].day.Day, m.humanOnly, m.tenantName(), m.harnessName()
+	return m, func() tea.Msg { return dayview.Open{Day: day, HumanOnly: human, Tenant: tenant, Harness: harness} }
 }
 
 // click handles a left click: on the switches line a period name sets the
@@ -461,12 +468,15 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.Y == 0 {
-		_, periods, counts, bars, host, tenant := m.switches()
+		_, periods, counts, bars, host, tenant, harness := m.switches()
 		if msg.X >= host.Start && msg.X < host.End {
 			return m.nextHost()
 		}
 		if msg.X >= tenant.Start && msg.X < tenant.End {
 			return m.nextTenant()
+		}
+		if msg.X >= harness.Start && msg.X < harness.End {
+			return m.nextHarness()
 		}
 		if i := zone.At(periods, msg.X); i >= 0 {
 			return m.setSpan(m.span.withPeriod(periodValues[i]))
@@ -717,7 +727,7 @@ func (m Model) fetch(since, until time.Time) (Model, tea.Cmd) {
 	wf := store.WorkdayFilter{
 		Since: qs, Until: qu, Location: m.opts.Location,
 		DayStart: m.opts.DayStart, HumanOnly: m.humanOnly, Holidays: m.opts.Holidays, Project: m.opts.Projects.Key,
-		Host: m.hostName(), Tenant: m.tenantName(),
+		Host: m.hostName(), Tenant: m.tenantName(), Harness: m.harnessName(),
 	}
 	return m, func() tea.Msg {
 		start := now()
@@ -880,6 +890,9 @@ func (m Model) FullHelp() [][]key.Binding {
 	if len(m.opts.Tenants) > 0 {
 		h[len(h)-1] = append(h[len(h)-1], m.keys.Tenant)
 	}
+	if len(m.opts.Harnesses) > 1 {
+		h[len(h)-1] = append(h[len(h)-1], m.keys.Harness)
+	}
 	return h
 }
 
@@ -899,7 +912,7 @@ func (m Model) View() tea.View {
 		return tea.NewView("")
 	}
 	line := func(s string) string { return ansi.Truncate(s, m.width, "…") }
-	switches, _, _, _, _, _ := m.switches()
+	switches, _, _, _, _, _, _ := m.switches()
 	parts := []string{switches}
 	if m.showHeadline() {
 		parts = append(parts, line(" "+m.headline()))
@@ -965,7 +978,7 @@ var (
 // window on the right. It returns the columns of every period, counting
 // mode and bar mode name, clipped like the line, so a click lands on what
 // is shown.
-func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.Span, zone.Span) {
+func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.Span, zone.Span, zone.Span) {
 	active, bar := 0, 0
 	if m.shown.humanOnly {
 		active = 1
@@ -1020,6 +1033,23 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.S
 			left += label
 		}
 	}
+	// The harness filter follows the tenant filter and gives way alike.
+	var aSpan zone.Span
+	if len(m.opts.Harnesses) > 1 {
+		seg, label := "  harness: ", "*"
+		if h := m.harnessName(); h != "" {
+			label = m.styles.active.Render("[" + h + "]")
+		}
+		short := ""
+		if len(cands) > 0 {
+			short = cands[len(cands)-1] + " "
+		}
+		if m.harnessName() != "" || lipgloss.Width(left+seg+label)+1+lipgloss.Width(short) <= m.width {
+			left += seg
+			aSpan = zone.Span{Start: lipgloss.Width(left), End: lipgloss.Width(left) + lipgloss.Width(label)}
+			left += label
+		}
+	}
 	right := ""
 	for _, c := range cands {
 		right = c + " "
@@ -1033,9 +1063,9 @@ func (m Model) switches() (string, []zone.Span, []zone.Span, []zone.Span, zone.S
 		line = ansi.Truncate(line, m.width, "…")
 		w := max(m.width-1, 0)
 		pSpans, cSpans, bSpans = zone.Clip(pSpans, w), zone.Clip(cSpans, w), zone.Clip(bSpans, w)
-		hSpan, tSpan = hSpan.Clip(w), tSpan.Clip(w)
+		hSpan, tSpan, aSpan = hSpan.Clip(w), tSpan.Clip(w), aSpan.Clip(w)
 	}
-	return line, pSpans, cSpans, bSpans, hSpan, tSpan
+	return line, pSpans, cSpans, bSpans, hSpan, tSpan, aSpan
 }
 
 // hostName is the host the view keeps on a pool archive, "" for all.
@@ -1081,7 +1111,9 @@ func (m Model) SetTenants(names []string) (tea.Model, tea.Cmd) {
 }
 
 // scope is the filter the days are counted under now.
-func (m Model) scope() scope { return scope{host: m.hostName(), tenant: m.tenantName()} }
+func (m Model) scope() scope {
+	return scope{host: m.hostName(), tenant: m.tenantName(), harness: m.harnessName()}
+}
 
 // windowParts names the shown window, as the parts the switches line
 // joins with " · ": its relation to now when it is the current or the
@@ -1275,6 +1307,9 @@ func (m Model) status() string {
 	if t := m.shown.scope.tenant; t != "" {
 		s += " · tenant " + t
 	}
+	if h := m.shown.scope.harness; h != "" {
+		s += " · harness " + h
+	}
 	if n := m.opts.Work.Balance(days, time.Time{}).Holidays; n > 0 {
 		s += " · " + plural(n, "holiday")
 	}
@@ -1414,3 +1449,33 @@ func (l layout) row(d store.Workday) string {
 // pad right-pads s with spaces to n cells; lpad left-pads.
 func pad(s string, n int) string  { return s + strings.Repeat(" ", max(n-lipgloss.Width(s), 0)) }
 func lpad(s string, n int) string { return strings.Repeat(" ", max(n-lipgloss.Width(s), 0)) + s }
+
+// harnessName is the harness the view keeps, "" for all.
+func (m Model) harnessName() string {
+	if m.harness == 0 || m.harness > len(m.opts.Harnesses) {
+		return ""
+	}
+	return m.opts.Harnesses[m.harness-1]
+}
+
+// nextHarness steps the harness filter (all, then every harness) and
+// loads again.
+func (m Model) nextHarness() (tea.Model, tea.Cmd) {
+	m.harness = (m.harness + 1) % (len(m.opts.Harnesses) + 1)
+	return m.load()
+}
+
+// SetHarnesses replaces the harnesses the filter offers, like SetTenants;
+// with fewer than two there is nothing to filter.
+func (m Model) SetHarnesses(names []string) (tea.Model, tea.Cmd) {
+	cur := m.harnessName()
+	m.opts.Harnesses = names
+	m.harness = 0
+	if len(names) > 1 {
+		m.harness = slices.Index(names, cur) + 1
+	}
+	if cur == "" || m.harness > 0 {
+		return m, nil
+	}
+	return m.load()
+}

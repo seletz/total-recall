@@ -88,6 +88,9 @@ type Options struct {
 	// Tenants are the tenants of the archive's sessions (schema v16); with
 	// any the view offers the tenant dimension and the tenant filter.
 	Tenants []string
+	// Harnesses are the harnesses of the archive's sessions; with more
+	// than one the view offers the harness filter.
+	Harnesses []string
 	// Projects assigns the keys of the project dimension to the configured
 	// projects ([[project]]) and supplies their colours; the zero value
 	// leaves the keys and uses the palette.
@@ -118,11 +121,12 @@ func (o *Options) defaults() {
 
 // filter is one cache key: the parameters of a load.
 type filter struct {
-	dim    store.Dimension
-	period store.Period
-	since  int64 // unix seconds
-	until  int64
-	tenant string
+	dim     store.Dimension
+	period  store.Period
+	since   int64 // unix seconds
+	until   int64
+	tenant  string
+	harness string
 }
 
 // resultMsg is the answer of one load; it is shown only when seq is still
@@ -137,9 +141,10 @@ type resultMsg struct {
 
 // heatFilter is one cache key of the heatmap: the window.
 type heatFilter struct {
-	since  int64 // unix seconds
-	until  int64
-	tenant string
+	since   int64 // unix seconds
+	until   int64
+	tenant  string
+	harness string
 }
 
 // heatResultMsg is the answer of one heatmap load; it is shown only when
@@ -172,6 +177,8 @@ type Model struct {
 	metric chart.Metric
 	// tenant is the tenant filter: 0 all, i opts.Tenants[i-1].
 	tenant int
+	// harness is the harness filter: 0 all, i opts.Harnesses[i-1].
+	harness int
 
 	// seq counts changes of the filter; results carry the value they were
 	// started for and are ignored when it moved on.
@@ -283,6 +290,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.setDimension(store.DimTenant)
 	case key.Matches(msg, k.TenantFilter) && m.tenants():
 		return m.nextTenant()
+	case key.Matches(msg, k.Harness) && m.harnesses():
+		return m.nextHarness()
 	case key.Matches(msg, k.Earlier):
 		return m.setWindow(m.window.Shift(-1))
 	case key.Matches(msg, k.Later):
@@ -318,6 +327,9 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	}
 	if sp := m.tenantSpan(); msg.X >= sp.Start && msg.X < sp.End {
 		return m.nextTenant()
+	}
+	if sp := m.harnessSpan(); msg.X >= sp.Start && msg.X < sp.End {
+		return m.nextHarness()
 	}
 	_, periods, dims := m.switches()
 	if i := zone.At(periods, msg.X); i >= 0 {
@@ -413,7 +425,7 @@ func (m Model) reloadFilter() (tea.Model, tea.Cmd) {
 
 // filter is the cache key of the current state.
 func (m Model) filter() filter {
-	return filter{dim: m.dim, period: m.window.Period, since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName()}
+	return filter{dim: m.dim, period: m.window.Period, since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName(), harness: m.harnessName()}
 }
 
 // load shows the cached series of the current filter, or starts loading it.
@@ -476,7 +488,7 @@ func (m Model) fetch(f filter, quiet bool) (Model, tea.Cmd) {
 	seq, now, l := m.seq, m.opts.Now, m.opts.Loader
 	af := store.ActivityFilter{
 		Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location,
-		Period: m.window.Period, Dimension: m.dim, TopN: TopN, Project: m.opts.Projects.Key, Tenant: m.tenantName(),
+		Period: m.window.Period, Dimension: m.dim, TopN: TopN, Project: m.opts.Projects.Key, Tenant: m.tenantName(), Harness: m.harnessName(),
 	}
 	return m, func() tea.Msg {
 		start := now()
@@ -496,7 +508,7 @@ func (m *Model) stop() {
 
 // heatFilter is the heatmap cache key of the current window.
 func (m Model) heatFilter() heatFilter {
-	return heatFilter{since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName()}
+	return heatFilter{since: m.window.Since().Unix(), until: m.window.Until().Unix(), tenant: m.tenantName(), harness: m.harnessName()}
 }
 
 // loadHeat shows the cached stats of the current window, or starts loading
@@ -524,7 +536,7 @@ func (m Model) fetchHeat(f heatFilter, quiet bool) (Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.heat.cancel = cancel
 	seq, l := m.heat.seq, m.opts.Loader
-	sf := store.StatsFilter{Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location, Tenant: m.tenantName()}
+	sf := store.StatsFilter{Since: m.window.Since(), Until: m.window.Until(), Location: m.opts.Location, Tenant: m.tenantName(), Harness: m.harnessName()}
 	return m, func() tea.Msg {
 		s, err := l.Stats(ctx, sf)
 		return heatResultMsg{seq: seq, filter: f, stats: s, err: err}
@@ -648,6 +660,9 @@ func (m Model) FullHelp() [][]key.Binding {
 		h[1] = append(h[1], m.keys.Tenant)
 		h[2] = append(h[2], m.keys.TenantFilter)
 	}
+	if m.harnesses() {
+		h[2] = append(h[2], m.keys.Harness)
+	}
 	return h
 }
 
@@ -722,7 +737,7 @@ func (m Model) switches() (string, []zone.Span, []zone.Span) {
 	if m.heat.on {
 		heat = m.th.Active.Render("[heatmap]")
 	}
-	left += heat + m.tenantLabel()
+	left += heat + m.tenantLabel() + m.harnessLabel()
 	right := m.window.String()
 	gap := max(m.width-lipgloss.Width(left)-lipgloss.Width(right), 1)
 	line := left + strings.Repeat(" ", gap) + right
@@ -774,7 +789,8 @@ func (m Model) tenantLabel() string {
 
 // showTenantFilter reports whether the switches line shows the tenant
 // filter: always while a tenant is kept; set to all (*) only when the
-// window still fits beside it, so a narrow line keeps the window.
+// window (and a kept harness) still fits beside it, so a narrow line keeps
+// the window.
 func (m Model) showTenantFilter() bool {
 	if !m.tenants() {
 		return false
@@ -783,7 +799,11 @@ func (m Model) showTenantFilter() bool {
 		return true
 	}
 	hs, hw := m.heatColumns()
-	return hs+hw+lipgloss.Width("  tenant: *")+1+lipgloss.Width(m.window.String()) <= m.width
+	kept := 0 // a kept harness comes before the tenant filter at all
+	if h := m.harnessName(); h != "" {
+		kept = lipgloss.Width("  harness: [" + h + "]")
+	}
+	return hs+hw+lipgloss.Width("  tenant: *")+kept+1+lipgloss.Width(m.window.String()) <= m.width
 }
 
 // tenantSpan is the columns of the tenant filter's value on the switches
@@ -964,6 +984,9 @@ func (m Model) status() string {
 	if t := m.tenantName(); t != "" {
 		tenant = " · tenant " + t
 	}
+	if h := m.harnessName(); h != "" {
+		tenant += " · harness " + h
+	}
 	return fmt.Sprintf("%s · %d %ss · %d ms%s%s", mode, n, m.window.Period, m.took.Milliseconds(), tenant, m.heatStatus())
 }
 
@@ -1019,4 +1042,75 @@ func (m Model) SetKeys(km keys.Map) tea.Model {
 	m.opts.Keys = km
 	m.keys = newKeyMap(km)
 	return m
+}
+
+// harnesses reports whether there are several harnesses to filter by.
+func (m Model) harnesses() bool { return len(m.opts.Harnesses) > 1 }
+
+// harnessName is the harness the view keeps, "" for all.
+func (m Model) harnessName() string {
+	if m.harness == 0 || m.harness > len(m.opts.Harnesses) {
+		return ""
+	}
+	return m.opts.Harnesses[m.harness-1]
+}
+
+// nextHarness steps the harness filter (all, then every harness) and
+// loads again.
+func (m Model) nextHarness() (tea.Model, tea.Cmd) {
+	m.harness = (m.harness + 1) % (len(m.opts.Harnesses) + 1)
+	return m.reloadFilter()
+}
+
+// SetHarnesses replaces the harnesses the view offers, like SetTenants;
+// with fewer than two there is nothing to filter.
+func (m Model) SetHarnesses(names []string) (tea.Model, tea.Cmd) {
+	cur := m.harnessName()
+	m.opts.Harnesses = names
+	m.harness = 0
+	if len(names) > 1 {
+		m.harness = slices.Index(names, cur) + 1
+	}
+	if cur == "" || m.harness > 0 {
+		return m, nil
+	}
+	return m.reloadFilter()
+}
+
+// harnessColumns is the unclipped first column of the harness filter on
+// the switches line: behind the tenant filter.
+func (m Model) harnessColumns() int {
+	hs, hw := m.heatColumns()
+	return hs + hw + lipgloss.Width(m.tenantLabel())
+}
+
+// harnessLabel is the harness filter of the switches line, shown like the
+// tenant filter: always while a harness is kept, set to all (*) only when
+// the window still fits beside it.
+func (m Model) harnessLabel() string {
+	if !m.harnesses() {
+		return ""
+	}
+	if h := m.harnessName(); h != "" {
+		return "  harness: " + m.th.Active.Render("["+h+"]")
+	}
+	if m.harnessColumns()+lipgloss.Width("  harness: *")+1+lipgloss.Width(m.window.String()) > m.width {
+		return ""
+	}
+	return "  harness: *"
+}
+
+// harnessSpan is the columns of the harness filter's value on the switches
+// line, clipped like the line; empty while it does not show.
+func (m Model) harnessSpan() zone.Span {
+	label := m.harnessLabel()
+	if label == "" {
+		return zone.Span{}
+	}
+	start := m.harnessColumns()
+	sp := zone.Span{Start: start + lipgloss.Width("  harness: "), End: start + lipgloss.Width(label)}
+	if sp.End > m.width {
+		sp = sp.Clip(max(m.width-1, 0))
+	}
+	return sp
 }

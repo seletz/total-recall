@@ -1409,7 +1409,7 @@ func (e *env) statsCmd() *cobra.Command {
 	var top int
 	var of outputFlags
 	var workday, humanOnly, allEvents, worktime, sessions, summary, tokens, tools, blocks, projects bool
-	var toolPath, toolPathIn, dayArg, accountGroup, host, tenantName string
+	var toolPath, toolPathIn, dayArg, accountGroup, host, tenantName, harnessName string
 	c := &cobra.Command{
 		Use:   "stats",
 		Short: "Activity per day, per repo and per weekday×hour, per period × project/agent/directory, first/last activity per day, or working time per project",
@@ -1510,6 +1510,9 @@ messages: the values are a lower bound.`,
 		if tenantName != "" && (tools || dayArg != "") {
 			return usagef("--tenant cannot be combined with --tools or --day")
 		}
+		if harnessName != "" && (tools || dayArg != "") {
+			return usagef("--harness cannot be combined with --tools or --day")
+		}
 		series := !tools && (period != "" || by != "" || cmd.Flags().Changed("top"))
 		if tools && (workday || worktime || tokens || period != "") {
 			return usagef("--tools cannot be combined with --workday, --worktime, --tokens or --period")
@@ -1543,7 +1546,7 @@ messages: the values are a lower bound.`,
 			return usagef("--tokens belongs to the plain stats tables: it cannot be combined with --workday, --worktime, --period, --by or --top")
 		}
 		if worktime {
-			return e.runWorktime(cmd, cfg, o, rng, month, sinceArg, untilArg, tenantName, sessions, summary)
+			return e.runWorktime(cmd, cfg, o, rng, month, sinceArg, untilArg, tenantName, harnessName, sessions, summary)
 		}
 		if workday {
 			if cmd.Flags().Changed("human-only") {
@@ -1569,7 +1572,7 @@ messages: the values are a lower bound.`,
 				blockGap = cfg.Work.BlockGap.Duration
 			}
 			days, err := st.Workday(cmd.Context(), store.WorkdayFilter{
-				Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, BlockGap: blockGap, Tenant: tenantName,
+				Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, BlockGap: blockGap, Tenant: tenantName, Harness: harnessName,
 			})
 			if err != nil {
 				return err
@@ -1581,7 +1584,7 @@ messages: the values are a lower bound.`,
 					return errKind(ErrKindConfig, err)
 				}
 				projectDays, err = st.ProjectDays(cmd.Context(), store.WorkdayFilter{
-					Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, Project: res.Key, Tenant: tenantName,
+					Since: since, Until: until, Location: loc, DayStart: cfg.DayStartOffset(), HumanOnly: humanOnly, Holidays: cal, Project: res.Key, Tenant: tenantName, Harness: harnessName,
 				})
 				if err != nil {
 					return err
@@ -1591,7 +1594,7 @@ messages: the values are a lower bound.`,
 				projects: projectDays, withProj: projects, res: res, home: cfg.Home,
 				days: days, since: since, until: until, loc: loc, tz: cfg.Timezone, dayStart: cfg.DayStart, humanOnly: humanOnly,
 				work: work, hours: cfg.Work.Hours, region: cal.Region(), asOf: store.DayOf(e.app.Now(), loc, cfg.DayStartOffset()), blockGap: blockGap,
-				tenant: tenantName,
+				tenant: tenantName, harness: harnessName,
 			}
 			if o.format.IsJSON() {
 				return o.object(r.json())
@@ -1638,7 +1641,7 @@ messages: the values are a lower bound.`,
 			as, err := st.ActivitySeries(cmd.Context(), store.ActivityFilter{
 				Since: since, Until: until, Location: loc,
 				Period: opts.period, Dimension: opts.by, TopN: opts.top, Project: projects.Key,
-				Group: ownerGroupFunc(accounts), Owners: owners, Host: host, Tenant: tenantName,
+				Group: ownerGroupFunc(accounts), Owners: owners, Host: host, Tenant: tenantName, Harness: harnessName,
 			})
 			if err != nil {
 				return err
@@ -1648,11 +1651,11 @@ messages: the values are a lower bound.`,
 			}
 			return writeSeriesTable(o.w, seriesJSON(as, opts, keyNames(as, opts, cfg.Home, accounts, projects), since, until, cfg.Timezone))
 		}
-		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName})
+		s, err := st.Stats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName, Harness: harnessName})
 		if err != nil {
 			return err
 		}
-		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName})
+		tk, err := st.TokenStats(cmd.Context(), store.StatsFilter{Since: since, Until: until, Location: loc, Owners: owners, Host: host, Tenant: tenantName, Harness: harnessName})
 		if err != nil {
 			return err
 		}
@@ -1674,6 +1677,7 @@ messages: the values are a lower bound.`,
 	c.Flags().StringVar(&by, "by", "", "break the series down by project, agent, directory, account, account-group, host or tenant (implies --period day)")
 	c.Flags().StringVar(&host, "host", "", "only the sessions of this host of a pool (central archive); not with --tools, --workday, --worktime or --day")
 	c.Flags().StringVar(&tenantName, "tenant", "", "only the sessions of this tenant (with --worktime: its working time alone, with --workday: its days alone); not with --tools or --day")
+	c.Flags().StringVar(&harnessName, "harness", "", "only the sessions of this harness, e.g. claude (with --worktime: its working time alone, with --workday: its days alone); not with --tools or --day")
 	c.Flags().StringVar(&accountGroup, "account-group", "", "only the logins of this group ([[account]] group or the registry); not with --tools, --workday, --worktime or --day")
 	c.Flags().IntVar(&top, "top", 0, "with --by: keep the N largest keys, fold the rest into \"other\"; with --tools and no --by: the N most used tools (0 = all)")
 	c.Flags().BoolVar(&tools, "tools", false, "count tool_use events per tool; --by day, session, repo or project groups them, --path GLOB filters on the arguments")

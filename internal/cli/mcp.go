@@ -112,6 +112,7 @@ func mcpTools() []mcp.Tool {
 				{Name: "period", Type: "string", Enum: []string{"day", "week", "month"}, Description: "time series per day, week or month"},
 				{Name: "by", Type: "string", Enum: []string{"project", "agent", "directory", "account", "account-group", "host", "tenant", "day", "session", "repo"}, Description: "break the series down by this key (host: the hosts of a pool in a central archive; tenant: the tenants, (review) the review list, (none) unassigned); with tools: day, session, repo or project"},
 				pAccountGroup, pHost, pTenant,
+				{Name: "harness", Type: "string", Description: "only the sessions of this harness, e.g. claude; not with tools or day"},
 				{Name: "top", Type: "integer", Description: "with by: keep the N largest keys, fold the rest into other; with tools and without by: keep the N most used tools in by_tool, the rest is one entry other"},
 				{Name: "tools", Type: "boolean", Description: "count tool calls (tool_use events) per tool instead of activity; by groups them, groups always sum to total"},
 				{Name: "path", Type: "string", Description: "with tools: only calls whose arguments match this glob (file tools: the whole path, e.g. */src/*; Bash: anywhere in the command; arguments are cut at 1 KiB); by default only calls of tools whose argument is a path or a command are checked, see path_in"},

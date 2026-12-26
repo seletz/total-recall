@@ -81,6 +81,9 @@ func (s *Store) ProjectDays(ctx context.Context, f WorkdayFilter) ([]ProjectDay,
 		cond = append(cond, "s.tenant = ?")
 		args = append(args, f.Tenant)
 	}
+	if f.Harness != "" {
+		cond, args = append(cond, "s.harness = ?"), append(args, f.Harness)
+	}
 	rows, err := s.db().QueryContext(ctx, `SELECT e.ts,
 			COALESCE(s.cwd, ''), COALESCE(s.git_root, ''), COALESCE(p.cwd, ''), COALESCE(p.git_root, ''),
 			COALESCE(s.git_remote_url, ''), COALESCE(p.git_remote_url, '')
