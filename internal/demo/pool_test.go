@@ -1,8 +1,10 @@
 package demo_test
 
 import (
+	"context"
 	"database/sql"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -16,6 +18,9 @@ var (
 	poolOnce sync.Once
 	poolVal  demo.Pool
 	poolErr  error
+	// poolDir is the directory of a pool sharedPool built; TestMain removes
+	// it.
+	poolDir string
 )
 
 // sharedPool is the demo pool of the package: the prebuilt one
@@ -33,12 +38,43 @@ func sharedPool(t *testing.T) demo.Pool {
 			poolErr = err
 			return
 		}
-		poolVal, poolErr = demo.BuildPool(ctx, dir)
+		poolDir = dir
+		poolVal, poolErr = buildPool(ctx, dir)
 	})
 	if poolErr != nil {
 		t.Fatalf("BuildPool: %v", poolErr)
 	}
 	return poolVal
+}
+
+// buildPool builds the shared pool; TestSharedPoolLeavesNothing replaces
+// it.
+var buildPool = demo.BuildPool
+
+// TestSharedPoolLeavesNothing: the pool a test run builds is gone after the
+// run. The test starts itself as that run, with an empty temp directory and
+// a pool that is only a file.
+func TestSharedPoolLeavesNothing(t *testing.T) {
+	if os.Getenv("SHARED_POOL_CHILD") != "" {
+		buildPool = func(_ context.Context, dir string) (demo.Pool, error) {
+			return demo.Pool{}, os.WriteFile(filepath.Join(dir, "all.db"), nil, 0o644)
+		}
+		sharedPool(t)
+		return
+	}
+	tmp := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestSharedPoolLeavesNothing$")
+	cmd.Env = append(os.Environ(), "SHARED_POOL_CHILD=1", "TMPDIR="+tmp, fixturedb.PoolEnv+"=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	left, err := os.ReadDir(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
 }
 
 // TestPoolSplitsTheDemo: the hosts of the pool hold disjoint parts of the

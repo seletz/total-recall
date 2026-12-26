@@ -6,8 +6,8 @@
 //
 //	go run ./tools/screenshots -db build/demo.db -out docs/assets/screenshots -golden internal/screenshot/testdata/frames
 //
-// Without -db the demo archive is built in the work directory below the
-// temp dir. Any other archive, such as an anonymized copy from
+// Without -db the demo archive is built in the work directory, without
+// -work a temporary one of the run. Any other archive, such as an anonymized copy from
 // tools/anonymize, can be passed instead; the goldens are then best left
 // out (-golden "").
 package main
@@ -17,9 +17,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/seletz/total-recall/internal/demo"
 	"github.com/seletz/total-recall/internal/screenshot"
@@ -35,16 +37,20 @@ func main() {
 func run() error {
 	var (
 		db     = flag.String("db", "", "archive to render (default: the demo archive, built in the work directory)")
-		work   = flag.String("work", filepath.Join(os.TempDir(), "total-recall-screenshots"), "work directory for the frames and a built demo archive")
+		work   = flag.String("work", "", "work directory for the frames and a built demo archive (default: a temporary directory of this run, removed at its end)")
 		out    = flag.String("out", "docs/assets/screenshots", "directory of the PNG files")
 		golden = flag.String("golden", screenshot.GoldenDir, "directory of the text frames the tests compare with; empty writes none")
 		noPNG  = flag.Bool("no-png", false, "stop after the frames; write no images")
 	)
 	flag.Parse()
 	ctx := context.Background()
-	if err := os.MkdirAll(*work, 0o755); err != nil {
+	keep := *work != ""
+	dir, remove, err := workDir(*work)
+	if err != nil {
 		return err
 	}
+	defer remove()
+	*work = dir
 	if *db == "" {
 		*db = filepath.Join(*work, "demo.db")
 		fmt.Fprintf(os.Stderr, "building the demo archive at %s …\n", *db)
@@ -99,7 +105,9 @@ func run() error {
 		fmt.Fprintf(os.Stderr, "goldens in %s\n", *golden)
 	}
 	if *noPNG {
-		fmt.Fprintf(os.Stderr, "frames in %s\n", framesDir)
+		if keep {
+			fmt.Fprintf(os.Stderr, "frames in %s\n", framesDir)
+		}
 		return nil
 	}
 
@@ -114,6 +122,42 @@ func run() error {
 		fmt.Fprintf(os.Stderr, "  wrote %s\n", dst)
 	}
 	return nil
+}
+
+// workDir returns the work directory of a run and the function that removes
+// it. A directory the caller names is created and kept. Without one every
+// run gets a temporary directory of its own, so concurrent runs do not
+// disturb each other; it is removed by the returned function and, when the
+// run is interrupted, by a signal handler that then exits.
+func workDir(named string) (string, func(), error) {
+	if named != "" {
+		return named, func() {}, os.MkdirAll(named, 0o755)
+	}
+	dir, err := os.MkdirTemp("", "total-recall-screenshots-")
+	if err != nil {
+		return "", nil, err
+	}
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-signals:
+			// The run still writes: remove again if that got in the way.
+			for range 3 {
+				if os.RemoveAll(dir) == nil {
+					break
+				}
+			}
+			os.Exit(130)
+		case <-done:
+		}
+	}()
+	return dir, func() {
+		signal.Stop(signals)
+		close(done)
+		_ = os.RemoveAll(dir)
+	}, nil
 }
 
 func writePNG(path string, f screenshot.Frame) error {

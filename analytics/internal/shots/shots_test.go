@@ -31,6 +31,7 @@ func TestMain(m *testing.M) {
 	}
 	if dbPath, _, err = Demo(context.Background(), dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		_ = os.RemoveAll(dir)
 		os.Exit(1)
 	}
 	code := m.Run()
