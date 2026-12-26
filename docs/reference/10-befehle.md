@@ -2374,7 +2374,7 @@ no unknown record types, content blocks or missing fields
 
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf der Zeile `skill` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren)); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -2430,6 +2430,7 @@ total-recall mcp --project kompass           # nur dieses Projekt
 total-recall mcp --tenant acme               # nur dieser Mandant
 total-recall mcp print                       # der Eintrag als JSON
 total-recall mcp print --command             # die Zeile `claude mcp add …`
+total-recall mcp print --harness vibe        # für crush, opencode oder vibe
 total-recall mcp print --binary "$(command -v total-recall)"
 ```
 
@@ -2444,12 +2445,12 @@ Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist e
 
 | `mcp print` | Bedeutung |
 |---|---|
-| `--harness NAME` | derzeit nur `claude` (Default) |
+| `--harness NAME` | `claude` (Default), `crush`, `opencode` oder `vibe`: JSON für `.mcp.json`, `crush.json` bzw. `opencode.json`, für Vibe TOML für `config.toml` |
 | `--binary BEFEHL` | Befehl im Eintrag, Default `total-recall` |
-| `--command` | statt des JSON die Zeile `claude mcp add --scope user total-recall -- BEFEHL mcp` |
-| `--project NAME`, `--tenant NAME` | Eintrag für einen festgelegten Server; `--command` nimmt dann `--scope local` |
+| `--command` | statt des Eintrags die Zeile, die ihn einträgt: `claude mcp add --scope user total-recall -- BEFEHL mcp`, `opencode mcp add …`, `vibe mcp add …`, für Crush die Zeile `mcp add …` der `crushrc` |
+| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server; `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
 
-`mcp print` schreibt nichts in die Einstellungen von Claude Code.
+Ausgaben je Harness und die Setup-Prüfung samt TUI: [Crush, OpenCode und Mistral Vibe](../how-to/55-mcp-anbinden.md#andere-harnesses). `mcp print` schreibt nichts in die Einstellungen einer Harness.
 
 ## `llm --skill` { #llm }
 

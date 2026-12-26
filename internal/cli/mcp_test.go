@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seletz/total-recall/internal/ops"
 	"github.com/seletz/total-recall/internal/skill"
 	"github.com/seletz/total-recall/internal/testfixture/fixturedb"
 )
@@ -260,6 +261,34 @@ func TestMCPPrint(t *testing.T) {
 	}
 	if r := e.run(t, "", "mcp", "print", "--harness", "x"); r.code == 0 {
 		t.Error("unknown harness accepted")
+	}
+}
+
+func TestMCPPrintHarnesses(t *testing.T) {
+	t.Parallel()
+	e := newTestEnv(t)
+	for _, h := range []string{"crush", "opencode", "vibe"} {
+		block, _ := ops.MCPBlock(h, "/opt/tr")
+		if out := e.mustRun(t, "mcp", "print", "--harness", h, "--binary", "/opt/tr"); out != block+"\n" {
+			t.Errorf("%s: %q", h, out)
+		}
+		command, _ := ops.MCPAddCommand(h, "/opt/tr")
+		if out := e.mustRun(t, "mcp", "print", "--harness", h, "--binary", "/opt/tr", "--command"); out != command+"\n" {
+			t.Errorf("%s --command: %q", h, out)
+		}
+	}
+	for _, h := range []string{"crush", "opencode", "vibe"} {
+		block, _ := ops.MCPBlock(h, "total-recall", "--project", "kompass")
+		if out := e.mustRun(t, "mcp", "print", "--harness", h, "--project", "kompass"); out != block+"\n" || !strings.Contains(out, "kompass") {
+			t.Errorf("%s locked: %q", h, out)
+		}
+	}
+	// vibe mcp add only writes the user config: a locked server must not land there.
+	if r := e.run(t, "", "mcp", "print", "--harness", "vibe", "--command", "--tenant", "acme"); r.stdout != "" || !strings.Contains(r.stderr, ".vibe/config.toml") {
+		t.Errorf("vibe locked --command: stdout %q, stderr %q", r.stdout, r.stderr)
+	}
+	if r := e.run(t, "", "mcp", "print", "--harness", "x"); !strings.Contains(r.stderr, "claude, crush, opencode, vibe") {
+		t.Errorf("stderr = %q", r.stderr)
 	}
 }
 

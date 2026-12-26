@@ -274,7 +274,7 @@ func ClaudeMCPAddCommand(binary string, args ...string) string {
 	for _, a := range args {
 		tail += " " + shellWord(a)
 	}
-	return "claude mcp add --scope " + scope + " " + MCPServerName + " -- " + binary + " mcp" + tail
+	return "claude mcp add --scope " + scope + " " + MCPServerName + " -- " + shellWord(binary) + " mcp" + tail
 }
 
 // shellWord quotes s for a POSIX shell unless it needs none.

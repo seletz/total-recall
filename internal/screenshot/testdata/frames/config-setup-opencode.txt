@@ -7,6 +7,8 @@
   hooks           √ ~/.claude/settings.json: SessionStart, Stop, SubagentStop, SessionEnd
 ▸ plugin opencode × ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
   mcp             √ ~/.claude.json: total-recall mcp
+  mcp opencode    ! not registered with OpenCode (optional); c copies the opencode mcp add command
+  skill           ! not found for OpenCode (optional); c copies the commands to install it
   binary          √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
   backups         √ ~/Documents/total-recall exists, last backup 7h00m ago
   transcripts     √ ~/.claude/projects
@@ -30,7 +32,5 @@
    const BIN = "total-recall"
    const DB = home("~/.local/share/opencode/opencode.db")
    const EVENTS = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"]
-
-   // home expands a leading ~/ with the home directory of OpenCode.
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  tab page • ↑/↓ move • enter edit / run • c copy hook or MCP block • 1 search • 2 stats • 3 activity • ? help • q quit
