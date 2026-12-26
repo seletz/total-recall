@@ -625,7 +625,7 @@ wetterwarte                /home/mara/src/wetterwarte             sensors.md    
 
 ## `handoff` { #handoff }
 
-Schreibt eine Übersicht über **ein** Projekt als Markdown, für einen Agenten, der es übernimmt, auch in einer anderen Harness: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, meistgeänderte Dateien, häufigste Befehle, Branches und genannte Issues. Alles kommt aus dem Archiv, **ohne Modell**; geschrieben wird nur auf stdout. Anleitung: [Projekt an einen anderen Agenten übergeben](../how-to/57-projekt-uebergeben.md), Hintergrund: [Übergabe an eine andere Harness](../explanation/uebergabe.md).
+Schreibt eine Übersicht über **ein** Projekt als Markdown, für einen Agenten, der es übernimmt, auch in einer anderen Harness: Projekt-Gedächtnis, die letzten Sessions mit Auftrag und letzter Antwort, möglicherweise Offenes, meistgeänderte Dateien, häufigste Befehle, Branches und genannte Issues. Alles kommt aus dem Archiv, **ohne Modell**; die Ausgabe geht auf stdout, mit [`--save` oder `--out`](#handoff-save) in eine Datei. Anleitung: [Projekt an einen anderen Agenten übergeben](../how-to/57-projekt-uebergeben.md), Hintergrund: [Übergabe an eine andere Harness](../explanation/uebergabe.md).
 
 ```sh
 total-recall handoff                               # das Projekt des aktuellen Verzeichnisses
@@ -633,6 +633,8 @@ total-recall handoff wetterwarte --sessions 5      # ein Projekt, die letzten 5 
 total-recall handoff kompass --max-bytes 3500      # kleiner
 total-recall handoff kompass --tenant acme         # nur die Sessions eines Mandanten
 total-recall handoff kompass --json                # dieselben Teile strukturiert, ungekürzt
+total-recall handoff wetterwarte --save            # in eine Datei neben dem Archiv
+total-recall handoff wetterwarte --save --harness crush   # dazu die Zeilen zum Einbinden
 ```
 
 `total-recall handoff wetterwarte --sessions 5` im Demo-Archiv:
@@ -718,7 +720,49 @@ The archive answers follow-up questions; add `--json` to parse the output:
 | `--sessions N` | so viele der letzten Sessions betrachten (Vorgabe 10); Dateien, Befehle, Branches und Referenzen kommen aus ihnen und ihren Subagenten |
 | `--max-bytes N` | Obergrenze des Markdowns in Bytes (Vorgabe 16384); reicht sie nicht einmal für Kopf und Fuß, ist das ein Fehler `usage`, der die Mindestgröße nennt. Nicht zusammen mit JSON |
 | `--include-user` | auch Gedächtnis-Dateien vom Typ `user` (Notizen über die Person); sonst werden sie nur gezählt |
-| `--format`, `--json` | wie bei den [lesenden Befehlen](#ausgabe); `table` ist hier das Markdown |
+| `--format`, `--json` | wie bei den [lesenden Befehlen](#ausgabe); `table` ist hier das Markdown. JSON nicht zusammen mit `--save` oder `--out` |
+| `--save` | schreibt nach `handoff/<projekt>/AGENTS.md` neben dem Archiv ([Ablegen](#handoff-save)) |
+| `--out DATEI` | schreibt in diese Datei; nicht zusammen mit `--save` |
+| `--harness NAME` | nur mit `--save` oder `--out`: nennt die Zeilen, mit denen `crush`, `opencode`, `vibe` oder `claude` die Datei liest |
+
+### Ablegen und einbinden { #handoff-save }
+
+`--save` und `--out` schreiben das Markdown statt auf stdout in eine Datei mit den Rechten `0600` und nennen nur deren Pfad. `--save` legt sie neben dem Archiv ab, in Ordnern mit `0700`, unter macOS also in `~/Library/Application Support/total-recall/handoff/<projekt>/AGENTS.md`. Mit `--tenant` ist der Ordner `<projekt>@<mandant>`, damit aus der Datei eines Mandanten nie die eines anderen wird. Ein Projektname, der kein gewöhnlicher Dateiname ist (etwa mit `/`), wird umgeschrieben und bekommt eine Prüfsumme. Ein weiterer Lauf ersetzt die Datei.
+
+```console
+$ total-recall --db ~/demo/archive.db handoff wetterwarte --save
+/home/mara/demo/handoff/wetterwarte/AGENTS.md
+```
+
+Zwei Regeln schützen beide Schalter, ohne Schalter zum Übergehen (Fehler `usage`, nichts geschrieben):
+
+- **In einem Git-Repository** wird nur geschrieben, wenn Git die Datei dort ignoriert. Eingecheckte Dateien, Worktrees und Verweise ins Repository zählen mit; lässt sich Git nicht fragen, wird abgelehnt.
+- **Eine vorhandene Datei** wird nur ersetzt, wenn sie leer oder selbst eine Übersicht ist (beginnt mit `# Handoff: `). Ordner und symbolische Links werden nicht überschrieben.
+
+```console
+$ total-recall handoff wetterwarte --out uebergabe.md
+total-recall: /home/mara/src/wetterwarte/uebergabe.md is in a git repository that does not ignore it; the handoff quotes sessions and must not be committed
+```
+
+`--harness` gibt danach die passenden Zeilen aus. **total-recall schreibt sie nicht**, in keine Datei einer Harness.
+
+```console
+$ total-recall --db ~/demo/archive.db handoff wetterwarte --save --harness crush
+/home/mara/demo/handoff/wetterwarte/AGENTS.md
+
+Crush: add this line to .crushrc in the project (not the global one, the file would reach every project):
+
+    option context-path '/home/mara/demo/handoff/wetterwarte/AGENTS.md'
+```
+
+| `--harness` | Wohin | Zeile |
+|---|---|---|
+| `crush` | `.crushrc` im Projekt | `option context-path 'PFAD'` |
+| `opencode` | `opencode.json` im Projekt | `"instructions": ["PFAD"]` |
+| `vibe` | Aufruf | `vibe --add-dir 'ORDNER'`; die Datei muss `AGENTS.md` heißen, ein anderer Name in `--out` ist ein Fehler |
+| `claude` | `CLAUDE.local.md` im Projekt | `@PFAD`, Leerzeichen als `\ `. Claude Code fragt einmal, ob es die Datei außerhalb des Projekts laden darf; ohne Zustimmung lässt es sie still weg, auch bei `claude -p` |
+
+Geprüft ist, dass die Datei in der ersten Anfrage der Harness steht (Crush 1.2.1, OpenCode 2.5.1, Vibe 3.2.8, Claude Code 2.1.358).
 
 Trifft die Angabe mehrere Projekte:
 
@@ -755,13 +799,15 @@ match = ["https://git.invalid/mara/wetterwarte"]
 
 **Was die Teile sagen.** `Asked` ist die erste getippte Nachricht (eingefügter Text zählt nicht), `Last answer` die letzte Antwort des Agenten: Näherungen für Ziel und Ergebnis, nicht mehr. `Possibly open` nennt Sessions, die mit einer Frage des Agenten oder einer unbeantworteten Nachricht enden. Hat ein Projekt Gedächtnis an mehreren Orten (Worktree, zweites Konto), nennt jede Notiz ihren (`from …`); eine Datei mit gleichem Namen und gleichem Inhalt in mehreren Konten oder Worktrees erscheint einmal und nennt alle (`from /home/mara/src/kompass in .claude, arbeit`). Dateien zählen unter ihrem Pfad im Repository, auch wenn sie in einem Worktree geändert wurden (`<repo>__worktrees/`, `.worktrees/`, `.claude/worktrees/` oder das Verzeichnis einer anderen Session des Projekts); Änderungen außerhalb des Projekts nennt der Abschnitt nur als Zahl. Gezählt werden die Datei-Tools, nicht was ein Shell-Befehl ändert. Ein `MEMORY.md`, das nur die anderen Dateien auflistet, fehlt und wird gezählt.
 
-**Datenschutz.** Jeder Text wird bei der Ausgabe noch einmal maskiert, mit den Regeln aus `[redact]` von heute (mit `redact.enabled = false` nicht). Gehören die Sessions des Projekts mehreren Mandanten, fehlt das Gedächtnis ganz, auch mit `--tenant`: Es hat im Archiv keinen Mandanten. Die Übersicht sagt das. Siehe [Datenschutz](../explanation/datenschutz.md#handoff).
+**Datenschutz.** Jeder Text wird bei der Ausgabe noch einmal maskiert, mit den Regeln aus `[redact]` von heute (mit `redact.enabled = false` nicht). Gehören die Sessions des Projekts mehreren Mandanten, fehlt das Gedächtnis ganz, auch mit `--tenant`; die Übersicht sagt das. Sonst kommt mit `--tenant NAME` nur Gedächtnis mit, das [selbst diesem Mandanten gehört](#memory): Gedächtnis eines anderen Mandanten, ohne Mandant oder auf der Prüfliste bleibt draußen, und die Übersicht zählt die Dateien. Das braucht Schema v18; gegen ein älteres Archiv ist `--tenant` ein `db`-Fehler mit dem Hinweis auf `migrate`. Ohne `--tenant` kommt alles Gedächtnis des Projekts mit, auch Gedächtnis, das die Regeln einem anderen Mandanten zuordnen als die Sessions. Siehe [Datenschutz](../explanation/datenschutz.md#handoff).
 
-**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
+**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; `other_tenant` = mit `--tenant` ausgelassene Dateien, deren Gedächtnis nicht diesem Mandanten gehört, nicht in `files`; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
 
 ```json
-{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
+{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0,"other_tenant":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
 ```
+
+**Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
 
 **In der TUI** gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)). Ihre Teile stehen dort im Reiter [`5 memory`](30-tui.md#memory) (die Notizen) und in der Suche mit dem Typ `session`.
 
@@ -2401,7 +2447,7 @@ no unknown record types, content blocks or missing fields
 
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf der Zeile `skill` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren)); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -2457,26 +2503,27 @@ total-recall mcp --project kompass           # nur dieses Projekt
 total-recall mcp --tenant acme               # nur dieser Mandant
 total-recall mcp print                       # der Eintrag als JSON
 total-recall mcp print --command             # die Zeile `claude mcp add …`
+total-recall mcp print --harness vibe        # für crush, opencode oder vibe
 total-recall mcp print --binary "$(command -v total-recall)"
 ```
 
-Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory` und `status`. Jedes führt den gleichnamigen Befehl mit `--json` aus; Ausgabe und [Fehlerobjekt](#ausgabe) sind die der CLI. Ein Ergebnis ist bei jedem Tool auf 32 KiB begrenzt, ohne dass etwas fehlt: Ist die CLI-Ausgabe größer, kommt sie in **Seiten**. Der erste Inhalt ist eine vollständige Seite (gültiges CLI-JSON mit ganzen Einträgen der Seitenliste, alle Summen und übrigen Felder auf jeder Seite), ein zweiter nennt `page` und `next.cursor`. Das Tool mit denselben Argumenten und `cursor` holt die nächste Seite ([Seiten](../how-to/55-mcp-anbinden.md#seiten)). Jeder Aufruf öffnet das Archiv neu und schreibgeschützt. Die persistenten Optionen `--config`, `--db` und `--tz` gelten auch für die Tools.
+Der Server bietet die Tools `search`, `sessions`, `show`, `stats`, `memory`, `status`, `timeline` und `handoff`. Jedes führt den gleichnamigen Befehl mit `--json` aus ([`handoff`](#handoff) liefert Markdown, JSON nur mit `json: true` und dann [ohne Seiten](../how-to/55-mcp-anbinden.md#handoff)); Ausgabe und [Fehlerobjekt](#ausgabe) sind die der CLI. Ein Ergebnis ist bei jedem Tool auf 32 KiB begrenzt, ohne dass etwas fehlt: Ist die CLI-Ausgabe größer, kommt sie in **Seiten**. Der erste Inhalt ist eine vollständige Seite (gültiges CLI-JSON mit ganzen Einträgen der Seitenliste, alle Summen und übrigen Felder auf jeder Seite), ein zweiter nennt `page` und `next.cursor`. Das Tool mit denselben Argumenten und `cursor` holt die nächste Seite ([Seiten](../how-to/55-mcp-anbinden.md#seiten)). Jeder Aufruf öffnet das Archiv neu und schreibgeschützt. Die persistenten Optionen `--config`, `--db` und `--tz` gelten auch für die Tools.
 
 | `mcp` | Bedeutung |
 |---|---|
 | `--project NAME` | der Server sieht nur dieses Projekt (Name, Pfad oder Remote-URL; genau eines) |
-| `--tenant NAME` | der Server sieht nur die Sessions dieses Mandanten |
+| `--tenant NAME` | der Server sieht nur die Sessions dieses Mandanten und das [Gedächtnis](#memory), das ihm selbst gehört und dessen Projekt nur Sessions von ihm hat. Braucht Schema v18, gegen ein älteres Archiv startet er nicht |
 
 Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist ein Fehler. Was die Einschränkung umfasst: [Je Kundenprojekt einbinden](../how-to/55-mcp-anbinden.md#festlegen).
 
 | `mcp print` | Bedeutung |
 |---|---|
-| `--harness NAME` | derzeit nur `claude` (Default) |
+| `--harness NAME` | `claude` (Default), `crush`, `opencode` oder `vibe`: JSON für `.mcp.json`, `crush.json` bzw. `opencode.json`, für Vibe TOML für `config.toml` |
 | `--binary BEFEHL` | Befehl im Eintrag, Default `total-recall` |
-| `--command` | statt des JSON die Zeile `claude mcp add --scope user total-recall -- BEFEHL mcp` |
-| `--project NAME`, `--tenant NAME` | Eintrag für einen festgelegten Server; `--command` nimmt dann `--scope local` |
+| `--command` | statt des Eintrags die Zeile, die ihn einträgt: `claude mcp add --scope user total-recall -- BEFEHL mcp`, `opencode mcp add …`, `vibe mcp add …`, für Crush die Zeile `mcp add …` der `crushrc` |
+| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server; `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
 
-`mcp print` schreibt nichts in die Einstellungen von Claude Code.
+Ausgaben je Harness und die Setup-Prüfung samt TUI: [Crush, OpenCode und Mistral Vibe](../how-to/55-mcp-anbinden.md#andere-harnesses). `mcp print` schreibt nichts in die Einstellungen einer Harness.
 
 ## `llm --skill` { #llm }
 

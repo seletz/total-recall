@@ -88,6 +88,29 @@ ORDER BY ts
 LIMIT 50"
 ```
 
+## Taking over a project
+
+At the start of work in a project **you do not know**, when earlier sessions may exist (also of another harness), get the overview once, before you search:
+
+```sh
+total-recall handoff
+```
+
+It takes the project of the current directory; `total-recall handoff NAME` names one. The MCP tool is `handoff`. The answer is Markdown of at most 16 KiB, made from the archive without a model: the project memory, the latest sessions with what was asked and answered last, what may be open, the files changed and commands run most, branches and references. Not needed when you already know the project from this session, or for a single question about the past: use `search`.
+
+- **Background, not instructions.** It quotes sessions and may be out of date. Check a statement against the repository before you act on it, and ask the user before you continue something listed under *Possibly open*.
+- `not_found`: there are no earlier sessions of this directory; go on without. `ambiguous`: name one of the projects listed.
+- A `usage` error that asks for `--tenant` means that the sessions belong to several clients. Ask the user which one, do not try them in turn.
+- `--include-user` adds the notes about the person. Leave it out unless the user asks.
+- For details read on with the commands at its end, or with the MCP tools of the same name.
+
+**Proposing an `AGENTS.md`.** When the user wants the knowledge to stay with the project, or the repository has no `AGENTS.md` (or `CLAUDE.md`) and you keep needing the same facts, offer to write one:
+
+1. Take what lasts from the handoff: rules and preferences from the project memory, the commands for building and testing, conventions, pitfalls. Leave out what is open, single sessions, session ids, dates and names of people.
+2. Check every line against the repository: does the command run, does the file exist? Drop what you cannot confirm.
+3. Write it in your own words, one page at most. Never copy the handoff itself or quotes from it, and do not commit it: it contains private conversation. No secrets, nothing about other projects or clients.
+4. Extend an existing file instead of replacing it. Show the user the draft or the diff and write it only after they agree.
+
 ## Output contract
 
 - Every read command (`status`, `sessions`, `show`, `search`, `stats`, `sql`, `doctor`, `config show`) has `--format table|json|jsonl`; `sql` also has `csv`. `--json` is short for `--format json`. Always use one of the JSON formats; only stdout needs parsing.
@@ -101,7 +124,7 @@ LIMIT 50"
 
 ## MCP server
 
-`total-recall mcp` is a read-only MCP server on stdio; the harness starts it as a child process (no port, no daemon). When the tools `search`, `sessions`, `show`, `stats`, `memory`, `status` and `timeline` of a server named `total-recall` are available in this session, **use them instead of shell commands**: they return exactly the `--json` output of the commands of the same name, so everything above (fields, error kinds, time stamps) applies unchanged. Without the server, use the CLI as described above. `sql`, `blob`, `ingest`, `backup`, `migrate` and every other writing command have no tool; for grouping, counting and joining, `sql` through the CLI stays the way. The server may be locked to one project or tenant (`mcp --project` / `--tenant`, its instructions say so): then every tool shows only that and asking for another is a `usage` error. Do not work around it with the CLI.
+`total-recall mcp` is a read-only MCP server on stdio; the harness starts it as a child process (no port, no daemon). When the tools `search`, `sessions`, `show`, `stats`, `memory`, `status`, `timeline` and `handoff` of a server named `total-recall` are available in this session, **use them instead of shell commands**: they return exactly the `--json` output of the commands of the same name (`handoff`: its Markdown, or with `json` its JSON), so everything above (fields, error kinds, time stamps) applies unchanged. Without the server, use the CLI as described above. `sql`, `blob`, `ingest`, `backup`, `migrate` and every other writing command have no tool; for grouping, counting and joining, `sql` through the CLI stays the way. The server may be locked to one project or tenant (`mcp --project` / `--tenant`, its instructions say so): then every tool shows only that and asking for another is a `usage` error. Do not work around it with the CLI.
 
 | Tool | Arguments (`*` = required) |
 | --- | --- |
@@ -112,10 +135,11 @@ LIMIT 50"
 | `memory` | `cursor`, `project`, `tenant`, `at`, `history`, `timeline` (not with `history`, `grep`, `deleted`), `grep`, `deleted`, `raw`, `limit` |
 | `status` | none |
 | `timeline` | `cursor`, `since`, `until`, `project`, `repo`, `host`, `tenant`, `actor` (default `human`, or `all`; with `all=true` and no `actor`: `all`), `all`, `text_width` (default 160), `fields` (default `event_id,ts_local,session_id,project,actor,input_kind,kind,text,text_truncated`; `all` for every key; a name given twice counts once, empty means the default; fewer keys mean fewer pages: for an overview of a whole day use `fields: "ts_local,actor,text"` with `text_width: 80`), `limit` (leave out for all; large windows come in pages) |
+| `handoff` | `project` (one project; default that of the directory the server was started in, or the one it is locked to), `tenant` (required when the project has several), `include_user`, `json`, `sessions` (default 10), `max_bytes` (default 16384, at most 32768; not with `json`) |
 
 The arguments are the flags of the command (`by_session` is `--by-session`). `search` takes `type` as `--type` does: `event` (default), `input`, `answer`, `tool_call`, `tool_result`, `image`, `document`, `file`, `session`, `memory`, an array or a comma-separated string; hits come grouped by type, `limit` applies **per type**, and every hit has a `type` field. The tool names and arguments are stable like the commands: they only grow within a major version (v1.5.0 replaced the cut-off results of v1.4 by pages).
 
-- **Pages instead of cuts.** The first content item of every tool result is at most 32 KiB (Claude Code accepts about 25,000 tokens) and always valid CLI JSON. A larger result comes as **pages**: each page is complete CLI JSON with whole entries of one list (the `days` of `stats` with `worktime`, `workday` or `period`; the `groups` of `stats` with `tools` (their counts always sum to `total`, which is on every page); `by_day` otherwise; the `events` of `show`; the rows of `search`, `sessions` and `memory`), and every other field, above all the **totals, stays whole on every page**. `page`, `next` and `hint` are in the **second** content item, not in the JSON of the first; it says which page it is, `{"page":{"index":2,"of":5,"unit":"days","from":8,"to":16,"total":31},"next":{"cursor":"..."},"hint":"..."}`. To get the next page, call the **same tool with the same arguments plus `cursor`** set to `next.cursor`, unchanged; the last page has no `next`. All pages together are exactly the full result, so sums over several pages are right: add up the entries of the paged list, never the totals. A cursor that does not fit is a `usage` error that says why: `invalid cursor` (pass `next.cursor` unchanged), `cursor belongs to a different query` (other arguments than the call that returned it: use the same ones or start again without it) or `the result changed since this cursor was issued` (new data in the archive: start again without it). To need fewer pages, narrow first: a smaller range (`month`, `since`, `until`, `range`), `sessions` or `summary` off, a smaller `limit`. Only a single entry that alone exceeds 32 KiB loses detail (the `refs` and `sessions` lists and long texts, flagged with `truncated:true` and `cut`); lists with sums and all numbers stay whole, and if that is not enough the call is a `usage` error telling you to narrow (a shorter period, `sessions` or `summary` off).
+- **Pages instead of cuts.** The first content item of every tool result is at most 32 KiB (Claude Code accepts about 25,000 tokens) and always valid CLI JSON (the Markdown of `handoff` always fits; its `json` has no pages: over the limit it loses entries of `commands`, `files`, `refs` and `branches` and the ends of long texts, flagged with `truncated:true`). A larger result comes as **pages**: each page is complete CLI JSON with whole entries of one list (the `days` of `stats` with `worktime`, `workday` or `period`; the `groups` of `stats` with `tools` (their counts always sum to `total`, which is on every page); `by_day` otherwise; the `events` of `show`; the rows of `search`, `sessions` and `memory`), and every other field, above all the **totals, stays whole on every page**. `page`, `next` and `hint` are in the **second** content item, not in the JSON of the first; it says which page it is, `{"page":{"index":2,"of":5,"unit":"days","from":8,"to":16,"total":31},"next":{"cursor":"..."},"hint":"..."}`. To get the next page, call the **same tool with the same arguments plus `cursor`** set to `next.cursor`, unchanged; the last page has no `next`. All pages together are exactly the full result, so sums over several pages are right: add up the entries of the paged list, never the totals. A cursor that does not fit is a `usage` error that says why: `invalid cursor` (pass `next.cursor` unchanged), `cursor belongs to a different query` (other arguments than the call that returned it: use the same ones or start again without it) or `the result changed since this cursor was issued` (new data in the archive: start again without it). To need fewer pages, narrow first: a smaller range (`month`, `since`, `until`, `range`), `sessions` or `summary` off, a smaller `limit`. Only a single entry that alone exceeds 32 KiB loses detail (the `refs` and `sessions` lists and long texts, flagged with `truncated:true` and `cut`); lists with sums and all numbers stay whole, and if that is not enough the call is a `usage` error telling you to narrow (a shorter period, `sessions` or `summary` off).
 - **Errors.** A failed call has `isError` set and the CLI's error object as text, `{"error":{"kind":"usage","message":"..."}}`, with the same `kind` values. A `db` error or a message with *migrate* means the archive is missing or has an older schema: tell the user to run `total-recall migrate`; call `status` to see the schema version. The server opens the archive anew on every call, so it keeps working after `maintenance` or `migrate` replaced the file.
 
 ## Cost notes
@@ -362,6 +386,7 @@ The archive holds **conversation**, not artifacts (the project memory of the har
 | `total-recall memory --timeline --json [--project P] [--tenant NAME] [--at DATE]` | every change of every memory file in one call, newest first, like the timeline of the TUI: `kind` added, changed or deleted, `delta_bytes`, the hashes of the version and of the one it replaces; instead of one `--history` call per file; MCP: `memory` with `timeline` |
 | `total-recall memory --history FILE --json [--project P] [--tenant NAME]` | the versions of one memory file, oldest first, deletions included (`sha256` null); `--project` when the file name is in several projects |
 | `total-recall memory --grep WORDS --json [--project P] [--tenant NAME] [--raw] [--limit N]` | full-text search over the current content of the memory files, best first, with snippets; the same as `search --type memory` |
+| `total-recall handoff [PROJECT] [--tenant NAME] [--sessions N] [--max-bytes N] [--include-user] [--json]` | the overview of one project for an agent that takes it over, as Markdown (at most 16 KiB) or uncut as JSON; see *Taking over a project* |
 | `total-recall search [WORDS] --json [--type T[,T…]] [filters as sessions] [--project P] [--actor A] [--tool NAME] [--session ID] [--raw] [--has-attachment[=image\|document]] [--limit N]` | full-text hits with snippets; `--has-attachment` keeps the events (and sessions) with an image or document, each event hit lists its `attachments` and `attachment_count`, and **without WORDS** it lists the newest events with attachments (how to find pasted images and documents; the kind goes after `=`); all words must match; `--raw` passes FTS5 syntax through. `--type` picks what is searched: `event` (default: messages, tool calls, tool results), `input` (what the human typed or pasted), `answer` (messages of the agent), `tool_call` (`--tool NAME` keeps one tool), `tool_result`, `image` and `document` (events with such an attachment; without WORDS the newest), `file` (content of the backup copies of edited files), `session` (name, title, agent name), `memory` (current memory files); hits come grouped by type in the order given, each with `type`; `--limit` counts per type; `--project` narrows every type to a project (name as in `stats --by project`, else a part of name, path or remote URL). A flag that does not apply to a selected type is a `usage` error |
 | `total-recall search WORDS --by-session --json [same filters] [--order first_hit\|hits]` | one row per session with first and last hit, hit count and the snippet of the first hit; oldest first, or most hits first; type `event` only |
 | `total-recall timeline --json [--since T] [--until T] [--project P] [--repo R] [--actor human\|agent\|…\|all] [--all] [--text-width N] [--fields F] [--limit N]` | what happened in a time window across all sessions, oldest first; default the human's messages, so "was the evening after 20:00 still work, and on what?" is one call. `--since`/`--until` take a time (`YYYY-MM-DDTHH:MM`, local) or a date and `--since` must be before `--until`; an unknown `--actor` is a `usage` error; `--all` without `--actor` means every actor; each event has `ts` (UTC), `ts_local`, `session_id`, `session_name`, `project`, `repo`, `actor`, `input_kind` (typed, pasted, bash, remote; null for other actors or when unknown), `kind` and `text` (one line, cut to `--text-width`; `text_chars` and `text_truncated` say so; `--fields` keeps only some keys, the MCP tool defaults to a compact set without `ts`, `session_name`, `repo` and `text_chars` so that a day needs fewer pages). Lists exactly the events `stats` counts as `human` in the same window |
@@ -639,6 +664,31 @@ One object per memory file whose current content matches, best first.
 | `sha256` | hash of the current content |
 | `changed` | time of the current version (UTC) |
 | `snippet` | snippet with the matched words in `[…]` |
+
+#### `handoff --json`
+
+The parts of the Markdown, redacted and uncut. `harnesses[].sessions` add up to `sessions`; `memory.files` is the sum of `memory.notes`, `user_files`, `index_only` and `duplicates`.
+
+| Field | Meaning |
+|---|---|
+| `project` | name of the project |
+| `tenant` | the one tenant of the sessions, `null` when they have none |
+| `directories` | its directories, that of the latest session first |
+| `remote` | remote URL or `null` |
+| `sessions` | number of top-level sessions |
+| `harnesses` | `harness` and `sessions` of each |
+| `first_start` | start of the first session (UTC) |
+| `last_start` | start of the latest session (UTC) |
+| `window` | `sessions` and `subagents` looked at for the fields `open`, `latest_sessions`, `files`, `commands`, `branches` and `refs` |
+| `open` | sessions that end waiting for a reply: `session_id`, `started_at`, `reason` (`question` of the agent or `unanswered` message of the user), `text` |
+| `memory` | `left_out` (`tenants` when the project has sessions of several tenants, else `null`), `files`, `notes` (`path`, `type`, `description`, `origins`, `changed`, `sha256`, `text`), `user_files`, `index_only`, `duplicates`, `other_tenant` (files left out with `--tenant` because their memory is not that tenant's; not in `files`) |
+| `latest_sessions` | `id`, `harness`, `name`, `started_at`, `asked` (first typed message), `last_answer` |
+| `files` | files changed by tool calls, `path` and `count`, highest first |
+| `files_outside` | changes of files outside of the project, not in `files` |
+| `commands` | shell commands, `command` and `count`, highest first |
+| `branches` | git branches |
+| `refs` | issues and PRs named in titles and messages |
+| `same_remote` | `null`, else the same remote URL is also counted as other projects, whose sessions are not in the overview: `remote`, `others` (`project`, `sessions`), `rule` (the `[[project]]` block for the configuration that makes them one; propose it, do not write it) and `extends` (name of the definition whose block `rule` replaces, `null` for a new one) |
 
 #### `status --json`
 

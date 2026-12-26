@@ -73,3 +73,38 @@ func TestSameRemoteKeepsToTheTenant(t *testing.T) {
 		t.Errorf("SameRemote = %+v", h.SameRemote)
 	}
 }
+
+// The rule takes over nothing from the definition of another tenant's
+// project: neither its name nor its paths.
+func TestSameRemoteRuleKeepsToTheTenant(t *testing.T) {
+	const remote = "https://git.invalid/mara/kompass"
+	st := archive(t)
+	ctx := context.Background()
+	for _, s := range []model.Session{
+		{ID: "crush:c1", NativeID: "c1", Cwd: "/home/mara/work/kompass"},
+		{ID: "crush:t", NativeID: "t", Cwd: "/w/globex/kompass"},
+	} {
+		s.Harness, s.GitRoot, s.GitRemoteURL, s.StartedAt = "crush", s.Cwd, remote, t0
+		if err := st.WriteBatch(ctx, store.SourceState{Path: "/x/" + s.NativeID, Harness: "crush"}, []model.Session{s}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.SetTenant(ctx, "crush:t", "globex"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := project.NewDefinition("globex-intern", "", "", []string{"/w/globex/kompass"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := project.NewResolver([]project.Definition{d}, "/home/mara")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := collect(t, st, Options{Project: root, Resolver: res})
+	if h.SameRemote == nil {
+		t.Fatal("no hint")
+	}
+	if want := "[[project]]\nname = \"kompass\"\nmatch = [\"" + remote + "\"]\n"; h.SameRemote.Rule != want || h.SameRemote.Extends != "" {
+		t.Errorf("rule = %q, extends %q, want %q", h.SameRemote.Rule, h.SameRemote.Extends, want)
+	}
+}

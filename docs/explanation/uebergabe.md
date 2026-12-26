@@ -5,7 +5,7 @@ icon: lucide/arrow-right-left
 # Spike: Übergabe an eine andere Harness
 
 !!! note "Teilweise umgesetzt"
-    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)); `--save`, `--out` und `--harness` noch nicht. Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
+    Diese Seite ist das Ergebnis der Recherche zu [#579](https://github.com/seletz/total-recall/issues/579) (Epic [#580](https://github.com/seletz/total-recall/issues/580)), Stand 23. Dezember 2026. Umgesetzt ist seit v1.20.0 der Befehl [`total-recall handoff`](../reference/10-befehle.md#handoff) mit Markdown auf stdout und `--json` ([#584](https://github.com/seletz/total-recall/issues/584)) sowie `--save`, `--out` und `--harness` ([#585](https://github.com/seletz/total-recall/issues/585)). Beispiel und Messwerte unten stammen aus dem Prototyp des Spikes; was heute gilt, steht in der Referenz.
 
 Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Mistral Vibe weiter. Der neue Agent soll wissen, was der alte wusste: das Projekt-Gedächtnis und die Historie.
 
@@ -107,7 +107,7 @@ vibe mcp add total-recall --transport stdio --command total-recall --arg mcp
 mcp add total-recall --command total-recall --args mcp      # Zeile in ~/.config/crush/crushrc
 ```
 
-`mcp print` kennt heute nur Claude Code (`--harness claude`); das gehört ergänzt.
+`mcp print` kannte zur Zeit des Spikes nur Claude Code; seit v1.20.0 gibt es `--harness crush|opencode|vibe` ([Anleitung](../how-to/55-mcp-anbinden.md#andere-harnesses), [#587](https://github.com/seletz/total-recall/issues/587)).
 
 ## Was ohne Modell geht
 
@@ -293,7 +293,7 @@ Noch nicht angelegt, in dieser Reihenfolge.
 
 1. **`handoff`: Übersicht eines Projekts aus dem Archiv.** Erzeuger als eigenes Paket, Befehl mit Markdown auf stdout und `--json`, Obergrenze, genau ein Projekt, Pflicht zu `--tenant` bei mehreren Mandanten, zweite Schwärzung mit der Konfiguration. Ersetzt den Prototyp.
 2. **`handoff --save` und `--out`: sichere Ablage.** Datei neben dem Archiv mit Rechten 0600, Ablehnung nicht ignorierter Dateien in Git-Repositories, `--harness` nennt die Zeilen zum Einbinden. Mit echten Harnesses ausprobieren.
-3. **MCP-Tool `handoff` und Abschnitt im Skill.** Dieselbe Ausgabe über MCP; der Skill sagt, wann man es aufruft (Beginn der Arbeit in einem unbekannten Projekt) und wie man daraus eine `AGENTS.md` vorschlägt.
+3. **MCP-Tool `handoff` und Abschnitt im Skill** (umgesetzt mit [#586](https://github.com/seletz/total-recall/issues/586), [Anleitung](../how-to/55-mcp-anbinden.md#handoff)). Dieselbe Ausgabe über MCP; der Skill sagt, wann man es aufruft (Beginn der Arbeit in einem unbekannten Projekt) und wie man daraus eine `AGENTS.md` vorschlägt.
 4. **`mcp print` und Skill für Crush, OpenCode und Vibe.** `--harness` um die drei erweitern, Skill nach `~/.agents/skills` dokumentieren, Setup-Prüfung in `doctor --setup` und TUI ergänzen.
 5. **MCP-Server auf Projekt oder Mandant festlegen.** `total-recall mcp --project P` oder `--tenant T` schränkt jedes Tool ein, auch `memory`; ein anderer Filter im Aufruf ist ein Fehler, keine leere Liste.
 6. **`stats --tools --path` für Crush und OpenCode** (erledigt mit v1.19.0, [#582](https://github.com/seletz/total-recall/issues/582)). Tool-Namen ohne Groß-/Kleinschreibung vergleichen; der Crush-Adapter speichert Pfad oder Befehl wie die anderen Adapter, bestehende Events über `reindex`.

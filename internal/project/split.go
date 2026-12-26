@@ -31,9 +31,15 @@ type SplitProject struct {
 // URL. Only URLs count, a relative path as remote says nothing. Projects
 // that are all configured are kept apart on purpose and are left out.
 func (c *Catalog) Splits() []Split {
+	return c.SplitsOf(func(string) bool { return true })
+}
+
+// SplitsOf is Splits of the projects keep accepts: the others are not in
+// the result, and the rule takes nothing from their definitions.
+func (c *Catalog) SplitsOf(keep func(name string) bool) []Split {
 	byRemote := map[string]map[string][]string{}
 	for _, k := range c.keys {
-		if !strings.Contains(k.ref.Remote, "://") {
+		if !strings.Contains(k.ref.Remote, "://") || !keep(k.name) {
 			continue
 		}
 		if byRemote[k.ref.Remote] == nil {

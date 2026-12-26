@@ -24,13 +24,13 @@ type SameRemote struct {
 
 // sameRemote is what Collect knows about other projects with the remote URL
 // of the project name, nil without any. A project of another tenant only is
-// not named.
+// neither named nor part of the rule.
 func sameRemote(ctx context.Context, st *store.Store, cat *project.Catalog, name, tenant string, redact func(string) string) (*SameRemote, error) {
 	for _, split := range cat.Splits() {
 		if !slices.ContainsFunc(split.Projects, func(p project.SplitProject) bool { return p.Name == name }) {
 			continue
 		}
-		out := &SameRemote{Remote: redact(split.Remote), Rule: redact(split.Rule), Extends: redact(split.Extends)}
+		sessions := map[string]int{} // of the tenant, by other project
 		for _, p := range split.Projects {
 			if p.Name == name {
 				continue
@@ -44,17 +44,23 @@ func sameRemote(ctx context.Context, st *store.Store, cat *project.Catalog, name
 			if err != nil {
 				return nil, err
 			}
-			n := 0
 			for _, s := range all {
 				if s.ParentID == "" && owner[s.ID] == tenant {
-					n++
+					sessions[p.Name]++
 				}
 			}
-			if n > 0 {
-				out.Others = append(out.Others, Count{redact(p.Name), n})
-			}
 		}
-		if len(out.Others) > 0 {
+		// The split again, of the projects the overview may name.
+		for _, own := range cat.SplitsOf(func(n string) bool { return n == name || sessions[n] > 0 }) {
+			if own.Remote != split.Remote {
+				continue
+			}
+			out := &SameRemote{Remote: redact(own.Remote), Rule: redact(own.Rule), Extends: redact(own.Extends)}
+			for _, p := range own.Projects {
+				if p.Name != name {
+					out.Others = append(out.Others, Count{redact(p.Name), sessions[p.Name]})
+				}
+			}
 			return out, nil
 		}
 	}

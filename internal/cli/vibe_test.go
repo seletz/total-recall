@@ -240,7 +240,7 @@ func TestDoctorSetupVibe(t *testing.T) {
 		names = append(names, c.Name)
 		by[c.Name] = c
 	}
-	if got := strings.Join(names, ","); got != "config,hooks,hooks vibe,mcp,binary,backups,transcripts,data vibe,archive" {
+	if got := strings.Join(names, ","); got != "config,hooks,hooks vibe,mcp,mcp vibe,skill,binary,backups,transcripts,data vibe,archive" {
 		t.Fatalf("checks = %v", got)
 	}
 	if h := by["hooks vibe"]; !h.OK || h.Text != "~/vibe-home/hooks.toml: session_start, notification, session_end" {

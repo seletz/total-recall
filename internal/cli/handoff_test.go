@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"database/sql"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -150,9 +151,29 @@ func TestHandoffTenants(t *testing.T) {
 	if h.Tenant != "acme" || h.Sessions != own || own == 0 || h.Memory.LeftOut != "tenants" || len(h.Memory.Notes) != 0 {
 		t.Errorf("acme: %+v", h)
 	}
-	if out := e.mustRun(t, "handoff", "/w/alpha", "--tenant", "acme"); strings.Contains(out, "lighthouse") || strings.Contains(out, "Foreign") || !strings.Contains(out, "memory has no tenant") {
+	if out := e.mustRun(t, "handoff", "/w/alpha", "--tenant", "acme"); strings.Contains(out, "lighthouse") || strings.Contains(out, "Foreign") || !strings.Contains(out, "sessions of several tenants") {
 		t.Errorf("acme:\n%s", out)
 	}
+}
+
+// Before schema v18 the memory has no tenant: --tenant cannot tell which
+// is the tenant's.
+func TestHandoffTenantOldSchema(t *testing.T) {
+	t.Parallel()
+	e := memoryEnv(t)
+	db, err := sql.Open("sqlite", e.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec("UPDATE schema_version SET version = ?", store.MemoryTenantVersion-1)
+	if cerr := db.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+	r := e.run(t, "", "handoff", "/w/alpha", "--json", "--tenant", "acme")
+	if r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindDB || !strings.Contains(r.stderr, "migrate") {
+		t.Errorf("--tenant: %+v", r)
+	}
+	e.mustRun(t, "handoff", "/w/alpha", "--json")
 }
 
 // The rules of the configuration mask what was archived before they
