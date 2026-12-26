@@ -807,6 +807,8 @@ match = ["https://git.invalid/mara/wetterwarte"]
 {"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":2,"user_files":0,"index_only":1,"duplicates":0,"other_tenant":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
 ```
 
+**In der TUI** zeigt, kopiert und sichert die Ansicht [Übergabe](30-tui.md#handoff) (`h`) dieselbe Übersicht; `--out`, `--sessions`, `--max-bytes` und `--json` gibt es nur im Befehl.
+
 **Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
 
 **In der TUI** gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)). Ihre Teile stehen dort im Reiter [`5 memory`](30-tui.md#memory) (die Notizen) und in der Suche mit dem Typ `session`.

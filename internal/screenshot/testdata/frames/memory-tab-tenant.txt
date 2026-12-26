@@ -33,4 +33,4 @@
 
  1 projects, 2 files, 2 versions · tenant globex
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑/↓ move • enter open memory • T tenant • 1 search • 2 stats • 3 activity • ? help • q quit
+ ↑/↓ move • enter open memory • h handoff • T tenant • 1 search • 2 stats • 3 activity • ? help • q quit

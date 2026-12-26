@@ -85,6 +85,11 @@ type Env struct {
 	// time: the shot of the tenant review list renders against it. nil in
 	// Review itself.
 	Review *Env
+	// Mixed is a home on the demo archive whose project wetterwarte also
+	// matches the repository fahrtenbuch, so it has two tenants: the shots
+	// of the handoff view that asks for one render against it. nil in Mixed
+	// itself.
+	Mixed *Env
 	// linked is set in Linked: Reset rebuilds the archive.
 	linked bool
 	// configText is the config file as laid out; Reset writes it back.
@@ -98,6 +103,10 @@ func (e *Env) Reset() error {
 		return nil
 	}
 	if err := os.WriteFile(e.Config.Path, e.configText, 0o644); err != nil {
+		return fmt.Errorf("screenshot: %w", err)
+	}
+	// a shot may have saved a handoff next to the archive
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(e.Config.DB), "handoff")); err != nil {
 		return fmt.Errorf("screenshot: %w", err)
 	}
 	// a shot may have written a backup: keep only the one of the night
@@ -148,7 +157,7 @@ func (e *Env) Reset() error {
 			return err
 		}
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review, e.Mixed} {
 		if h != nil {
 			if err := h.Reset(); err != nil {
 				return err
@@ -240,6 +249,17 @@ func NewEnvPool(dbPath, dir string, pool demo.Pool) (*Env, error) {
 		return nil, err
 	}
 	if e.Review, err = newReviewHome(filepath.Join(dir, "home-review")); err != nil {
+		_ = e.Close()
+		return nil, err
+	}
+	const station = `match = "https://git.invalid/mara/wetterwarte"
+
+[[project]]
+name = "fahrtenbuch"
+color = "teal"
+match = "https://git.invalid/mara/fahrtenbuch"`
+	if e.Mixed, err = newConfiguredHome(filepath.Join(dir, "home-mixed"), dbPath,
+		station, `match = ["https://git.invalid/mara/wetterwarte", "https://git.invalid/mara/fahrtenbuch"]`); err != nil {
 		_ = e.Close()
 		return nil, err
 	}
@@ -806,7 +826,7 @@ func (e *Env) Close() error {
 	if e.Accounts != nil {
 		err = errors.Join(err, e.Accounts.Store.Close())
 	}
-	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review} {
+	for _, h := range []*Env{e.Central, e.PoolHost, e.Linked, e.Review, e.Mixed} {
 		if h != nil {
 			err = errors.Join(err, h.Store.Close())
 		}

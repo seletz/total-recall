@@ -20,6 +20,7 @@ import (
 
 	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
+	"github.com/seletz/total-recall/internal/tui/handoffview"
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/memview"
 	"github.com/seletz/total-recall/internal/tui/theme"
@@ -44,6 +45,9 @@ type Options struct {
 type Row struct {
 	store.MemoryProject
 	Name string
+	// Project is the name of the project alone, without what tells the
+	// rows of one project apart.
+	Project string
 	// Path is the readable place of the memory: the working directory, else
 	// the repository, else the path decoded from the harness key, with the
 	// home directory as "~". It tells apart projects of the same name.
@@ -188,7 +192,7 @@ func (m Model) load() tea.Cmd {
 			if src == project.PathUnknown {
 				path = unknownPath
 			}
-			rows = append(rows, Row{MemoryProject: p, Name: name, Path: path, PathSource: src, Account: roots[p.ID]})
+			rows = append(rows, Row{MemoryProject: p, Name: name, Project: cat.MemoryProjectName(p.ID), Path: path, PathSource: src, Account: roots[p.ID]})
 		}
 		slices.SortStableFunc(rows, func(a, b Row) int {
 			// Projects whose directory is unknown (named by their raw key)
@@ -301,6 +305,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.move(max(m.bodyRows()-1, 1))
 	case key.Matches(msg, m.keys.Open):
 		return m, m.openMarked()
+	case key.Matches(msg, m.keys.Handoff):
+		return m, m.openHandoff()
 	case key.Matches(msg, m.keys.Tenant) && len(m.tenants) > 0:
 		m.nextTenant()
 	}
@@ -339,6 +345,17 @@ func (m *Model) clamp() {
 		m.offset = m.cursor - rows + 1
 	}
 	m.offset = max(min(m.offset, max(len(m.rows)-rows, 0)), 0)
+}
+
+// openHandoff asks the app to show the handoff of the marked project, of
+// the tenant the list is filtered by.
+func (m Model) openHandoff() tea.Cmd {
+	r := m.marked()
+	if r == nil {
+		return nil
+	}
+	o := handoffview.Open{Project: r.Project, Tenant: m.tenant}
+	return func() tea.Msg { return o }
 }
 
 // openMarked asks the app to show the memory of the marked project.

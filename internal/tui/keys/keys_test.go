@@ -107,7 +107,7 @@ func TestResolve(t *testing.T) {
 		{"reserved", map[string][]string{GlobalQuit: {"ctrl+c"}}, nil, "reserved"},
 		{"conflict within a view", map[string][]string{StatsDays: {"e"}}, nil, `"e" is bound to both stats_days and stats_metric`},
 		{"conflict with a global key", map[string][]string{SearchActor: {"q"}}, nil, `"q" is bound to both global_quit and search_actor`},
-		{"global may not take a view key", map[string][]string{GlobalHelp: {"h"}}, nil, `"h" is bound to both global_help and stats_heatmap`},
+		{"global may not take a view key", map[string][]string{GlobalHelp: {"h"}}, nil, `"h" is bound to both global_help and session_handoff`},
 		{"same key twice in one action", map[string][]string{StatsDays: {"x", "x"}}, nil, `stats_days: "x" listed twice`},
 		{"different views may share a key", map[string][]string{StatsDays: {"c"}}, map[string][]string{StatsDays: {"c"}, ActivityCurrent: {"c"}}, ""},
 		{"swap within a view", map[string][]string{StatsDays: {"w"}, StatsWeeks: {"d"}}, map[string][]string{StatsDays: {"w"}, StatsWeeks: {"d"}}, ""},

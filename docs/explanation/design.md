@@ -218,7 +218,7 @@ internal/config/tomledit  TOML-Datei zeilenweise ändern, Kommentare bleiben: Se
 internal/logfile          Log-Datei der Hooks und Befehle: Logger mit Rotation, ERROR-Zeilen lesen (status, TUI)
 internal/serve            lesende Web-API `serve` (#521, #525): Unix-Socket 0600, /v1/health, Fehlervertrag {"error":{"kind","message"}}; Poll/Reopen je Anfrage für Wartung und Migration
 internal/ops              Verdrahtung der schreibenden Abläufe für CLI und TUI: Store mit Wartungs-Lock öffnen, ingest.Deps, Adapter, Wartungsoptionen, Hook-Block, Formatierung der Zusammenfassungen
-internal/tui              TUI: App-Shell, Keymap, Maus; Views search, session, memtab, memview, stats, activity, configview (Status, Settings, Projects, Actions, Setup) sowie chart, theme, window, zone, tuitest in Unterpaketen
+internal/tui              TUI: App-Shell, Keymap, Maus; Views search, session, memtab, memview, handoffview, stats, activity, configview (Status, Settings, Projects, Actions, Setup) sowie chart, theme, window, zone, tuitest in Unterpaketen
 internal/tui/keys         Katalog der Tasten-Aktionen (Name, Kontext, Default, Hilfetext), Validierung von [keys]
 internal/version          Version via ldflags
 ```

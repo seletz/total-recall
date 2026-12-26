@@ -355,7 +355,7 @@ Overview of earlier agent sessions in this project, made by total-recall from it
 - **Größe:** Das Markdown passt mit höchstens 16 KiB in ein Ergebnis, es gibt keine Seiten. Mit `json: true` kommen dieselben Teile als JSON. Ist es größer als 32 KiB, fehlen Einträge von `commands`, `files`, `refs` und `branches` und die Enden langer Texte; der zweite Inhalt sagt mit `"truncated":true`, was fehlt. Ungekürzt gibt es das JSON mit der CLI.
 - **Nachlesen:** Die Befehle am Ende der Übersicht (`show`, `search`) sind die Tools gleichen Namens.
 
-Der Skill beschreibt, wann der Agent `handoff` aufruft und wie er daraus eine `AGENTS.md` vorschlägt; die Anleitung dazu: [Projekt übergeben](57-projekt-uebergeben.md). In der TUI gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)).
+Der Skill beschreibt, wann der Agent `handoff` aufruft und wie er daraus eine `AGENTS.md` vorschlägt; die Anleitung dazu: [Projekt übergeben](57-projekt-uebergeben.md). In der TUI zeigt dieselbe Übersicht die Ansicht [Übergabe](../reference/30-tui.md#handoff) (`h`).
 
 ## Seiten statt Kürzung { #seiten }
 

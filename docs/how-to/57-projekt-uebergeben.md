@@ -62,13 +62,28 @@ Ein Projekt lief bisher in Claude Code und geht in Crush, OpenCode oder Vibe wei
 
 Ist der [MCP-Server](55-mcp-anbinden.md) eingetragen, entfallen die Schritte 1 bis 3: Der neue Agent ruft das Tool [`handoff`](55-mcp-anbinden.md#handoff) auf. Der [Skill](50-agenten-anbinden.md) sagt ihm, dass er das zu Beginn in einem unbekannten Projekt tun soll; ohne Skill genügt der Satz „Hol dir mit `handoff` die Übergabe dieses Projekts.“ Du siehst die Übersicht dann nicht vorher.
 
-## `AGENTS.md` vorschlagen lassen
+## `AGENTS.md` vorschlagen lassen { #agents-md }
 
 Die Übersicht ist eine Momentaufnahme. Was dauerhaft gilt, gehört in die `AGENTS.md` des Projekts, und die schreibt der Agent, nicht total-recall:
 
 > Schlag mir aus der Übergabe eine `AGENTS.md` vor: nur, was dauerhaft gilt, jeden Punkt am Repository geprüft, keine Zitate. Zeig sie mir, bevor du sie schreibst.
 
 Mit dem Skill kennt der Agent dieses Vorgehen: Regeln aus dem Gedächtnis, Befehle zum Bauen und Testen, Konventionen und Fallstricke; keine offenen Punkte, Session-IDs, Namen oder Geheimnisse. Die Übersicht selbst kommt nie ins Repository.
+
+## In der TUI
+
+`h` in einer Session oder im Reiter [`5 memory`](../reference/30-tui.md#memory) öffnet die Übersicht des Projekts: lesen, mit `c` kopieren, mit `s` sichern wie `--save`. `C` wählt die Ziel-Harness, `T` den Mandanten, `u` nimmt Notizen über die Person mit. Alles geht auch mit der Maus; `--out`, `--sessions`, `--max-bytes` und `--json` gibt es nur im Befehl. Referenz: [Übergabe in der TUI](../reference/30-tui.md#handoff).
+
+![Die Übersicht in der TUI](../assets/screenshots/handoff.png)
+
+*Die Übersicht in der TUI*
+
+## Je Harness
+
+- [Claude Code](58-uebergabe-claude-code.md)
+- [Crush](58-uebergabe-crush.md)
+- [OpenCode](58-uebergabe-opencode.md)
+- [Mistral Vibe](58-uebergabe-vibe.md)
 
 ## Sonderfälle
 
@@ -77,5 +92,3 @@ Mit dem Skill kennt der Agent dieses Vorgehen: Regeln aus dem Gedächtnis, Befeh
 **Zweiter Klon?** Nennt der Kopf `Same remote, not part of this overview`, liegen Sessions desselben Repositories unter einem anderen Projekt. Die Regel darunter gehört in die [Konfiguration](67-projekte-definieren.md); danach enthält die Übersicht beide ([Beispiel](../reference/10-befehle.md#handoff)).
 
 **Zu groß oder zu klein?** `--max-bytes` setzt die Grenze, `--sessions` die Zahl der Sessions. Was fehlt, ist gezählt und mit dem Befehl genannt, der es zeigt.
-
-In der TUI gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)); das Gedächtnis eines Projekts zeigt dort der Reiter [`5 memory`](../reference/30-tui.md#memory).

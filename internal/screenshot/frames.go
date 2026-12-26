@@ -64,6 +64,9 @@ type Shot struct {
 	// Review renders against the home with a subagent and a session
 	// without a start time on the review list (Env.Review).
 	Review bool
+	// Mixed renders against the home whose project wetterwarte also takes
+	// the sessions of another tenant (Env.Mixed).
+	Mixed bool
 	// Caption describes the shot for the docs.
 	Caption string
 }
@@ -157,6 +160,54 @@ var Shots = []Shot{
 		Keys: []string{"j", "j", "enter"}, Caption: "Der Memory-Viewer aus dem Reiter: der Kopf nennt das Projekt, esc führt zurück in die Projektliste"},
 	{Name: "memory-tab-account", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
 		Keys: []string{"j", "j", "j", "enter"}, Caption: "Das Gedächtnis von kompass im projects-Ordner des zweiten Kontos arbeit: eigene Dateien, der Kopf nennt das Konto in Klammern"},
+	{Name: "handoff", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h"},
+		Caption: "Übergabe eines Projekts (h im Reiter memory oder in einer Session): die Übersicht wie von total-recall handoff, darüber Mandant, Notizen über die Person, Ziel-Harness und Größe"},
+	{Name: "handoff-session", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.CrushQuery, Now: searchNow,
+		Keys:    []string{"enter", "h"},
+		Caption: "Dieselbe Ansicht aus einer Session heraus (h): der Kopf zeigt den Weg, esc führt zurück in die Session"},
+	{Name: "handoff-end", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "G"},
+		Caption: "Ende der Übersicht (G): Dateien, Befehle, Branches und wie der Agent weiterliest"},
+	{Name: "handoff-user", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "u"},
+		Caption: "Mit u (oder Klick auf notes about you) kommen Gedächtnis-Dateien vom Typ user mit"},
+	{Name: "handoff-copied", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "c"},
+		Caption: "c kopiert die Übersicht in die Zwischenablage"},
+	{Name: "handoff-saved", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "s"},
+		Caption: "s sichert die Übersicht neben dem Archiv, wie handoff --save; darunter steht der Pfad"},
+	{Name: "handoff-crush", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "s"},
+		Caption: "Ziel Crush (C oder Klick auf harness) nach dem Sichern: die Zeilen zum Einbinden, w kopiert sie mit vollem Pfad"},
+	{Name: "handoff-opencode", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "C", "s"},
+		Caption: "Ziel OpenCode (C oder Klick auf harness) nach dem Sichern: die Zeilen zum Einbinden, w kopiert sie mit vollem Pfad"},
+	{Name: "handoff-vibe", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "C", "C", "s"},
+		Caption: "Ziel Vibe (C oder Klick auf harness) nach dem Sichern: die Zeilen zum Einbinden, w kopiert sie mit vollem Pfad"},
+	{Name: "handoff-claude", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "C", "C", "C", "s"},
+		Caption: "Ziel Claude Code (C oder Klick auf harness) nach dem Sichern: die Zeilen zum Einbinden, w kopiert sie mit vollem Pfad"},
+	{Name: "handoff-harness-unsaved", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C"},
+		Caption: "Ziel gewählt, noch nicht gesichert: die Zeilen folgen erst nach s"},
+	{Name: "handoff-lines-copied", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "s", "w"},
+		Caption: "w kopiert die Zeilen der gewählten Harness"},
+	{Name: "handoff-tenants", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow, Mixed: true,
+		Keys:    []string{"click:wetterwarte", "h"},
+		Caption: "Ein Projekt mit mehreren Mandanten: ohne Wahl gibt es keine Übersicht"},
+	{Name: "handoff-tenant", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow, Mixed: true,
+		Keys:    []string{"click:wetterwarte", "h", "T"},
+		Caption: "T (oder Klick auf tenant) wählt einen Mandanten: nur seine Sessions, das Gedächtnis bleibt weg"},
+	{Name: "handoff-help", Width: Width, Height: Height, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "?"},
+		Caption: "Hilfe der Übergabe (?)"},
+	{Name: "handoff-narrow", Width: CompactWidth, Height: CompactHeight, Start: tui.ViewMemory, Now: searchNow,
+		Keys:    []string{"click:wetterwarte", "h", "C", "s"},
+		Caption: "Die Übergabe bei 80×24, gesichert und mit Ziel Crush"},
 	{Name: "session-memory", Width: Width, Height: Height, Start: tui.ViewSearch, Query: demo.Query, Now: searchNow,
 		Keys: []string{"enter", "M"}, Caption: "Taste M im Session-Detail: das Gedächtnis des Projekts der Session, esc führt zurück in die Session"},
 	{Name: "search-attachment", Width: Width, Height: Height, Start: tui.ViewSearch, Query: "image", Now: searchNow,
@@ -374,6 +425,8 @@ func options(s Shot, env *Env) (tui.Options, error) {
 		env = env.Linked
 	case s.Review && env != nil:
 		env = env.Review
+	case s.Mixed && env != nil:
+		env = env.Mixed
 	}
 	if env == nil || env.Store == nil {
 		return tui.Options{}, fmt.Errorf("shot %s: no archive", s.Name)

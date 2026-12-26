@@ -33,4 +33,4 @@
 
  7 projects, 11 files, 18 versions (1 without files)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑/↓ move • enter open memory • T tenant • 1 search • 2 stats • 3 activity • ? help • q quit
+ ↑/↓ move • enter open memory • h handoff • T tenant • 1 search • 2 stats • 3 activity • ? help • q quit

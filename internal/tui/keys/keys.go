@@ -35,6 +35,7 @@ const (
 	Activity Context = "activity"
 	Day      Context = "day"
 	Config   Context = "config"
+	Handoff  Context = "handoff"
 )
 
 // Action is one key-bound action.
@@ -102,6 +103,7 @@ const (
 	SessionCopy     = "session_copy"
 	SessionAttach   = "session_attach"
 	SessionMemory   = "session_memory"
+	SessionHandoff  = "session_handoff"
 
 	MemoryUp       = "memory_up"
 	MemoryDown     = "memory_down"
@@ -112,6 +114,20 @@ const (
 	MemoryBase     = "memory_base"
 	MemoryTimeline = "memory_timeline"
 	MemoryTenant   = "memory_tenant"
+	MemoryHandoff  = "memory_handoff"
+
+	HandoffUp       = "handoff_up"
+	HandoffDown     = "handoff_down"
+	HandoffPageUp   = "handoff_page_up"
+	HandoffPageDown = "handoff_page_down"
+	HandoffTop      = "handoff_top"
+	HandoffBottom   = "handoff_bottom"
+	HandoffCopy     = "handoff_copy"
+	HandoffSave     = "handoff_save"
+	HandoffHarness  = "handoff_harness"
+	HandoffLines    = "handoff_lines"
+	HandoffTenant   = "handoff_tenant"
+	HandoffUser     = "handoff_user"
 
 	AttachPrev     = "attach_prev"
 	AttachNext     = "attach_next"
@@ -237,6 +253,7 @@ var Actions = []Action{
 	{SessionCopy, Session, []string{"y"}, "copy id"},
 	{SessionAttach, Session, []string{"v"}, "view attachments"},
 	{SessionMemory, Session, []string{"M"}, "memory"},
+	{SessionHandoff, Session, []string{"h"}, "handoff"},
 
 	{MemoryUp, Memory, []string{"up", "k"}, "up"},
 	{MemoryDown, Memory, []string{"down", "j"}, "down"},
@@ -247,6 +264,7 @@ var Actions = []Action{
 	{MemoryBase, Memory, []string{"c"}, "compare"},
 	{MemoryTimeline, Memory, []string{"t"}, "timeline"},
 	{MemoryTenant, Memory, []string{"T"}, "tenant (list)"},
+	{MemoryHandoff, Memory, []string{"h"}, "handoff (list)"},
 
 	{AttachPrev, Attach, []string{"left", "p"}, "previous attachment"},
 	{AttachNext, Attach, []string{"right", "n"}, "next attachment"},
@@ -318,6 +336,19 @@ var Actions = []Action{
 	{ConfigMoveUp, Config, []string{"K"}, "move up"},
 	{ConfigMoveDn, Config, []string{"J"}, "move down"},
 	{ConfigPattern, Config, []string{"m"}, "add as pattern"},
+
+	{HandoffUp, Handoff, []string{"up", "k"}, "up"},
+	{HandoffDown, Handoff, []string{"down", "j"}, "down"},
+	{HandoffPageUp, Handoff, []string{"b", "pgup"}, "page up"},
+	{HandoffPageDown, Handoff, []string{"f", "pgdown", "space"}, "page down"},
+	{HandoffTop, Handoff, []string{"g", "home"}, "top"},
+	{HandoffBottom, Handoff, []string{"G", "end"}, "bottom"},
+	{HandoffCopy, Handoff, []string{"c", "y"}, "copy"},
+	{HandoffSave, Handoff, []string{"s"}, "save"},
+	{HandoffHarness, Handoff, []string{"C"}, "harness"},
+	{HandoffLines, Handoff, []string{"w"}, "copy lines"},
+	{HandoffTenant, Handoff, []string{"T"}, "tenant"},
+	{HandoffUser, Handoff, []string{"u"}, "notes about you"},
 }
 
 // ForceQuit is the fixed binding that quits in every state, even while a
@@ -325,7 +356,7 @@ var Actions = []Action{
 var ForceQuit = key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp(Display("ctrl+c"), "quit"))
 
 // Contexts lists the contexts in catalogue order.
-var Contexts = []Context{Global, Search, Session, Memory, Attach, Stats, Activity, Day, Config}
+var Contexts = []Context{Global, Search, Session, Memory, Attach, Stats, Activity, Day, Config, Handoff}
 
 // ByContext groups the catalogue by context, keeping the order.
 func ByContext() map[Context][]Action {

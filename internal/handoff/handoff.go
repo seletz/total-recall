@@ -66,6 +66,26 @@ var (
 	ErrBudget = errors.New("the size limit is too small")
 )
 
+// TenantsError is ErrTenants with what there is to choose from.
+type TenantsError struct {
+	// Project is the name of the project, Names its tenants, sorted.
+	Project string
+	Names   []string
+	// Without counts the sessions without a tenant, which no choice keeps.
+	Without int
+}
+
+func (e *TenantsError) Error() string {
+	list := strings.Join(e.Names, ", ")
+	if e.Without > 0 {
+		list += fmt.Sprintf(" (and %d without a tenant)", e.Without)
+	}
+	return fmt.Sprintf("project %q: %v: %s", e.Project, ErrTenants, list)
+}
+
+// Is matches ErrTenants.
+func (e *TenantsError) Is(target error) bool { return target == ErrTenants }
+
 // Handoff is the overview of a project. Its texts are redacted and
 // uncut; only Markdown shortens.
 type Handoff struct {
@@ -190,7 +210,11 @@ func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) 
 	}
 	owner, mixed, err := tenants(all, o.Tenant)
 	if err != nil {
-		return nil, fmt.Errorf("project %q: %w", name, err)
+		var te *TenantsError
+		if errors.As(err, &te) {
+			te.Project = name
+		}
+		return nil, err
 	}
 	if o.Tenant != "" {
 		all = slices.DeleteFunc(all, func(s store.SessionInfo) bool { return owner[s.ID] != o.Tenant })
@@ -351,11 +375,7 @@ func tenants(all []store.SessionInfo, choice string) (map[string]string, bool, e
 	}
 	none := per[""]
 	delete(per, "")
-	list := strings.Join(slices.Sorted(maps.Keys(per)), ", ")
-	if none > 0 {
-		list += fmt.Sprintf(" (and %d without a tenant)", none)
-	}
-	return nil, true, fmt.Errorf("%w: %s", ErrTenants, list)
+	return nil, true, &TenantsError{Names: slices.Sorted(maps.Keys(per)), Without: none}
 }
 
 // readSessions fills what the latest sessions and their subagents say.
