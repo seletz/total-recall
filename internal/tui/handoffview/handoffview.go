@@ -91,7 +91,9 @@ type Model struct {
 	project, tenant string
 	// choices are the tenants of a project that has several.
 	choices []string
-	user    bool
+	// user includes the notes about the user; like harness it stays as
+	// chosen while the app runs.
+	user bool
 	// harness is the target whose lines are shown, "" for none.
 	harness string
 
@@ -215,7 +217,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.render()
 	case Open:
 		m.project, m.tenant = msg.Project, msg.Tenant
-		m.choices, m.user, m.note, m.bad, m.scroll = nil, false, "", false, 0
+		m.choices, m.note, m.bad, m.scroll = nil, "", false, 0
 		m.fail(nil)
 		return m.load()
 	case loadedMsg:
