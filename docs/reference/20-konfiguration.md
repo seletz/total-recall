@@ -121,7 +121,7 @@ resolve = true
 # color = "blue"                 # optional: blue, orange, green, red, purple, teal oder "#rrggbb"
 # match = ["https://github.com/mara/kompass*", "~/src/kompass-*"]   # Glob oder Liste auf Git-Root (auch mit ~), Remote-URL, abgeleiteten Namen
 
-# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]   # temporäre Verzeichnisse: keine Projekte, [] = aus
+# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]   # temporäre Verzeichnisse: keine Projekte, [] = aus; unter macOS dazu die scratch-workspaces von Claude Desktop
 
 # account_registry = "~/.logins/registry.json"   # optional: Namen und Gruppen aus einer JSON-Registry der Logins (nur lesen)
 
@@ -503,7 +503,7 @@ Pfadpräfixe der temporären Verzeichnisse. Eine Session, deren Git-Root bzw. Ar
 - Eine Session, die ein Agent in einer eigenen Harness gestartet hat (kein Subagent), hat im Archiv keine Eltern-Session und bleibt ohne Projekt.
 - Die Regel wirkt beim **Lesen**, nichts wird gespeichert: Sie gilt sofort auch für alle alten Sessions, ein `reindex` ist nicht nötig, und `temp_dirs = []` stellt den alten Zustand wieder her. Mandanten ändern sich dadurch nicht: Die [`[[tenant]]`](#tenant)-Regeln prüfen Pfad, Remote-URL und den Namen aus `[[project]]` wie bisher.
 
-Default: `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders` und `$TMPDIR`, wenn es keines davon ist. Ein eigener Wert ersetzt die Liste; `~` und `$VAR` werden aufgelöst. Wie viele Sessions betroffen sind, sagen [`doctor`](10-befehle.md#doctor) und [`config projects`](10-befehle.md#config-projects).
+Default: `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders`, unter macOS die Arbeitsbereiche von Claude Desktop/Cowork (`~/Library/Application Support/Claude/scratch-workspaces`) und `$TMPDIR`, wenn es keines davon ist. Ein eigener Wert ersetzt die Liste; `~` und `$VAR` werden aufgelöst. Wie viele Sessions betroffen sind, sagen [`doctor`](10-befehle.md#doctor) und [`config projects`](10-befehle.md#config-projects).
 
 ```toml
 temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "~/scratch"]

@@ -449,3 +449,35 @@ func TestMCPTenantLockOldSchema(t *testing.T) {
 		t.Errorf("project lock: %+v", r)
 	}
 }
+
+// mcp print refuses a lock the server would refuse to start with (#630).
+func TestMCPPrintChecksLock(t *testing.T) {
+	t.Parallel()
+	e := scopeEnv(t)
+	tests := []struct {
+		name string
+		args []string
+		err  string // "" prints the entry
+	}{
+		{name: "project", args: []string{"--project", "kompass"}},
+		{name: "configured tenant without sessions", args: []string{"--tenant", "hooli"}},
+		{name: "unknown project", args: []string{"--project", "nirgendwo"}, err: `"nirgendwo"`},
+		{name: "unknown tenant", args: []string{"--tenant", "privat"}, err: `unknown tenant "privat"`},
+		{name: "project without the tenant", args: []string{"--project", "wetterwarte", "--tenant", "acme"}, err: `has no session of tenant "acme"`},
+		{name: "command line too", args: []string{"--command", "--tenant", "privat"}, err: `unknown tenant "privat"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := e.run(t, "", append([]string{"mcp", "print"}, tt.args...)...)
+			if tt.err == "" {
+				if r.code != 0 || !strings.Contains(r.stdout, tt.args[len(tt.args)-1]) {
+					t.Errorf("result = %+v", r)
+				}
+				return
+			}
+			if r.code == 0 || r.stdout != "" || !strings.Contains(r.stderr, tt.err) {
+				t.Errorf("result = %+v", r)
+			}
+		})
+	}
+}

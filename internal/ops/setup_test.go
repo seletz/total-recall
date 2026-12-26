@@ -3,6 +3,7 @@ package ops
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,8 +36,13 @@ projects_dir = "` + filepath.Join(home, ".claude", "projects") + `"
 		Config: cfg, Home: home, Version: "1.2.3", ProjectDir: filepath.Join(home, "proj"),
 		// No CLAUDE_CONFIG_DIR, whatever the shell running the tests has
 		// set (#519); TestSetupChecksClaudeConfigDir sets it.
-		Getenv:     func(string) string { return "" },
-		LookPath:   func(string) (string, error) { return bin, nil },
+		Getenv: func(string) string { return "" },
+		LookPath: func(file string) (string, error) {
+			if file != "total-recall" {
+				return "", exec.ErrNotFound
+			}
+			return bin, nil
+		},
 		Executable: func() (string, error) { return bin, nil },
 		VersionOf:  func(string) (string, error) { return "1.2.3", nil },
 	}, home
@@ -74,14 +80,14 @@ func TestSetupChecksNothingInstalled(t *testing.T) {
 	for i, c := range cs {
 		names[i] = c.Name
 	}
-	if strings.Join(names, ",") != "config,hooks,mcp,binary,backups,transcripts,archive" {
+	if strings.Join(names, ",") != "config,hooks,mcp,skill,binary,backups,transcripts,archive" {
 		t.Fatalf("checks = %v", names)
 	}
 	m := byName(cs)
 	if !m["config"].OK || !strings.Contains(m["config"].Text, "loaded") {
 		t.Errorf("config = %+v", m["config"])
 	}
-	for _, n := range []string{"hooks", "mcp", "binary", "backups", "transcripts", "archive"} {
+	for _, n := range []string{"hooks", "binary", "backups", "transcripts", "archive"} {
 		if m[n].OK {
 			t.Errorf("%s is ok on an empty home: %+v", n, m[n])
 		}
@@ -149,7 +155,7 @@ func TestSetupChecksClaudeConfigDir(t *testing.T) {
 	if c := m["hooks"]; c.OK || !strings.Contains(c.Text, "~/account-b/settings.json not found") {
 		t.Errorf("hooks without the account's settings = %+v", c)
 	}
-	if c := m["mcp"]; c.OK {
+	if c := m["mcp"]; !c.Warn {
 		t.Errorf("mcp without the account's .claude.json = %+v", c)
 	}
 	write(t, filepath.Join(dir, "settings.json"), allHooks)
@@ -158,7 +164,7 @@ func TestSetupChecksClaudeConfigDir(t *testing.T) {
 	if c := m["hooks"]; !c.OK || c.Text != "~/account-b/settings.json: SessionStart, Stop, SubagentStop, SessionEnd" {
 		t.Errorf("hooks = %+v", c)
 	}
-	if c := m["mcp"]; !c.OK {
+	if c := m["mcp"]; !c.OK || !strings.HasPrefix(c.Text, "~/account-b/.claude.json: total-recall mcp") {
 		t.Errorf("mcp = %+v", c)
 	}
 }

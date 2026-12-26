@@ -2379,7 +2379,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode), bei Vibe `hooks vibe` (die Hooks für `session_start`, `notification` und `session_end` in `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`; je weiterem Eintrag in `homes` eine Zeile `hooks vibe 2` usw., mit `!`, wenn sie fehlen) und `data vibe` (die Zahl der Sessions und Subagenten). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`; optional, ohne ihn ein Hinweis mit `!` bzw. `warn`), `skill` (liegt der [Skill](../how-to/50-agenten-anbinden.md#als-skill-installieren) in `~/.claude/skills` bzw. `$CLAUDE_CONFIG_DIR/skills`; optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode), bei Vibe `hooks vibe` (die Hooks für `session_start`, `notification` und `session_end` in `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`; je weiterem Eintrag in `homes` eine Zeile `hooks vibe 2` usw., mit `!`, wenn sie fehlen) und `data vibe` (die Zahl der Sessions und Subagenten). Ebenso bekommt jede eingeschaltete Harness nach den `mcp`-Zeilen ihre eigene Zeile `skill crush`, `skill opencode` bzw. `skill vibe`. Ist das Programm `crush`, `opencode` oder `vibe` auf `PATH`, die Harness aber nicht eingeschaltet, steht nach `hooks` eine Zeile mit ihrem Namen als Hinweis, mit dem Befehl zum Einschalten (`total-recall config set harness.vibe.enabled true`). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {
@@ -2398,7 +2398,9 @@ CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
+skill crush  warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      warn   ~/Documents/total-recall exists, no backup yet (actions: backup)
 transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2413,7 +2415,9 @@ CHECK            STATE  TEXT
 config           ok     ~/.config/total-recall/config.toml loaded
 hooks            fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 plugin opencode  fail   ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
-mcp              fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp              warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill            warn   not found (optional); c copies the commands to install it
+skill opencode   warn   not found (optional); c copies the commands to install it
 binary           fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups          fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts      fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2430,7 +2434,9 @@ CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks vibe   fail   ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
+skill vibe   warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts  ok     ~/.claude/projects
@@ -2444,7 +2450,8 @@ Mit eingeschaltetem [Cowork](20-konfiguration.md#harness-cowork) gibt es nur die
 CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2470,7 +2477,7 @@ no unknown record types, content blocks or missing fields
 
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf der Zeile `skill` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren)); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf den Zeilen `skill …` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren), auf der Zeile einer nicht eingeschalteten Harness den `config set`-Befehl); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -2479,6 +2486,10 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 ![Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt](../assets/screenshots/config-setup-mcp.png)
 
 *Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt*
+
+![Config, Seite setup: Vibe ist installiert, aber nicht eingeschaltet; die Zeile vibe nennt das, darunter der Befehl zum Einschalten](../assets/screenshots/config-setup-not-enabled.png)
+
+*Vibe ist installiert, aber nicht eingeschaltet: Die Zeile `vibe` ist markiert, darunter der Befehl, den ++c++ kopiert. Dasselbe gilt für Crush und OpenCode*
 
 ![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
 
@@ -2544,7 +2555,7 @@ Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist e
 | `--harness NAME` | `claude` (Default), `crush`, `opencode` oder `vibe`: JSON für `.mcp.json`, `crush.json` bzw. `opencode.json`, für Vibe TOML für `config.toml` |
 | `--binary BEFEHL` | Befehl im Eintrag, Default `total-recall` |
 | `--command` | statt des Eintrags die Zeile, die ihn einträgt: `claude mcp add --scope user total-recall -- BEFEHL mcp`, `opencode mcp add …`, `vibe mcp add …`, für Crush die Zeile `mcp add …` der `crushrc` |
-| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server; `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
+| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server. Beide werden wie beim Start des Servers gegen Konfiguration und Archiv geprüft: Ein unbekannter Name ist ein Fehler, und nichts wird ausgegeben (ohne Archiv entfällt die Prüfung); `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
 
 Ausgaben je Harness und die Setup-Prüfung samt TUI: [Crush, OpenCode und Mistral Vibe](../how-to/55-mcp-anbinden.md#andere-harnesses). `mcp print` schreibt nichts in die Einstellungen einer Harness.
 

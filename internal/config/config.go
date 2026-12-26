@@ -833,10 +833,14 @@ func formatList(l []string) string {
 	return "[" + strings.Join(q, ", ") + "]"
 }
 
-// defaultTempDirs are the temp directories of the system: the usual ones
-// and $TMPDIR when it is none of them.
-func defaultTempDirs(getenv func(string) string) []string {
+// defaultTempDirs are the temp directories of the system: the usual ones,
+// on macOS the scratch workspaces of Claude Desktop (Cowork) and $TMPDIR
+// when it is none of them.
+func defaultTempDirs(goos, home string, getenv func(string) string) []string {
 	dirs := []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}
+	if goos == "darwin" {
+		dirs = append(dirs, filepath.Join(home, "Library", "Application Support", "Claude", "scratch-workspaces"))
+	}
 	t := getenv("TMPDIR")
 	if t == "" {
 		return dirs
@@ -862,7 +866,7 @@ func defaults(goos, home string, getenv func(string) string) *Config {
 		}
 		c.DB = filepath.Join(data, "total-recall", "archive.db")
 	}
-	c.TempDirs = defaultTempDirs(getenv)
+	c.TempDirs = defaultTempDirs(goos, home, getenv)
 	c.Backup = Backup{Dir: filepath.Join(home, "Documents", "total-recall"), KeepDaily: 7, MinInterval: Duration{24 * time.Hour}}
 	c.Redact = Redact{Enabled: true, ExtraPatterns: []string{}, Allow: []string{}}
 	c.Ingest = Ingest{ToolResultMaxBytes: 4096, RawMaxBytes: DefaultRawMaxBytes, StoreRaw: true, StoreBlobs: true, StoreMemory: true, StoreFileHistory: true}

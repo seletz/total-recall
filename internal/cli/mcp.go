@@ -287,10 +287,11 @@ Register it with a harness: total-recall mcp print --harness NAME --command`,
 		Short: "Print the MCP server entry for a harness",
 		Long: `Print the entry that registers the server with a harness: for Claude Code
 the mcpServers block of a .mcp.json, for Crush the "mcp" block of
-crush.json, for OpenCode the "mcp.servers" block of opencode.json, for Vibe
+crush.json, for OpenCode (2) the "mcp.servers" block of opencode.json, for Vibe
 the [[mcp_servers]] table of config.toml. --command prints the line that
 registers it instead: the harness's "mcp add" command, for Crush a line of
-crushrc. With --project or --tenant the entry starts a locked server, and
+crushrc. With --project or --tenant the entry starts a locked server; a name
+the server would refuse to start with is an error here already, and
 --command registers it for the current project only; "vibe mcp add" cannot
 do that, so Vibe takes the block in .vibe/config.toml. Nothing is written.`,
 		Args: usageArgs(cobra.NoArgs),
@@ -301,6 +302,13 @@ do that, so Vibe takes the block in .vibe/config.toml. Nothing is written.`,
 			lock, err := newMCPLock(cmd, lockProject, lockTenant)
 			if err != nil {
 				return err
+			}
+			// The entry must start: refuse what the server would.
+			if lock != nil {
+				e.lock = lock
+				if err := e.checkLockStart(cmd.Context()); err != nil {
+					return err
+				}
 			}
 			text := ops.MCPBlock
 			if asCommand {

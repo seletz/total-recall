@@ -54,6 +54,9 @@ type App struct {
 	// file-provider (iCloud Drive) domain. Default: hasFileProviderDomain
 	// (macOS only).
 	FileProvider func(path string) bool
+	// LookPath finds a program on PATH for the setup checks; default
+	// exec.LookPath.
+	LookPath func(file string) (string, error)
 }
 
 func (a *App) defaults() {

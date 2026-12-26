@@ -22,6 +22,30 @@ const (
 	harnessData
 )
 
+// notEnabledChecks are the lines of the harnesses that are installed (their
+// program is on PATH) but not enabled, so that their sessions are not
+// archived: a warning, as using them with total-recall is optional.
+func notEnabledChecks(opts SetupEnv) []Check {
+	h := opts.Config.Harness
+	var out []Check
+	for _, x := range []struct {
+		name    string
+		enabled bool
+	}{{"crush", h.Crush.Enabled}, {"opencode", h.OpenCode.Enabled}, {"vibe", h.Vibe.Enabled}} {
+		if x.enabled {
+			continue
+		}
+		if _, err := opts.LookPath(x.name); err != nil {
+			continue
+		}
+		cmd := "total-recall config set harness." + x.name + ".enabled true"
+		out = append(out, Check{Name: x.name, OK: true, Warn: true,
+			Text:    x.name + " is installed, but harness." + x.name + ".enabled is false (optional); c copies the config set command",
+			Command: cmd, CommandName: "config set command", Block: cmd, BlockTitle: "enable " + x.name})
+	}
+	return out
+}
+
 // setupHarnessChecks returns the setup lines of every enabled harness
 // besides Claude Code (#454): whether it calls total-recall, and whether its
 // data is where the configuration says. Each harness adds its lines here;

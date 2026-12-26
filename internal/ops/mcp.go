@@ -355,10 +355,13 @@ func claudeMCPCheck(opts SetupEnv) Check {
 		files = append(files, mcpFile{filepath.Join(opts.ProjectDir, ".mcp.json"), claudeMCPEntries})
 	}
 	c := mcpCheck("mcp", "claude", "claude mcp add command", "Claude Code", ".mcp.json", files, opts)
-	// Unchanged since #219: unlike the other harnesses, a missing entry
-	// is not ok.
+	return optionalMCP(c, "Claude Code")
+}
+
+// optionalMCP makes a line without an entry a warning: MCP is optional.
+func optionalMCP(c Check, product string) Check {
 	if !c.OK {
-		c.Text = "not registered with Claude Code (optional); c copies the claude mcp add command"
+		c.OK, c.Warn, c.Text = true, true, "not registered with "+product+" (optional); c copies the "+c.CommandName
 	}
 	return c
 }
@@ -381,17 +384,13 @@ func mcpCheck(name, harness, commandName, product, blockFile string, files []mcp
 }
 
 // harnessMCPChecks are the lines "mcp <harness>" of the enabled harnesses
-// besides Claude Code. MCP is optional: without an entry the line is a
-// warning.
+// besides Claude Code.
 func harnessMCPChecks(opts SetupEnv) []Check {
 	cfg := opts.Config
 	var out []Check
 	add := func(harness, commandName, product, blockFile string, files []mcpFile) {
 		c := mcpCheck("mcp "+harness, harness, commandName, product, tildeHome(blockFile, opts.Home), files, opts)
-		if !c.OK {
-			c.OK, c.Warn, c.Text = true, true, "not registered with "+product+" (optional); c copies the "+commandName
-		}
-		out = append(out, c)
+		out = append(out, optionalMCP(c, product))
 	}
 	project := func(read func([]byte) []mcpEntry, names ...string) []mcpFile {
 		var files []mcpFile
@@ -436,11 +435,10 @@ func harnessMCPChecks(opts SetupEnv) []Check {
 	return out
 }
 
-// skillChecks is the line "skill": for each enabled harness of Crush,
-// OpenCode and Vibe whether it finds the total-recall skill in one of the
-// user directories its documentation names. Only the presence of the file
-// counts, and the skill is optional: a harness without it makes the line a
-// warning.
+// skillChecks are the lines "skill" (Claude Code) and "skill <harness>" of
+// the enabled harnesses: whether each finds the total-recall skill in one of
+// the user directories its documentation names. Only the presence of the
+// file counts, and the skill is optional: without it the line is a warning.
 func skillChecks(opts SetupEnv) []Check {
 	h := opts.Config.Harness
 	config := opts.Getenv("XDG_CONFIG_HOME")
@@ -449,67 +447,59 @@ func skillChecks(opts SetupEnv) []Check {
 	}
 	agents := filepath.Join(opts.Home, ".agents", "skills")
 	claudeSkills := filepath.Join(opts.Home, ".claude", "skills")
-	type reader struct {
-		name string
-		dirs []string
+
+	var out []Check
+	// add appends the line name; dirs are where the harness looks, install
+	// the one of them the commands write to.
+	add := func(name, product, install string, dirs ...string) {
+		dir := shellDir(filepath.Join(install, "total-recall"), opts.Home)
+		cmd := "mkdir -p " + dir + "\ntotal-recall llm --skill > " + dir + "/SKILL.md"
+		c := Check{Name: name, OK: true, Command: cmd, CommandName: "skill install commands",
+			Block: cmd, BlockTitle: "install the skill for " + product}
+		i := slices.IndexFunc(dirs, func(d string) bool {
+			fi, err := os.Stat(filepath.Join(d, "total-recall", "SKILL.md"))
+			return err == nil && fi.Mode().IsRegular()
+		})
+		if i < 0 {
+			c.Warn, c.Text = true, "not found (optional); c copies the commands to install it"
+		} else {
+			c.Text = tildeHome(filepath.Join(dirs[i], "total-recall", "SKILL.md"), opts.Home)
+		}
+		out = append(out, c)
 	}
-	var readers []reader
+	if h.Claude.Enabled {
+		dir := claudeSkills
+		if d := opts.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
+			dir = filepath.Join(d, "skills")
+		}
+		add("skill", "Claude Code", dir, dir)
+	}
 	if h.Crush.Enabled {
 		dirs := []string{agents, claudeSkills, filepath.Join(config, "agents", "skills"), filepath.Join(config, "crush", "skills")}
+		install := agents
 		// CRUSH_SKILLS_DIR replaces all of Crush's global directories.
 		if d := opts.Getenv("CRUSH_SKILLS_DIR"); d != "" {
-			dirs = []string{d}
+			dirs, install = []string{d}, d
 		}
-		readers = append(readers, reader{"Crush", dirs})
+		add("skill crush", "Crush", install, dirs...)
 	}
 	if h.OpenCode.Enabled {
-		readers = append(readers, reader{"OpenCode", []string{agents, claudeSkills, filepath.Join(config, "opencode", "skills")}})
+		add("skill opencode", "OpenCode", agents, agents, claudeSkills, filepath.Join(config, "opencode", "skills"))
 	}
 	if h.Vibe.Enabled {
 		dirs := []string{agents}
 		for _, home := range h.Vibe.Homes {
 			dirs = append(dirs, filepath.Join(home, "skills"))
 		}
-		readers = append(readers, reader{"Vibe", dirs})
+		add("skill vibe", "Vibe", agents, dirs...)
 	}
-	if len(readers) == 0 {
-		return nil
-	}
+	return out
+}
 
-	var paths, missing []string
-	found := map[string][]string{} // path to the harnesses that find it there
-	for _, r := range readers {
-		i := slices.IndexFunc(r.dirs, func(d string) bool {
-			fi, err := os.Stat(filepath.Join(d, "total-recall", "SKILL.md"))
-			return err == nil && fi.Mode().IsRegular()
-		})
-		if i < 0 {
-			missing = append(missing, r.name)
-			continue
-		}
-		path := tildeHome(filepath.Join(r.dirs[i], "total-recall", "SKILL.md"), opts.Home)
-		if found[path] == nil {
-			paths = append(paths, path)
-		}
-		found[path] = append(found[path], r.name)
+// shellDir is dir as a shell word, below home starting with "~/".
+func shellDir(dir, home string) string {
+	if rest, ok := strings.CutPrefix(tildeHome(dir, home), "~/"); ok {
+		return "~/" + shellWord(rest)
 	}
-	// Who reads which path only matters when they differ or one has none.
-	if len(paths) > 1 || len(missing) > 0 {
-		for i, p := range paths {
-			paths[i] = p + " (" + strings.Join(found[p], ", ") + ")"
-		}
-	}
-
-	const dir = "~/.agents/skills/total-recall"
-	const install = "mkdir -p " + dir + "\ntotal-recall llm --skill > " + dir + "/SKILL.md"
-	c := Check{Name: "skill", OK: true, Text: strings.Join(paths, ", "), Command: install, CommandName: "skill install commands",
-		Block: install, BlockTitle: "install the skill for Crush, OpenCode and Vibe"}
-	if len(missing) > 0 {
-		text := "not found for " + strings.Join(missing, ", ") + " (optional); c copies the commands to install it"
-		if c.Text != "" {
-			text = c.Text + "; " + text
-		}
-		c.Warn, c.Text = true, text
-	}
-	return []Check{c}
+	return shellWord(dir)
 }
