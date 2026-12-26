@@ -1,7 +1,10 @@
 package ops
 
 import (
+	"os"
+
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/project"
 	"github.com/seletz/total-recall/internal/store"
 	"github.com/seletz/total-recall/internal/tenant"
 )
@@ -32,6 +35,13 @@ func TenantAssigner(cfg *config.Config) (func(store.TenantInput) store.TenantAss
 		f := tenant.Facts{Key: in.GitRoot, Remote: in.GitRemoteURL}
 		if f.Key == "" {
 			f.Key, f.Dir = in.Cwd, true
+		}
+		if f.Key == "" && in.MemoryKey != "" {
+			// Memory without sessions: the directory its key names, only
+			// when exactly one exists, as `memory` shows it.
+			if path, source := project.MemoryPathIn(store.MemoryProject{Key: in.MemoryKey}, "", os.ReadDir); source == project.PathKey {
+				f.Key = path
+			}
 		}
 		if f.Key != "" {
 			if name := projects.Key(f.Key, f.Dir, f.Remote); name != f.Key {

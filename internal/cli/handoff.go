@@ -82,7 +82,7 @@ type HandoffOpenJSON struct {
 
 // HandoffMemoryJSON is the project memory. LeftOut is tenants when the
 // project has sessions of several tenants (Files is 0 then), else null and
-// Files is the sum of Notes, UserFiles, IndexOnly and Duplicates.
+// Files is the sum of Notes, UserFiles, IndexOnly, Duplicates and Older.
 // OtherTenant files were left out with --tenant: their memory is not the
 // tenant's.
 type HandoffMemoryJSON struct {
@@ -95,6 +95,9 @@ type HandoffMemoryJSON struct {
 	// another account or worktree.
 	Duplicates  int `json:"duplicates"`
 	OtherTenant int `json:"other_tenant"`
+	// Older files have a newer one of the same name in the same directory
+	// (notes[].older).
+	Older int `json:"older"`
 }
 
 // HandoffNoteJSON is a memory file, newest version. Origins are its places
@@ -107,13 +110,23 @@ type HandoffNoteJSON struct {
 	Changed     string              `json:"changed"`
 	SHA256      string              `json:"sha256"`
 	Text        string              `json:"text"`
+	Older       []HandoffOlderJSON  `json:"older"`
+}
+
+// HandoffOlderJSON is an older content of a note.
+type HandoffOlderJSON struct {
+	Origins []HandoffOriginJSON `json:"origins"`
+	Changed string              `json:"changed"`
+	SHA256  string              `json:"sha256"`
 }
 
 // HandoffOriginJSON is a place of project memory; Account is null unless
-// the directory has memory in several projects dirs.
+// the directory has memory in several projects dirs, Harness unless
+// several harnesses have memory in it.
 type HandoffOriginJSON struct {
 	Path    string     `json:"path"`
 	Account NullString `json:"account"`
+	Harness NullString `json:"harness"`
 }
 
 // HandoffSessionJSON is one of the latest sessions with the first typed
@@ -143,7 +156,7 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 	out := HandoffJSON{Project: h.Project, Tenant: NullString(h.Tenant), Directories: append([]string{}, h.Directories...), Remote: NullString(h.Remote),
 		Sessions: h.Sessions, Harnesses: []HandoffHarnessJSON{}, FirstStart: NullString(isoTime(h.First)), LastStart: NullString(isoTime(h.Last)),
 		Window: HandoffWindowJSON(h.Window), Open: []HandoffOpenJSON{},
-		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates, OtherTenant: h.Memory.OtherTenant},
+		Memory:         HandoffMemoryJSON{LeftOut: NullString(h.Memory.LeftOut), Files: h.Memory.Files, Notes: []HandoffNoteJSON{}, UserFiles: h.Memory.User, IndexOnly: h.Memory.IndexOnly, Duplicates: h.Memory.Duplicates, OtherTenant: h.Memory.OtherTenant, Older: h.Memory.Older},
 		LatestSessions: []HandoffSessionJSON{}, Files: []HandoffFileJSON{}, FilesOutside: h.FilesOutside, Commands: []HandoffCommandJSON{},
 		Branches: append([]string{}, h.Branches...), Refs: append([]string{}, h.Refs...)}
 	if s := h.SameRemote; s != nil {
@@ -158,13 +171,20 @@ func handoffJSON(h *handoff.Handoff) HandoffJSON {
 	for _, x := range h.Open {
 		out.Open = append(out.Open, HandoffOpenJSON{SessionID: x.SessionID, StartedAt: NullString(isoTime(x.Started)), Reason: x.By, Text: x.Text})
 	}
-	for _, n := range h.Memory.Notes {
+	places := func(list []handoff.Origin) []HandoffOriginJSON {
 		origins := []HandoffOriginJSON{}
-		for _, x := range n.Origins {
-			origins = append(origins, HandoffOriginJSON{Path: x.Path, Account: NullString(x.Account)})
+		for _, x := range list {
+			origins = append(origins, HandoffOriginJSON{Path: x.Path, Account: NullString(x.Account), Harness: NullString(x.Harness)})
+		}
+		return origins
+	}
+	for _, n := range h.Memory.Notes {
+		older := []HandoffOlderJSON{}
+		for _, v := range n.Older {
+			older = append(older, HandoffOlderJSON{Origins: places(v.Origins), Changed: isoTime(v.Changed), SHA256: v.SHA256})
 		}
 		out.Memory.Notes = append(out.Memory.Notes, HandoffNoteJSON{Path: n.Path, Type: NullString(n.Type), Description: NullString(n.Description),
-			Origins: origins, Changed: isoTime(n.Changed), SHA256: n.SHA256, Text: n.Text})
+			Origins: places(n.Origins), Changed: isoTime(n.Changed), SHA256: n.SHA256, Text: n.Text, Older: older})
 	}
 	for _, s := range h.Latest {
 		out.LatestSessions = append(out.LatestSessions, HandoffSessionJSON{ID: s.ID, Harness: s.Harness, Name: s.Name, StartedAt: NullString(isoTime(s.Started)),

@@ -26,7 +26,7 @@ func dirReader(paths ...string) DirReader {
 // ".") and is certain only when exactly one path fits; otherwise the path
 // is unknown and never a guess (#382).
 func TestMemoryPath(t *testing.T) {
-	tree := dirReader("/home/mara/src/mein-projekt/web-app", "/home/mara/src/kompass__worktrees/gpx", "/home/mara/src/a.b", "/home/mara/src/a-b")
+	tree := dirReader("/home/mara/src/mein-projekt/web-app", "/home/mara/src/kompass__worktrees/gpx", "/home/mara/src/a.b", "/home/mara/src/a-b", "/home/mara/src/Übung")
 	for _, tt := range []struct {
 		name     string
 		p        store.MemoryProject
@@ -39,6 +39,7 @@ func TestMemoryPath(t *testing.T) {
 		{"git root", store.MemoryProject{GitRoot: "/home/mara/src/x", Key: "-k"}, "/home/mara", tree, "~/src/x", PathGitRoot},
 		{"hyphens in the directory names", store.MemoryProject{Key: "-home-mara-src-mein-projekt-web-app"}, "/home/mara", tree, "~/src/mein-projekt/web-app", PathKey},
 		{"underscores", store.MemoryProject{Key: "-home-mara-src-kompass--worktrees-gpx"}, "/home/mara", tree, "~/src/kompass__worktrees/gpx", PathKey},
+		{"one dash for a letter beyond ASCII", store.MemoryProject{Key: "-home-mara-src--bung"}, "/home/mara", tree, "~/src/Übung", PathKey},
 		{"two paths fit", store.MemoryProject{Key: "-home-mara-src-a-b"}, "/home/mara", tree, "", PathUnknown},
 		{"no such directory", store.MemoryProject{Key: "-home-mara-src-gone-away"}, "/home/mara", tree, "", PathUnknown},
 		{"other machine", store.MemoryProject{Key: "-Users-x-src-y"}, "/home/mara", tree, "", PathUnknown},

@@ -69,6 +69,9 @@ type TenantInput struct {
 	// AccountID and OrganizationID are the session's, else its parent's
 	// (a subagent's transcript carries no owner).
 	AccountID, OrganizationID string
+	// MemoryKey is the harness key of a memory project whose directory is
+	// unknown (no session in it); "" for sessions.
+	MemoryKey string
 }
 
 // TenantScope selects the sessions AssignTenants resolves; it never
