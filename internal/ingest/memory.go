@@ -27,6 +27,9 @@ func Memory(ctx context.Context, d Deps) (Summary, error) {
 	r := newRun(d)
 	start := time.Now()
 	err := r.memory(ctx)
+	if err == nil {
+		r.assignMemoryTenants(ctx)
+	}
 	return r.finish(start), err
 }
 

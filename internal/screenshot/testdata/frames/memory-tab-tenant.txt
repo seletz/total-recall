@@ -1,0 +1,36 @@
+ total-recall                 updated 10:00:00                   1 search   2 stats   3 activity   4 config  [5 memory]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Memory  projects with memory  tenant: [globex]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ▸ wetterwarte /home/mara/src/wetterwarte claude globex 2 files 2026-10-14 18:05
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1 projects, 2 files, 2 versions · tenant globex
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑/↓ move • enter open memory • T tenant • 1 search • 2 stats • 3 activity • ? help • q quit

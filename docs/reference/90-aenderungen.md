@@ -9,6 +9,15 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 ## v1.20.0 (unveröffentlicht)
 
 !!! note "Upgrade"
+    **Neues Schema v18.** Erst sichern, dann migrieren; die Migration dauert Millisekunden und bewegt keine Daten:
+
+    ```sh
+    total-recall backup
+    total-recall migrate
+    total-recall tenant recompute   # nur mit Mandanten in der Konfiguration
+    ```
+
+    `tenant recompute` ordnet das vorhandene Projekt-Gedächtnis sofort zu. Ohne diesen Schritt tut es der nächste `ingest --all` oder Hook.
     **Kein neues Schema, kein `migrate` für diese Änderung: Binaries aktualisieren genügt.**
 
     - **Wer [Mandanten](10-befehle.md#tenant) nutzt**, zieht die Subagenten im Bestand einmal nach ([`reindex --tenants`](10-befehle.md#reindex-tenants)). Erst sichern, dann zählen, dann ändern:
@@ -33,6 +42,8 @@ Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Lis
 - **Filter nach Harness in der TUI, `stats --harness`** ([#603](https://github.com/seletz/total-recall/issues/603)): Suche, Statistik, Aktivität und Tagesansicht filtern nach einer Harness (`C` oder Klick auf `harness:`), sobald das Archiv Sessions mehrerer hat ([Harness-Filter](30-tui.md#harness-filter)). [`stats`](10-befehle.md#stats-period) nimmt `--harness`, auch mit `--workday` und `--worktime`; deren JSON hat dazu das Feld `harness` (ohne Filter `null`).
 - **Subagenten erben den Mandanten der Eltern-Session** ([#599](https://github.com/seletz/total-recall/issues/599)), in jeder Harness, auch wenn sie in einem anderen Verzeichnis laufen; nur eine Zuordnung von Hand am Subagenten geht vor. `tenant set` und `tenant unset` nehmen die Subagenten mit. Siehe [Subagenten](10-befehle.md#tenant-subagents).
 - **Vibe: Speicherformat Minor 12** ([#594](https://github.com/seletz/total-recall/issues/594)): Sessions im [Log-Layout](../explanation/vibe-format.md#log-layout) (`layout: "log"`) werden eingelesen, auch während ein Turn läuft. Bisher wurden sie übersprungen und von `doctor` gemeldet. Das Layout stammt aus dem Quelltext von Vibe 3.2.8, der es liest, aber noch nicht schreibt; geprüft ist es nur an erfundenen Sessions. Sessions im bisherigen Layout lesen sich wie vorher. Kein neues Schema.
+- **Mandant am Projekt-Gedächtnis** ([#589](https://github.com/seletz/total-recall/issues/589)): Die Regeln aus [`[[tenant]]`](20-konfiguration.md#tenant) und der `tenant` des Logins gelten auch für das Gedächtnis der Projekte. [`memory --tenant NAME`](10-befehle.md#memory) zeigt nur das eines Mandanten, auch mit `--history`, `--timeline` und `--grep`; die Tabelle hat die Spalte `TENANT`, JSON die Felder `tenant`, `tenant_source`, `review_reason` und `review_candidates`. `search --type memory --tenant` ist kein Fehler mehr, das MCP-Tool `memory` hat das Argument `tenant`. In der TUI hat der [Reiter `5 memory`](30-tui.md#mandanten) die Spalte und den Filter (`T` oder Klick auf `tenant:`).
+- [`tenant recompute`](10-befehle.md#tenant-recompute) ordnet auch das Gedächtnis neu zu und meldet es in einer zweiten Zeile (JSON `memory_checked`, `memory_changed`).
 
 ### Geändert
 

@@ -97,7 +97,10 @@ type Changeset struct {
 	Events   []SyncEvent   `json:"events,omitempty"`
 	Meta     []SyncMeta    `json:"meta,omitempty"`
 	Memory   []SyncMemory  `json:"memory,omitempty"`
-	Dirs     []SyncDir     `json:"dirs,omitempty"`
+	// MemoryProjects are the memory projects whose tenant changed (schema
+	// v18); their files and versions travel in Memory.
+	MemoryProjects []SyncMemoryProject `json:"memory_projects,omitempty"`
+	Dirs           []SyncDir           `json:"dirs,omitempty"`
 	// Blobs are the blobs the rows reference; Data is empty until
 	// FillBlobs loaded it for the ones the receiver lacks.
 	Blobs []SyncBlob `json:"blobs,omitempty"`
@@ -110,7 +113,7 @@ type Changeset struct {
 // changeset may still advance the state (Next): the sender commits it
 // without sending.
 func (cs Changeset) Empty() bool {
-	return len(cs.Sessions) == 0 && len(cs.Events) == 0 && len(cs.Meta) == 0 && len(cs.Memory) == 0
+	return len(cs.Sessions) == 0 && len(cs.Events) == 0 && len(cs.Meta) == 0 && len(cs.Memory) == 0 && len(cs.MemoryProjects) == 0
 }
 
 // BlobHashes returns the hashes of the blobs the changeset references.
@@ -235,6 +238,19 @@ type SyncMemory struct {
 	Bytes      int64   `json:"bytes"`
 	Size       int64   `json:"size"`
 	MTime      string  `json:"mtime,omitempty"`
+}
+
+// SyncMemoryProject is the tenant of a memory_projects row as the host
+// assigned it, the project named like in SyncMemory. The receiver takes it
+// as it is, all empty included (the host took the tenant back).
+type SyncMemoryProject struct {
+	Harness          string   `json:"harness"`
+	Key              string   `json:"key"`
+	Root             string   `json:"root,omitempty"`
+	Tenant           string   `json:"tenant,omitempty"`
+	TenantSource     string   `json:"tenant_source,omitempty"`
+	TenantReview     string   `json:"tenant_review,omitempty"`
+	TenantCandidates []string `json:"tenant_candidates,omitempty"`
 }
 
 // SyncDir is a dirs row: the git info of a working directory.
@@ -478,6 +494,14 @@ func (s *Store) Export(ctx context.Context, st SyncState, limit int) (Changeset,
 		return cs, fmt.Errorf("store: export memory: %w", err)
 	}
 	complete = complete && !full(n)
+
+	// Memory projects that changed in the pass, once their memory is in:
+	// the receiver has the rows then.
+	if complete && s.Version() >= MemoryTenantVersion {
+		if cs.MemoryProjects, err = exportMemoryProjects(ctx, tx, st.Rev, pass.Rev); err != nil {
+			return cs, err
+		}
+	}
 
 	// Sessions: the ones the rows belong to; at the end of the pass also
 	// the ones that changed in it (on the first delivery every session,
@@ -1105,10 +1129,54 @@ func (s *Store) ImportWith(ctx context.Context, host string, cs Changeset, opts 
 			return res, err
 		}
 	}
+	for _, p := range cs.MemoryProjects {
+		if err := importMemoryProject(ctx, tx, host, p); err != nil {
+			return res, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("store: commit: %w", err)
 	}
 	return res, nil
+}
+
+// exportMemoryProjects reads the memory projects changed after revision from up to to, with their tenant.
+func exportMemoryProjects(ctx context.Context, tx *sql.Tx, from, to int64) ([]SyncMemoryProject, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT harness, key, root, COALESCE(tenant, ''), COALESCE(tenant_source, ''), COALESCE(tenant_review, ''), COALESCE(tenant_candidates, '')
+		FROM memory_projects WHERE changed_rev > ? AND changed_rev <= ? ORDER BY id`, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("store: export memory projects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []SyncMemoryProject
+	for rows.Next() {
+		var p SyncMemoryProject
+		var cand string
+		if err := rows.Scan(&p.Harness, &p.Key, &p.Root, &p.Tenant, &p.TenantSource, &p.TenantReview, &cand); err != nil {
+			return nil, fmt.Errorf("store: export memory projects: %w", err)
+		}
+		if cand != "" {
+			if err := json.Unmarshal([]byte(cand), &p.TenantCandidates); err != nil {
+				return nil, fmt.Errorf("store: export memory project %s:%s: tenant candidates: %w", p.Harness, p.Key, err)
+			}
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: export memory projects: %w", err)
+	}
+	return out, nil
+}
+
+// importMemoryProject writes the tenant of a memory project of host; a
+// project without delivered memory is unknown here and left out.
+func importMemoryProject(ctx context.Context, tx *sql.Tx, host string, p SyncMemoryProject) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE memory_projects SET tenant = ?, tenant_source = ?, tenant_review = ?, tenant_candidates = ?
+		WHERE host = ? AND harness = ? AND root = ? AND key = ?`,
+		nullStr(p.Tenant), nullStr(p.TenantSource), nullStr(p.TenantReview), nullStr(candidatesJSON(p.TenantCandidates)), host, p.Harness, p.Root, p.Key); err != nil {
+		return fmt.Errorf("store: import memory project %s:%s: tenant: %w", p.Harness, p.Key, err)
+	}
+	return nil
 }
 
 // importMemory applies one memory version: project and file are created

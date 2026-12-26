@@ -253,7 +253,7 @@ func TestShowTenant(t *testing.T) {
 }
 
 // TestSearchTimelineTenant: search and timeline take --tenant like
-// --host; the memory search has no sessions and refuses it.
+// --host, the memory search included (#589).
 func TestSearchTimelineTenant(t *testing.T) {
 	t.Parallel()
 	e, db := tenantEnv(t)
@@ -266,8 +266,14 @@ func TestSearchTimelineTenant(t *testing.T) {
 			t.Errorf("globex hit of project %q", p)
 		}
 	}
-	if r := e.run(t, "", "--db", db, "search", "--json", "--tenant", "globex", "--type", "memory", "x"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage {
-		t.Errorf("memory search with --tenant = %+v", r)
+	mem := decode[[]map[string]any](t, e.mustRun(t, "--db", db, "search", "--json", "--tenant", "globex", "--type", "memory", "--raw", "sensor* OR kompass"))
+	if len(mem) == 0 {
+		t.Error("no globex memory hit")
+	}
+	for _, h := range mem {
+		if p, _ := h["project"].(string); p != "wetterwarte" {
+			t.Errorf("globex memory hit of project %q", p)
+		}
 	}
 	tl := decode[[]map[string]any](t, e.mustRun(t, "--db", db, "timeline", "--json", "--tenant", "acme", "--since", "2026-10-01", "--until", "2026-10-02", "--fields", "project"))
 	if len(tl) == 0 {
@@ -355,5 +361,91 @@ func TestStartCell(t *testing.T) {
 		if got := startCell(tt.t, loc); got != tt.want {
 			t.Errorf("%s: startCell = %q, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+// TestMemoryTenant: every form of memory takes --tenant and names the
+// tenant; on the real --json output of the demo archive the parts of the
+// tenants and the files without one add up to all files.
+func TestMemoryTenant(t *testing.T) {
+	t.Parallel()
+	e, db := tenantEnv(t)
+	all := decode[[]MemoryFileJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--deleted"))
+	parts, review := 0, 0
+	for _, f := range all {
+		if f.Tenant == "" {
+			if f.ReviewReason == "" {
+				t.Errorf("%s %s: neither tenant nor reason", f.Project, f.Path)
+			}
+			review++
+		}
+	}
+	for tenant, project := range map[string]string{"acme": "kompass", "globex": "wetterwarte", "privat": "fahrtenbuch", "hooli": ""} {
+		files := decode[[]MemoryFileJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--deleted", "--tenant", tenant))
+		parts += len(files)
+		if (len(files) == 0) != (project == "") {
+			t.Errorf("%s: %d files", tenant, len(files))
+		}
+		for _, f := range files {
+			if string(f.Tenant) != tenant || f.TenantSource == "" || f.Project != project {
+				t.Errorf("--tenant %s: %+v", tenant, f)
+			}
+		}
+	}
+	if parts+review != len(all) || review == 0 {
+		t.Errorf("tenants %d + review %d != %d files", parts, review, len(all))
+	}
+	for _, ev := range decode[[]MemoryEventJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--timeline", "--tenant", "globex")) {
+		if ev.Tenant != "globex" {
+			t.Errorf("timeline: %+v", ev)
+		}
+	}
+	for _, h := range decode[[]MemoryHitJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--raw", "--grep", "sensor* OR kompass", "--tenant", "globex")) {
+		if h.Tenant != "globex" {
+			t.Errorf("grep: %+v", h)
+		}
+	}
+	// The history needs no --project when the tenant leaves one project.
+	hist := decode[[]MemoryVersionJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--history", "MEMORY.md", "--tenant", "globex"))
+	if len(hist) == 0 || hist[0].Tenant != "globex" {
+		t.Errorf("history = %+v", hist)
+	}
+	// Another tenant's project is not found out through --project.
+	if files := decode[[]MemoryFileJSON](t, e.mustRun(t, "--db", db, "memory", "--json", "--project", "wetterwarte", "--tenant", "acme")); len(files) != 0 {
+		t.Errorf("wetterwarte as acme = %+v", files)
+	}
+	out := e.mustRun(t, "--db", db, "memory")
+	for _, want := range []string{"TENANT", "globex", "(review)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("table lacks %q:\n%s", want, out)
+		}
+	}
+	if r := e.run(t, "", "--db", db, "memory", "--json", "--tenant", "ac me"); r.code == 0 || decode[ErrorJSON](t, r.stdout).Error.Kind != ErrKindUsage {
+		t.Errorf("invalid name = %+v", r)
+	}
+}
+
+// TestTenantRecomputeMemory: recompute assigns the memory projects too,
+// the way an archive from before v18 gets its tenants without an ingest.
+func TestTenantRecomputeMemory(t *testing.T) {
+	t.Parallel()
+	e, db := tenantCopy(t)
+	st, err := store.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.AssignMemoryTenants(context.Background(), func(store.TenantInput) store.TenantAssignment { return store.TenantAssignment{} })
+	if cerr := st.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+	if strings.Contains(e.mustRun(t, "--db", db, "memory"), "TENANT") {
+		t.Error("TENANT column without an assigned project")
+	}
+	rc := decode[TenantRecomputeJSON](t, e.mustRun(t, "--db", db, "tenant", "recompute", "--json"))
+	if rc.Changed != 0 || rc.MemoryChecked == 0 || rc.MemoryChanged != rc.MemoryChecked {
+		t.Errorf("recompute = %+v", rc)
+	}
+	if out := e.mustRun(t, "--db", db, "tenant", "recompute"); !strings.Contains(out, "memory projects checked, 0 changed") {
+		t.Errorf("recompute again = %q", out)
 	}
 }

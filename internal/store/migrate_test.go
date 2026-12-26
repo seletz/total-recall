@@ -213,6 +213,18 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 					}
 				}
 			}
+			// From v18 on memory projects have a tenant: one assigned by a
+			// rule and one on the review list.
+			if k >= 18 {
+				for _, q := range []string{
+					`UPDATE memory_projects SET tenant = 'acme', tenant_source = 'rule' WHERE id = 7`,
+					`INSERT INTO memory_projects (id, host, harness, key, tenant_review, tenant_candidates) VALUES (8, 'host-a', 'claude', '-x', 'ambiguous', '["acme","globex"]')`,
+				} {
+					if _, err := db.ExecContext(ctx, q); err != nil {
+						t.Fatalf("v%d: %s: %v", k, q, err)
+					}
+				}
+			}
 			if k >= 3 { // raw_truncated arrives with v3
 				if _, err := db.ExecContext(ctx, "UPDATE events SET raw_truncated = 1 WHERE id = 'claude:e3'"); err != nil {
 					t.Fatal(err)
@@ -410,6 +422,17 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			if k >= 16 {
 				checks["SELECT count(*) FROM sessions WHERE id = 'claude:t1' AND tenant = 'acme' AND assign_rev IS NOT NULL"] = 1
 			}
+			// Migration 18: memory projects have a tenant, NULL until the next
+			// ingest or tenant recompute (the migration knows no
+			// configuration), and are tracked like the other tables.
+			checks["SELECT count(*) FROM pragma_table_info('memory_projects') WHERE name IN ('tenant', 'tenant_source', 'tenant_review', 'tenant_candidates', 'changed_rev')"] = 5
+			checks["SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'memory_projects' AND name GLOB '*_revision_*'"] = 3
+			if k >= 18 {
+				checks["SELECT count(*) FROM memory_projects WHERE id = 7 AND tenant = 'acme' AND tenant_source = 'rule' AND changed_rev IS NOT NULL"] = 1
+				checks["SELECT count(*) FROM memory_projects WHERE id = 8 AND tenant IS NULL AND tenant_review = 'ambiguous'"] = 1
+			} else {
+				checks["SELECT count(*) FROM memory_projects WHERE tenant IS NOT NULL OR tenant_source IS NOT NULL OR tenant_review IS NOT NULL OR tenant_candidates IS NOT NULL OR changed_rev IS NOT NULL"] = 0
+			}
 			for q, want := range checks {
 				if got := countRows(t, s, q); got != want {
 					t.Errorf("%s = %d, want %d", q, got, want)
@@ -544,7 +567,11 @@ func TestMigrateFromEveryVersion(t *testing.T) {
 			if hits, err := s.SearchMemory(ctx, "migration", MemorySearchOptions{}); err != nil || len(hits) != 1 {
 				t.Errorf("memory search after migration = %+v, %v", hits, err)
 			}
-			if ps, err := s.MemoryProjects(ctx); err != nil || len(ps) != 1 || ps[0].GitRoot != "/w" || ps[0].Root != "/r" {
+			wantProjects := 1
+			if k >= 18 { // the sample of host-a on the review list
+				wantProjects = 2
+			}
+			if ps, err := s.MemoryProjects(ctx); err != nil || len(ps) != wantProjects || ps[0].GitRoot != "/w" || ps[0].Root != "/r" {
 				t.Errorf("memory projects after migration = %+v, %v", ps, err)
 			}
 			// Migration 5 reports its progress per batch and at the end

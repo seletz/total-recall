@@ -210,3 +210,64 @@ func TestRealArchiveRows(t *testing.T) {
 		}
 	}
 }
+
+// TestTenantColumnAndFilter: with an assigned project the rows name the
+// tenant; T and a click on tenant: step through the tenants of the
+// memory. The filters together show every project with a tenant once.
+func TestTenantColumnAndFilter(t *testing.T) {
+	m := loaded(t)
+	out := ansi.Strip(m.View().Content)
+	for _, want := range []string{"tenant: *", "acme", "globex", "(review)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("view lacks %q:\n%s", want, out)
+		}
+	}
+	all, assigned := len(m.rows), 0
+	for _, r := range m.rows {
+		if r.Tenant != "" {
+			assigned++
+		}
+	}
+	var tm tea.Model = m
+	sum := 0
+	for _, want := range m.tenants {
+		tm, _ = tm.Update(tea.KeyPressMsg{Code: 'T', Text: "T"})
+		got := tm.(Model)
+		if out := ansi.Strip(got.View().Content); !strings.Contains(out, "tenant: ["+want+"]") || !strings.Contains(out, "tenant "+want) {
+			t.Errorf("filter %s not named:\n%s", want, out)
+		}
+		for _, r := range got.rows {
+			if r.Tenant != want {
+				t.Errorf("filter %s shows %s of %q", want, r.Name, r.Tenant)
+			}
+		}
+		sum += len(got.rows)
+	}
+	if sum != assigned || len(m.tenants) != 3 {
+		t.Errorf("tenants %v show %d projects, want %d", m.tenants, sum, assigned)
+	}
+	// A reload keeps the tenant, the next step goes back to all.
+	m2, cmd := tm.(Model).Reload()
+	tm = tuitest.Run(t, m2, cmd)
+	if got := tm.(Model).tenant; got != m.tenants[2] {
+		t.Errorf("tenant after a reload = %q", got)
+	}
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'T', Text: "T"})
+	if got := tm.(Model); got.tenant != "" || len(got.rows) != all {
+		t.Errorf("after the last tenant: %q, %d rows", got.tenant, len(got.rows))
+	}
+	_, span := m.head()
+	tm, _ = tm.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: span.Start, Y: 0})
+	if got := tm.(Model).tenant; got != m.tenants[0] {
+		t.Errorf("click on tenant: = %q", got)
+	}
+}
+
+// TestWithoutTenants: an archive without tenants looks as before.
+func TestWithoutTenants(t *testing.T) {
+	m := realModel(t, 100)
+	tm, _ := m.Update(tea.KeyPressMsg{Code: 'T', Text: "T"})
+	if out := ansi.Strip(tm.View().Content); strings.Contains(out, "tenant") || len(tm.(Model).rows) != len(m.rows) {
+		t.Errorf("tenant without tenants:\n%s", out)
+	}
+}

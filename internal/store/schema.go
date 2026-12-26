@@ -540,6 +540,21 @@ DROP TRIGGER sessions_revision_ai;
 DROP TRIGGER sessions_revision_au;
 DROP TRIGGER sessions_revision_ad;
 ` + revisionTriggersFor([]revisionTable{revisionSessionsV17}),
+	// 18 (#589): the tenant of a memory project, with the columns of
+	// sessions (v16) and the same meaning; never manual, there is no
+	// command that sets it by hand. All NULL: not assigned yet (a project
+	// from before; the next memory scan or tenant recompute assigns it, the
+	// migration knows no configuration). memory_projects joins the change
+	// tracking of v12, so a push delivers a tenant that was assigned after
+	// the memory itself.
+	`
+ALTER TABLE memory_projects ADD COLUMN tenant TEXT CHECK (tenant <> '' AND tenant NOT GLOB '*[^A-Za-z0-9._-]*');
+ALTER TABLE memory_projects ADD COLUMN tenant_source TEXT CHECK (tenant_source IN ('account', 'rule'));
+ALTER TABLE memory_projects ADD COLUMN tenant_review TEXT CHECK (tenant_review IN ('ambiguous', 'no_match'));
+ALTER TABLE memory_projects ADD COLUMN tenant_candidates TEXT;
+ALTER TABLE memory_projects ADD COLUMN changed_rev INTEGER;
+CREATE INDEX memory_projects_changed_rev ON memory_projects(changed_rev) WHERE changed_rev IS NOT NULL;
+` + revisionTriggersFor([]revisionTable{revisionMemoryProjectsV18}),
 }
 
 // migrationNoFK are the migrations that rebuild a table other tables
@@ -584,6 +599,8 @@ var migrationNotes = []migrationNote{
 		"moves no data, the next ingest or `tenant recompute` assigns the tenants"},
 	{Summary: "sessions.assign_rev: the revision of a session's tenant and project, so the revision of a day in /v1/worktime no longer rises with every new message of a long session; " +
 		"writes the sessions rows only (start value: their changed_rev), seconds even on a large archive"},
+	{Summary: "tenants of the project memory: memory_projects.tenant, tenant_source, tenant_review and tenant_candidates, and change tracking for memory_projects; " +
+		"moves no data, the next `ingest --all` or `tenant recompute` assigns the tenants"},
 }
 
 // migrationNote is the description of one migration.
@@ -680,12 +697,18 @@ var assignColsV17 = []string{"tenant", "tenant_source", "parent_id", "cwd", "git
 // revisionTablesV12.
 var revisionSessionsV17 = revisionTable{"sessions", revisionSessionsV16.cols, assignColsV17}
 
+// revisionMemoryProjectsV18 is memory_projects with the tenant columns, as
+// migration 18 created its triggers. Frozen like revisionTablesV12.
+var revisionMemoryProjectsV18 = revisionTable{"memory_projects", []string{"id", "host", "harness", "root", "key", "cwd",
+	"tenant", "tenant_source", "tenant_review", "tenant_candidates"}, nil}
+
 // revisionTables are the tracked tables of the latest schema with their
 // columns (TestRevisionColumns keeps the lists complete). The generated
 // display_name of sessions follows its inputs and is left out, like the
 // stamps changed_rev and assign_rev. Migration 13 added sessions.host,
 // migration 16 the tenant columns, migration 17 assign_rev, each
-// recreated the session triggers; sessions stays first.
+// recreated the session triggers; migration 18 added memory_projects;
+// sessions stays first.
 var revisionTables = []revisionTable{
 	revisionSessionsV17,
 	{"events", []string{"seq", "id", "session_id", "ts", "ts_local", "kind", "role", "actor", "text", "tool_name", "model",
@@ -693,6 +716,7 @@ var revisionTables = []revisionTable{
 	{"session_meta", []string{"seq", "id", "session_id", "ts", "type", "source_id", "source_offset", "raw"}, nil},
 	{"memory_files", []string{"id", "project_id", "path", "sha256", "size", "mtime"}, nil},
 	{"memory_versions", []string{"seq", "file_id", "ts", "observed_at", "sha256", "bytes"}, nil},
+	revisionMemoryProjectsV18,
 }
 
 // revisionTriggersFor creates the change tracking of schema v12 for tables: per table

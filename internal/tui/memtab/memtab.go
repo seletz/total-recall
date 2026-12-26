@@ -23,6 +23,7 @@ import (
 	"github.com/seletz/total-recall/internal/tui/keys"
 	"github.com/seletz/total-recall/internal/tui/memview"
 	"github.com/seletz/total-recall/internal/tui/theme"
+	"github.com/seletz/total-recall/internal/tui/zone"
 )
 
 // Options configure the tab.
@@ -87,7 +88,14 @@ type Model struct {
 
 	width, height int
 
-	rows           []Row
+	// all are the projects read, rows those of the tenant shown.
+	all, rows []Row
+	// tenants are the tenants of the projects read, by name; tenant is
+	// the one shown, "" for all. assigned: a project has a tenant or is on
+	// the review list, so the list has the tenant column.
+	tenants        []string
+	tenant         string
+	assigned       bool
 	empty          int
 	cursor, offset int
 	seq            int
@@ -110,10 +118,22 @@ func (Model) Title() string { return "memory" }
 func (m Model) Init() tea.Cmd { return m.load() }
 
 // ShortHelp implements help.KeyMap.
-func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
+func (m Model) ShortHelp() []key.Binding {
+	h := m.keys.ShortHelp()
+	if len(m.tenants) > 0 {
+		h = append(h, m.keys.Tenant)
+	}
+	return h
+}
 
 // FullHelp implements help.KeyMap.
-func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
+func (m Model) FullHelp() [][]key.Binding {
+	h := m.keys.FullHelp()
+	if len(m.tenants) > 0 {
+		h[len(h)-1] = append(h[len(h)-1], m.keys.Tenant)
+	}
+	return h
+}
 
 // SetKeys replaces the key bindings.
 func (m Model) SetKeys(km keys.Map) tea.Model {
@@ -208,17 +228,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			return m, nil
 		}
-		var keep int64
-		if r := m.marked(); r != nil {
-			keep = r.ID
-		}
-		m.rows, m.empty, m.cursor = msg.rows, msg.empty, 0
-		for i, r := range m.rows {
-			if r.ID == keep {
-				m.cursor = i
+		m.all, m.empty = msg.rows, msg.empty
+		m.tenants, m.assigned = nil, false
+		for _, r := range m.all {
+			m.assigned = m.assigned || tenantText(r) != ""
+			if r.Tenant != "" {
+				m.tenants = append(m.tenants, r.Tenant)
 			}
 		}
-		m.clamp()
+		slices.Sort(m.tenants)
+		m.tenants = slices.Compact(m.tenants)
+		if !slices.Contains(m.tenants, m.tenant) {
+			m.tenant = ""
+		}
+		m.filter()
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.MouseWheelMsg:
@@ -236,6 +259,36 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// filter shows the projects of the tenant kept; the mark stays on its
+// project while it is shown.
+func (m *Model) filter() {
+	var keep int64
+	if r := m.marked(); r != nil {
+		keep = r.ID
+	}
+	m.rows, m.cursor = nil, 0
+	for _, r := range m.all {
+		if m.tenant != "" && r.Tenant != m.tenant {
+			continue
+		}
+		if r.ID == keep {
+			m.cursor = len(m.rows)
+		}
+		m.rows = append(m.rows, r)
+	}
+	m.clamp()
+}
+
+// nextTenant steps the tenant filter: all, then every tenant.
+func (m *Model) nextTenant() {
+	if i := slices.Index(m.tenants, m.tenant) + 1; i < len(m.tenants) {
+		m.tenant = m.tenants[i]
+	} else {
+		m.tenant = ""
+	}
+	m.filter()
+}
+
 func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Up):
@@ -248,6 +301,8 @@ func (m Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.move(max(m.bodyRows()-1, 1))
 	case key.Matches(msg, m.keys.Open):
 		return m, m.openMarked()
+	case key.Matches(msg, m.keys.Tenant) && len(m.tenants) > 0:
+		m.nextTenant()
 	}
 	return m, nil
 }
@@ -297,9 +352,15 @@ func (m Model) openMarked() tea.Cmd {
 }
 
 // click marks the row under the pointer; a click on the marked row opens
-// its memory.
+// its memory. A click on the value of tenant: steps the filter.
 func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseLeft {
+		return m, nil
+	}
+	if msg.Y == 0 {
+		if _, span := m.head(); span.Contains(msg.X) {
+			m.nextTenant()
+		}
 		return m, nil
 	}
 	line := msg.Y - (chromeRows - 1)
@@ -314,13 +375,30 @@ func (m Model) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// head is the head line and the place of the tenant filter in it, which
+// is there only with tenants.
+func (m Model) head() (string, zone.Span) {
+	line := " " + m.th.Title.Render("Memory") + m.th.Muted.Render("  projects with memory")
+	var span zone.Span
+	if len(m.tenants) > 0 {
+		label := "*"
+		if m.tenant != "" {
+			label = m.th.Active.Render("[" + m.tenant + "]")
+		}
+		line += "  tenant: "
+		span = zone.Span{Start: lipgloss.Width(line), End: lipgloss.Width(line) + lipgloss.Width(label)}
+		line += label
+	}
+	return ansi.Truncate(line, m.width, "…"), span.Clip(m.width)
+}
+
 // View implements tea.Model.
 func (m Model) View() tea.View {
 	if m.width == 0 || m.height == 0 {
 		return tea.NewView("")
 	}
-	head := " " + m.th.Title.Render("Memory") + m.th.Muted.Render("  projects with memory")
-	lines := []string{ansi.Truncate(head, m.width, "…"), m.th.Rule.Render(strings.Repeat("─", m.width))}
+	head, _ := m.head()
+	lines := []string{head, m.th.Rule.Render(strings.Repeat("─", m.width))}
 	rows := m.bodyRows()
 	body := make([]string, 0, rows)
 	for i := m.offset; i < len(m.rows) && len(body) < rows; i++ {
@@ -349,8 +427,11 @@ func (m Model) status() string {
 		versions += r.Versions
 	}
 	out := fmt.Sprintf("%d projects, %d files, %d versions", len(m.rows), files, versions)
-	if m.empty > 0 {
+	if m.empty > 0 && m.tenant == "" {
 		out += fmt.Sprintf(" (%d without files)", m.empty)
+	}
+	if m.tenant != "" {
+		out += " · tenant " + m.tenant
 	}
 	return out
 }
@@ -367,6 +448,15 @@ func filesText(r Row) string {
 	return files
 }
 
+// tenantText is the tenant of a row, "(review)" for one on the review
+// list, "" while not assigned.
+func tenantText(r Row) string {
+	if r.Tenant == "" && r.TenantReview != "" {
+		return store.TenantReviewKey
+	}
+	return r.Tenant
+}
+
 // lastText is the time of the last change, "-" when there is none.
 func (m Model) lastText(r Row) string {
 	if r.LastChange.IsZero() {
@@ -377,12 +467,13 @@ func (m Model) lastText(r Row) string {
 
 // columns are the widths of the columns of all rows, so that they line up
 // whatever the scroll position.
-type columns struct{ name, path, harness, files, last int }
+type columns struct{ name, path, harness, tenant, files, last int }
 
 func (m Model) columns() columns {
 	var c columns
 	c.last = len("2006-01-02 15:04")
 	for _, r := range m.rows {
+		c.tenant = max(c.tenant, ansi.StringWidth(tenantText(r)))
 		c.name = max(c.name, ansi.StringWidth(r.label()))
 		c.path = max(c.path, ansi.StringWidth(r.Path))
 		c.harness = max(c.harness, ansi.StringWidth(r.Harness))
@@ -390,12 +481,15 @@ func (m Model) columns() columns {
 	}
 	// mark(3) + gaps(4 between 5 columns) + trailing space
 	room := m.width - 3 - 5 - c.harness - c.files - c.last
+	if m.assigned {
+		room -= c.tenant + 1
+	}
 	c.name = min(c.name, max(room/3, 8))
 	c.path = min(c.path, max(room-c.name, 0))
 	return c
 }
 
-// row lays out one project: mark, name, path, harness, files and last
+// row lays out one project: mark, name, path, harness, tenant, files and last
 // change. The path is cut from the left, the end tells projects apart.
 func (m Model) row(i int) string {
 	r, c := m.rows[i], m.columns()
@@ -411,8 +505,12 @@ func (m Model) row(i int) string {
 	if rs := []rune(path); len(rs) > c.path && c.path > 1 {
 		path = "…" + string(rs[len(rs)-c.path+1:])
 	}
+	tenant := ""
+	if m.assigned {
+		tenant = cell(tenantText(r), c.tenant) + " "
+	}
 	text := " " + mark + cell(r.label(), c.name) + " " + cell(path, c.path) + " " +
-		cell(r.Harness, c.harness) + " " + cell(filesText(r), c.files) + " " + m.lastText(r) + " "
+		cell(r.Harness, c.harness) + " " + tenant + cell(filesText(r), c.files) + " " + m.lastText(r) + " "
 	text = ansi.Truncate(text, m.width, "")
 	if i == m.cursor {
 		return m.th.Selected.Render(text + strings.Repeat(" ", max(m.width-ansi.StringWidth(text), 0)))
