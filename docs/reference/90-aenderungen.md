@@ -6,7 +6,7 @@ icon: lucide/history
 
 Was sich je Version geändert hat, aus Sicht der Benutzer. Die vollständige Liste der Commits steht bei jedem [Release auf GitHub](https://github.com/seletz/total-recall/releases); der Abschnitt zur jeweiligen Version dieser Seite bildet dort den Kopf der Release Notes.
 
-## v1.20.0 (unveröffentlicht)
+## v1.20.0
 
 Ein Projekt an den nächsten Agenten übergeben, auch an einen einer anderen Harness: `total-recall handoff` schreibt die Übersicht aus dem Archiv, als Befehl, als MCP-Tool und in der TUI. Der MCP-Server lässt sich auf ein Projekt oder einen Mandanten festlegen und in Crush, OpenCode und Vibe eintragen. Dazu kommen Mandanten für das Projekt-Gedächtnis (Schema v18), ein Filter nach Harness und Korrekturen an Akteuren, Mandanten von Subagenten und Projekten.
 
