@@ -94,13 +94,15 @@ func (a AttachmentFilter) blobJoin(lb string) (join, cond string) {
 // images is the text event and one event per image, found by the text).
 // The line is the session, time, source and offset; the lines with an
 // attachment of the kind are collected once, not looked up per event.
+// CROSS JOIN starts from the few attachments: on a locked store SQLite
+// would else read every event of the scope (#629).
 func (a AttachmentFilter) eventCond() (string, []any) {
 	ownJoin, ownCond := a.blobJoin("ab")
 	lineJoin, lineCond := a.blobJoin("lb")
 	c := "(EXISTS (SELECT 1 FROM event_blobs ab" + ownJoin + " WHERE ab.event_id = e.id" + ownCond + ")" +
 		" OR (NOT EXISTS (SELECT 1 FROM event_blobs ao WHERE ao.event_id = e.id)" +
 		" AND (e.session_id, e.ts, e.source_id, e.source_offset) IN" +
-		" (SELECT l.session_id, l.ts, l.source_id, l.source_offset FROM event_blobs lb JOIN events l ON l.id = lb.event_id" +
+		" (SELECT l.session_id, l.ts, l.source_id, l.source_offset FROM event_blobs lb CROSS JOIN events l ON l.id = lb.event_id" +
 		lineJoin + " WHERE 1" + lineCond + ")))"
 	var args []any
 	if a.Actor != "" {
@@ -236,7 +238,7 @@ func (s *Store) searchAttachmentEvents(ctx context.Context, q TypedQuery, t HitT
 	cond, args := f.eventCond()
 	where := " WHERE " + strings.Join(cond, " AND ")
 	from := ` FROM events e
-		LEFT JOIN sources src ON src.id = e.source_id
+		` + sourceJoin + `
 		JOIN sessions s ON s.id = e.session_id
 		LEFT JOIN sessions p ON p.id = s.parent_id`
 	query := "SELECT " + eventCols + `, COALESCE(NULLIF(s.name, ''), NULLIF(s.ai_title, ''), NULLIF(s.agent_name, ''), s.native_id, s.id), ` +

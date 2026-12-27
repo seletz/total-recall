@@ -28,17 +28,25 @@ type ReadScope struct {
 //
 // The conditions name the other restricted tables without a schema: they
 // resolve to the temporary views, not to main.
+//
+// A rule must not collect the events or meta records of the scope in a
+// subquery (id IN (SELECT id FROM events)): that reads the whole scope for
+// every query, and for every row where the table is the right side of a
+// LEFT JOIN (#629, TestLockedPlans). The rules on the blobs look up each
+// row by an index instead. sources has none for that, so it keeps the
+// subquery: listing it is rare, and the join from an event uses sourceJoin.
 var scopedObjects = map[string]string{
 	"sessions":        "id IN (SELECT id FROM temp.scope_sessions)",
 	"events":          "session_id IN (SELECT id FROM temp.scope_sessions)",
 	"session_meta":    "session_id IN (SELECT id FROM temp.scope_sessions)",
-	"event_blobs":     "event_id IN (SELECT id FROM events)",
-	"meta_blobs":      "meta_id IN (SELECT id FROM session_meta)",
+	"event_blobs":     "EXISTS (SELECT 1 FROM events x WHERE x.id = event_blobs.event_id)",
+	"meta_blobs":      "EXISTS (SELECT 1 FROM session_meta x WHERE x.id = meta_blobs.meta_id)",
 	"memory_projects": "id IN (SELECT id FROM temp.scope_memory)",
 	"memory_files":    "project_id IN (SELECT id FROM temp.scope_memory)",
 	"memory_versions": "file_id IN (SELECT id FROM memory_files)",
-	"blobs": "sha256 IN (SELECT sha256 FROM event_blobs UNION SELECT sha256 FROM meta_blobs" +
-		" UNION SELECT sha256 FROM memory_files UNION SELECT sha256 FROM memory_versions)",
+	"blobs": "(EXISTS (SELECT 1 FROM event_blobs x WHERE x.sha256 = blobs.sha256)" +
+		" OR EXISTS (SELECT 1 FROM meta_blobs x WHERE x.sha256 = blobs.sha256)" +
+		" OR sha256 IN (SELECT sha256 FROM memory_files UNION SELECT sha256 FROM memory_versions))",
 	"sources": "id IN (SELECT source_id FROM events UNION SELECT source_id FROM session_meta)",
 	"dirs":    "cwd IN (SELECT cwd FROM sessions UNION SELECT cwd FROM memory_projects)",
 
@@ -58,6 +66,12 @@ const (
 	scopeHidden = "0"
 	scopeView   = "view"
 )
+
+// sourceJoin adds the source src of the event e. It names main and so goes
+// past the view of a scoped store: the event e is restricted already, and
+// the source of an event of the scope belongs to the scope by definition.
+// Use it only from a restricted e, never to list sources.
+const sourceJoin = `LEFT JOIN main.sources src ON src.id = e.source_id`
 
 // scopeFullText are the prefixes of the full-text tables and their shadow
 // tables. They stay as they are: a search reads them only joined with the
