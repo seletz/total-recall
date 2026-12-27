@@ -148,6 +148,11 @@ func (Model) Title() string { return "day" }
 func (Model) Init() tea.Cmd { return nil }
 
 // ShortHelp and FullHelp implement help.KeyMap.
+// Droppable names the footer hints that give way in a narrow window: the
+// way back stays.
+func (m Model) Droppable() []key.Binding { return []key.Binding{m.keys.Move, m.keys.Human} }
+
+// ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding  { return m.keys.ShortHelp() }
 func (m Model) FullHelp() [][]key.Binding { return m.keys.FullHelp() }
 

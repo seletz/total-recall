@@ -118,6 +118,7 @@ func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, 
 		seen[c] = len(h.Memory.Notes)
 		h.Memory.Notes = append(h.Memory.Notes, n)
 	}
+	h.Memory.newestPerName()
 	rank := func(typ string) int {
 		if r, ok := typeOrder[typ]; ok {
 			return r
@@ -128,6 +129,30 @@ func (h *Handoff) readMemory(ctx context.Context, st *store.Store, ids []int64, 
 		return cmp.Or(cmp.Compare(rank(a.Type), rank(b.Type)), b.Changed.Compare(a.Changed))
 	})
 	return nil
+}
+
+// newestPerName keeps, of the notes of one name that share a directory and
+// harness (the same project with a projects dir per account), the newest one; the
+// others become its Older versions.
+func (m *Memory) newestPerName() {
+	slices.SortStableFunc(m.Notes, func(a, b Note) int { return b.Changed.Compare(a.Changed) })
+	kept := m.Notes[:0]
+	for _, n := range m.Notes {
+		at := slices.IndexFunc(kept, func(k Note) bool { return k.Path == n.Path && sharedDir(k.Origins, n.Origins) })
+		if at < 0 {
+			kept = append(kept, n)
+			continue
+		}
+		kept[at].Older = append(kept[at].Older, Version{Origins: n.Origins, Changed: n.Changed, SHA256: n.SHA256})
+		m.Older++
+	}
+	m.Notes = kept
+}
+
+func sharedDir(a, b []Origin) bool {
+	return slices.ContainsFunc(a, func(x Origin) bool {
+		return slices.ContainsFunc(b, func(y Origin) bool { return x.Path == y.Path && x.Harness == y.Harness })
+	})
 }
 
 // memoryOrigins names the memory projects of files by ID when there is
@@ -147,12 +172,24 @@ func memoryOrigins(ctx context.Context, st *store.Store, files []store.MemoryFil
 	}
 	labels := project.RootLabels(ps)
 	out := map[int64]Origin{}
+	harness, harnesses := map[int64]string{}, map[string]map[string]bool{}
 	for _, p := range ps {
 		if !used[p.ID] {
 			continue
 		}
 		path, _ := project.MemoryPath(p, home)
-		out[p.ID] = Origin{Path: redact(cmp.Or(path, p.Key)), Account: redact(labels[p.ID])}
+		o := Origin{Path: redact(cmp.Or(path, p.Key)), Account: redact(labels[p.ID])}
+		out[p.ID], harness[p.ID] = o, p.Harness
+		if harnesses[o.Path] == nil {
+			harnesses[o.Path] = map[string]bool{}
+		}
+		harnesses[o.Path][p.Harness] = true
+	}
+	for id, o := range out {
+		if len(harnesses[o.Path]) > 1 {
+			o.Harness = harness[id]
+			out[id] = o
+		}
 	}
 	return out, nil
 }
