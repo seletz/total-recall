@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -804,9 +805,16 @@ func newHome(home, dbPath string, v int) (*Env, error) {
 			ClaudeJSON:   paths["claudejson"],
 			ProjectDir:   home,
 			Getenv:       func(string) string { return "" },
-			LookPath:     func(string) (string, error) { return paths["binary"], nil },
-			Executable:   func() (string, error) { return paths["binary"], nil },
-			VersionOf:    func(string) (string, error) { return Version, nil },
+			LookPath: func(file string) (string, error) {
+				// Only total-recall: whether a harness is installed must
+				// not depend on the machine that renders.
+				if file != "total-recall" {
+					return "", fs.ErrNotExist
+				}
+				return paths["binary"], nil
+			},
+			Executable: func() (string, error) { return paths["binary"], nil },
+			VersionOf:  func(string) (string, error) { return Version, nil },
 		},
 	}, nil
 }

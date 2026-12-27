@@ -138,7 +138,7 @@ automation_prefixes = ["Hourly ", "Weekend watch"]
 [git]
 resolve = true
 
-# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]   # temporäre Verzeichnisse: keine Projekte; Vorgabe zusätzlich $TMPDIR, [] = aus
+# temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]   # temporäre Verzeichnisse: keine Projekte; Vorgabe zusätzlich $TMPDIR, unter macOS die scratch-workspaces von Claude Desktop, [] = aus
 
 # [[project]]                    # Projekte in Reihenfolge, die erste passende Definition gewinnt (internal/project)
 # name = "kompass"               # Pflicht, eindeutig; so heißt das Projekt in stats --by project, --worktime, TUI

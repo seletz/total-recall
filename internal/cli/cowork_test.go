@@ -107,7 +107,7 @@ func TestDoctorSetupCowork(t *testing.T) {
 			data = c
 		}
 	}
-	if strings.Join(names, ",") != "config,hooks,mcp,binary,backups,transcripts,data cowork,archive" {
+	if strings.Join(names, ",") != "config,hooks,mcp,skill,binary,backups,transcripts,data cowork,archive" {
 		t.Fatalf("checks = %v", names)
 	}
 	if !data.OK || data.Warn || !strings.HasSuffix(data.Text, "2 sessions, 1 with a local transcript") || !strings.Contains(data.Text, filepath.Base(dir)) {

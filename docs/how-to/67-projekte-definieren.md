@@ -42,7 +42,7 @@ Zwei Klone desselben Repositories an verschiedenen Orten zählen ohne Regel als 
 
 ## Temporäre Verzeichnisse
 
-Sessions in `/tmp`, `/var/folders` und den anderen [`temp_dirs`](../reference/20-konfiguration.md#temp-dirs) bilden keine eigenen Projekte: Sie stehen in den Auswertungen unter `(no project)`, Subagenten zählen weiter zu ihrer Eltern-Session. Auf der Kommandozeile zeigt [`config projects`](../reference/10-befehle.md#config-projects) sie als `(temporary)`, zum Beispiel auf dem Demo-Archiv mit `temp_dirs = ["/home/mara/notizen"]`:
+Sessions in `/tmp`, `/var/folders`, unter macOS in den Arbeitsbereichen von Claude Desktop/Cowork (`scratch-workspaces`) und den anderen [`temp_dirs`](../reference/20-konfiguration.md#temp-dirs) bilden keine eigenen Projekte: Sie stehen in den Auswertungen unter `(no project)`, Subagenten zählen weiter zu ihrer Eltern-Session. Auf der Kommandozeile zeigt [`config projects`](../reference/10-befehle.md#config-projects) sie als `(temporary)`, zum Beispiel auf dem Demo-Archiv mit `temp_dirs = ["/home/mara/notizen"]`:
 
 ```text
 /home/mara/notizen          60        (temporary)

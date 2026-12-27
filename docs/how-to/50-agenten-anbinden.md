@@ -49,29 +49,33 @@ total-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md
 
 Crush und OpenCode lesen auch `~/.claude/skills`; wer den Skill schon für Claude Code abgelegt hat, braucht den zweiten Ort nur für Vibe. Claude Code liest `~/.agents/skills` nicht. Die Orte stammen aus den Dokumentationen von [Crush](https://github.com/charmbracelet/crush/blob/main/docs/integrations/03-skills.md), [OpenCode](https://opencode.ai/docs/skills/) und [Vibe](https://docs.mistral.ai/vibe/code/cli/skills).
 
-Ist Crush, OpenCode oder Vibe eingeschaltet, prüft [`doctor --setup`](../reference/10-befehle.md#doctor-setup) in der Zeile `skill`, ob jede dieser Harnesses die Datei an einem ihrer Orte findet (nur, ob sie da ist, nicht ihren Inhalt):
+[`doctor --setup`](../reference/10-befehle.md#doctor-setup) prüft je Harness, ob sie die Datei an einem ihrer Orte findet (nur, ob sie da ist, nicht ihren Inhalt): in der Zeile `skill` Claude Code, in `skill crush`, `skill opencode` und `skill vibe` die anderen, wenn sie eingeschaltet sind.
 
 | Harness | Orte, die zählen |
 |---|---|
+| Claude Code | `~/.claude/skills`; ist `CLAUDE_CONFIG_DIR` gesetzt, `skills` darin |
 | Crush | `~/.agents/skills`, `~/.claude/skills`, `~/.config/agents/skills`, `~/.config/crush/skills`; ist `CRUSH_SKILLS_DIR` gesetzt, nur dieses |
 | OpenCode | `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills` |
 | Vibe | `~/.agents/skills`, `skills` je Vibe-Home (`~/.vibe/skills`) |
 
-Statt `~/.config` gilt `$XDG_CONFIG_HOME`, wenn gesetzt. Skills im Projekt und zusätzliche Pfade aus der Konfiguration einer Harness zählen nicht. Die Zeile nennt den gefundenen Pfad. Findet eine Harness den Skill nicht, nennt sie diese; das ist ein Hinweis, kein Fehler:
+Statt `~/.config` gilt `$XDG_CONFIG_HOME`, wenn gesetzt. Skills im Projekt und zusätzliche Pfade aus der Konfiguration einer Harness zählen nicht. Die Zeile nennt den gefundenen Pfad. Findet eine Harness den Skill nicht, ist das ein Hinweis, kein Fehler:
 
 ```sh
 total-recall doctor --setup | grep skill
 ```
 
 ```text
-skill       warn   ~/.claude/skills/total-recall/SKILL.md (Crush, OpenCode); not found for Vibe (optional); c copies the commands to install it
+skill            ok     ~/.claude/skills/total-recall/SKILL.md
+skill crush      ok     ~/.claude/skills/total-recall/SKILL.md
+skill opencode   ok     ~/.claude/skills/total-recall/SKILL.md
+skill vibe       warn   not found (optional); c copies the commands to install it
 ```
 
-**In der TUI:** Ansicht **4 config**, Seite **setup** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`). ++down++ oder ein Klick markiert die Zeile `skill`; darunter stehen die zwei Befehle, ++c++ kopiert sie. Ablegen musst du die Datei selbst.
+**In der TUI:** Ansicht **4 config**, Seite **setup** (++4++, dann ++shift+tab++ oder ein Klick auf `setup`). ++down++ oder ein Klick markiert eine Zeile `skill …`; darunter stehen die zwei Befehle, ++c++ kopiert sie. Ablegen musst du die Datei selbst.
 
-![Config, Seite setup mit Vibe: die Zeile skill meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)](../assets/screenshots/config-setup-skill.png)
+![Config, Seite setup mit Vibe: die Zeile skill vibe meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)](../assets/screenshots/config-setup-skill.png)
 
-*Seite setup: `skill` markiert, darunter die Befehle zum Installieren*
+*Seite setup: `skill vibe` markiert, darunter die Befehle zum Installieren*
 
 Nach einem Update von `total-recall` die Befehle wiederholen.
 
