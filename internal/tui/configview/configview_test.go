@@ -3,6 +3,7 @@ package configview
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -119,7 +120,10 @@ func (h *testEnv) options(t *testing.T) Options {
 		SettingsFile: h.settings,
 		ClaudeJSON:   filepath.Join(h.home, ".claude.json"),
 		ProjectDir:   h.home,
-		LookPath: func(string) (string, error) {
+		LookPath: func(file string) (string, error) {
+			if file != "total-recall" {
+				return "", exec.ErrNotFound
+			}
 			if h.found == "" {
 				return "", os.ErrNotExist
 			}
@@ -484,7 +488,7 @@ func TestSetup(t *testing.T) {
 	requireContains(t, f,
 		"config      √ ~/.config/total-recall/config.toml loaded",
 		"hooks       × ~/.claude/settings.json lacks SessionEnd; add the hook block (c copies it)",
-		"mcp         × not registered with Claude Code (optional); c copies the claude mcp add command",
+		"mcp         ! not registered with Claude Code (optional); c copies the claude mcp add command",
 		"binary      √ ~/bin/total-recall on PATH, this version (1.2.0)", // the fake paths do not exist, so VersionOf decides
 		"backups     × ~/Documents/total-recall does not exist  enter: create the directory",
 		"transcripts × ~/.claude/projects not found",
@@ -493,7 +497,7 @@ func TestSetup(t *testing.T) {
 		`"SessionEnd": [`, `"command": "total-recall backup --if-older 24h --detach"`)
 	requireLacks(t, f, h.home)
 	// The fix of the backup directory after a confirmation.
-	m = press(t, m, "down", "down", "down", "down", "enter")
+	m = press(t, m, "down", "down", "down", "down", "down", "enter")
 	requireContains(t, frame(m), "backups: create the directory? y confirms, esc cancels")
 	m = press(t, m, "esc")
 	if _, err := os.Stat(h.cfg.Backup.Dir); err == nil {
@@ -716,7 +720,7 @@ func TestSetupMCP(t *testing.T) {
 	}
 	m := drive(t, New(h.options(t)), "shift+tab", "down", "down")
 	f := frame(m)
-	requireContains(t, f, "mcp         × not registered with Claude Code (optional)",
+	requireContains(t, f, "mcp         ! not registered with Claude Code (optional)",
 		"MCP server entry for Claude Code, nothing is written; c copies the command",
 		"claude mcp add --scope user total-recall -- total-recall mcp", `"mcpServers": {`, `"args": [`)
 	requireLacks(t, f, "secret@example.invalid", "oauthAccount")

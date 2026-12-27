@@ -2,6 +2,9 @@ package ops
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -140,12 +143,14 @@ func TestSetupChecksMCPOnlyEnabled(t *testing.T) {
 	}
 }
 
-// TestSetupChecksSkill: with Crush, OpenCode or Vibe enabled, one line says
-// for each of them whether it finds the skill in one of the places its
-// documentation names; only the file's presence counts.
+// TestSetupChecksSkill: every enabled harness has its own skill line, which
+// says whether it finds the skill in one of the places its documentation
+// names; only the file's presence counts, and a missing skill is a warning.
 func TestSetupChecksSkill(t *testing.T) {
-	const install = "mkdir -p ~/.agents/skills/total-recall\ntotal-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md"
-	const hint = " (optional); c copies the commands to install it"
+	install := func(dir string) string {
+		return "mkdir -p " + dir + "\ntotal-recall llm --skill > " + dir + "/SKILL.md"
+	}
+	const missing = "not found (optional); c copies the commands to install it"
 	const (
 		agents   = ".agents/skills/total-recall/SKILL.md"
 		claude   = ".claude/skills/total-recall/SKILL.md"
@@ -159,28 +164,28 @@ func TestSetupChecksSkill(t *testing.T) {
 		crush, opencode, vibe bool
 		env                   map[string]string
 		files                 []string
-		warn                  bool
-		text                  string // "" is no line
+		want                  map[string]string // line to text, missing is a warning
 	}{
-		{name: "none enabled", files: []string{agents}},
-		{name: "all missing", crush: true, opencode: true, vibe: true, warn: true, text: "not found for Crush, OpenCode, Vibe" + hint},
-		{name: "agents serves all", crush: true, opencode: true, vibe: true, files: []string{agents}, text: "~/" + agents},
-		{name: "claude serves Crush and OpenCode", crush: true, opencode: true, files: []string{claude}, text: "~/" + claude},
-		{name: "claude does not serve Vibe", crush: true, opencode: true, vibe: true, files: []string{claude}, warn: true,
-			text: "~/" + claude + " (Crush, OpenCode); not found for Vibe" + hint},
-		{name: "different places", crush: true, vibe: true, files: []string{claude, vibeOwn},
-			text: "~/" + claude + " (Crush), ~/" + vibeOwn + " (Vibe)"},
-		{name: "crush own", crush: true, files: []string{crushOwn}, text: "~/" + crushOwn},
-		{name: "crush xdg agents", crush: true, files: []string{xdgAg}, text: "~/" + xdgAg},
-		{name: "opencode own", opencode: true, files: []string{ocOwn}, text: "~/" + ocOwn},
-		{name: "opencode does not read crush's", opencode: true, files: []string{crushOwn}, warn: true, text: "not found for OpenCode" + hint},
-		{name: "vibe own", vibe: true, files: []string{vibeOwn}, text: "~/" + vibeOwn},
-		{name: "XDG_CONFIG_HOME", opencode: true, env: map[string]string{"XDG_CONFIG_HOME": "xdg"},
-			files: []string{"xdg/opencode/skills/total-recall/SKILL.md"}, text: "~/xdg/opencode/skills/total-recall/SKILL.md"},
-		{name: "CRUSH_SKILLS_DIR replaces the others", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"},
-			files: []string{agents}, warn: true, text: "not found for Crush" + hint},
-		{name: "CRUSH_SKILLS_DIR", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"},
-			files: []string{"mine/total-recall/SKILL.md"}, text: "~/mine/total-recall/SKILL.md"},
+		{name: "only Claude, missing", files: []string{agents}, want: map[string]string{"skill": missing}},
+		{name: "only Claude", files: []string{claude}, want: map[string]string{"skill": "~/" + claude}},
+		{name: "CLAUDE_CONFIG_DIR", env: map[string]string{"CLAUDE_CONFIG_DIR": "acme"}, files: []string{"acme/skills/total-recall/SKILL.md"},
+			want: map[string]string{"skill": "~/acme/skills/total-recall/SKILL.md"}},
+		{name: "all missing", crush: true, opencode: true, vibe: true,
+			want: map[string]string{"skill": missing, "skill crush": missing, "skill opencode": missing, "skill vibe": missing}},
+		{name: "agents serves all but Claude", crush: true, opencode: true, vibe: true, files: []string{agents},
+			want: map[string]string{"skill": missing, "skill crush": "~/" + agents, "skill opencode": "~/" + agents, "skill vibe": "~/" + agents}},
+		{name: "claude does not serve Vibe", crush: true, opencode: true, vibe: true, files: []string{claude},
+			want: map[string]string{"skill": "~/" + claude, "skill crush": "~/" + claude, "skill opencode": "~/" + claude, "skill vibe": missing}},
+		{name: "own places", crush: true, opencode: true, vibe: true, files: []string{crushOwn, ocOwn, vibeOwn},
+			want: map[string]string{"skill": missing, "skill crush": "~/" + crushOwn, "skill opencode": "~/" + ocOwn, "skill vibe": "~/" + vibeOwn}},
+		{name: "crush xdg agents", crush: true, files: []string{xdgAg}, want: map[string]string{"skill": missing, "skill crush": "~/" + xdgAg}},
+		{name: "opencode does not read crush's", opencode: true, files: []string{crushOwn}, want: map[string]string{"skill": missing, "skill opencode": missing}},
+		{name: "XDG_CONFIG_HOME", opencode: true, env: map[string]string{"XDG_CONFIG_HOME": "xdg"}, files: []string{"xdg/opencode/skills/total-recall/SKILL.md"},
+			want: map[string]string{"skill": missing, "skill opencode": "~/xdg/opencode/skills/total-recall/SKILL.md"}},
+		{name: "CRUSH_SKILLS_DIR replaces the others", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"}, files: []string{agents},
+			want: map[string]string{"skill": missing, "skill crush": missing}},
+		{name: "CRUSH_SKILLS_DIR", crush: true, env: map[string]string{"CRUSH_SKILLS_DIR": "mine"}, files: []string{"mine/total-recall/SKILL.md"},
+			want: map[string]string{"skill": missing, "skill crush": "~/mine/total-recall/SKILL.md"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -198,26 +203,91 @@ func TestSetupChecksSkill(t *testing.T) {
 			for _, f := range tt.files {
 				write(t, filepath.Join(home, filepath.FromSlash(f)), "any text")
 			}
-			n := 0
-			var c Check
-			for _, x := range SetupChecks(env, time.Now()) {
-				if x.Name == "skill" {
-					n, c = n+1, x
+			got := map[string]string{}
+			for _, c := range SetupChecks(env, time.Now()) {
+				if c.Name != "skill" && !strings.HasPrefix(c.Name, "skill ") {
+					continue
+				}
+				got[c.Name] = c.Text
+				dir := "~/.agents/skills/total-recall"
+				if c.Name == "skill" {
+					dir = "~/.claude/skills/total-recall"
+					if d := tt.env["CLAUDE_CONFIG_DIR"]; d != "" {
+						dir = "~/" + d + "/skills/total-recall"
+					}
+				}
+				// Crush reads nothing else with CRUSH_SKILLS_DIR, so install there.
+				if d := tt.env["CRUSH_SKILLS_DIR"]; d != "" && c.Name == "skill crush" {
+					dir = "~/" + d + "/total-recall"
+				}
+				if !c.OK || c.Warn != (c.Text == missing) {
+					t.Errorf("%s: ok %v warn %v %q", c.Name, c.OK, c.Warn, c.Text)
+				}
+				if c.Block != install(dir) || c.Command != install(dir) || c.CommandName != "skill install commands" || c.MCP || c.Fix != "" {
+					t.Errorf("%s: block = %+v", c.Name, c)
 				}
 			}
-			if tt.text == "" {
-				if n != 0 {
-					t.Errorf("line shown: %+v", c)
-				}
-				return
-			}
-			if n != 1 || !c.OK || c.Warn != tt.warn || c.Text != tt.text {
-				t.Errorf("%d lines, ok %v warn %v %q, want %q", n, c.OK, c.Warn, c.Text, tt.text)
-			}
-			if c.Block != install || c.Command != install || c.CommandName != "skill install commands" || c.MCP || c.Fix != "" {
-				t.Errorf("block = %+v", c)
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("lines = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// A harness whose binary is on PATH but that is not enabled has one line
+// saying how to enable it; a missing one has none.
+func TestSetupChecksNotEnabled(t *testing.T) {
+	for _, h := range []string{"crush", "opencode", "vibe"} {
+		t.Run(h, func(t *testing.T) {
+			env, home := setupEnv(t)
+			env.LookPath = func(file string) (string, error) {
+				if file == h || file == "total-recall" {
+					return filepath.Join(home, "bin", file), nil
+				}
+				return "", exec.ErrNotFound
+			}
+			m := byName(SetupChecks(env, time.Now()))
+			cmd := "total-recall config set harness." + h + ".enabled true"
+			c := m[h]
+			want := h + " is installed, but harness." + h + ".enabled is false (optional); c copies the config set command"
+			if !c.OK || !c.Warn || c.Text != want || c.Command != cmd || c.Block != cmd || c.CommandName != "config set command" || c.Fix != "" {
+				t.Errorf("line = %+v", c)
+			}
+			for _, other := range []string{"crush", "opencode", "vibe"} {
+				if _, ok := m[other]; ok && other != h {
+					t.Errorf("line for %s, which is not installed", other)
+				}
+			}
+		})
+	}
+}
+
+// The MCP entry of Claude Code is optional like the others: without it the
+// line is a warning, not a failure.
+func TestSetupChecksClaudeMCPOptional(t *testing.T) {
+	env, _ := setupEnv(t)
+	c := byName(SetupChecks(env, time.Now()))["mcp"]
+	if !c.OK || !c.Warn || c.Text != "not registered with Claude Code (optional); c copies the claude mcp add command" {
+		t.Errorf("mcp = %+v", c)
+	}
+}
+
+// The OpenCode entry has the shape of the config schema of OpenCode 2
+// (https://opencode.ai/config.json): servers below mcp.servers, a local one
+// with type and command and no other keys. The direct mcp.<name> form is
+// the deprecated one of OpenCode 1.
+func TestMCPBlockOpenCodeSchema(t *testing.T) {
+	block, _ := MCPBlock("opencode", "total-recall")
+	var doc map[string]map[string]map[string]map[string]any
+	if err := json.Unmarshal([]byte(block), &doc); err != nil {
+		t.Fatal(err)
+	}
+	s := doc["mcp"]["servers"][MCPServerName]
+	if len(doc) != 1 || len(doc["mcp"]) != 1 || len(s) != 2 || s["type"] != "local" {
+		t.Fatalf("block = %s", block)
+	}
+	if got := fmt.Sprint(s["command"]); got != "[total-recall mcp]" {
+		t.Errorf("command = %s", got)
 	}
 }
 

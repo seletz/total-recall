@@ -21,4 +21,4 @@
 ────────────────────────────────────────────────────────────────────────────────
  text chart · 28 days · 0 ms · heatmap
 ────────────────────────────────────────────────────────────────────────────────
- d/w/m period • p/a/v by • ←/→/-/+ range • e metric • h heatmap • ? help …
+ d/w/m period • p/a/v by • ←/→/-/+ range • e metric • ? help • q quit

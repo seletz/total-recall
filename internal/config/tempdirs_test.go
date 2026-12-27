@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,8 +10,8 @@ import (
 
 func TestTempDirs(t *testing.T) {
 	for _, tc := range []struct {
-		name, tmpdir, file string
-		want               []string
+		name, goos, tmpdir, file string
+		want                     []string
 	}{
 		{name: "default", want: []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}},
 		{name: "TMPDIR inside a default", tmpdir: "/var/folders/ab/T/", want: []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}},
@@ -18,6 +19,9 @@ func TestTempDirs(t *testing.T) {
 		{name: "TMPDIR is the root", tmpdir: "/", want: []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}},
 		{name: "configured", tmpdir: "/scratch", file: `temp_dirs = ["~/scratch", "$EXTRA"]`, want: []string{"/home/mara/scratch", "/srv/extra"}},
 		{name: "off", file: `temp_dirs = []`, want: []string{}},
+		{name: "macOS with Claude Desktop's scratch workspaces", goos: "darwin", want: []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders",
+			"/home/mara/Library/Application Support/Claude/scratch-workspaces"}},
+		{name: "macOS off", goos: "darwin", file: `temp_dirs = []`, want: []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.toml")
@@ -25,7 +29,7 @@ func TestTempDirs(t *testing.T) {
 				t.Fatal(err)
 			}
 			env := map[string]string{"TMPDIR": tc.tmpdir, "EXTRA": "/srv/extra"}
-			c, err := Load(Options{ConfigFile: path, Home: "/home/mara", GOOS: "linux", Getenv: func(k string) string { return env[k] }})
+			c, err := Load(Options{ConfigFile: path, Home: "/home/mara", GOOS: cmp.Or(tc.goos, "linux"), Getenv: func(k string) string { return env[k] }})
 			if err != nil {
 				t.Fatal(err)
 			}

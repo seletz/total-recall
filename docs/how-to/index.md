@@ -21,7 +21,7 @@ Die Rezepte sind in der Reihenfolge nummeriert, in der man sie braucht:
 - [Arbeitszeit nachvollziehen](40-arbeitszeit.md): erste und letzte Aktivität je Tag mit Soll und Saldo, in CLI und TUI.
 - [Stundenzettel füllen](45-stundenzettel.md): Arbeitszeit je Tag und Kategorie aus den Lücken zwischen den eigenen Nachrichten, Buchungstexte aus den Session-Titeln.
 - [Grafiken für einen Monatsbericht](47-monatsbericht.md): Kalender, Anteil je Projekt, Uhrzeiten und Arbeitszeit je Woche als SVG oder PNG mit `chart`.
-- [Agenten anbinden](50-agenten-anbinden.md): den eingebetteten Skill für Claude Code ablegen.
+- [Agenten anbinden](50-agenten-anbinden.md): den eingebetteten Skill für Claude Code, Crush, OpenCode und Vibe ablegen.
 - [Archiv per MCP anbinden](55-mcp-anbinden.md): den lokalen MCP-Server eintragen, damit der Agent das Archiv über Tools statt über Shell-Befehle abfragt.
 - [Einen lokalen Leser anbinden](56-lokaler-leser.md): ein Werkzeug auf demselben Rechner liest je Mandant Sessions und Arbeitszeit über die Web-API: Mandanten einrichten und prüfen, `serve` starten, `health`, `tenants`, Sessions mit Cursor abholen (`changes`), Arbeitszeit nach Revision nachladen (`worktime`), Fehler behandeln, die Prüfliste in der TUI.
 - [Projekt übergeben](57-projekt-uebergeben.md): mit `handoff` eine Übersicht aus Gedächtnis und Sessions für den nächsten Agenten erzeugen, auch in einer anderen Harness.

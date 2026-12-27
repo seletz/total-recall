@@ -35,7 +35,7 @@ func TestDoctorSetupJSON(t *testing.T) {
 		names = append(names, c.Name)
 		by[c.Name] = c
 	}
-	if strings.Join(names, ",") != "config,hooks,mcp,binary,backups,transcripts,archive" {
+	if strings.Join(names, ",") != "config,hooks,mcp,skill,binary,backups,transcripts,archive" {
 		t.Fatalf("checks = %v", names)
 	}
 	if !by["config"].OK || !strings.Contains(by["config"].Text, "loaded") {
@@ -48,7 +48,7 @@ func TestDoctorSetupJSON(t *testing.T) {
 	if b := by["backups"]; b.OK || b.Fix != "create the directory" {
 		t.Errorf("backups = %+v", b)
 	}
-	if by["config"].Fix != "" || by["mcp"].OK {
+	if by["config"].Fix != "" || !by["mcp"].OK || !by["mcp"].Warn {
 		t.Errorf("config/mcp = %+v / %+v", by["config"], by["mcp"])
 	}
 	if r.OK {
@@ -127,7 +127,7 @@ func TestDoctorSetupCrush(t *testing.T) {
 		names = append(names, c.Name)
 		by[c.Name] = c
 	}
-	if strings.Join(names, ",") != "config,hooks,hooks crush,mcp,mcp crush,skill,binary,backups,transcripts,data crush,archive" {
+	if strings.Join(names, ",") != "config,hooks,hooks crush,mcp,mcp crush,skill,skill crush,binary,backups,transcripts,data crush,archive" {
 		t.Fatalf("checks = %v", names)
 	}
 	if h := by["hooks crush"]; !h.OK || h.Text != "~/.config/crush/crush.json: SessionStart, TurnEnd, SessionEnd" {

@@ -51,7 +51,8 @@ type login struct{ account, org string }
 // revision. Projects a central archive received are left alone, their host
 // assigns them.
 //
-// The rules see the working directory, git root and remote of the project.
+// The rules see the working directory, git root and remote of the project,
+// for one without a working directory its key (TenantInput.MemoryKey).
 // Memory carries no login; the logins of the sessions in its project
 // directory stand for it. When they lead to different tenants, or only
 // some to one, the project is ambiguous with the tenants as candidates:
@@ -67,6 +68,7 @@ func (s *Store) AssignMemoryTenants(ctx context.Context, assign func(TenantInput
 		return st, err
 	}
 	rows, err := s.db().QueryContext(ctx, `SELECT p.id, COALESCE(d.git_root, ''), COALESCE(p.cwd, ''), COALESCE(d.git_remote_url, ''),
+			CASE WHEN p.cwd IS NULL THEN p.key ELSE '' END,
 			COALESCE(p.tenant, ''), COALESCE(p.tenant_source, ''), COALESCE(p.tenant_review, ''), COALESCE(p.tenant_candidates, '')
 		FROM memory_projects p LEFT JOIN dirs d ON d.cwd = p.cwd WHERE p.host = '' ORDER BY p.id`)
 	if err != nil {
@@ -82,7 +84,7 @@ func (s *Store) AssignMemoryTenants(ctx context.Context, assign func(TenantInput
 		var id int64
 		var in TenantInput
 		var cur [4]string
-		if err := rows.Scan(&id, &in.GitRoot, &in.Cwd, &in.GitRemoteURL, &cur[0], &cur[1], &cur[2], &cur[3]); err != nil {
+		if err := rows.Scan(&id, &in.GitRoot, &in.Cwd, &in.GitRemoteURL, &in.MemoryKey, &cur[0], &cur[1], &cur[2], &cur[3]); err != nil {
 			return st, fmt.Errorf("store: memory tenants: %w", err)
 		}
 		st.Checked++

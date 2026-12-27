@@ -522,7 +522,7 @@ wetterwarte                /home/mara/src/wetterwarte             about-mara.md 
 wetterwarte                /home/mara/src/wetterwarte             sensors.md          2026-10-14 18:00  323 B  1         globex
 ```
 
-**Mandant.** Seit v1.20.0 gehört das Gedächtnis eines Projekts zu einem [Mandanten](20-konfiguration.md#tenant), nach denselben Regeln wie die Sessions: Es zählt die Regel für Verzeichnis, Repository oder Remote-URL, sonst der `tenant` des Logins, unter dem die Sessions des Projekts liefen. Die Spalte `TENANT` erscheint, sobald ein gezeigtes Projekt zugeordnet ist; `(review)` heißt, dass die Regeln keinen eindeutigen Mandanten ergeben (im Demo-Archiv das Projekt, dessen Verzeichnis niemand kennt). In JSON stehen wie bei den Sessions `tenant`, `tenant_source` (`rule` oder `account`), `review_reason` und `review_candidates`, in allen vier Formen des Befehls. Nur ein Mandant:
+**Mandant.** Seit v1.20.0 gehört das Gedächtnis eines Projekts zu einem [Mandanten](20-konfiguration.md#tenant), nach denselben Regeln wie die Sessions: Es zählt die Regel für Verzeichnis, Repository oder Remote-URL, sonst der `tenant` des Logins, unter dem die Sessions des Projekts liefen. Hat das Projekt [keine Session](20-konfiguration.md#tenant-memory), gilt für die Regeln das Verzeichnis, das sein Schlüssel nennt. Die Spalte `TENANT` erscheint, sobald ein gezeigtes Projekt zugeordnet ist; `(review)` heißt, dass die Regeln keinen eindeutigen Mandanten ergeben (im Demo-Archiv das Projekt, dessen Verzeichnis niemand kennt). In JSON stehen wie bei den Sessions `tenant`, `tenant_source` (`rule` oder `account`), `review_reason` und `review_candidates`, in allen vier Formen des Befehls. Nur ein Mandant:
 
 ```sh
 total-recall memory --tenant globex
@@ -718,7 +718,7 @@ The archive answers follow-up questions; add `--json` to parse the output:
 
 | Argument, Option | Bedeutung |
 |---|---|
-| `PROJEKT` | Name, Pfad oder Remote-URL, sonst ein Teil davon. Es muss **genau ein** Projekt treffen, sonst ist es ein Fehler `ambiguous` mit den Kandidaten. Ein Pfad meint das ganze Projekt, auch wenn eine Definition `[[project]]` mehrere Verzeichnisse zusammenfasst. Ohne `PROJEKT` gilt das Git-Repository des aktuellen Verzeichnisses (bei einem Worktree das Hauptrepository), sonst das Verzeichnis selbst; kennt das Archiv es nicht, ist das `not_found` |
+| `PROJEKT` | Name, Pfad oder Remote-URL, sonst ein Teil davon. Es muss **genau ein** Projekt treffen, sonst ist es ein Fehler `ambiguous` mit den Kandidaten. Ein Gedächtnis ohne Sessions zählt dabei nicht mit, sobald ein Kandidat Sessions hat. Trägt der Schlüssel eines Gedächtnisses von Claude Code das Git-Repository eines Projekts, gehört es zu diesem, auch wenn keine Session im Wurzelverzeichnis begann. Ein Pfad meint das ganze Projekt, auch wenn eine Definition `[[project]]` mehrere Verzeichnisse zusammenfasst. Ohne `PROJEKT` gilt das Git-Repository des aktuellen Verzeichnisses (bei einem Worktree das Hauptrepository), sonst das Verzeichnis selbst; kennt das Archiv es nicht, ist das `not_found` |
 | `--tenant NAME` | nur Sessions dieses Mandanten. **Pflicht**, wenn die Sessions des Projekts mehreren Mandanten gehören oder manche keinen haben, sonst ein Fehler `usage`, der die Mandanten nennt |
 | `--sessions N` | so viele der letzten Sessions betrachten (Vorgabe 10); Dateien, Befehle, Branches und Referenzen kommen aus ihnen und ihren Subagenten |
 | `--max-bytes N` | Obergrenze des Markdowns in Bytes (Vorgabe 16384); reicht sie nicht einmal für Kopf und Fuß, ist das ein Fehler `usage`, der die Mindestgröße nennt. Nicht zusammen mit JSON |
@@ -734,7 +734,7 @@ The archive answers follow-up questions; add `--json` to parse the output:
 total-recall: no project matches "notizen"; 60 sessions in temporary directories (temp_dirs) with it in the path belong to no project
 ```
 
-In der TUI gibt es `handoff` nicht; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
+Die [Übergabe in der TUI](30-tui.md#handoff) hat dieselbe Regel; die betroffenen Sessions zählt die Seite [projects](30-tui.md#projects).
 
 ### Ablegen und einbinden { #handoff-save }
 
@@ -797,7 +797,7 @@ match = ["https://git.invalid/mara/wetterwarte"]
 ```
 ````
 
-**Kürzung.** Weggelassen werden nur ganze Einträge. Erst kommen die kurzen Teile (Offenes, Dateien, Befehle, Referenzen), dann das Gedächtnis mit bis zu 60 % vom Rest (mehr, wenn die Sessions weniger brauchen), dann die Sessions, neueste zuerst. Im Gedächtnis stehen Notizen vom Typ `feedback` vorn, dann `project`, ohne Typ, `reference`. Eine Notiz, die nicht passt, wird zu einer Zeile mit Beschreibung und Befehl; was ganz fehlt, wird gezählt, so dass die Zahlen aufgehen. Zitate enden nach 240 Zeichen. Aus `total-recall handoff kompass --max-bytes 3500`:
+**Kürzung.** Weggelassen werden nur ganze Einträge. Erst kommen die kurzen Teile (Offenes, Dateien, Befehle, Referenzen). Dann gilt: **Gedächtnis vor älteren Sessions.** Die drei neuesten Sessions behalten ihren Platz (höchstens ein Drittel des Rests), alles Übrige bekommt das Gedächtnis, und ältere Sessions füllen, was davon frei bleibt. Im Gedächtnis stehen Notizen vom Typ `feedback` vorn, dann `project`, ohne Typ, `reference`, darin die neuesten zuerst. In dieser Reihenfolge kommt jede Notiz im Wortlaut, die noch passt; ein Viertel des Platzes bleibt dabei für die übrigen frei. Eine Notiz, die nicht passt, wird zu einer Zeile mit Beschreibung und Befehl; was ganz fehlt, wird gezählt, so dass die Zahlen aufgehen. Zitate enden nach 240 Zeichen. Aus `total-recall handoff kompass --max-bytes 3500`:
 
 ```markdown
 - release-process.md (project, 2026-10-31, from /home/mara/src/kompass in .claude), text left out for size, How a kompass release is cut and published: `total-recall blob cf9cf3c02f503e2f38420098c028e9fccc22c7b4757c3b2e5a75b4009fb24480`
@@ -808,21 +808,19 @@ match = ["https://git.invalid/mara/wetterwarte"]
 - 7 left out for size: `total-recall sessions --project kompass`
 ```
 
-**Was die Teile sagen.** `Asked` ist die erste getippte Nachricht (eingefügter Text zählt nicht), `Last answer` die letzte Antwort des Agenten: Näherungen für Ziel und Ergebnis, nicht mehr. `Possibly open` nennt Sessions, die mit einer Frage des Agenten oder einer unbeantworteten Nachricht enden. Hat ein Projekt Gedächtnis an mehreren Orten (Worktree, zweites Konto), nennt jede Notiz ihren (`from …`); eine Datei mit gleichem Namen und gleichem Inhalt in mehreren Konten oder Worktrees erscheint einmal und nennt alle (`from /home/mara/src/kompass in .claude, arbeit`). Dateien zählen unter ihrem Pfad im Repository, auch wenn sie in einem Worktree geändert wurden (`<repo>__worktrees/`, `.worktrees/`, `.claude/worktrees/` oder das Verzeichnis einer anderen Session des Projekts); Änderungen außerhalb des Projekts nennt der Abschnitt nur als Zahl. Gezählt werden die Datei-Tools, nicht was ein Shell-Befehl ändert. Ein `MEMORY.md`, das nur die anderen Dateien auflistet, fehlt und wird gezählt.
+**Was die Teile sagen.** `Asked` ist die erste getippte Nachricht (eingefügter Text zählt nicht), `Last answer` die letzte Antwort des Agenten: Näherungen für Ziel und Ergebnis, nicht mehr. `Possibly open` nennt Sessions, die mit einer Frage des Agenten oder einer unbeantworteten Nachricht enden. Hat ein Projekt Gedächtnis an mehreren Orten (Worktree, zweites Konto), nennt jede Notiz ihren (`from …`); eine Datei mit gleichem Namen und gleichem Inhalt in mehreren Konten oder Worktrees erscheint einmal und nennt alle (`from /home/mara/src/kompass in .claude, arbeit`). Liegen im selben Verzeichnis in mehreren Konten Dateien gleichen Namens mit **verschiedenem** Inhalt, zeigt die Übersicht die neueste; darunter nennt je eine Zeile Herkunft, Datum und den Befehl für die ältere (`Older version from /home/mara/src/kompass in arbeit (2026-10-01): …`). Hat ein Verzeichnis Gedächtnis mehrerer Harnesses, bleiben die Dateien getrennt und die Herkunft nennt die Harness (`from /home/mara/src/fahrtenbuch [cowork]`). Dateien zählen unter ihrem Pfad im Repository, auch wenn sie in einem Worktree geändert wurden (`<repo>__worktrees/`, `.worktrees/`, `.claude/worktrees/` oder das Verzeichnis einer anderen Session des Projekts); Änderungen außerhalb des Projekts nennt der Abschnitt nur als Zahl. Gezählt werden die Datei-Tools, nicht was ein Shell-Befehl ändert. Ein `MEMORY.md`, das nur die anderen Dateien auflistet, fehlt und wird gezählt.
 
 **Datenschutz.** Jeder Text wird bei der Ausgabe noch einmal maskiert, mit den Regeln aus `[redact]` von heute (mit `redact.enabled = false` nicht). Gehören die Sessions des Projekts mehreren Mandanten, fehlt das Gedächtnis ganz, auch mit `--tenant`; die Übersicht sagt das. Sonst kommt mit `--tenant NAME` nur Gedächtnis mit, das [selbst diesem Mandanten gehört](#memory): Gedächtnis eines anderen Mandanten, ohne Mandant oder auf der Prüfliste bleibt draußen, und die Übersicht zählt die Dateien. Das braucht Schema v18; gegen ein älteres Archiv ist `--tenant` ein `db`-Fehler mit dem Hinweis auf `migrate`. Ohne `--tenant` kommt alles Gedächtnis des Projekts mit, auch Gedächtnis, das die Regeln einem anderen Mandanten zuordnen als die Sessions. Siehe [Datenschutz](../explanation/datenschutz.md#handoff).
 
-**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates`, die Dateien, die an einem anderen Ort gleich vorliegen; `other_tenant` = mit `--tenant` ausgelassene Dateien, deren Gedächtnis nicht diesem Mandanten gehört, nicht in `files`; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
+**JSON.** Dieselben Teile, maskiert, aber ungekürzt: `project`, `tenant` (`null` ohne Mandant), `directories` (neuestes zuerst), `remote`, `sessions` (alle Haupt-Sessions), `harnesses` (`harness`, `sessions`; ergibt zusammen `sessions`), `first_start`, `last_start`, `window` (betrachtete `sessions` und ihre `subagents`), `open` (`session_id`, `started_at`, `reason` `question` oder `unanswered`, `text`), `memory` (`left_out`: `null` oder `tenants`; `files` = Zahl der `notes` + `user_files` + `index_only` + `duplicates` (die Dateien, die an einem anderen Ort gleich vorliegen) + `older` (die Dateien, zu denen es im selben Verzeichnis eine neuere gleichen Namens gibt); `other_tenant` = mit `--tenant` ausgelassene Dateien, deren Gedächtnis nicht diesem Mandanten gehört, nicht in `files`; je Notiz `path`, `type`, `description`, `origins` (`path`, `account`, `harness`; leer, wenn es nur einen Ort gibt), `changed`, `sha256`, `text`, `older` mit `origins`, `changed` und `sha256` je älterer Fassung), `latest_sessions` (`id`, `harness`, `name`, `started_at`, `asked`, `last_answer`), `files` (`path`, `count`) und `commands` (`command`, `count`), beide vollständig und nach Häufigkeit, `files_outside` (Änderungen an Dateien außerhalb des Projekts, nicht in `files`), `branches`, `refs`, `same_remote` (`null`, sonst `remote`, `others` mit `project` und `sessions`, `rule` und `extends`: der Name der Definition, deren Block `rule` ersetzt, `null` für einen neuen Block). Ein Auszug, `total-recall handoff wetterwarte --json | jq -c '{project, tenant, sessions, harnesses, window, memory: (.memory | del(.notes)), open}'`:
 
 ```json
-{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":3,"user_files":1,"index_only":1,"duplicates":0,"other_tenant":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
+{"project":"wetterwarte","tenant":"globex","sessions":221,"harnesses":[{"harness":"claude","sessions":218},{"harness":"crush","sessions":3}],"window":{"sessions":10,"subagents":4},"memory":{"left_out":null,"files":3,"user_files":1,"index_only":1,"duplicates":0,"other_tenant":0,"older":0},"open":[{"session_id":"crush:c4a1a001-0001-4000-8000-000000000001","started_at":"2026-10-27T19:10:00.000Z","reason":"question","text":"Der Windmesser hat denselben Fehler. Soll ich ihn genauso umstellen?"}]}
 ```
 
 **In der TUI** zeigt, kopiert und sichert die Ansicht [Übergabe](30-tui.md#handoff) (`h`) dieselbe Übersicht; `--out`, `--sessions`, `--max-bytes` und `--json` gibt es nur im Befehl.
 
 **Per MCP** gibt es dieselbe Ausgabe als Tool [`handoff`](../how-to/55-mcp-anbinden.md#handoff).
-
-**In der TUI** gibt es die Übersicht noch nicht ([#591](https://github.com/seletz/total-recall/issues/591)). Ihre Teile stehen dort im Reiter [`5 memory`](30-tui.md#memory) (die Notizen) und in der Suche mit dem Typ `session`.
 
 ## `tenant` { #tenant }
 
@@ -2379,7 +2377,7 @@ total-recall doctor --setup
 total-recall doctor --setup --json
 ```
 
-Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`, optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode), bei Vibe `hooks vibe` (die Hooks für `session_start`, `notification` und `session_end` in `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`; je weiterem Eintrag in `homes` eine Zeile `hooks vibe 2` usw., mit `!`, wenn sie fehlen) und `data vibe` (die Zahl der Sessions und Subagenten). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
+Statt des Format-Checks laufen die Prüfungen der Seite **Setup** der [TUI](30-tui.md#config), mit denselben Funktionen und denselben Texten: `config` (Datei geladen, Probleme), `hooks` (die vier Hook-Events in den Claude-Code-Einstellungen, `SessionEnd` auch mit dem Backup), `mcp` (Eintrag in `.claude.json` oder `.mcp.json`; optional, ohne ihn ein Hinweis mit `!` bzw. `warn`), `skill` (liegt der [Skill](../how-to/50-agenten-anbinden.md#als-skill-installieren) in `~/.claude/skills` bzw. `$CLAUDE_CONFIG_DIR/skills`; optional), `binary` (auf PATH, Version), `backups` (Verzeichnis, letztes Backup), `transcripts` und `archive`. Liest Claude Code mehrere projects-Ordner ([`projects_dirs`](20-konfiguration.md#projects_dirs)), nennt `transcripts` alle, jeden Ordner einmal (`2 projects dirs: ~/.claude/projects, ~/.claude-accounts/arbeit/projects`), mit `!`, wenn einer fehlt; für jeden weiteren Konfigurationsordner kommt danach eine Zeile `hooks <Ordner>` mit den Hooks in dessen `settings.json`, mit `!`, wenn sie fehlen, denn die Sessions dieses Kontos kommen dann erst mit dem nächsten `ingest --all` ins Archiv ([Mehrere Konten](../how-to/21-mehrere-konten.md)). Für jede weitere eingeschaltete Harness kommen zwei Zeilen dazu ([#454](https://github.com/seletz/total-recall/issues/454)): ihre Anbindung nach `hooks` und ihre Daten nach `transcripts`, bei Crush `hooks crush` (die Hooks für `SessionStart`, `TurnEnd` und `SessionEnd` in `crush.json` oder `crushrc` im globalen Konfigurationsverzeichnis von Crush) und `data crush` (`projects.json` mit der Zahl der Projekte und Datenbanken), bei OpenCode `plugin opencode` (das Plugin in `~/.config/opencode/plugins/total-recall.js`, das die Datenbank aus `[harness.opencode]` nennt) und `data opencode` (die Datenbank von OpenCode), bei Vibe `hooks vibe` (die Hooks für `session_start`, `notification` und `session_end` in `~/.vibe/hooks.toml` bzw. `$VIBE_HOME/hooks.toml`; je weiterem Eintrag in `homes` eine Zeile `hooks vibe 2` usw., mit `!`, wenn sie fehlen) und `data vibe` (die Zahl der Sessions und Subagenten). Ebenso bekommt jede eingeschaltete Harness nach den `mcp`-Zeilen ihre eigene Zeile `skill crush`, `skill opencode` bzw. `skill vibe`. Ist das Programm `crush`, `opencode` oder `vibe` auf `PATH`, die Harness aber nicht eingeschaltet, steht nach `hooks` eine Zeile mit ihrem Namen als Hinweis, mit dem Befehl zum Einschalten (`total-recall config set harness.vibe.enabled true`). Nur lesend: Weder Einstellungen noch Verzeichnisse noch das Archiv werden angelegt oder geändert. Der Exit-Code ist 0, was die Prüfungen auch sagen; wer es braucht, liest `ok`.
 
 ```json
 {
@@ -2398,7 +2396,9 @@ CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
+skill crush  warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      warn   ~/Documents/total-recall exists, no backup yet (actions: backup)
 transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2413,7 +2413,9 @@ CHECK            STATE  TEXT
 config           ok     ~/.config/total-recall/config.toml loaded
 hooks            fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 plugin opencode  fail   ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
-mcp              fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp              warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill            warn   not found (optional); c copies the commands to install it
+skill opencode   warn   not found (optional); c copies the commands to install it
 binary           fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups          fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts      fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2430,7 +2432,9 @@ CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks vibe   fail   ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
+skill vibe   warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts  ok     ~/.claude/projects
@@ -2444,7 +2448,8 @@ Mit eingeschaltetem [Cowork](20-konfiguration.md#harness-cowork) gibt es nur die
 CHECK        STATE  TEXT
 config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
-mcp          fail   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+skill        warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
 backups      fail   ~/Documents/total-recall does not exist (TUI fix: create the directory)
 transcripts  fail   ~/.claude/projects not found; is Claude Code installed?
@@ -2470,7 +2475,7 @@ no unknown record types, content blocks or missing fields
 
 Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung; weder `ok` noch `warn` ist ein Fehler), `text` (die Zeile der Setup-Seite, das Home-Verzeichnis als `~`) und `fix`: `null` oder was die TUI an dieser Stelle zu tun anbietet (`write template`, `create the directory`); die CLI führt es nicht aus. `ok` oben ist wahr, wenn alle Prüfungen bestehen. `--setup` verträgt sich nicht mit `--harness` und `--days` (`usage`).
 
-**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf der Zeile `skill` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren)); die CLI führt nichts davon aus.
+**In der TUI.** `doctor --setup` ist die Seite **setup** der [Config-Ansicht](30-tui.md#setup): `total-recall tui config`, ++shift+tab++ vom Status aus (oder Klick auf `setup`). Je Prüfung eine Zeile mit `√`, `!` oder `×` und demselben Text; ++up++/++down++ oder ein Klick markieren eine Zeile. Wo `fix` nicht `null` ist, bietet ++enter++ die Korrektur an (nach `y`), und `c` kopiert den Block der markierten Zeile in die Zwischenablage (den Hook-Block von Claude Code, Crush oder Vibe, das Plugin für OpenCode, den `claude mcp add`-Befehl bzw. auf den Zeilen `mcp crush`, `mcp opencode` und `mcp vibe` die [Zeile der jeweiligen Harness](../how-to/55-mcp-anbinden.md#andere-harnesses), auf den Zeilen `skill …` die [Befehle zum Installieren](../how-to/50-agenten-anbinden.md#als-skill-installieren), auf der Zeile einer nicht eingeschalteten Harness den `config set`-Befehl); die CLI führt nichts davon aus.
 
 ![`doctor --setup` in der TUI: die Prüfungen mit Haken, Hinweis oder Fehler](../assets/screenshots/config-setup.png)
 
@@ -2479,6 +2484,10 @@ Je Prüfung `name`, `ok` (Haken), `warn` (Hinweis an einer bestandenen Prüfung;
 ![Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt](../assets/screenshots/config-setup-mcp.png)
 
 *Die Zeile `mcp` markiert: darunter der Befehl, der den MCP-Server einträgt*
+
+![Config, Seite setup: Vibe ist installiert, aber nicht eingeschaltet; die Zeile vibe nennt das, darunter der Befehl zum Einschalten](../assets/screenshots/config-setup-not-enabled.png)
+
+*Vibe ist installiert, aber nicht eingeschaltet: Die Zeile `vibe` ist markiert, darunter der Befehl, den ++c++ kopiert. Dasselbe gilt für Crush und OpenCode*
 
 ![Config, Seite setup mit Crush: die Zeile hooks crush meldet fehlende Hooks in ~/.config/crush/crushrc, darunter die Zeilen zum Kopieren (c); data crush nennt die Projekte von Crush](../assets/screenshots/config-setup-crush.png)
 
@@ -2544,7 +2553,7 @@ Ein Aufruf, der ein anderes Projekt oder einen anderen Mandanten verlangt, ist e
 | `--harness NAME` | `claude` (Default), `crush`, `opencode` oder `vibe`: JSON für `.mcp.json`, `crush.json` bzw. `opencode.json`, für Vibe TOML für `config.toml` |
 | `--binary BEFEHL` | Befehl im Eintrag, Default `total-recall` |
 | `--command` | statt des Eintrags die Zeile, die ihn einträgt: `claude mcp add --scope user total-recall -- BEFEHL mcp`, `opencode mcp add …`, `vibe mcp add …`, für Crush die Zeile `mcp add …` der `crushrc` |
-| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server; `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
+| `--project NAME`, `--tenant NAME` | Eintrag für einen [festgelegten](../how-to/55-mcp-anbinden.md#festlegen) Server. Beide werden wie beim Start des Servers gegen Konfiguration und Archiv geprüft: Ein unbekannter Name ist ein Fehler, und nichts wird ausgegeben (ohne Archiv entfällt die Prüfung); `--command` trägt ihn dann nur für das Projekt ein (`claude`: `--scope local`, `opencode`: ohne `--global`, `crush`: Zeile für die `crushrc` des Projekts; `vibe` kann das nicht und meldet einen Fehler) |
 
 Ausgaben je Harness und die Setup-Prüfung samt TUI: [Crush, OpenCode und Mistral Vibe](../how-to/55-mcp-anbinden.md#andere-harnesses). `mcp print` schreibt nichts in die Einstellungen einer Harness.
 

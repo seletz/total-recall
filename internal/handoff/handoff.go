@@ -157,7 +157,7 @@ type Session struct {
 const LeftOutTenants = "tenants"
 
 // Memory is the project memory, newest versions. Files is the sum of
-// Notes, User, IndexOnly and Duplicates unless LeftOut says why there is none.
+// Notes, User, IndexOnly, Duplicates and Older unless LeftOut says why there is none.
 type Memory struct {
 	LeftOut string
 	Files   int
@@ -169,6 +169,9 @@ type Memory struct {
 	// Duplicates counts the files that another place (account, worktree)
 	// has with the same name and content; the others count them once.
 	Duplicates int
+	// Older counts the files of which another account of the same
+	// directory has a newer version under the same name (Note.Older).
+	Older int
 	// OtherTenant counts the files left out with Options.Tenant because
 	// their memory is not the tenant's: of another one, on the review list
 	// or without a tenant. They are not in Files.
@@ -183,11 +186,22 @@ type Note struct {
 	Changed                 time.Time
 	SHA256                  string
 	Text                    string
+	// Older are the other contents of this name in the same directory,
+	// the newest first; only their origins are shown.
+	Older []Version
 }
 
-// Origin is a place of project memory: the directory, and the account when
-// the directory has memory in several projects dirs, else "".
-type Origin struct{ Path, Account string }
+// Version is an older content of a note.
+type Version struct {
+	Origins []Origin
+	Changed time.Time
+	SHA256  string
+}
+
+// Origin is a place of project memory: the directory, the account when the
+// directory has memory in several projects dirs, else "", and the harness
+// when several harnesses have memory in it, else "".
+type Origin struct{ Path, Account, Harness string }
 
 // Collect reads the overview of one project from the archive.
 func Collect(ctx context.Context, st *store.Store, o Options) (*Handoff, error) {
@@ -323,6 +337,17 @@ func findProject(ctx context.Context, st *store.Store, o Options) (string, *stor
 			names[cat.MemoryProjectName(id)] = true
 		}
 		list := slices.Sorted(maps.Keys(names))
+		if len(list) > 1 {
+			// A name with memory but no sessions has no handoff, so it
+			// does not compete.
+			with := map[string]bool{}
+			for _, k := range scope.Keys {
+				with[nameOf[k]] = true
+			}
+			if len(with) > 0 {
+				list = slices.Sorted(maps.Keys(with))
+			}
+		}
 		if len(list) != 1 {
 			return "", nil, nil, fmt.Errorf("%w %q: %s", ErrAmbiguous, o.Project, strings.Join(list, ", "))
 		}

@@ -33,7 +33,8 @@ log = ""
 
 # Temp directories: a session working there that no [[project]] matches
 # belongs to no project (a subagent still counts to its parent's). Default:
-# /tmp, /private/tmp, /var/folders, /private/var/folders and $TMPDIR.
+# /tmp, /private/tmp, /var/folders, /private/var/folders, $TMPDIR and on
+# macOS ~/Library/Application Support/Claude/scratch-workspaces.
 # [] = off.
 # temp_dirs = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
 

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -91,6 +92,8 @@ func (e *testEnv) run(t *testing.T, stdin string, args ...string) result {
 		Home:     cmp.Or(e.home, e.dir),
 		Hostname: func() (string, error) { return cmp.Or(e.hostname, "host-a"), nil },
 		Getwd:    func() (string, error) { return cmp.Or(e.cwd, e.dir), nil },
+		// No program of the machine running the tests counts.
+		LookPath: func(string) (string, error) { return "", exec.ErrNotFound },
 		Getenv: func(k string) string {
 			if k == "TOTAL_RECALL_CONFIG" {
 				return e.configPath

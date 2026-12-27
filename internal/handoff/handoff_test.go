@@ -545,8 +545,9 @@ func TestFilesOfWorktrees(t *testing.T) {
 }
 
 // Accounts with a projects dir each often hold the same notes: one with
-// the same name and content appears once and names every account, one with
-// another content stays. The counts still add up to the files.
+// the same name and content appears once and names every account, of one
+// with another content only the newest is shown. The counts still add up to
+// the files.
 func TestSameNotesInTwoAccounts(t *testing.T) {
 	st := archive(t)
 	ctx := context.Background()
@@ -569,17 +570,17 @@ func TestSameNotesInTwoAccounts(t *testing.T) {
 	for _, n := range h.Memory.Notes {
 		per[n.Path]++
 		if n.Path == "same.md" {
-			if want := []Origin{{root, "arbeit"}, {root, "zweit"}}; !slices.Equal(n.Origins, want) || !n.Changed.Equal(t0.AddDate(0, 0, 1)) {
+			if want := []Origin{{root, "arbeit", ""}, {root, "zweit", ""}}; !slices.Equal(n.Origins, want) || !n.Changed.Equal(t0.AddDate(0, 0, 1)) {
 				t.Errorf("origins %v, changed %s", n.Origins, n.Changed)
 			}
 		}
 	}
-	if per["same.md"] != 1 || per["own.md"] != 2 {
+	if per["same.md"] != 1 || per["own.md"] != 1 {
 		t.Errorf("notes %v", per)
 	}
 	// 4 of archive and 2×4 here: same, index and person are there twice.
-	if m := h.Memory; m.Files != 12 || m.User != 2 || m.IndexOnly != 1 || m.Duplicates != 3 || m.Files != len(m.Notes)+m.User+m.IndexOnly+m.Duplicates {
-		t.Errorf("files %d, notes %d, user %d, index %d, duplicates %d", m.Files, len(m.Notes), m.User, m.IndexOnly, m.Duplicates)
+	if m := h.Memory; m.Files != 12 || m.User != 2 || m.IndexOnly != 1 || m.Duplicates != 3 || m.Older != 1 || m.Files != len(m.Notes)+m.User+m.IndexOnly+m.Duplicates+m.Older {
+		t.Errorf("files %d, notes %d, user %d, index %d, duplicates %d, older %d", m.Files, len(m.Notes), m.User, m.IndexOnly, m.Duplicates, m.Older)
 	}
 	out, err := h.Markdown(DefaultMaxBytes, time.UTC)
 	if err != nil {
@@ -596,9 +597,10 @@ func TestOriginText(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{[]Origin{{"/r", ""}}, "/r"},
-		{[]Origin{{"/r", ".claude"}, {"/r", "zweit"}}, "/r in .claude, zweit"},
-		{[]Origin{{"/r", "zweit"}, {"/w", ""}, {"/r", "arbeit"}}, "/r in zweit, arbeit; /w"},
+		{[]Origin{{"/r", "", ""}}, "/r"},
+		{[]Origin{{"/r", "", "claude"}, {"/r", "", "cowork"}}, "/r [claude]; /r [cowork]"},
+		{[]Origin{{"/r", ".claude", ""}, {"/r", "zweit", ""}}, "/r in .claude, zweit"},
+		{[]Origin{{"/r", "zweit", ""}, {"/w", "", ""}, {"/r", "arbeit", ""}}, "/r in zweit, arbeit; /w"},
 	} {
 		if got := originText(tt.in); got != tt.want {
 			t.Errorf("%v: %q, want %q", tt.in, got, tt.want)

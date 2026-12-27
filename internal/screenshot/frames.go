@@ -45,6 +45,9 @@ type Shot struct {
 	OpenCode bool
 	// Vibe renders against the home with [harness.vibe] enabled (Env.Vibe).
 	Vibe bool
+	// Installed names a harness whose program is on PATH although it is
+	// not enabled; the setup checks say so.
+	Installed string
 	// Cowork renders against the home with [harness.cowork] enabled
 	// (Env.Cowork).
 	Cowork bool
@@ -379,17 +382,19 @@ var Shots = []Shot{
 		Caption: "Config, Seite setup mit OpenCode: die Zeile plugin opencode meldet, dass das Plugin in ~/.config/opencode/plugins fehlt, darunter das Plugin zum Kopieren (c); data opencode nennt die Datenbank"},
 	{Name: "config-setup-vibe", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Vibe: true,
 		Caption: "Config, Seite setup mit Vibe: die Zeile hooks vibe meldet, dass in ~/.vibe/hooks.toml die Hooks nach jedem Turn und am Ende fehlen, darunter der Block zum Kopieren (c); data vibe zählt die Sessions und Subagenten"},
+	{Name: "config-setup-not-enabled", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"}, Installed: "vibe",
+		Caption: "Config, Seite setup: Vibe ist installiert, aber nicht eingeschaltet; die Zeile vibe ist markiert, darunter der Befehl zum Einschalten (c kopiert ihn)"},
 	{Name: "config-setup-mcp-crush", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j"}, Crush: true,
 		Caption: "Config, Seite setup mit Crush: die Zeile mcp crush ist markiert; darunter die Zeile für die crushrc und der Eintrag für die Konfigurationsdatei (c kopiert den Befehl)"},
 	{Name: "config-setup-mcp-opencode", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j"}, OpenCode: true,
 		Caption: "Config, Seite setup mit OpenCode: die Zeile mcp opencode ist markiert; darunter der Befehl opencode mcp add und der Eintrag für die Konfigurationsdatei (c kopiert den Befehl)"},
 	{Name: "config-setup-mcp-vibe", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j"}, Vibe: true,
 		Caption: "Config, Seite setup mit Vibe: die Zeile mcp vibe ist markiert; darunter der Befehl vibe mcp add und der Eintrag für die Konfigurationsdatei (c kopiert den Befehl)"},
-	{Name: "config-setup-skill", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j"}, Vibe: true,
-		Caption: "Config, Seite setup mit Vibe: die Zeile skill meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)"},
-	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Cowork: true,
+	{Name: "config-setup-skill", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Vibe: true,
+		Caption: "Config, Seite setup mit Vibe: die Zeile skill vibe meldet, dass der Skill in ~/.agents/skills fehlt, darunter die Befehle zum Installieren (c kopiert sie)"},
+	{Name: "config-setup-cowork", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j", "j"}, Cowork: true,
 		Caption: "Config, Seite setup mit Cowork: die Zeile data cowork nennt das Sitzungsverzeichnis von Claude Desktop und wie viele Sessions dort ein lokales Transkript haben; eine Zeile für Hooks gibt es nicht, Cowork kennt keine"},
-	{Name: "config-setup-accounts", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j"}, Accounts: true,
+	{Name: "config-setup-accounts", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j", "j", "j", "j", "j", "j"}, Accounts: true,
 		Caption: "Config, Seite setup mit dem projects-Ordner eines zweiten Kontos: transcripts nennt beide Ordner, die Zeile hooks arbeit meldet, dass in dessen settings.json die Hooks fehlen, darunter der Hook-Block zum Kopieren (c)"},
 	{Name: "config-setup-mcp", Width: Width, Height: Height, Start: tui.ViewConfig, Now: searchNow, Keys: []string{"shift+tab", "j", "j"},
 		Caption: "Config, Seite Setup: die Zeile mcp markiert; darunter der Eintrag für den MCP-Server von Claude Code"},
@@ -440,6 +445,15 @@ func options(s Shot, env *Env) (tui.Options, error) {
 	}
 	now := s.Now
 	cv := env.View
+	if s.Installed != "" {
+		look := cv.LookPath
+		cv.LookPath = func(file string) (string, error) {
+			if file == s.Installed {
+				return "/usr/local/bin/" + file, nil
+			}
+			return look(file)
+		}
+	}
 	cv.Now = func() time.Time { return now }
 	projects, err := env.Config.ProjectResolver()
 	if err != nil {

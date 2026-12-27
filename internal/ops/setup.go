@@ -206,6 +206,7 @@ func SetupChecks(opts SetupEnv, now time.Time) []Check {
 	c.Block, c.BlockTitle = jsonBlock(ClaudeHooks("total-recall")), "hook block for "+tilde(opts.SettingsFile)
 	out = append(out, c)
 	out = append(out, setupHarnessChecks(opts, harnessHooks)...)
+	out = append(out, notEnabledChecks(opts)...)
 
 	// MCP server
 	out = append(out, claudeMCPCheck(opts))

@@ -8,17 +8,17 @@
   hooks vibe  × ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
   mcp         √ ~/.claude.json: total-recall mcp
   mcp vibe    ! not registered with Vibe (optional); c copies the vibe mcp add command
-▸ skill       ! not found for Vibe (optional); c copies the commands to install it
+  skill       ! not found (optional); c copies the commands to install it
+▸ skill vibe  ! not found (optional); c copies the commands to install it
   binary      √ ~/.local/bin/total-recall on PATH, this version (1.2.0)
   backups     √ ~/Documents/total-recall exists, last backup 7h00m ago
   transcripts √ ~/.claude/projects
   data vibe   √ ~/.vibe: 2 sessions, 1 subagent
   archive     √ ~/.local/share/total-recall/archive.db
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- install the skill for Crush, OpenCode and Vibe; c copies the command
+ install the skill for Vibe; c copies the command
    mkdir -p ~/.agents/skills/total-recall
    total-recall llm --skill > ~/.agents/skills/total-recall/SKILL.md
-
 
 
 

@@ -75,8 +75,14 @@ func LoadCatalog(ctx context.Context, st Source, res Resolver, home string) (*Ca
 		refs = append(refs, r)
 		c.keys = append(c.keys, catalogKey{ref: r})
 	}
+	roots := repositoryKeys(pks)
 	for _, p := range mps {
 		r := memoryRef(p)
+		if r.Key == "" && p.Harness == "claude" {
+			// Claude Code keys memory by the repository root, where
+			// perhaps no session started.
+			r = roots[p.Key]
+		}
 		c.mem = append(c.mem, catalogMemory{p: p, ref: r})
 		if r.Key != "" {
 			refs = append(refs, r)
@@ -107,6 +113,27 @@ func LoadCatalog(ctx context.Context, st Source, res Resolver, home string) (*Ca
 		}
 	}
 	return c, nil
+}
+
+// repositoryKeys maps the Claude Code key of every git root of the archive
+// to it; a key that two roots share is left out.
+func repositoryKeys(pks []store.ProjectKey) map[string]store.ProjectRef {
+	out := map[string]store.ProjectRef{}
+	twice := map[string]bool{}
+	for _, k := range pks {
+		if k.Dir || !strings.HasPrefix(k.Key, "/") {
+			continue
+		}
+		enc := encodeSegment(k.Key)
+		if old, ok := out[enc]; ok && old.Key != k.Key {
+			twice[enc] = true
+		}
+		out[enc] = store.ProjectRef{Key: k.Key, Remote: k.Remote}
+	}
+	for enc := range twice {
+		delete(out, enc)
+	}
+	return out
 }
 
 // name is the display name of a raw project key, "" for none.
