@@ -2397,6 +2397,7 @@ config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks crush  fail   ~/.config/crush/crush.json lacks TurnEnd, SessionEnd; add the hook block (c copies it)
 mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp crush    warn   not registered with Crush (optional); c copies the mcp add line for crushrc
 skill        warn   not found (optional); c copies the commands to install it
 skill crush  warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
@@ -2414,6 +2415,7 @@ config           ok     ~/.config/total-recall/config.toml loaded
 hooks            fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 plugin opencode  fail   ~/.config/opencode/plugins/total-recall.js not found; save the plugin there (c copies it)
 mcp              warn   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp opencode     warn   not registered with OpenCode (optional); c copies the opencode mcp add command
 skill            warn   not found (optional); c copies the commands to install it
 skill opencode   warn   not found (optional); c copies the commands to install it
 binary           fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
@@ -2433,6 +2435,7 @@ config       ok     ~/.config/total-recall/config.toml loaded
 hooks        fail   ~/.claude/settings.json not found; add the hook block (c copies it)
 hooks vibe   fail   ~/.vibe/hooks.toml lacks notification, session_end; add the hook block (c copies it)
 mcp          warn   not registered with Claude Code (optional); c copies the claude mcp add command
+mcp vibe     warn   not registered with Vibe (optional); c copies the vibe mcp add command
 skill        warn   not found (optional); c copies the commands to install it
 skill vibe   warn   not found (optional); c copies the commands to install it
 binary       fail   total-recall is not on PATH; put it there or use an absolute path in the hooks
