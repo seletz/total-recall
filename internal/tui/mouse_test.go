@@ -273,15 +273,14 @@ func TestMouseFooter(t *testing.T) {
 		}
 	})
 	t.Run("cut-off hint is inert", func(t *testing.T) {
-		// The session footer does not fit in 100 columns: the global keys
-		// after "3 activity" are cut, so a click at the end of the line
-		// does not open the help or quit.
-		m := open(t, 70, "enter")
+		// So narrow that not even help and quit fit: the line is cut, and
+		// a click at its end does not quit.
+		m := open(t, 14, "enter")
 		line, _ := m.footer()
 		if f := ansi.Strip(line); !strings.HasSuffix(f, "…") || strings.Contains(f, "q quit") {
 			t.Fatalf("footer should be cut: %q", f)
 		}
-		_, cmd := m.Update(tea.MouseClickMsg{X: 70 - 1, Y: tuitest.Height - 1, Button: tea.MouseLeft})
+		_, cmd := m.Update(tea.MouseClickMsg{X: 14 - 1, Y: tuitest.Height - 1, Button: tea.MouseLeft})
 		if m2 := tuitest.Run(t, m, cmd).(App); m2.help || !m2.showDetail {
 			t.Errorf("help = %v, detail = %v after a click on the ellipsis", m2.help, m2.showDetail)
 		}

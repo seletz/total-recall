@@ -880,6 +880,12 @@ func (m *Model) clampOffset() {
 // ShortHelp implements help.KeyMap.
 func (m Model) ShortHelp() []key.Binding { return m.keys.ShortHelp() }
 
+// Droppable names the footer hints that give way in a narrow window:
+// choosing a day and opening it stay.
+func (m Model) Droppable() []key.Binding {
+	return []key.Binding{m.keys.Order, m.keys.Projects, m.keys.Figures, m.keys.Human, m.keys.Quick}
+}
+
 // FullHelp implements help.KeyMap; the host key only on a pool archive,
 // the tenant key only with tenants.
 func (m Model) FullHelp() [][]key.Binding {

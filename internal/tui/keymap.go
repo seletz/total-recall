@@ -42,7 +42,8 @@ func newKeyMap(m keys.Map) KeyMap {
 	}
 }
 
-// ShortHelp returns the bindings shown in the footer. The config and memory
+// ShortHelp returns the bindings shown in the footer, the tabs first and
+// help and quit last, which every view's footer keeps. The config and memory
 // tabs are left out so the line still fits beside a view's own hints in 100
 // columns; their tabs in the header are clickable and the help lists the key.
 func (k KeyMap) ShortHelp() []key.Binding {

@@ -938,6 +938,12 @@ func (m Model) ShortHelp() []key.Binding {
 	return []key.Binding{m.keys.List, m.keys.Open, m.keys.Raw}
 }
 
+// Droppable names the list's footer hints that give way in a narrow
+// window: the way back to the input stays.
+func (m Model) Droppable() []key.Binding {
+	return []key.Binding{m.keys.Move, m.keys.HasAttach, m.keys.Raw}
+}
+
 // SetTenants replaces the tenants the filter offers (the app reads them
 // again on a reload); the tenant kept stays when it is still one of them,
 // otherwise the filter goes back to all and the search runs again.

@@ -1036,31 +1036,25 @@ const footerSeparator = " • "
 // the description inert; a hint with one key is clickable as a whole.
 func (a App) footer() (string, []hint) {
 	st := a.th.Help()
-	bindings := a.keys.ShortHelp()
+	view := a.current().ShortHelp()
+	var bindings []key.Binding
 	switch f, ok := a.current().(Focused); {
 	case a.help:
 		bindings = []key.Binding{a.keys.Back, a.keys.Quit}
 	case ok && f.Focused():
 		// The view takes every key but ctrl+c, so only that one is global.
-		bindings = append(a.current().ShortHelp(), a.keys.ForceQuit)
+		bindings = a.fitFooter(view, []key.Binding{a.keys.ForceQuit}, nil)
 	default:
-		view := a.current().ShortHelp()
-		bindings = append(view, bindings...)
 		// The tab keys 1/2/3 are the first to go when the line is too
-		// long: the tabs in the header are clickable, help and quit stay.
+		// long: the tabs in the header are clickable. Then what the view
+		// can do without.
 		least := []key.Binding{a.keys.Activity, a.keys.Search, a.keys.Stats}
-		// Then what the view can do without.
 		if d, ok := a.current().(droppable); ok {
 			least = append(least, d.Droppable()...)
 		}
-		for _, tab := range least {
-			if a.footerWidth(bindings) <= a.width-1 {
-				break
-			}
-			if i := slices.IndexFunc(bindings, func(kb key.Binding) bool { return sameKeys(kb, tab) }); i >= 0 {
-				bindings = slices.Delete(bindings, i, i+1)
-			}
-		}
+		global := a.keys.ShortHelp()
+		tabs, keep := global[:len(global)-2], global[len(global)-2:]
+		bindings = a.fitFooter(slices.Concat(view, tabs), keep, least)
 	}
 	limit := a.width - 1
 	sep := st.ShortSeparator.Inline(true).Render(footerSeparator)
@@ -1094,6 +1088,27 @@ func (a App) footer() (string, []hint) {
 		}
 	}
 	return line, hints
+}
+
+// fitFooter returns hints followed by keep, short enough for the footer.
+// It is the one rule of every view: keep, the way to the help and out of
+// the app, is always shown. The hints give way instead, first those of
+// least in that order, then from the end.
+func (a App) fitFooter(hints, keep, least []key.Binding) []key.Binding {
+	hints = slices.Clone(hints)
+	fits := func() bool { return a.footerWidth(slices.Concat(hints, keep)) <= a.width-1 }
+	for _, l := range least {
+		if fits() {
+			break
+		}
+		if i := slices.IndexFunc(hints, func(kb key.Binding) bool { return sameKeys(kb, l) }); i >= 0 {
+			hints = slices.Delete(hints, i, i+1)
+		}
+	}
+	for len(hints) > 0 && !fits() {
+		hints = hints[:len(hints)-1]
+	}
+	return slices.Concat(hints, keep)
 }
 
 // sameKeys reports whether two bindings have the same keys.
