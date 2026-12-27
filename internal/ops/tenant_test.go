@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/seletz/total-recall/internal/config"
+	"github.com/seletz/total-recall/internal/harness/claude"
 	"github.com/seletz/total-recall/internal/store"
 )
 
@@ -116,5 +117,38 @@ match = ["/tmp/acme/*", "lager", "https://git.invalid/globex/*"]
 	}
 	if on[0] == "||" || on[1] == "||" || on[2] == "||" {
 		t.Errorf("rules do not match: %q", on)
+	}
+}
+
+// Memory without a session has no working directory; its place comes from
+// the harness key, found on the file system, and only when exactly one
+// directory fits (#632).
+func TestTenantAssignerMemoryKey(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"acme/kompass/wetterwarte", "acme/a-b", "acme/a/b", "acme-lab/fahrtenbuch"} {
+		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assign, err := TenantAssigner(tenantConfig(t, "[[tenant]]\nname = \"acme\"\nmatch = [\""+base+"/acme/*\"]\n"))
+	if err != nil || assign == nil {
+		t.Fatalf("TenantAssigner = %v", err)
+	}
+	key := func(rel string) string { return claude.ProjectKey(filepath.Join(base, rel)) }
+	for _, c := range []struct {
+		name, key, tenant string
+	}{
+		{"two levels below the pattern", key("acme/kompass/wetterwarte"), "acme"},
+		{"two directories fit the key", key("acme/a-b"), ""},
+		{"a sibling is not below the pattern", key("acme-lab/fahrtenbuch"), ""},
+		{"no such directory", key("acme/gone"), ""},
+		{"not a path", "3f2a/agent", ""},
+	} {
+		if got := assign(store.TenantInput{MemoryKey: c.key}); got.Tenant != c.tenant {
+			t.Errorf("%s: %+v, want tenant %q", c.name, got, c.tenant)
+		}
 	}
 }

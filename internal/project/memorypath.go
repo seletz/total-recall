@@ -56,13 +56,12 @@ func MemoryPathIn(p store.MemoryProject, home string, read DirReader) (path, sou
 
 // encodeSegment is a path element as the harness writes it into a key.
 func encodeSegment(s string) string {
-	b := []byte(s)
-	for i, c := range b {
+	return strings.Map(func(c rune) rune {
 		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
-			b[i] = '-'
+			return '-'
 		}
-	}
-	return string(b)
+		return c
+	}, s)
 }
 
 // decodeKey finds the directories below dir whose path encodes to rest (the

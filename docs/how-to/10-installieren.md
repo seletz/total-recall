@@ -124,7 +124,7 @@ total-recall maintenance                          # 4. Datei neu aufbauen (nach 
 total-recall status                               # 5. prüfen: schema ohne Hinweis
 ```
 
-**v1.20.0 (Schema v18)** gibt dem [Projekt-Gedächtnis](../reference/10-befehle.md#memory) einen Mandanten ([#589](https://github.com/seletz/total-recall/issues/589)). Die Migration legt nur Spalten, einen Index und Trigger an und dauert Millisekunden; Schritt 3 und 4 entfallen. Zugeordnet wird danach: beim nächsten `ingest --all` oder Hook von selbst, sofort mit `total-recall tenant recompute`. Ohne Mandanten in der Konfiguration ist nichts weiter zu tun. Gegen eine Kopie des Demo-Archivs, die v1.19.0 angelegt hat:
+**v1.20.0 (Schema v18)** gibt dem [Projekt-Gedächtnis](../reference/10-befehle.md#memory) einen Mandanten ([#589](https://github.com/seletz/total-recall/issues/589)). Die Migration legt nur Spalten, einen Index und Trigger an und dauert Millisekunden; Schritt 3 und 4 entfallen. Zugeordnet wird danach: beim nächsten `ingest --all` oder Hook von selbst, sofort mit `total-recall tenant recompute`. Ohne Mandanten in der Konfiguration entfällt das. Unabhängig davon stehen die weiteren Schritte dieser Version, etwa [`reindex --actors`](../reference/10-befehle.md#reindex), im Kasten „Upgrade“ unter [Änderungen](../reference/90-aenderungen.md). Gegen eine Kopie des Demo-Archivs, die v1.19.0 angelegt hat:
 
 ```text
 $ total-recall migrate --yes
